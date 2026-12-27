@@ -5,7 +5,7 @@ import { emit } from "@tauri-apps/api/event";
 
 window.isTauri = true;
 const widget = location.search.includes("widget");
-mockWindows(widget ? "monitor" : "main");
+mockWindows(location.search.includes("surface") ? "screen-4-1" : widget ? "monitor" : "main");
 window.commands = [];
 window.commandErrors = [];
 window.events = emit;
@@ -17,6 +17,10 @@ mockIPC(
   async (name, args = {}) => {
     window.commands.push({ name, args });
     switch (name) {
+      case "display_ready": return 81500;
+      case "display_end": return;
+      case "display_count":return 2;
+      case "display_start": return;
       case "plugin:window|theme":
         return "dark";
       case "system_locale":

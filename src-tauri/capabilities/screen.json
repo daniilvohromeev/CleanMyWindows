@@ -1,0 +1,5 @@
+{
+  "identifier": "screen",
+  "windows": ["screen-*"],
+  "permissions": ["core:window:allow-close"]
+}

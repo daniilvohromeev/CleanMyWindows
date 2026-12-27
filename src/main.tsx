@@ -6,6 +6,7 @@ import {
   useSystemUI,
   type Destination,
 } from "./Preferences";
+import { ScreenCover, ScreenStart } from "./Screen";
 import { Help, ErrorHelp } from "./Help";
 import { migrate } from "./profile";
 import { CloudSources, accountName, type CloudAccount } from "./CloudSources";
@@ -431,6 +432,7 @@ function App() {
   const [favs, setFavs] = useState<string[]>(() =>
     read("favorites", ["dns", "startup", "task"]),
   );
+  const [darken, cleanScreens] = useState(false);
   const [support, help] = useState<"guide" | "feedback" | "failure">();
   const [preferences, showPreferences] = useState(false);
   const [settingsDestination, destination] = useState<Destination>("all");
@@ -2889,6 +2891,10 @@ function App() {
     "windows",
   ];
   function openTool(id: string, el: HTMLElement) {
+    if (id === "screens") {
+      cleanScreens(true);
+      return;
+    }
     if (windowsTools.includes(id) || id === "dns") {
       shortcutAction(id);
       return;
@@ -3057,6 +3063,12 @@ function App() {
         History,
         tr("Недавние"),
         tr("Недавние документы и ярлыки Проводника"),
+      ],
+      [
+        "screens",
+        Monitor,
+        tr("Протирка экрана"),
+        tr("Затемнение всех мониторов на две минуты"),
       ],
       ["dns", Wind, tr("Кэш DNS"), tr("Очистить кэш сетевых адресов")],
       [
@@ -4242,6 +4254,7 @@ function App() {
                 }}
               />
             )}
+            {darken && <ScreenStart close={() => cleanScreens(false)} />}
             {support && (
               <Help
                 close={() => help(undefined)}
@@ -4362,16 +4375,22 @@ function App() {
 const tray = preview
   ? new URLSearchParams(location.search).has("tray")
   : getCurrentWindow().label === "monitor";
-if (tray) document.documentElement.dataset.widget = "true";
+const screenOnly = !preview && getCurrentWindow().label.startsWith("screen-");
+if (screenOnly) document.documentElement.dataset.screen = "true";
+else if (tray) document.documentElement.dataset.widget = "true";
 else {
   try {
     migrate(localStorage);
   } catch {}
 }
 createRoot(document.getElementById("root")!).render(
-  <>
-    <GlyphLibrary />
-    <StoragePaint />
-    {tray ? <TrayWidget /> : <App />}
-  </>,
+  screenOnly ? (
+    <ScreenCover />
+  ) : (
+    <>
+      <GlyphLibrary />
+      <StoragePaint />
+      {tray ? <TrayWidget /> : <App />}
+    </>
+  ),
 );

@@ -8,6 +8,7 @@ pub mod monitor;
 pub mod online;
 pub mod recycle;
 pub mod resources;
+pub mod screens;
 pub mod software;
 pub mod upkeep;
 pub mod volumes;

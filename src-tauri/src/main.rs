@@ -5,6 +5,7 @@ mod diagnostics;
 mod drives;
 mod maintenance;
 mod privacy_commands;
+mod screen_commands;
 mod system;
 mod tray;
 mod updates;
@@ -1166,11 +1167,12 @@ fn restricted(
     handler: impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sync + Send + 'static,
 ) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sync + Send + 'static {
     move |invoke| {
-        // The mini window can only inspect a limited set of read-only data
-        // and navigate back to the main window. It cannot change files.
-        if invoke.message.webview().label() != "main"
-            && !matches!(
-                invoke.message.command(),
+        let webview = invoke.message.webview();
+        let command = invoke.message.command();
+        let allowed = match webview.label() {
+            "main" => true,
+            "monitor" => matches!(
+                command,
                 "system_locale"
                     | "monitor_open"
                     | "monitor_sample"
@@ -1179,8 +1181,13 @@ fn restricted(
                     | "monitor_consumers"
                     | "monitor_volume"
                     | "storage_sources"
-            )
-        {
+            ),
+            name if name.starts_with("screen-") => {
+                matches!(command, "display_ready" | "display_end" | "system_locale")
+            }
+            _ => false,
+        };
+        if !allowed {
             invoke.resolver.reject("Access denied");
             return true;
         }
@@ -1264,7 +1271,11 @@ fn main() {
     builder
         .manage(Store::default())
         .manage(tray::Runtime::default())
-        .on_window_event(tray::window_event)
+        .manage(screen_commands::Runtime::default())
+        .on_window_event(|w, e| {
+            screen_commands::window_event(w, e);
+            tray::window_event(w, e);
+        })
         .on_tray_icon_event(tray::click)
         .on_menu_event(tray::menu_action)
         .setup(move |app| {
@@ -1285,6 +1296,10 @@ fn main() {
             Ok(())
         })
         .invoke_handler(restricted(tauri::generate_handler![
+            screen_commands::display_count,
+            screen_commands::display_start,
+            screen_commands::display_end,
+            screen_commands::display_ready,
             tray::monitor_configure,
             tray::monitor_sample,
             tray::monitor_login,

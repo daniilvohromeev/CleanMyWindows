@@ -2440,4 +2440,19 @@ export const en: Record<string, string> = {
   "Что делать": "Get help",
   "Сброс завершён. Неизвестные или недоступные файлы сохранены. Пропущено":
     "Reset complete. Unknown or inaccessible files were kept. Skipped",
+  "Не удалось подготовить все экраны. Попробуйте ещё раз.":
+    "Could not prepare every display. Try again.",
+  "Изменился состав экранов. Запустите режим заново.":
+    "The display configuration changed. Start screen cleaning again.",
+  "Затемнение всех мониторов на две минуты":
+    "Darken all monitors for two minutes",
+  "Протирка экрана": "Screen cleaning",
+  "Выход по Esc": "Press Esc to exit",
+  Завершить: "Finish",
+  "Затемнить экраны": "Darken screens",
+  "Подключено экранов": "Connected displays",
+  "Экраны станут чёрными на две минуты. Нажмите Esc или «Завершить», чтобы выйти раньше. Клавиатура и мышь продолжат работать.":
+    "Screens will turn black for two minutes. Press Esc or choose Finish to exit early. Your keyboard and mouse will keep working.",
+  "В деморежиме затемнится только это окно.":
+    "The demo only darkens this window.",
 };

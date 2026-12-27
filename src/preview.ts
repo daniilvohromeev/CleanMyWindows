@@ -952,6 +952,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         { once: true },
       );
     });
+  if (cmd === "display_count") return 2;
   if (cmd === "online_profiles") return [...demoOnline.values()];
   if (cmd === "online_connect") {
     const provider = data.provider as import("./Online").Provider;

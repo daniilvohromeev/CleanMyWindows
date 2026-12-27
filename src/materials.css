@@ -225,7 +225,7 @@
 :root[data-theme] .module:hover .inspect {
   background: var(--key-over);
 }
-:root[data-theme] dialog:not(.widgetPreview) {
+:root[data-theme] dialog:not(.widgetPreview, .screenCover) {
   background: linear-gradient(158deg, var(--sheet-top), var(--sheet-base));
   border-color: var(--shell-rim);
   box-shadow:

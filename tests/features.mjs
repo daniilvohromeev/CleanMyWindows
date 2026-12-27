@@ -1970,6 +1970,45 @@ async function international({ page, nav, click, snap, choice }) {
   assert.ok(!/[а-яё]/i.test(untranslated), untranslated);
 }
 
+async function displays({ page, nav, click, snap, sheet }) {
+  await nav("Мои инструменты");
+  await click("Открыть Протирка экрана");
+  await sheet.getByText("2", { exact: true }).waitFor();
+  await snap("screen-confirm");
+  await click("Затемнить экраны");
+  const cover = page.locator("dialog.screenCover");
+  await cover.waitFor();
+  assert.ok(
+    await cover.evaluate(
+      (el) => el.clientWidth === innerWidth && el.clientHeight === innerHeight,
+    ),
+  );
+  assert.ok(
+    await cover.evaluate((el) => {
+      const css = getComputedStyle(el);
+      return (
+        css.backgroundColor === "rgb(0, 0, 0)" &&
+        css.backgroundImage === "none" &&
+        css.animationName === "none" &&
+        css.borderRadius === "0px"
+      );
+    }),
+    "The wiping surface must stay black in either theme",
+  );
+  await snap("screen-dark");
+  await page.keyboard.press("Escape");
+  await cover.waitFor({ state: "detached" });
+  await click("Открыть Протирка экрана");
+  await click("Затемнить экраны");
+  await click("Завершить");
+  await cover.waitFor({ state: "detached" });
+  await page.clock.install();
+  await click("Открыть Протирка экрана");
+  await click("Затемнить экраны");
+  await cover.waitFor();
+  await page.clock.fastForward(121000);
+  await cover.waitFor({ state: "detached" });
+}
 async function pendingProviders({ page, nav, click, snap }) {
   await page.goto(url + "/?delayed");
   const release = async () => {
@@ -2174,6 +2213,7 @@ async function keyboard({ page, nav, click, sheet, button, snap }) {
 }
 
 const scenarios = [
+  displays,
   pendingProviders,
   contextualHelp,
   helpEnglish,

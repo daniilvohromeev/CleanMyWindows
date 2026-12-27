@@ -54,7 +54,10 @@ async function openWindow(widget) {
     return route.abort();
   });
   await page.addInitScript({ content: fixture });
-  await page.goto("http://127.0.0.1:1463/" + (widget ? "?widget" : ""));
+  await page.goto(
+    "http://127.0.0.1:1463/" +
+      (widget === "surface" ? "?surface" : widget ? "?widget" : ""),
+  );
   return page;
 }
 const commandList = (page) =>
@@ -191,7 +194,34 @@ async function small() {
   );
   await page.close();
 }
+async function surface() {
+  const page = await openWindow("surface");
+  await page.getByText("Finish", { exact: true }).waitFor();
+  await page.getByText(/8[012] s/).waitFor();
+  assert.equal(
+    await page
+      .locator("dialog.screenCover")
+      .evaluate((el) => getComputedStyle(el).backgroundColor),
+    "rgb(0, 0, 0)",
+  );
+  await page.keyboard.press("Escape");
+  await page.waitForFunction(() =>
+    window.commands.some((c) => c.name === "display_end"),
+  );
+  const names = await page.evaluate(() => window.commands.map((c) => c.name));
+  assert.deepEqual(
+    names.filter(
+      (n) => !["system_locale", "display_ready", "display_end"].includes(n),
+    ),
+    [],
+  );
+  assert.equal(names.filter((n) => n === "display_end").length, 1);
+  assert.deepEqual(await page.evaluate(() => window.commandErrors), []);
+  console.log("Release UI display command scope and Esc PASS");
+  await page.close();
+}
 try {
+  await surface();
   await small();
   await main();
   assert.deepEqual(errors, []);
