@@ -1,11 +1,18 @@
+import { tr } from "./i18n";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isTauri } from "@tauri-apps/api/core";
 
 export const themes = {
-  system: "Как в Windows",
-  light: "Светлая",
-  dark: "Тёмная",
+  get system() {
+    return tr("Как в Windows");
+  },
+  get light() {
+    return tr("Светлая");
+  },
+  get dark() {
+    return tr("Тёмная");
+  },
 };
 type Preference = keyof typeof themes;
 type Scheme = Exclude<Preference, "system">;

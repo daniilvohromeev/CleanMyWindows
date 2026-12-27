@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod updates;
 use cleanmywindows::*;
 use serde_json::Value;
 use std::{
@@ -278,6 +279,45 @@ async fn disk_page(
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
+async fn disk_prepare_delete(
+    app: tauri::AppHandle,
+    token: String,
+    id: usize,
+) -> Result<disk::Confirmation, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut guard = state.disk.try_lock().map_err(|_| busy())?;
+        guard
+            .as_mut()
+            .ok_or("Сначала выполните анализ")?
+            .prepare_delete(&token, id)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn disk_delete(
+    app: tauri::AppHandle,
+    token: String,
+    ticket: String,
+) -> Result<disk::Deleted, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut files = state.files.try_lock().map_err(|_| busy())?;
+        let mut guard = state.disk.try_lock().map_err(|_| busy())?;
+        let result = guard
+            .as_mut()
+            .ok_or("Сначала выполните анализ")?
+            .delete(&token, &ticket)?;
+        if result.files > 0 || result.folders > 0 {
+            files.clear()
+        }
+        Ok(result)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
 fn disk_show(state: tauri::State<Store>, token: String, id: usize) -> Result<(), String> {
     let disk = state.disk.try_lock().map_err(|_| busy())?;
     let path = disk
@@ -367,8 +407,29 @@ async fn task_close(id: String) -> Result<(), String> {
         .await
         .map_err(|e| e.to_string())?
 }
+#[tauri::command]
+fn system_locale() -> Option<String> {
+    #[cfg(windows)]
+    {
+        let mut name = [0u16; 85];
+        let len = unsafe {
+            windows_sys::Win32::Globalization::GetUserDefaultLocaleName(
+                name.as_mut_ptr(),
+                name.len() as i32,
+            )
+        };
+        if len > 1 {
+            return String::from_utf16(&name[..len as usize - 1]).ok();
+        }
+    }
+    None
+}
+
 fn main() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(windows)]
+    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    builder
         .manage(Store::default())
         .setup(|app| {
             let window = app.get_webview_window("main").ok_or("Нет главного окна")?;
@@ -377,9 +438,14 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             analyze,
+            system_locale,
+            updates::check_update,
+            updates::install_update,
             analyze_disk,
             disk_page,
             disk_show,
+            disk_prepare_delete,
+            disk_delete,
             find_remnants,
             delete_remnants,
             startup_list,

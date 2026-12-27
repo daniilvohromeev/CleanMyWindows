@@ -537,3 +537,90 @@
 .lensStatus > .lensFile {
   flex: none;
 }
+.lensEntry {
+  position: relative;
+}
+.lensEntry .driveRow {
+  padding-right: 42px;
+  grid-template-columns: 23px minmax(0, 1fr) auto;
+}
+.lensEntry .driveRow > :last-child {
+  display: none;
+}
+.rowMore {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  translate: 0 -50%;
+  width: 29px;
+  height: 29px;
+  border-radius: 8px;
+  color: var(--muted);
+}
+.rowMore:hover,
+.rowMore:focus-visible {
+  background: var(--menu-hover);
+  color: var(--text);
+}
+.lensMenu {
+  width: 248px;
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+  font-size: 14px;
+  z-index: 90;
+}
+.lensMenu small {
+  padding: 4px 11px 9px;
+  white-space: normal;
+  line-height: 1.35;
+}
+.lensDivider {
+  height: 1px;
+  background: var(--stroke);
+  margin: 4px 9px;
+}
+.lensMenu button.diskRemove {
+  color: #ffa7b5;
+}
+:root[data-theme="light"] .lensMenu button.diskRemove {
+  color: #b52141;
+}
+.lensMenu kbd {
+  margin-left: auto;
+  font: inherit;
+  color: var(--muted);
+  font-size: 12px;
+}
+.diskPath {
+  margin: 18px 0 12px;
+  border-radius: 10px;
+  padding: 13px;
+  background: var(--menu-hover);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  max-height: 25vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  unicode-bidi: plaintext;
+}
+.diskAction p {
+  overflow-wrap: anywhere;
+  line-height: 1.5;
+}
+
+.menuName {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  padding: 7px 11px 6px;
+  font-size: 12px;
+  color: var(--muted);
+  font-weight: 600;
+}
+.lensMenu {
+  grid-template-columns: minmax(0, 1fr);
+}
+.lensMenu button:focus-visible {
+  outline-offset: -2px;
+}

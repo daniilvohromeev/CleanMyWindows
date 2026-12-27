@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import {
   ChevronRight,
@@ -41,15 +42,19 @@ export function Uninstall({
   const [limit, setLimit] = useState(60);
   const [message, setMessage] = useState("");
   const working = phase === "working";
-  const [view, setView] = useState("Все");
+  const [view, setView] = useState(tr("Все"));
   const section = (g: AppReview["groups"][number]) =>
     /^HK(CU|LM)/.test(g.path)
-      ? "Реестр"
-      : ["Ярлык", "Задание планировщика", "Служба Windows"].includes(g.kind)
-        ? "Связи"
-        : "Файлы";
+      ? tr("Реестр")
+      : [
+            tr("Ярлык"),
+            tr("Задание планировщика"),
+            tr("Служба Windows"),
+          ].includes(tr(g.kind))
+        ? tr("Связи")
+        : tr("Файлы");
   const visible = (plan?.groups || []).filter(
-    (g) => view === "Все" || section(g) === view,
+    (g) => view === tr("Все") || section(g) === view,
   );
 
   const chosen = plan?.groups.filter((g) => selected.has(g.id)) || [];
@@ -91,7 +96,9 @@ export function Uninstall({
         setPhase("pending");
         if (verify)
           setMessage(
-            "Запись программы ещё есть в Windows. Связанные данные сохранены.",
+            tr(
+              "Запись программы ещё есть в Windows. Связанные данные сохранены.",
+            ),
           );
         return;
       }
@@ -132,39 +139,46 @@ export function Uninstall({
           </small>
         </div>
         {!working && (
-          <button className="plain" aria-label="Закрыть окно" onClick={close}>
+          <button
+            className="plain"
+            aria-label={tr("Закрыть окно")}
+            onClick={close}
+          >
             <X size={18} />
           </button>
         )}
       </div>
       {phase === "review" && plan && (
         <>
-          <h3>Связанные данные</h3>
+          <h3>{tr("Связанные данные")}</h3>
           {plan.groups.length > 0 && (
             <div className="tabs traceTabs">
-              {["Все", "Файлы", "Реестр", "Связи"].map((label) => {
-                const count =
-                  label === "Все"
-                    ? plan.groups.length
-                    : plan.groups.filter((g) => section(g) === label).length;
-                return (
-                  count > 0 && (
-                    <button
-                      key={label}
-                      className={view === label ? "on" : ""}
-                      aria-pressed={view === label}
-                      onClick={() => setView(label)}
-                    >
-                      {label} · {count}
-                    </button>
-                  )
-                );
-              })}
+              {[tr("Все"), tr("Файлы"), tr("Реестр"), tr("Связи")].map(
+                (label) => {
+                  const count =
+                    label === tr("Все")
+                      ? plan.groups.length
+                      : plan.groups.filter((g) => section(g) === label).length;
+                  return (
+                    count > 0 && (
+                      <button
+                        key={label}
+                        className={view === label ? "on" : ""}
+                        aria-pressed={view === label}
+                        onClick={() => setView(label)}
+                      >
+                        {label} · {count}
+                      </button>
+                    )
+                  );
+                },
+              )}
             </div>
           )}
           <p>
-            Отмеченные данные удалятся без корзины после деинсталляции.
-            Проверьте профили, настройки и системные связи.
+            {tr(
+              "Отмеченные данные удалятся без корзины после деинсталляции. Проверьте профили, настройки и системные связи.",
+            )}
           </p>
           {plan.groups.length > 0 ? (
             <>
@@ -185,20 +199,22 @@ export function Uninstall({
                     setSelected(s);
                   }}
                 />
-                Все в разделе
+                {tr("Все в разделе")}
                 <b>
-                  Выбрано: {chosen.length} из {plan.groups.length} ·{" "}
-                  {size(sum(chosen))}
+                  {tr("Выбрано: ")}
+                  {chosen.length}
+                  {tr(" из ")}
+                  {plan.groups.length} · {size(sum(chosen))}
                 </b>
               </label>
-              <ScrollBox label="Связанные данные" key={view}>
+              <ScrollBox label={tr("Связанные данные")} key={view}>
                 {visible.map((g) => (
                   <div key={g.id} className="trace">
                     <div className="line">
                       <label>
                         <input
                           type="checkbox"
-                          aria-label={g.kind + " " + g.path}
+                          aria-label={tr(g.kind) + " " + g.path}
                           checked={selected.has(g.id)}
                           onChange={() => {
                             const s = new Set(selected);
@@ -207,15 +223,15 @@ export function Uninstall({
                             setSelected(s);
                           }}
                         />
-                        {section(g) === "Реестр" ? (
+                        {section(g) === tr("Реестр") ? (
                           <Database size={20} />
-                        ) : section(g) === "Связи" ? (
+                        ) : section(g) === tr("Связи") ? (
                           <Link2 size={20} />
                         ) : (
                           <Folder size={20} />
                         )}
                         <span className="text">
-                          <b>{g.kind}</b>
+                          <b>{tr(g.kind)}</b>
                           <small>{g.path}</small>
                         </span>
                       </label>
@@ -226,26 +242,26 @@ export function Uninstall({
                           expand(expanded === g.id ? undefined : g.id);
                           setLimit(60);
                         }}
-                        title="Состав группы"
+                        title={tr("Состав группы")}
                       >
-                        {g.size ? size(g.size) : g.count + " зап."}
+                        {g.size ? size(g.size) : g.count + tr(" зап.")}
                         <ChevronRight size={16} />
                       </button>
                     </div>
                     {expanded === g.id && (
                       <div className="traceDetails">
                         {g.details.slice(0, limit).map((text, index) => (
-                          <small key={index}>{text}</small>
+                          <small key={index}>{tr(text)}</small>
                         ))}
                         {g.details.length === 0 && (
-                          <small>Пустая папка или раздел</small>
+                          <small>{tr("Пустая папка или раздел")}</small>
                         )}
                         {g.details.length > limit && (
                           <button
                             className="link"
                             onClick={() => setLimit(limit + 60)}
                           >
-                            Показать ещё
+                            {tr("Показать ещё")}
                           </button>
                         )}
                       </div>
@@ -256,12 +272,13 @@ export function Uninstall({
             </>
           ) : (
             <div className="empty smallEmpty">
-              В проверенных местах связанных данных не найдено
+              {tr("В проверенных местах связанных данных не найдено")}
             </div>
           )}
           {plan.skipped > 0 && (
             <small className="warn">
-              Пропущено общих или недоступных объектов: {plan.skipped}
+              {tr("Пропущено общих или недоступных объектов: ")}
+              {plan.skipped}
             </small>
           )}
         </>
@@ -269,18 +286,19 @@ export function Uninstall({
       {phase === "confirm" && (
         <>
           <h3>
-            Удалить программу{chosen.length ? " и выбранные данные" : ""}?
+            {tr("Удалить программу")}
+            {chosen.length ? tr(" и выбранные данные") : ""}?
           </h3>
           <p>
-            Запустится штатный деинсталлятор или откроются параметры Windows.
-            Деинсталлятор может сам удалить часть данных. После проверки
-            CleanMyWindows безвозвратно удалит выбранные остатки.
+            {tr(
+              "Запустится штатный деинсталлятор или откроются параметры Windows. Деинсталлятор может сам удалить часть данных. После проверки CleanMyWindows безвозвратно удалит выбранные остатки.",
+            )}
           </p>
           {chosen.length > 0 && (
             <div className="review">
               {chosen.map((g) => (
                 <small key={g.id}>
-                  {g.kind} · {g.path}
+                  {tr(g.kind)} · {g.path}
                 </small>
               ))}
             </div>
@@ -291,31 +309,41 @@ export function Uninstall({
         <div className="empty smallEmpty" role="status">
           <LoaderCircle className="spin" />
           {working
-            ? "Завершите удаление в Windows. Идёт проверка…"
-            : "Ищем файлы, записи реестра и системные связи…"}
+            ? tr("Завершите удаление в Windows. Идёт проверка…")
+            : tr("Ищем файлы, записи реестра и системные связи…")}
         </div>
       )}
       {phase === "pending" && (
         <>
-          <h3>Завершите удаление в Windows</h3>
+          <h3>{tr("Завершите удаление в Windows")}</h3>
           <p>
-            Удалите «{app.name}» в окне Windows и нажмите «Проверить удаление».
-            До подтверждения от Windows файлы останутся на месте.
+            {tr("Удалите «")}
+            {app.name}
+            {tr(
+              "» в окне Windows и нажмите «Проверить удаление». До подтверждения от Windows файлы останутся на месте.",
+            )}
           </p>
         </>
       )}
       {phase === "done" && result && (
         <>
           <h3>
-            <CheckCircle2 size={22} /> Программа удалена
+            <CheckCircle2 size={22} />
+            {tr(" Программа удалена")}
           </h3>
-          <p>Дополнительно удалено объектов: {result.removed}.</p>
+          <p>
+            {tr("Дополнительно удалено объектов: ")}
+            {result.removed}.
+          </p>
           {result.skipped > 0 && (
-            <p className="warn">Пропущено объектов: {result.skipped}</p>
+            <p className="warn">
+              {tr("Пропущено объектов: ")}
+              {result.skipped}
+            </p>
           )}
           {result.remaining.length > 0 ? (
             <>
-              <b>Остались после удаления</b>
+              <b>{tr("Остались после удаления")}</b>
               <div className="review">
                 {result.remaining.map((s) => (
                   <small key={s}>{s}</small>
@@ -323,7 +351,7 @@ export function Uninstall({
               </div>
             </>
           ) : (
-            <small>В проверенных местах остатков не найдено.</small>
+            <small>{tr("В проверенных местах остатков не найдено.")}</small>
           )}
         </>
       )}
@@ -336,26 +364,26 @@ export function Uninstall({
         <div className="buttons">
           <button className="soft" onClick={dismiss}>
             {phase === "confirm"
-              ? "Назад"
+              ? tr("Назад")
               : ["done", "error"].includes(phase)
-                ? "Готово"
-                : "Отмена"}
+                ? tr("Готово")
+                : tr("Отмена")}
           </button>
           {phase === "review" && (
             <button className="soft accent" onClick={() => setPhase("confirm")}>
-              Продолжить
+              {tr("Продолжить")}
               <ChevronRight size={16} />
             </button>
           )}
           {phase === "confirm" && (
             <button className="soft danger" onClick={remove}>
               <Trash2 size={16} />
-              Удалить программу
+              {tr("Удалить программу")}
             </button>
           )}
           {phase === "pending" && (
             <button className="soft accent" onClick={remove}>
-              Проверить удаление
+              {tr("Проверить удаление")}
             </button>
           )}
         </div>

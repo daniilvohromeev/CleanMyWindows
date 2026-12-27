@@ -1,3 +1,4 @@
+import { tr } from "./i18n";
 import { category, kinds, type Item, type Report } from "./api";
 
 export type Row = {
@@ -7,6 +8,7 @@ export type Row = {
   bytes: number;
   skipped: number;
   folder: boolean;
+  blocked?: string | null;
   file?: Item;
 };
 export type DiskPage = {
@@ -48,7 +50,7 @@ export function personalTree(report: Report) {
     if (!file) dirs.set(id, []);
     return id;
   }
-  add("Мои файлы", -1);
+  add(tr("Мои файлы"), -1);
   for (const file of report.files) {
     if (category(file) !== "files") continue;
     const base = report.folders?.[file.kind];

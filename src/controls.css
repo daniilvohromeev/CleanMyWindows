@@ -684,3 +684,13 @@ nav .nav {
     width: 128px;
   }
 }
+.updateSettings .text small {
+  white-space: normal;
+  line-height: 1.35;
+}
+.updateSettings .choice {
+  min-width: 174px;
+}
+.updateSettings .line > svg {
+  color: var(--ice);
+}

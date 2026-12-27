@@ -1,3 +1,4 @@
+import { tr, locale } from "./i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ChevronRight,
@@ -57,7 +58,7 @@ type Common = {
     files?: number,
   ) => void;
 };
-const num = (n: number) => n.toLocaleString("ru");
+const num = (n: number) => n.toLocaleString(locale());
 function Find({
   query,
   change,
@@ -77,7 +78,7 @@ function Find({
         onChange={(e) => change(e.target.value)}
       />
       {query && (
-        <button aria-label="Очистить поиск" onClick={() => change("")}>
+        <button aria-label={tr("Очистить поиск")} onClick={() => change("")}>
           <X size={16} />
         </button>
       )}
@@ -109,7 +110,7 @@ function Confirm({
       {children}
       <div className="buttons">
         <button autoFocus className="soft" onClick={cancel}>
-          Отмена
+          {tr("Отмена")}
         </button>
         <button className="soft danger" onClick={accept}>
           {action}
@@ -123,11 +124,14 @@ function Working({ progress, title }: { progress: Progress; title: string }) {
     <div className="empty analysisProgress" role="status">
       <ScanSearch />
       <h3>{title}</h3>
-      <span>Проверено файлов · {num(progress[0])}</span>
-      <small>{progress[1] || "Подготовка…"}</small>
+      <span>
+        {tr("Проверено файлов · ")}
+        {num(progress[0])}
+      </span>
+      <small>{progress[1] || tr("Подготовка…")}</small>
       <div className="sweep" />
       <button className="soft" onClick={() => call("stop")}>
-        Остановить
+        {tr("Остановить")}
       </button>
     </div>
   );
@@ -143,6 +147,7 @@ export function DiskView({
   record,
   clearProgress,
   openFiles,
+  onDiskChanged,
   motion,
 }: Common & {
   sys?: Info;
@@ -152,6 +157,7 @@ export function DiskView({
   progress: Progress;
   clearProgress: () => void;
   openFiles: () => void;
+  onDiskChanged: () => void;
   motion: boolean;
 }) {
   const [page, setPage] = useState(snapshot);
@@ -168,8 +174,8 @@ export function DiskView({
       setPage(data);
       save(data);
       record(
-        "Анализ диска",
-        data.path + " · " + num(data.current.files) + " файлов",
+        tr("Анализ диска"),
+        data.path + " · " + num(data.current.files) + tr(" файлов"),
       );
     } catch (e) {
       if (page) notify(e);
@@ -188,18 +194,19 @@ export function DiskView({
     <header>
       <Gem name="space" />
       <div className="headingText">
-        <h2>Анализ диска</h2>
+        <h2>{tr("Анализ диска")}</h2>
         <p>
-          Системный том {drive}
+          {tr("Системный том ")}
+          {drive}
           {sys?.total
-            ? " · Свободно " + size(sys.free) + " из " + size(sys.total)
+            ? tr(" · Свободно ") + size(sys.free) + tr(" из ") + size(sys.total)
             : ""}
         </p>
       </div>
       {!scanning && (
         <button className="soft" onClick={scan}>
           <RefreshCw size={16} />
-          Проверить снова
+          {tr("Проверить снова")}
         </button>
       )}
     </header>
@@ -211,7 +218,7 @@ export function DiskView({
         {error ? (
           <div className="empty">{error}</div>
         ) : (
-          <Working title="Анализируем весь том" progress={progress} />
+          <Working title={tr("Анализируем весь том")} progress={progress} />
         )}
       </>
     );
@@ -230,14 +237,31 @@ export function DiskView({
         reveal={(row) =>
           call("disk_show", { token: page.token, id: row.id }).catch(notify)
         }
+        onDeleted={(result) => {
+          setPage(result.root);
+          save(result.root);
+          const detail =
+            tr("Удалено файлов: ") +
+            num(result.files) +
+            tr(" · Папок: ") +
+            num(result.folders) +
+            " · " +
+            size(result.bytes);
+          if (result.files || result.folders) {
+            onDiskChanged();
+            record(tr("Удаление с диска"), detail, result.bytes, result.files);
+          }
+          notify(result.error ? detail + " · " + tr(result.error) : detail);
+        }}
         footer={
           <div className="diskNotice">
             <small>
-              Карта диска только для просмотра. Для выбора и удаления личных
-              файлов откройте «Мои файлы».
+              {tr(
+                "ПКМ или ⋯ — действия с объектом. Delete — перейти к удалению.",
+              )}
             </small>
             <button className="link" onClick={openFiles}>
-              Мои файлы
+              {tr("Мои файлы")}
               <ChevronRight size={16} />
             </button>
           </div>
@@ -276,14 +300,17 @@ export function Remnants({
     clearProgress();
     setWaiting(
       remove
-        ? "Повторно проверяем связи перед удалением"
-        : "Ищем следы удалённых программ",
+        ? tr("Повторно проверяем связи перед удалением")
+        : tr("Ищем следы удалённых программ"),
     );
     try {
       if (!remove) {
         const result = await call<Found>("find_remnants");
         setData(result);
-        record("Потеряшки", "Найдено файлов: " + num(result.files.length));
+        record(
+          tr("Потеряшки"),
+          tr("Найдено файлов: ") + num(result.files.length),
+        );
       } else {
         const result = await call<Outcome>("delete_remnants", {
           ids: [...selected],
@@ -291,13 +318,13 @@ export function Remnants({
         const done = new Set(result.success);
         const bytes = sum(picked.filter((f) => done.has(f.id)));
         const detail =
-          "Удалено: " +
+          tr("Удалено: ") +
           done.size +
           " · " +
           size(bytes) +
-          (result.failed ? " · Пропущено: " + result.failed : "");
+          (result.failed ? tr(" · Пропущено: ") + result.failed : "");
         setData({ ...data!, files: files.filter((f) => !done.has(f.id)) });
-        record("Удаление потеряшек", detail, bytes, done.size);
+        record(tr("Удаление потеряшек"), detail, bytes, done.size);
         notify(detail);
         refresh();
       }
@@ -314,31 +341,39 @@ export function Remnants({
   return (
     <>
       <div className="tools">
-        <b>Потеряшки{data ? " · " + num(files.length) : ""}</b>
-        {data && <Find query={query} change={setQuery} hint="Поиск по пути" />}
+        <b>
+          {tr("Потеряшки")}
+          {data ? " · " + num(files.length) : ""}
+        </b>
+        {data && (
+          <Find query={query} change={setQuery} hint={tr("Поиск по пути")} />
+        )}
         <button className="soft accent" onClick={() => check()}>
           <ScanSearch size={16} />
-          {data ? "Проверить снова" : "Начать поиск"}
+          {data ? tr("Проверить снова") : tr("Начать поиск")}
         </button>
       </div>
       <small>
-        Кэши, журналы и дампы старше 30 дней. Связь с программой определяется по
-        косвенным признакам. Сверьте пути.
+        {tr(
+          "Кэш, журналы и дампы в AppData от 30 дней. Проверяем EXE, процессы, установки, службы и автозагрузку. Связь может быть неочевидной — проверьте пути.",
+        )}
       </small>
       {data && (data.skipped > 0 || data.limited) && (
         <small className="warn">
-          {data.limited ? "Достигнут лимит. " : ""}Пропущено: {data.skipped}
+          {data.limited ? tr("Достигнут лимит. ") : ""}
+          {tr("Пропущено: ")}
+          {data.skipped}
         </small>
       )}
-      <ScrollBox label="Потеряшки">
+      <ScrollBox label={tr("Потеряшки")}>
         {!matches.length && (
           <div className="empty">
             <ScanSearch />
             {!data
-              ? "Запустите поиск остатков удалённых программ"
+              ? tr("Запустите поиск остатков удалённых программ")
               : query
-                ? "Нет совпадений"
-                : "Подходящих файлов не найдено"}
+                ? tr("Нет совпадений")
+                : tr("Подходящих файлов не найдено")}
           </div>
         )}
         {matches.slice(0, limit).map((f) => (
@@ -355,24 +390,26 @@ export function Remnants({
             />
             <span className="text">
               <b>
-                {f.app} · {new Date(f.modified / 1e6).toLocaleDateString("ru")}
+                {f.app} ·{" "}
+                {new Date(f.modified / 1e6).toLocaleDateString(locale())}
               </b>
-              <small>{f.path}</small>
-              <small>{f.reason}</small>
+              <small title={f.path}>{f.path}</small>
+              <small title={tr(f.reason)}>{tr(f.reason)}</small>
             </span>
             <b>{size(f.size)}</b>
           </label>
         ))}
         {matches.length > limit && (
           <button className="soft" onClick={() => setLimit(limit + 80)}>
-            Показать ещё
+            {tr("Показать ещё")}
           </button>
         )}
       </ScrollBox>
       {files.length > 0 && (
         <footer>
           <b>
-            Выбрано: {picked.length} · {size(sum(picked))}
+            {tr("Выбрано: ")}
+            {picked.length} · {size(sum(picked))}
           </b>
           <button
             disabled={!picked.length}
@@ -380,20 +417,21 @@ export function Remnants({
             onClick={() => ask(true)}
           >
             <Trash2 size={16} />
-            Удалить
+            {tr("Удалить")}
           </button>
         </footer>
       )}
       {confirm && (
         <Confirm
-          title="Удалить потеряшки?"
-          action="Удалить навсегда"
+          title={tr("Удалить потеряшки?")}
+          action={tr("Удалить навсегда")}
           cancel={() => ask(false)}
           accept={() => check(true)}
         >
           <p>
-            После повторной проверки выбранные файлы будут удалены без корзины.
-            Отменить удаление нельзя.
+            {tr(
+              "После повторной проверки выбранные файлы будут удалены без корзины. Отменить удаление нельзя.",
+            )}
           </p>
           <div className="review">
             {picked.map((f) => (
@@ -464,16 +502,22 @@ export function Performance({
     );
   function login(e: Login, action: string) {
     const remove = action === "remove",
-      verb = remove ? "Убрать" : action === "enable" ? "Включить" : "Отключить";
+      verb = remove
+        ? tr("Убрать")
+        : action === "enable"
+          ? tr("Включить")
+          : tr("Отключить");
     ask({
       title: verb + " «" + e.name + "»?",
-      caption: remove ? "Убрать из автозагрузки" : verb,
+      caption: remove ? tr("Убрать из автозагрузки") : verb,
       info: remove
-        ? "Будет удалена только запись запуска или ярлык. Сама программа останется на компьютере. Отменить удаление записи нельзя."
-        : "Изменение вступит в силу при следующем входе в Windows.",
+        ? tr(
+            "Будет удалена только запись запуска или ярлык. Сама программа останется на компьютере. Отменить удаление записи нельзя.",
+          )
+        : tr("Изменение вступит в силу при следующем входе в Windows."),
       act: async () => {
         await call("startup_change", { id: e.id, action });
-        record("Автозагрузка", e.name + " · " + verb);
+        record(tr("Автозагрузка"), e.name + " · " + verb);
         refresh();
         await read();
       },
@@ -481,30 +525,32 @@ export function Performance({
   }
   function closeTask(t: Task) {
     ask({
-      title: "Закрыть " + t.name + "?",
-      caption: "Закрыть приложение",
+      title: tr("Закрыть ") + t.name + "?",
+      caption: tr("Закрыть приложение"),
       info:
         "PID " +
         t.pid +
-        " · Окна программы получат запрос на закрытие. Сохраните изменения перед продолжением.",
+        tr(
+          " · Окна программы получат запрос на закрытие. Сохраните изменения перед продолжением.",
+        ),
       act: async () => {
         await call("task_close", { id: t.id });
-        notify("Запрос на закрытие отправлен");
+        notify(tr("Запрос на закрытие отправлен"));
         await read();
       },
     });
   }
   const visible = entries.filter((e) =>
-    found(e.name + " " + e.source + " " + e.location),
+    found(e.name + " " + tr(e.source) + " " + e.location),
   );
   return (
     <>
       <div className="tabs">
         {(
           [
-            ["overview", "Обзор"],
-            ["startup", "Автозагрузка"],
-            ["task", "Диспетчер задач"],
+            ["overview", tr("Обзор")],
+            ["startup", tr("Автозагрузка")],
+            ["task", tr("Диспетчер задач")],
           ] as const
         ).map(([m, label]) => (
           <button
@@ -519,37 +565,43 @@ export function Performance({
       <div className="tools">
         <b>
           {mode === "startup"
-            ? "Записи входа · " + visible.length
-            : "Процессы · " + matching.length}
+            ? tr("Записи входа · ") + visible.length
+            : tr("Процессы · ") + matching.length}
         </b>
         <Find
           query={query}
           change={search}
-          hint={mode === "task" ? "Имя или PID" : "Найти запись"}
+          hint={mode === "task" ? tr("Имя или PID") : tr("Найти запись")}
         />
         {mode === "task" && (
           <Select
-            label="Сортировка"
+            label={tr("Сортировка")}
             value={sort}
             change={order}
             options={{
-              ram: "По памяти",
-              cpu: "По процессору",
-              name: "По имени",
+              ram: tr("По памяти"),
+              cpu: tr("По процессору"),
+              name: tr("По имени"),
             }}
           />
         )}
-        <button className="plain" aria-label="Обновить список" onClick={read}>
+        <button
+          className="plain"
+          aria-label={tr("Обновить список")}
+          onClick={read}
+        >
           <RefreshCw size={17} />
         </button>
       </div>
       {error && <p className="warn">{error}</p>}
-      <ScrollBox label={mode === "startup" ? "Записи входа" : "Процессы"}>
+      <ScrollBox
+        label={mode === "startup" ? tr("Записи входа") : tr("Процессы")}
+      >
         {!ready && !error && (
-          <div className="empty">Читаем данные Windows…</div>
+          <div className="empty">{tr("Читаем данные Windows…")}</div>
         )}
         {ready && !(mode === "startup" ? visible.length : matching.length) && (
-          <div className="empty">Нет записей</div>
+          <div className="empty">{tr("Нет записей")}</div>
         )}
         {mode === "startup"
           ? visible.map((e) => (
@@ -557,16 +609,16 @@ export function Performance({
                 <Layers size={20} />
                 <div className="text">
                   <b>{e.name}</b>
-                  <small title={e.location}>
-                    {e.source} · {e.location}
+                  <small title={tr(e.location)}>
+                    {tr(e.source)} · {tr(e.location)}
                   </small>
                 </div>
                 <small>
                   {e.enabled === null
-                    ? "Неизвестно"
+                    ? tr("Неизвестно")
                     : e.enabled
-                      ? "Включено"
-                      : "Отключено"}
+                      ? tr("Включено")
+                      : tr("Отключено")}
                 </small>
                 {e.editable ? (
                   <>
@@ -575,13 +627,13 @@ export function Performance({
                       className="soft"
                       onClick={() => login(e, e.enabled ? "disable" : "enable")}
                     >
-                      {e.enabled ? "Отключить" : "Включить"}
+                      {e.enabled ? tr("Отключить") : tr("Включить")}
                     </button>
                     <button
                       className="plain"
                       disabled={working}
-                      aria-label={"Убрать " + e.name}
-                      title="Убрать из автозагрузки"
+                      aria-label={tr("Убрать ") + e.name}
+                      title={tr("Убрать из автозагрузки")}
                       onClick={() => login(e, "remove")}
                     >
                       <Trash2 size={17} />
@@ -590,7 +642,7 @@ export function Performance({
                 ) : (
                   <span className="readonly">
                     <LockKeyhole size={15} />
-                    Только чтение
+                    {tr("Только чтение")}
                   </span>
                 )}
               </div>
@@ -606,18 +658,19 @@ export function Performance({
                   <Cpu size={15} />
                   {t.cpu === null
                     ? "—"
-                    : t.cpu.toLocaleString("ru", { maximumFractionDigits: 1 }) +
-                      "%"}
+                    : t.cpu.toLocaleString(locale(), {
+                        maximumFractionDigits: 1,
+                      }) + "%"}
                 </small>
                 <b>{t.size === null ? "—" : size(t.size)}</b>
                 {t.closable ? (
                   <button className="soft" onClick={() => closeTask(t)}>
-                    Закрыть
+                    {tr("Закрыть")}
                   </button>
                 ) : (
                   <span
                     className="readonly"
-                    title="Системный процесс или нет доступного окна"
+                    title={tr("Системный процесс или нет доступного окна")}
                   >
                     <LockKeyhole size={16} />
                   </span>
@@ -627,8 +680,12 @@ export function Performance({
       </ScrollBox>
       <small>
         {mode === "startup"
-          ? "Личные записи Run и ярлыки. Общие и защищённые записи доступны только для просмотра."
-          : "Обновление каждые 3 секунды. Закрыть можно свои приложения с окнами."}
+          ? tr(
+              "Личные записи Run и ярлыки. Общие и защищённые записи доступны только для просмотра.",
+            )
+          : tr(
+              "Обновление каждые 3 секунды. Закрыть можно свои приложения с окнами.",
+            )}
       </small>
       {pending && (
         <Confirm

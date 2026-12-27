@@ -1,6 +1,6 @@
 {
   "productName": "CleanMyWindows",
-  "version": "0.6.1",
+  "version": "0.7.0",
   "identifier": "app.cleanmywindows.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -29,12 +29,29 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
-    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "targets": [
+      "nsis"
+    ],
+    "icon": [
+      "icons/icon.png",
+      "icons/icon.ico"
+    ],
     "windows": {
       "nsis": {
-        "languages": ["Russian", "English"],
+        "languages": [
+          "Russian",
+          "English"
+        ],
         "installMode": "currentUser"
+      }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDdGMEFGRUQ1MUNERkJDMzMKUldRenZOOGMxZjRLZitiU1lPMHlOODJlbncyaE83VkNVNVFsdUNEdmw3UGdOajBqb2ZxQ0I2eSsK",
+      "requireSignedVersion": true,
+      "windows": {
+        "installMode": "passive"
       }
     }
   }

@@ -1,3 +1,7 @@
+import { tr, locale } from "./i18n";
+import { createPortal } from "react-dom";
+import { DiskAction, type Deleted } from "./DiskAction";
+import { Info as InfoIcon } from "lucide-react";
 import {
   useEffect,
   useLayoutEffect,
@@ -37,7 +41,7 @@ import {
 } from "./lensModel";
 import "./lens.css";
 
-const count = (n: number) => n.toLocaleString("ru");
+const count = (n: number) => n.toLocaleString(locale());
 type Location = { id: number; offset: number; omitted: number; query: string };
 type Props = {
   root: DiskPage;
@@ -47,6 +51,7 @@ type Props = {
   reveal: (row: Row) => void;
   motion: boolean;
   footer: ReactNode;
+  onDeleted?: (v: Deleted) => void;
   selection?: {
     selected: Set<string>;
     toggle: (item: Item) => void;
@@ -131,12 +136,15 @@ export function Lens({
   sys,
   motion,
   footer,
+  onDeleted,
 }: Props) {
   const [page, setPage] = useState(root);
   const [query, search] = useState("");
   const [loading, setLoading] = useState(false);
   const [active, highlight] = useState<number>();
   const [focus, pin] = useState<number>();
+  const [action, setAction] = useState<{ row: Row; remove: boolean }>();
+  const trigger = useRef<HTMLElement | null>(null);
   const [menu, setMenu] = useState<{ row: Row; x: number; y: number }>();
   const [history, setHistory] = useState<{ entries: Location[]; at: number }>({
     entries: [{ id: root.current.id, offset: 0, omitted: 0, query: "" }],
@@ -167,7 +175,7 @@ export function Lens({
     const rest = page.matches - pos.offset - visible.length;
     if (rest > 0)
       visible.push({
-        name: "Остальные",
+        name: tr("Остальные"),
         id: -1,
         folder: false,
         files: rest,
@@ -180,18 +188,18 @@ export function Lens({
         ),
       });
     return visible;
-  }, [page, pos]);
+  }, [page, pos, locale()]);
   const layout = useMemo(() => pack(rows, box.width, box.height), [rows, box]);
   const selected = (r: Row) => !!r.file && selection?.selected.has(r.file.id);
-  const picked = rows.find((r) => r.id === (active ?? focus));
+  const picked = menu?.row ?? rows.find((r) => r.id === (active ?? focus));
   const items = page.matches - pos.offset;
   const total = page.matched_bytes - pos.omitted;
   const context = selection
-    ? "Личные папки"
+    ? tr("Личные папки")
     : sys?.disk?.slice(0, 2) || page.trail[0].name;
   const used = sys?.total && !selection ? sys.total - sys.free : total;
   const capacity = sys?.total && !selection ? sys.total : root.current.bytes;
-  const navigationLabel = pos.offset ? "Остальные" : current.name;
+  const navigationLabel = pos.offset ? tr("Остальные") : current.name;
 
   useEffect(
     () => () => {
@@ -350,35 +358,71 @@ export function Lens({
     }
     if (r.file && selection) {
       if (selection.protectedCopy(r.file))
-        notify("В группе должна остаться одна копия");
+        notify(tr("В группе должна остаться одна копия"));
       else if (!selection.busy) selection.toggle(r.file);
     }
     pin(r.id);
   }
-  function contextMenu(r: Row, x: number, y: number) {
-    if (r.id === -1) return;
-    setMenu({
-      row: r,
-      x: Math.min(innerWidth - 248, Math.max(8, x)),
-      y: Math.min(innerHeight - 155, Math.max(8, y)),
-    });
+  function inspect(row: Row, remove: boolean) {
+    if (!onDeleted || row.id < 0 || loading || query !== pos.query || action)
+      return;
+    setMenu(undefined);
+    if (remove && row.blocked) {
+      notify(tr(row.blocked));
+      return;
+    }
+    setAction({ row, remove });
   }
-  useEffect(() => {
-    if (!menu) return;
+  function contextMenu(r: Row, x: number, y: number, el: HTMLElement) {
+    if (r.id < 0 || loading || query !== pos.query) return;
+    trigger.current = el;
+    if (!x && !y) {
+      const rect = el.getBoundingClientRect();
+      x = rect.x + 10;
+      y = rect.bottom;
+    }
+    setMenu({ row: r, x, y });
+  }
+  useLayoutEffect(() => {
+    const box = popup.current;
+    if (!menu || !box) return;
+    box.style.left =
+      Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, menu.x)) + "px";
+    box.style.top =
+      Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, menu.y)) + "px";
     const dismiss = (e: Event) => {
-      if (!popup.current?.contains(e.target as Node)) setMenu(undefined);
+      if (!box.contains(e.target as Node)) setMenu(undefined);
     };
-    const escape = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenu(undefined);
+    const close = () => setMenu(undefined);
+    const buttons = Array.from(
+      box.querySelectorAll<HTMLButtonElement>("button:enabled"),
+    );
+    const keyboard = (e: KeyboardEvent) => {
+      if (e.key === "Escape") {
+        close();
+        trigger.current?.focus({ preventScroll: true });
+      }
+      if (e.key === "ArrowUp" || e.key === "ArrowDown") {
+        e.preventDefault();
+        const i = buttons.indexOf(document.activeElement as HTMLButtonElement);
+        buttons[
+          (i + (e.key === "ArrowDown" ? 1 : -1) + buttons.length) %
+            buttons.length
+        ]?.focus();
+      }
     };
-    popup.current?.querySelector("button")?.focus();
-    window.addEventListener("keydown", escape);
+    buttons[0]?.focus({ preventScroll: true });
+    window.addEventListener("keydown", keyboard);
     window.addEventListener("pointerdown", dismiss, true);
     window.addEventListener("focusin", dismiss);
+    window.addEventListener("wheel", dismiss, true);
+    window.addEventListener("resize", close);
     return () => {
-      window.removeEventListener("keydown", escape);
+      window.removeEventListener("keydown", keyboard);
       window.removeEventListener("pointerdown", dismiss, true);
       window.removeEventListener("focusin", dismiss);
+      window.removeEventListener("wheel", dismiss, true);
+      window.removeEventListener("resize", close);
     };
   }, [menu]);
   const events = (r: Row) => ({
@@ -388,7 +432,18 @@ export function Lens({
     onBlur: () => highlight(undefined),
     onContextMenu: (e: React.MouseEvent) => {
       e.preventDefault();
-      contextMenu(r, e.clientX, e.clientY);
+      contextMenu(r, e.clientX, e.clientY, e.currentTarget as HTMLElement);
+    },
+    onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+      if (e.key === "Delete" && onDeleted && !e.repeat) {
+        e.preventDefault();
+        trigger.current = e.currentTarget;
+        inspect(r, true);
+      }
+      if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
+        e.preventDefault();
+        contextMenu(r, 0, 0, e.currentTarget);
+      }
     },
     onClick: () => hit(r),
   });
@@ -399,7 +454,7 @@ export function Lens({
     r.file?.path ?? page.path.replace(/\\$/, "") + "\\" + r.name;
   const percent = (n: number) =>
     current.bytes
-      ? ((100 * n) / current.bytes).toLocaleString("ru", {
+      ? ((100 * n) / current.bytes).toLocaleString(locale(), {
           maximumFractionDigits: 1,
         }) + "%"
       : "—";
@@ -407,7 +462,7 @@ export function Lens({
     <div
       className="lens"
       onKeyDown={(e) => {
-        if (menu || e.target === input.current) return;
+        if (menu || action || e.target === input.current) return;
         if (e.key === "Backspace") {
           e.preventDefault();
           parent();
@@ -444,7 +499,7 @@ export function Lens({
                 {selection
                   ? size(root.current.bytes)
                   : sys?.total
-                    ? size(used) + " из " + size(capacity)
+                    ? size(used) + tr(" из ") + size(capacity)
                     : size(root.current.bytes)}
               </small>
             </div>
@@ -462,7 +517,9 @@ export function Lens({
               <span>
                 <b title={navigationLabel}>{navigationLabel}</b>
                 <small>
-                  {size(current.bytes)} · Файлов: {count(current.files)}
+                  {size(current.bytes)}
+                  {tr(" · Файлов: ")}
+                  {count(current.files)}
                 </small>
               </span>
             </div>
@@ -472,62 +529,85 @@ export function Lens({
                 ref={input}
                 value={query}
                 onChange={(e) => change(e.target.value)}
-                aria-label="Поиск в папке"
-                placeholder="Поиск в папке"
+                aria-label={tr("Поиск в папке")}
+                placeholder={tr("Поиск в папке")}
               />
               {query && (
-                <button aria-label="Очистить поиск" onClick={() => change("")}>
+                <button
+                  aria-label={tr("Очистить поиск")}
+                  onClick={() => change("")}
+                >
                   <X size={15} />
                 </button>
               )}
             </label>
             <ScrollBox
-              label="Содержимое папки"
+              label={tr("Содержимое папки")}
               key={page.path + pos.offset + query}
             >
               {rows.map((r) => (
-                <button
+                <div
+                  className={onDeleted && r.id >= 0 ? "lensEntry" : undefined}
                   key={r.id}
-                  className={
-                    "driveRow " +
-                    (picked === r ? "lit " : "") +
-                    (selected(r) ? "marked" : "")
-                  }
-                  {...events(r)}
-                  title={describe(r)}
-                  data-entry={r.id}
-                  aria-label={describe(r)}
                 >
-                  <Glyph row={r} />
-                  <span>
-                    {r.name}
-                    {r.id === -1 ? " (" + count(r.files) + ")" : ""}
-                  </span>
-                  <b>{size(r.bytes)}</b>
-                  {selected(r) ? (
-                    <Check size={15} />
-                  ) : r.folder || r.id === -1 ? (
-                    <ChevronRight size={14} />
-                  ) : r.file ? (
-                    <span className="checkDot" />
-                  ) : (
-                    <span />
+                  <button
+                    className={
+                      "driveRow " +
+                      (picked === r ? "lit " : "") +
+                      (selected(r) ? "marked" : "")
+                    }
+                    {...events(r)}
+                    title={describe(r)}
+                    data-entry={r.id}
+                    aria-label={describe(r)}
+                  >
+                    <Glyph row={r} />
+                    <span>
+                      {r.name}
+                      {r.id === -1 ? " (" + count(r.files) + ")" : ""}
+                    </span>
+                    <b>{size(r.bytes)}</b>
+                    {selected(r) ? (
+                      <Check size={15} />
+                    ) : r.folder || r.id === -1 ? (
+                      <ChevronRight size={14} />
+                    ) : r.file ? (
+                      <span className="checkDot" />
+                    ) : (
+                      <span />
+                    )}
+                  </button>
+                  {onDeleted && r.id >= 0 && (
+                    <button
+                      className="rowMore"
+                      {...events(r)}
+                      aria-label={tr("Действия · ") + r.name}
+                      aria-haspopup="true"
+                      onClick={(e) =>
+                        contextMenu(r, e.clientX, e.clientY, e.currentTarget)
+                      }
+                    >
+                      <Ellipsis size={17} />
+                    </button>
                   )}
-                </button>
+                </div>
               ))}
               {!rows.length && (
                 <div className="empty">
                   {loading
-                    ? "Поиск…"
+                    ? tr("Поиск…")
                     : query
-                      ? "Нет совпадений"
-                      : "Папка пуста"}
+                      ? tr("Нет совпадений")
+                      : tr("Папка пуста")}
                 </div>
               )}
             </ScrollBox>
             <small className="lensTotals">
-              Объектов: {count(items)} · {size(total)}
-              {current.skipped ? " · Пропущено: " + count(current.skipped) : ""}
+              {tr("Объектов: ")}
+              {count(items)} · {size(total)}
+              {current.skipped
+                ? tr(" · Пропущено: ") + count(current.skipped)
+                : ""}
             </small>
           </div>
         </div>
@@ -535,8 +615,8 @@ export function Lens({
           <div className="lensNav">
             <button
               className="plain"
-              aria-label="Назад по истории"
-              title="Назад"
+              aria-label={tr("Назад по истории")}
+              title={tr("Назад")}
               disabled={history.at === 0}
               onClick={() => go(0, undefined, history.at - 1)}
             >
@@ -544,8 +624,8 @@ export function Lens({
             </button>
             <button
               className="plain"
-              aria-label="Вперёд по истории"
-              title="Вперёд"
+              aria-label={tr("Вперёд по истории")}
+              title={tr("Вперёд")}
               disabled={history.at + 1 === history.entries.length}
               onClick={() => go(0, undefined, history.at + 1)}
             >
@@ -553,8 +633,8 @@ export function Lens({
             </button>
             <button
               className="plain"
-              aria-label="На уровень выше"
-              title="На уровень выше"
+              aria-label={tr("На уровень выше")}
+              title={tr("На уровень выше")}
               disabled={trail.length === 1 && !pos.offset}
               onClick={parent}
             >
@@ -580,8 +660,8 @@ export function Lens({
             {!selection && (
               <button
                 className="plain"
-                aria-label="Открыть в Проводнике"
-                title="Открыть в Проводнике"
+                aria-label={tr("Открыть в Проводнике")}
+                title={tr("Открыть в Проводнике")}
                 onClick={() => reveal(current)}
               >
                 <FolderOpen size={17} />
@@ -595,7 +675,7 @@ export function Lens({
               if (e.target === field.current || e.target === plane.current)
                 parent();
             }}
-            aria-label="Карта размеров"
+            aria-label={tr("Карта размеров")}
           >
             <div className="lensPlane" ref={plane}>
               {layout.map(({ x, y, r: radius }, i) => {
@@ -660,7 +740,7 @@ export function Lens({
             {!rows.length && (
               <div className="empty">
                 <FolderOpen />
-                {query ? "Нет совпадений" : "Нет доступных файлов"}
+                {query ? tr("Нет совпадений") : tr("Нет доступных файлов")}
               </div>
             )}
           </div>
@@ -672,24 +752,28 @@ export function Lens({
                   <b title={picked.name}>{picked.name}</b>
                   <small>
                     {size(picked.bytes)} · {percent(picked.bytes)}
-                    {picked.folder ? " · Файлов: " + count(picked.files) : ""}
+                    {picked.folder
+                      ? tr(" · Файлов: ") + count(picked.files)
+                      : ""}
                     {picked.id === -1
-                      ? " · Объектов: " + count(picked.files)
+                      ? tr(" · Объектов: ") + count(picked.files)
                       : ""}
                     {picked.skipped
-                      ? " · Пропущено: " + count(picked.skipped)
+                      ? tr(" · Пропущено: ") + count(picked.skipped)
                       : ""}
                     {picked.file && selection?.protectedCopy(picked.file)
-                      ? " · Последняя копия"
+                      ? tr(" · Последняя копия")
                       : ""}
                   </small>
                 </div>
                 {picked.id !== -1 && (
                   <button
                     className="plain"
-                    title="Действия"
-                    aria-label="Действия"
-                    onClick={(e) => contextMenu(picked, e.clientX, e.clientY)}
+                    title={tr("Действия")}
+                    aria-label={tr("Действия")}
+                    onClick={(e) =>
+                      contextMenu(picked, e.clientX, e.clientY, e.currentTarget)
+                    }
                   >
                     <Ellipsis size={18} />
                   </button>
@@ -698,53 +782,112 @@ export function Lens({
             ) : (
               <small>
                 {loading
-                  ? "Открываем…"
+                  ? tr("Открываем…")
                   : selection
-                    ? "Папка открывается по щелчку, файл отмечается для проверки."
-                    : "Нажмите на папку, чтобы увидеть её содержимое."}
+                    ? tr(
+                        "Папка открывается по щелчку, файл отмечается для проверки.",
+                      )
+                    : tr("Нажмите на папку, чтобы увидеть её содержимое.")}
               </small>
             )}
           </div>
         </div>
       </div>
       {footer}
-      {menu && (
-        <div
-          className="lensMenu"
-          ref={popup}
-          style={{ left: menu.x, top: menu.y }}
-        >
-          {menu.row.folder && (
-            <button onClick={() => hit(menu.row)}>
-              <Folder size={16} />
-              Открыть папку
-            </button>
-          )}
-          {(!selection || menu.row.file) && (
-            <button
-              onClick={() => {
-                reveal(menu.row);
-                setMenu(undefined);
-              }}
-            >
-              <FolderOpen size={16} />В Проводнике
-            </button>
-          )}
-          {(!selection || menu.row.file) && (
-            <button
-              onClick={() => {
-                navigator.clipboard
-                  .writeText(path(menu.row))
-                  .then(() => notify("Путь скопирован"))
-                  .catch(() => notify("Не удалось скопировать путь"));
-                setMenu(undefined);
-              }}
-            >
-              <Copy size={16} />
-              Скопировать путь
-            </button>
-          )}
-        </div>
+      {menu &&
+        createPortal(
+          <div
+            className="lensMenu"
+            role="group"
+            aria-label={menu.row.name}
+            ref={popup}
+            style={{ left: menu.x, top: menu.y }}
+          >
+            <div className="menuName" title={menu.row.name}>
+              {menu.row.name}
+            </div>
+            {menu.row.folder && (
+              <button onClick={() => hit(menu.row)}>
+                <Folder size={16} />
+                {tr("Открыть папку")}
+              </button>
+            )}
+            {(!selection || menu.row.file) && (
+              <button
+                onClick={() => {
+                  reveal(menu.row);
+                  setMenu(undefined);
+                }}
+              >
+                <FolderOpen size={16} />
+                {tr("В Проводнике")}
+              </button>
+            )}
+            {(!selection || menu.row.file) && (
+              <button
+                onClick={() => {
+                  navigator.clipboard
+                    .writeText(path(menu.row))
+                    .then(() => notify(tr("Путь скопирован")))
+                    .catch(() => notify(tr("Не удалось скопировать путь")));
+                  setMenu(undefined);
+                }}
+              >
+                <Copy size={16} />
+                {tr("Скопировать путь")}
+              </button>
+            )}
+            {onDeleted && (
+              <>
+                <button onClick={() => inspect(menu.row, false)}>
+                  <InfoIcon size={16} />
+                  {tr("Сведения")}
+                </button>
+                <div className="lensDivider" />
+                <button
+                  className="diskRemove"
+                  disabled={!!menu.row.blocked}
+                  onClick={() => inspect(menu.row, true)}
+                >
+                  <Trash2 size={16} />
+                  {tr("Удалить… ")}
+                  <kbd>Del</kbd>
+                </button>
+                {menu.row.blocked && <small>{tr(menu.row.blocked)}</small>}
+              </>
+            )}
+          </div>,
+          document.body,
+        )}
+      {action && onDeleted && (
+        <DiskAction
+          item={action.row}
+          path={path(action.row)}
+          remove={action.remove}
+          token={page.token}
+          close={() => {
+            setAction(undefined);
+            trigger.current?.focus({ preventScroll: true });
+          }}
+          changed={(result) => {
+            clearTimeout(timer.current);
+            seq.current++;
+            const entries = result.parent.trail.map(({ id }) => ({
+              id,
+              query: "",
+              offset: 0,
+              omitted: 0,
+            }));
+            target.current = { entries, at: entries.length - 1 };
+            setHistory(target.current);
+            setLoading(false);
+            setPage(result.parent);
+            search("");
+            pin(undefined);
+            highlight(undefined);
+            onDeleted(result);
+          }}
+        />
       )}
     </div>
   );
@@ -769,7 +912,7 @@ export function PersonalLens({
   remove: () => void;
   total: number;
 }) {
-  const tree = useMemo(() => personalTree(report), [report]);
+  const tree = useMemo(() => personalTree(report), [report, locale()]);
   return (
     <Lens
       key={String(report.files[0]?.id) + ":" + report.files.length}
@@ -783,11 +926,12 @@ export function PersonalLens({
         <footer>
           <div>
             <b>
-              Выбрано: {selection.selected.size} · {size(total)}
+              {tr("Выбрано: ")}
+              {selection.selected.size} · {size(total)}
             </b>
             {selection.selected.size > 0 && (
               <button className="link" onClick={clear}>
-                Снять выбор
+                {tr("Снять выбор")}
               </button>
             )}
           </div>
@@ -797,7 +941,7 @@ export function PersonalLens({
             onClick={remove}
           >
             <Trash2 size={16} />
-            Удалить
+            {tr("Удалить")}
           </button>
         </footer>
       }

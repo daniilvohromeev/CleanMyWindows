@@ -1,7 +1,7 @@
 {
   "name": "cleanmywindows",
   "private": true,
-  "version": "0.6.1",
+  "version": "0.7.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
@@ -10,17 +10,17 @@
     "test:ui": "node tests/ui.mjs"
   },
   "dependencies": {
-    "react": "19.2.6",
-    "react-dom": "19.2.6",
+    "@tauri-apps/api": "2.11.0",
     "lucide-react": "0.577.0",
-    "@tauri-apps/api": "2.11.0"
+    "react": "19.2.6",
+    "react-dom": "19.2.6"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "2.11.0",
-    "typescript": "5.9.3",
+    "@tauri-apps/cli": "2.13.1",
     "@types/react": "19.2.14",
     "@types/react-dom": "19.2.3",
-    "vite": "7.3.2",
-    "playwright": "1.63.0"
+    "playwright": "1.63.0",
+    "typescript": "5.9.3",
+    "vite": "7.3.2"
   }
 }

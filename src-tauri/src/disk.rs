@@ -1,4 +1,7 @@
-// The disk tree is read-only. Only one level at a time crosses IPC.
+// Only one level at a time crosses IPC.
+mod delete;
+mod walk;
+pub use delete::{Confirmation, Deleted};
 // Paths are reconstructed from node IDs; the client never supplies a path.
 use super::{now, AtomicBool, HashSet, Ordering, Path, PathBuf};
 use serde::Serialize;
@@ -7,6 +10,10 @@ use std::fs;
 #[derive(Default)]
 struct Node {
     name: Box<str>,
+    modified: Option<u64>,
+    created: Option<std::time::SystemTime>,
+    deleted: bool,
+    protected: bool,
     parent: usize,
     bytes: u64,
     files: u64,
@@ -16,6 +23,8 @@ struct Node {
 pub struct Tree {
     nodes: Vec<Node>,
     root: PathBuf,
+    policy: delete::Policy,
+    confirmation: Option<(String, usize)>,
     token: String,
     pub executables: HashSet<String>,
 }
@@ -27,6 +36,7 @@ pub struct Row {
     pub files: u64,
     pub skipped: u64,
     pub folder: bool,
+    pub blocked: Option<&'static str>,
 }
 #[derive(Serialize)]
 pub struct Page {
@@ -63,7 +73,7 @@ impl Tree {
     pub fn scan(
         root: &Path,
         stop: &AtomicBool,
-        mut event: impl FnMut(usize, &str),
+        event: impl FnMut(usize, &str),
     ) -> Result<Self, String> {
         if !root.is_absolute() || !root.is_dir() {
             return Err("Том недоступен".into());
@@ -73,67 +83,7 @@ impl Tree {
             children: Some(Box::default()),
             ..Node::default()
         }];
-        let mut pending = vec![(0, root.to_path_buf())];
-        let mut executables = HashSet::new();
-        let mut n = 0;
-        let mut timer = std::time::Instant::now();
-        while let Some((parent, dir)) = pending.pop() {
-            if stop.load(Ordering::Relaxed) {
-                return Err("Проверка остановлена".into());
-            }
-            let entries = match fs::read_dir(&dir) {
-                Ok(it) => it,
-                Err(e) if parent == 0 => return Err(format!("Не удалось открыть том: {e}")),
-                Err(_) => {
-                    nodes[parent].skipped += 1;
-                    continue;
-                }
-            };
-            for result in entries {
-                if stop.load(Ordering::Relaxed) {
-                    return Err("Проверка остановлена".into());
-                }
-                if timer.elapsed().as_millis() > 160 {
-                    event(n, &dir.to_string_lossy());
-                    timer = std::time::Instant::now()
-                }
-                let Ok(entry) = result else {
-                    nodes[parent].skipped += 1;
-                    continue;
-                };
-                let Ok(meta) = entry.metadata() else {
-                    nodes[parent].skipped += 1;
-                    continue;
-                };
-                let Ok(name) = entry.file_name().into_string() else {
-                    nodes[parent].skipped += 1;
-                    continue;
-                };
-                if meta.is_file() && name.to_ascii_lowercase().ends_with(".exe") {
-                    executables.insert(name.to_lowercase());
-                }
-                if skip(&meta) {
-                    nodes[parent].skipped += 1;
-                    continue;
-                }
-                let id = nodes.len();
-                let mut child = Node {
-                    name: name.into_boxed_str(),
-                    parent,
-                    ..Node::default()
-                };
-                if meta.is_dir() {
-                    child.children = Some(Box::default());
-                    pending.push((id, entry.path()));
-                } else {
-                    child.bytes = meta.len();
-                    child.files = 1;
-                    n += 1;
-                }
-                nodes[parent].children.as_mut().unwrap().push(id);
-                nodes.push(child);
-            }
-        }
+        let executables = walk::collect(root, stop, event, Some(&mut nodes), walk::workers())?;
         for i in (0..nodes.len()).rev() {
             if i % 512 == 0 && stop.load(Ordering::Relaxed) {
                 return Err("Проверка остановлена".into());
@@ -149,10 +99,12 @@ impl Tree {
                 nodes[p].skipped += nodes[i].skipped;
             }
         }
-        event(n, &root.to_string_lossy());
+
         Ok(Self {
             nodes,
             root: root.to_path_buf(),
+            policy: delete::Policy::new(),
+            confirmation: None,
             executables,
             token: now().to_string(),
         })
@@ -166,6 +118,7 @@ impl Tree {
             files: n.files,
             skipped: n.skipped,
             folder: n.children.is_some(),
+            blocked: self.blocked(i),
         }
     }
     fn ancestors(&self, mut i: usize) -> Vec<usize> {
@@ -178,7 +131,7 @@ impl Tree {
         ids
     }
     pub fn directory(&self, token: &str, i: usize) -> Result<PathBuf, String> {
-        if self.token != token || i >= self.nodes.len() {
+        if self.token != token || i >= self.nodes.len() || self.nodes[i].deleted {
             return Err("Карта изменилась. Повторите анализ.".into());
         }
         let mut path = self.root.clone();
@@ -304,42 +257,7 @@ mod tests {
 pub fn executable_names(
     root: &Path,
     stop: &AtomicBool,
-    mut event: impl FnMut(usize, &str),
+    event: impl FnMut(usize, &str),
 ) -> Result<HashSet<String>, String> {
-    let mut files = 0;
-    let mut result = HashSet::new();
-    let mut pending = vec![root.to_path_buf()];
-    let mut timer = std::time::Instant::now();
-    while let Some(path) = pending.pop() {
-        if stop.load(Ordering::Relaxed) {
-            return Err("Проверка остановлена".into());
-        }
-        let Ok(entries) = fs::read_dir(&path) else {
-            if path == root {
-                return Err("Том недоступен".into());
-            }
-            continue;
-        };
-        for entry in entries.flatten() {
-            if stop.load(Ordering::Relaxed) {
-                return Err("Проверка остановлена".into());
-            }
-            let name = entry.file_name().to_string_lossy().to_lowercase();
-            if name.ends_with(".exe") {
-                result.insert(name);
-            }
-            if let Ok(meta) = entry.metadata() {
-                if meta.is_dir() && !skip(&meta) {
-                    pending.push(entry.path())
-                } else {
-                    files += 1
-                }
-            }
-            if timer.elapsed().as_millis() > 200 {
-                event(files, &path.to_string_lossy());
-                timer = std::time::Instant::now()
-            }
-        }
-    }
-    Ok(result)
+    walk::collect(root, stop, event, None, walk::workers())
 }

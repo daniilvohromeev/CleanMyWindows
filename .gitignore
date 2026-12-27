@@ -5,3 +5,7 @@ src-tauri/gen/
 .DS_Store
 *.log
 .env*
+*.key
+*.key.pub
+*.sig
+*.pem

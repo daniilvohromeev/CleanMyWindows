@@ -152,10 +152,10 @@ let lost = [
     "Старый дамп сбоя, соответствующий EXE не найден",
   ],
   [
-    "SketchShelf",
-    "Roaming/SketchShelf/GPUCache/data_1",
+    "RenderKit",
+    "Local/RenderKit/Cache/old.tmp",
     22,
-    "Раньше программа была в списке установленных",
+    "Старые служебные файлы. Связь с EXE или процессом не найдена",
   ],
 ].map(([app, path, n, reason], i) => ({
   app,
@@ -292,6 +292,30 @@ for (const n of [...nodes].reverse())
       n.skipped += c.skipped;
     }
   }
+let prepared: { ticket: string; item: DemoNode; folders: number } | undefined;
+function demoRow(node: DemoNode) {
+  const { children, parent, ...row } = node;
+  let top = node;
+  while (top.parent) top = nodes[top.parent];
+  const blocked =
+    node === drive ||
+    node === users ||
+    node === alex ||
+    node.parent === alex.id ||
+    (top !== users && top.name !== "Projects" && top.name !== "Games") ||
+    (top === users && demoOutsideProfile(node));
+  return {
+    ...row,
+    blocked: blocked
+      ? "Системная или служебная папка. Удаление недоступно."
+      : null,
+  };
+}
+function demoOutsideProfile(node: DemoNode): boolean {
+  return (
+    node !== alex && (!node.parent || demoOutsideProfile(nodes[node.parent]))
+  );
+}
 function diskPage(id: number, q: string, offset: number) {
   const current = nodes[id],
     trail = [current];
@@ -305,11 +329,11 @@ function diskPage(id: number, q: string, offset: number) {
       .map((t) => t.name)
       .join("\\")
       .replace("\\\\", "\\"),
-    current,
-    trail,
+    current: demoRow(current),
+    trail: trail.map(demoRow),
     matched_bytes: hits.reduce((n, r) => n + r.bytes, 0),
     matches: hits.length,
-    rows: hits.slice(offset, offset + 100),
+    rows: hits.slice(offset, offset + 100).map(demoRow),
   };
 }
 async function scanDemo() {
@@ -337,6 +361,14 @@ async function scanDemo() {
 }
 
 export async function mock(cmd: string, data: Record<string, unknown>) {
+  if (cmd === "check_update") {
+    await new Promise((r) => setTimeout(r, 160));
+    const available =
+      data.channel === "preview" &&
+      new URLSearchParams(location.search).has("demoUpdate");
+    return { version: available ? "0.8.0" : null, installed: true };
+  }
+  if (cmd === "install_update") return;
   if (cmd === "startup_list") return [...login];
   if (cmd === "startup_change") {
     const i = login.findIndex((t) => t.id === data.id);
@@ -355,6 +387,51 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
   if (cmd === "analyze_disk") {
     await scanDemo();
     return diskPage(0, "", 0);
+  }
+  if (cmd === "disk_prepare_delete") {
+    const item = nodes[Number(data.id)];
+    if (
+      !item ||
+      demoRow(item).blocked ||
+      !nodes[item.parent].children.includes(item)
+    )
+      throw "Удаление недоступно";
+    const count = (d: DemoNode): number =>
+      d.folder ? 1 + d.children.reduce((sum, c) => sum + count(c), 0) : 0;
+    prepared = {
+      ticket: String(performance.now()),
+      item,
+      folders: count(item),
+    };
+    return {
+      ...prepared,
+      item: demoRow(item),
+      path: diskPage(item.id, "", 0).path,
+    };
+  }
+  if (cmd === "disk_delete") {
+    if (!prepared || data.ticket !== prepared.ticket)
+      throw "Карта устарела. Повторите анализ диска.";
+    const { item, folders } = prepared;
+    prepared = undefined;
+    const parent = nodes[item.parent];
+    parent.children = parent.children.filter((c) => c !== item);
+    let p = parent;
+    for (;;) {
+      p.bytes -= item.bytes;
+      p.files -= item.files;
+      p.children.sort((a, b) => b.bytes - a.bytes);
+      if (!p.id) break;
+      p = nodes[p.parent];
+    }
+    sys.free += item.bytes;
+    return {
+      root: diskPage(0, "", 0),
+      parent: diskPage(parent.id, "", 0),
+      files: item.files,
+      bytes: item.bytes,
+      folders,
+    };
   }
   if (cmd === "disk_page")
     return diskPage(Number(data.id), String(data.query), Number(data.offset));

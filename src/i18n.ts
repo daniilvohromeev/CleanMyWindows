@@ -1,0 +1,129 @@
+import { useEffect, useSyncExternalStore } from "react";
+import { invoke, isTauri } from "@tauri-apps/api/core";
+import { en } from "./en";
+
+type Preference = "system" | "ru" | "en";
+function saved(): Preference {
+  try {
+    const value = localStorage.getItem("language");
+    if (value === "ru" || value === "en") return value;
+  } catch {}
+  return "system";
+}
+const resolve = (id: string) => (/^ru([-_]|$)/i.test(id) ? "ru" : "en");
+let preference = saved(),
+  system = resolve(navigator.language);
+export const locale = () => (preference === "system" ? system : preference);
+const snapshot = () => preference + ":" + locale();
+const listeners = new Set<() => void>();
+function subscribe(callback: () => void) {
+  listeners.add(callback);
+  return () => {
+    listeners.delete(callback);
+  };
+}
+function update() {
+  document.documentElement.lang = locale();
+  for (const listener of listeners) listener();
+}
+update();
+function choose(value: string) {
+  if (value !== "system" && value !== "ru" && value !== "en") return;
+  preference = value;
+  try {
+    localStorage.setItem("language", value);
+  } catch {}
+  update();
+}
+export function useLanguage() {
+  useSyncExternalStore(subscribe, snapshot);
+  useEffect(() => {
+    let request = 0;
+    async function read() {
+      const id = ++request;
+      const name = isTauri()
+        ? await invoke<string | null>("system_locale").catch(() => null)
+        : null;
+      if (id !== request) return;
+      system = resolve(name || navigator.language);
+      update();
+    }
+    void read();
+    window.addEventListener("languagechange", read);
+    window.addEventListener("focus", read);
+    return () => {
+      ++request;
+      window.removeEventListener("languagechange", read);
+      window.removeEventListener("focus", read);
+    };
+  }, []);
+  return { value: preference, choose };
+}
+// Only call with application copy. Filenames, program names and paths stay intact.
+export function tr(source: string): string {
+  if (locale() === "ru") return source;
+  const key = source.trim();
+  if (Object.hasOwn(en, key)) return source.replace(key, () => en[key]);
+  for (const prefix of [
+    "Не удалось удалить ",
+    "Не удалось открыть том: ",
+    "Деинсталлятор не завершил удаление (код ",
+  ]) {
+    if (source.startsWith(prefix))
+      return (
+        en[prefix.trim()] +
+        " " +
+        source
+          .slice(prefix.length)
+          .replace(/Данные сохранены\.$/, "Data has been kept.")
+      );
+  }
+  return source;
+}
+const reversed = new Map(
+  Object.entries(en).map(([ru, english]) => [english, ru]),
+);
+export function historyTitle(title: string) {
+  return locale() === "ru" ? (reversed.get(title) ?? title) : tr(title);
+}
+// History may contain entries written in either language by an earlier session.
+const parts = [
+  "файлов проверено",
+  "файлов",
+  "из",
+  "Кэш DNS очищен",
+  "Найдено файлов:",
+  "Удалено:",
+  "· Пропущено:",
+  "Удалено файлов:",
+  "· Папок:",
+  "· Дополнительно удалено:",
+  "Включить",
+  "Отключить",
+  "Убрать",
+  "Б",
+  "КБ",
+  "МБ",
+  "ГБ",
+  "ТБ",
+];
+export function historyDetail(detail: string) {
+  const pos = detail.lastIndexOf(" · ");
+  if (
+    pos >= 0 &&
+    parts.slice(10, 13).some((k) => [k, en[k]].includes(detail.slice(pos + 3)))
+  )
+    return detail.slice(0, pos + 3) + historyTitle(detail.slice(pos + 3));
+  const split = detail.match(
+    /^(.*)( · (?:Дополнительно удалено|Extra items removed): \d+)$/,
+  );
+  let value = split?.[2] ?? detail;
+  for (const k of parts) {
+    const from = locale() === "ru" ? en[k] : k;
+    value = value.replace(
+      new RegExp("(?<![\\p{L}])" + from + "(?![\\p{L}])", "gu"),
+      locale() === "ru" ? k : en[k],
+    );
+  }
+  return (split?.[1] ?? "") + value;
+}

@@ -1,3 +1,4 @@
+import { tr, locale } from "./i18n";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 export const preview = import.meta.env.DEV && !isTauri();
 export type Item = {
@@ -29,7 +30,7 @@ export type Info = {
   hostName: string;
 };
 export type Report = {
-  folders?: Record<string,string>;
+  folders?: Record<string, string>;
   files: Item[];
   skipped: number;
   checked: number;
@@ -40,26 +41,50 @@ export const call = async <T>(
   cmd: string,
   data: Record<string, unknown> = {},
 ): Promise<T> => {
-  if (import.meta.env.DEV && preview)
-    return (await import("./preview")).mock(cmd, data) as Promise<T>;
-  return invoke<T>(cmd, data);
+  try {
+    if (import.meta.env.DEV && preview)
+      return (await (await import("./preview")).mock(cmd, data)) as T;
+    return await invoke<T>(cmd, data);
+  } catch (e) {
+    throw tr(String(e));
+  }
 };
 export const kinds: Record<string, string> = {
   cloud: "OneDrive",
-  temp: "Временные файлы",
-  logs: "Отчёты о сбоях",
-  graphics: "Кэш DirectX",
+  get temp() {
+    return tr("Временные файлы");
+  },
+  get logs() {
+    return tr("Отчёты о сбоях");
+  },
+  get graphics() {
+    return tr("Кэш DirectX");
+  },
   chrome: "Google Chrome",
   edge: "Microsoft Edge",
   firefox: "Mozilla Firefox",
   brave: "Brave",
-  downloads: "Загрузки",
-  documents: "Документы",
-  desktop: "Рабочий стол",
-  pictures: "Изображения",
-  videos: "Видео",
-  music: "Музыка",
-  hash: "Сравнение содержимого",
+  get downloads() {
+    return tr("Загрузки");
+  },
+  get documents() {
+    return tr("Документы");
+  },
+  get desktop() {
+    return tr("Рабочий стол");
+  },
+  get pictures() {
+    return tr("Изображения");
+  },
+  get videos() {
+    return tr("Видео");
+  },
+  get music() {
+    return tr("Музыка");
+  },
+  get hash() {
+    return tr("Сравнение содержимого");
+  },
 };
 export function category(i: Item) {
   if (i.kind === "cloud") return "cloud";
@@ -70,17 +95,19 @@ export function category(i: Item) {
       : "files";
 }
 export const size = (n: number) => {
-  if (!n) return "0 Б";
+  if (!n) return tr("0 Б");
   const j = Math.min(4, Math.floor(Math.log(n) / Math.log(1024)));
   return (
-    (n / 1024 ** j).toLocaleString("ru", { maximumFractionDigits: j ? 1 : 0 }) +
+    (n / 1024 ** j).toLocaleString(locale(), {
+      maximumFractionDigits: j ? 1 : 0,
+    }) +
     " " +
-    ["Б", "КБ", "МБ", "ГБ", "ТБ"][j]
+    [tr("Б"), tr("КБ"), tr("МБ"), tr("ГБ"), tr("ТБ")][j]
   );
 };
 export const sum = (a: { size: number }[]) => a.reduce((s, i) => s + i.size, 0);
 export const date = (n: number) =>
-  new Date(n).toLocaleString("ru", {
+  new Date(n).toLocaleString(locale(), {
     day: "numeric",
     month: "short",
     hour: "2-digit",

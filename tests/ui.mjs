@@ -30,6 +30,7 @@ const browser = await chromium.launch({
 let errors = [];
 async function run(width, height, theme) {
   const page = await browser.newPage({
+    locale: "ru-RU",
     colorScheme: theme,
     viewport: { width, height },
   });
@@ -465,7 +466,172 @@ async function run(width, height, theme) {
     await page.close();
   }
 }
-await Promise.all([run(960, 640, "light"), run(1160, 760, "dark")]);
+async function localizedDisk() {
+  const page = await browser.newPage({
+    locale: "en-US",
+    viewport: { width: 960, height: 640 },
+  });
+  page.setDefaultTimeout(5000);
+  page.on("pageerror", (err) => errors.push(String(err)));
+  const nav = async (name) =>
+    page.locator(".nav").filter({ hasText: name }).click();
+  const button = (name) =>
+    page.getByRole("button", { name, exact: true }).first();
+  const row = (name) => page.locator(".driveRow").filter({ hasText: name });
+  const menu = page.locator(".lensMenu");
+  try {
+    await page.goto("http://127.0.0.1:1432");
+    await nav("Settings");
+    await page.getByRole("combobox", { name: "Language" }).click();
+    await page.getByRole("option", { name: "Русский" }).click();
+    await button("Справка").waitFor();
+    assert.equal(await page.locator("html").getAttribute("lang"), "ru");
+    await page.reload();
+    await nav("Настройки");
+    await page.getByRole("combobox", { name: "Язык" }).click();
+    await page.getByRole("option", { name: "Как в Windows" }).click();
+    await nav("Disk Analysis");
+    await row("Windows").click({ button: "right" });
+    await menu.waitFor();
+    assert.ok(await menu.locator(".diskRemove").isDisabled());
+    assert.match(await menu.innerText(), /protected/);
+    await page.keyboard.press("Escape");
+    await page
+      .locator('.volumeBubble[aria-label^="Projects"]')
+      .click({ button: "right" });
+    await menu.getByText("Details").click();
+    assert.equal(await page.locator(".diskPath").innerText(), "C:\\Projects");
+    await page.keyboard.press("Escape");
+    await row("Projects").click();
+    const first = row("Видеомонтаж");
+    await first.focus();
+    await page.keyboard.press("Delete");
+    await page.locator(".diskAction .danger:enabled").waitFor();
+    assert.ok(
+      (await page.locator(".diskAction").innerText()).includes("Folders: 1"),
+    );
+    assert.equal(
+      await page.evaluate(() => document.activeElement.innerText),
+      "Cancel",
+    );
+    await page.keyboard.press("Escape");
+    await first.click({ button: "right" });
+    await menu.locator(".diskRemove").click();
+    await button("Delete permanently").click();
+    await first.waitFor({ state: "detached" });
+    await page.locator(".rowMore").filter({ visible: true }).last().click();
+    await menu.waitFor();
+    const box = await menu.boundingBox();
+    assert.ok(box.y >= 0 && box.y + box.height <= 640);
+    await menu.locator(".diskRemove").click();
+    await page.getByRole("dialog", { name: "Delete file?" }).waitFor();
+    await button("Delete permanently").click();
+    await page
+      .getByText(/Files: 22$/)
+      .first()
+      .waitFor();
+    await nav("Settings");
+    await page.getByRole("combobox", { name: "Language" }).click();
+    await page.getByRole("option", { name: "Русский" }).click();
+    await nav("Анализ диска");
+    await row("Прототипы").waitFor();
+    await nav("Настройки");
+    await page.getByRole("combobox", { name: "Язык" }).click();
+    await page.getByRole("option", { name: "English" }).click();
+    await nav("History");
+    await page.getByText("Disk deletion").first().waitFor();
+    await nav("Settings");
+    await page.getByRole("combobox", { name: "Language" }).click();
+    await page.getByRole("option", { name: "English" }).click();
+    await page.reload();
+    await nav("My Files");
+    await button("Find leftovers").click();
+    await button("Start search").click();
+    await page.locator(".orphan").first().waitFor();
+    assert.match(
+      await page.locator(".orphan").last().innerText(),
+      /No matching EXE or process/,
+    );
+    assert.equal(await page.locator(".orphan input:checked").count(), 0);
+    console.log("Language and disk actions PASS");
+  } catch (e) {
+    errors.push(String(e));
+    console.log(e.stack);
+    console.log((await page.locator("body").innerText()).slice(-800));
+  } finally {
+    await page.close();
+  }
+}
+async function updaterSettings() {
+  const page = await browser.newPage({
+    locale: "de-DE",
+    viewport: { width: 960, height: 640 },
+  });
+  page.setDefaultTimeout(6000);
+  page.on("pageerror", (err) => errors.push(String(err)));
+  const settings = () => page.locator(".nav[aria-label=Settings]").click();
+  const select = async (name, value) => {
+    await page.getByRole("combobox", { name, exact: true }).click();
+    await page.getByRole("option", { name: value, exact: true }).click();
+  };
+  const button = (name) => page.getByRole("button", { name, exact: true });
+  try {
+    await page.goto("http://127.0.0.1:1432/?demoUpdate=1");
+    await settings();
+    await select("Automatic updates", "Install");
+    await button("Cancel").click();
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem("updates.mode")),
+      null,
+    );
+    await select("Automatic updates", "Install");
+    await button("Enable").click();
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem("updates.mode")),
+      "auto",
+    );
+    await select("Automatic updates", "Manual");
+    await select("Update channel", "Stable");
+    await page.reload();
+    await settings();
+    assert.equal(
+      await page
+        .getByRole("combobox", { name: "Automatic updates" })
+        .innerText(),
+      "Manual",
+    );
+    assert.equal(
+      await page.getByRole("combobox", { name: "Update channel" }).innerText(),
+      "Stable",
+    );
+    await button("Check").click();
+    await page.getByText("No new versions").waitFor();
+    await select("Update channel", "Preview");
+    await button("Check").click();
+    await page.getByText("Available version 0.8.0").waitFor();
+    await button("Install").click();
+    await button("Cancel").click();
+    await button("Install").click();
+    await page
+      .locator("dialog[open]")
+      .getByRole("button", { name: "Install" })
+      .click();
+    await page.getByText("Demo complete").waitFor();
+    console.log("Update preferences, channels and simulated installation PASS");
+  } catch (e) {
+    errors.push(String(e));
+    console.log(e.stack);
+    console.log((await page.locator("body").innerText()).slice(-790));
+  } finally {
+    await page.close();
+  }
+}
+await Promise.all([
+  updaterSettings(),
+  localizedDisk(),
+  run(960, 640, "light"),
+  run(1160, 760, "dark"),
+]);
 await browser.close();
 await vite.close();
 console.log(errors);

@@ -6,6 +6,7 @@ use sha2::{Digest, Sha256};
 use std::fs;
 use walkdir::WalkDir;
 
+const UNLINKED: &str = "Старые служебные файлы. Связь с EXE или процессом не найдена";
 const AGE: u64 = 30 * 86400_000_000_000;
 fn key(s: &str) -> String {
     s.to_lowercase()
@@ -267,7 +268,19 @@ impl Evidence {
         ) {
             return Some("Папка известного приложения, установка и EXE не найдены");
         }
-        None
+        // Weak evidence: require a recognizable service directory and a
+        // completely inactive profile. Do not treat arbitrary data as cache.
+        [
+            "Cache",
+            "Code Cache",
+            "GPUCache",
+            "Logs",
+            "CrashPad",
+            "CrashDumps",
+        ]
+        .iter()
+        .any(|dir| folder.join(dir).is_dir())
+        .then_some(UNLINKED)
     }
 }
 #[derive(Serialize, Clone, Debug)]
@@ -346,7 +359,8 @@ fn collect(bases: &[PathBuf], e: &Evidence, stop: &AtomicBool) -> Result<Found, 
             };
             let Some(reason) = reason else { continue };
             let mut pending = vec![];
-            let mut executable = false;
+            let mut excluded = false;
+            let weak = reason == UNLINKED;
             for entry in WalkDir::new(&folder)
                 .follow_root_links(false)
                 .follow_links(false)
@@ -356,17 +370,21 @@ fn collect(bases: &[PathBuf], e: &Evidence, stop: &AtomicBool) -> Result<Found, 
                 }
                 let Ok(f) = entry else {
                     out.skipped += 1;
-                    executable = true;
+                    excluded = true;
                     break;
                 };
                 let Ok(m) = f.metadata() else {
                     out.skipped += 1;
-                    executable = true;
+                    excluded = true;
                     break;
                 };
                 if !ordinary(&m) {
                     out.skipped += 1;
-                    executable = true;
+                    excluded = true;
+                    break;
+                }
+                if weak && m.is_file() && stamp(&m).is_none_or(|t| epoch.saturating_sub(t) < AGE) {
+                    excluded = true;
                     break;
                 }
                 if !m.is_file() {
@@ -374,11 +392,14 @@ fn collect(bases: &[PathBuf], e: &Evidence, stop: &AtomicBool) -> Result<Found, 
                 }
                 let p = f.path();
                 if p.extension().is_some_and(|s| {
-                    ["exe", "dll", "com", "sys", "msix"]
-                        .iter()
-                        .any(|x| s.eq_ignore_ascii_case(x))
+                    [
+                        "exe", "dll", "com", "sys", "msix", "bat", "cmd", "ps1", "jar", "msi",
+                        "scr", "vbs", "py",
+                    ]
+                    .iter()
+                    .any(|x| s.eq_ignore_ascii_case(x))
                 }) {
-                    executable = true;
+                    excluded = true;
                     break;
                 }
                 let Some(t) = stamp(&m) else { continue };
@@ -405,7 +426,20 @@ fn collect(bases: &[PathBuf], e: &Evidence, stop: &AtomicBool) -> Result<Found, 
                     };
                     (name.as_str(), first.to_lowercase())
                 };
-                if !eligible(p, &kind) || !seen.insert(p.to_path_buf()) {
+                if weak
+                    && !p.extension().and_then(|v| v.to_str()).is_some_and(|ext| {
+                        matches!(
+                            ext.to_ascii_lowercase().as_str(),
+                            "tmp" | "cache" | "log" | "dmp" | "mdmp" | "etl"
+                        )
+                    })
+                {
+                    continue;
+                }
+                if m.permissions().readonly()
+                    || !eligible(p, &kind)
+                    || !seen.insert(p.to_path_buf())
+                {
                     continue;
                 }
                 if pending.len() + out.files.len() >= 20000 {
@@ -422,7 +456,7 @@ fn collect(bases: &[PathBuf], e: &Evidence, stop: &AtomicBool) -> Result<Found, 
                     modified: t,
                 });
             }
-            if !executable && !out.limited {
+            if !excluded && !out.limited {
                 out.files.extend(pending)
             }
             if out.limited {
@@ -511,6 +545,39 @@ mod tests {
             .unwrap()
             .files
             .is_empty());
+    }
+    #[test]
+    fn unlinked_junk_excludes_personal_data_recent_activity_and_live_apps() {
+        let d = tempfile::tempdir().unwrap();
+        let b = d.path().canonicalize().unwrap();
+        for path in [
+            "GoneTool/Cache/old.tmp",
+            "GoneTool/Logs/error.log",
+            "GoneTool/Cache/db.dat",
+            "GoneTool/Cache/file.xlsx",
+            "GoneTool/record.log",
+            "LiveTool/Cache/a.tmp",
+            "NewTool/Logs/a.log",
+            "PortableTool/Cache/a.cache",
+            "PortableTool/bin/start.exe",
+            "MyPictures/old.jpg",
+        ] {
+            stale(&b.join(path))
+        }
+        fs::write(b.join("NewTool/config"), "recent").unwrap();
+        let mut e = Evidence::default();
+        e.active.insert("livetool".into());
+        let scan =
+            |e: &Evidence| collect(std::slice::from_ref(&b), e, &AtomicBool::new(false)).unwrap();
+        let mut out = scan(&e);
+        assert_eq!(out.files.len(), 2);
+        assert!(out
+            .files
+            .iter()
+            .all(|f| f.reason == UNLINKED && f.app == "GoneTool"));
+        let ids = out.files.iter().map(|f| f.id.clone()).collect();
+        e.active.insert("gonetool".into());
+        assert_eq!(delete(&mut out.files, &ids, scan(&e)).success.len(), 0);
     }
     #[test]
     fn rechecks_before_deleting() {
