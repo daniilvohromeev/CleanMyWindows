@@ -68,6 +68,9 @@ const list: [string, string, number, number?][] = [
   ["cloud", "OneDrive/Videos/Горы.mp4", 3820],
   ["cloud", "OneDrive/Documents/Проект.zip", 1744],
   ["cloud", "OneDrive/Pictures/Панорама.tiff", 210],
+  ["cloud", "OneDrive/Documents/Presentation.pptx", 160],
+  ["cloud", "OneDrive/Pictures/Portfolio.zip", 780],
+  ["cloud", "OneDrive/Videos/Draft.mp4", 223],
   ["temp", "AppData/Local/Temp/setup.tmp", 1210],
   ["logs", "AppData/Local/CrashDumps/Editor.dmp", 341],
   ["graphics", "AppData/Local/D3DSCache/shaders.bin", 220],
@@ -81,6 +84,9 @@ const list: [string, string, number, number?][] = [
   ["downloads", "Downloads/Архивы/Архив.zip", 2813, 1],
   ["documents", "Documents/Проекты/Архив.zip", 2813, 1],
   ["pictures", "Pictures/Отпуск.raw", 1856],
+  ["pictures", "Pictures/Alpine/Glacier.png", 19],
+  ["pictures", "Pictures/Alpine/Glacier-small.jpg", 6],
+  ["pictures", "Pictures/Alpine/Glacier-warm.jpg", 11],
   ["downloads", "Downloads/Blender.msi", 409],
   ["music", "Music/Студия.wav", 971],
   ["desktop", "Desktop/Презентация.pptx", 183],
@@ -93,6 +99,13 @@ let files: Item[] = list.map(([kind, path, n, g], i) => ({
   size: n * mb,
   modified: (Date.now() - (i + 1) * 20 * 86400000) * 1e6,
   kind,
+  cloud:
+    kind === "cloud"
+      ? {
+          root: "C:\\Users\\Alex\\OneDrive",
+          status: ["local", "local", "local", "pinned", "online", "unknown"][i],
+        }
+      : undefined,
   group: g || null,
   staged: null,
 }));
@@ -423,7 +436,59 @@ for (const n of [...nodes].reverse())
       n.skipped += c.skipped;
     }
   }
-let prepared: { ticket: string; item: DemoNode; folders: number } | undefined;
+let prepared:
+  | {
+      ticket: string;
+      entries: { item: ReturnType<typeof demoRow>; path: string }[];
+      items: DemoNode[];
+      view: DemoNode;
+      folders: number;
+    }
+  | undefined;
+function sampleImage(variant: number, thumb: boolean) {
+  // Synthetic demo wallpaper, also used to demonstrate the size and tone comparison.
+  const canvas = document.createElement("canvas");
+  const scale = thumb ? 0.25 : 1;
+  canvas.width = 960 * scale;
+  canvas.height = 600 * scale;
+  const c = canvas.getContext("2d")!;
+  c.scale(scale, scale);
+  const sky = c.createLinearGradient(0, 0, 0, 435);
+  const warm = variant === 2;
+  sky.addColorStop(0, warm ? "#554e92" : "#3159ac");
+  sky.addColorStop(0.52, warm ? "#f29491" : "#94d4ed");
+  sky.addColorStop(1, "#f7d8a3");
+  c.fillStyle = sky;
+  c.fillRect(0, 0, 960, 600);
+  c.fillStyle = "#fff6d8";
+  c.beginPath();
+  c.arc(654 + variant * 6, 211, 74, 0, Math.PI * 2);
+  c.fill();
+  for (let n = 0; n < 6; n++) {
+    const gr = c.createLinearGradient(0, 200 + n * 50, 0, 580);
+    gr.addColorStop(
+      0,
+      ["#88a4db", "#5776b8", "#385195", "#224078", "#193566", "#102748"][n],
+    );
+    gr.addColorStop(1, n % 2 ? "#12335c" : "#214372");
+    c.beginPath();
+    c.moveTo(0, 600);
+    for (let x = 0; x <= 960; x += 4) {
+      const h =
+        274 +
+        n * 50 +
+        Math.sin(x * 0.008 + n * 0.8) * 54 +
+        Math.cos(x * 0.02 - n) * 18 +
+        Math.sin(x * 0.056 + n) * 5;
+      c.lineTo(x, h);
+    }
+    c.lineTo(960, 600);
+    c.closePath();
+    c.fillStyle = gr;
+    c.fill();
+  }
+  return canvas.toDataURL("image/png");
+}
 function demoRow(node: DemoNode) {
   const { children, parent, ...row } = node;
   let top = node;
@@ -582,55 +647,123 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       demoDrives[sources.findIndex((s) => data.target === s.id)] ?? drive;
     return diskPage(demoRoot.id, "", 0);
   }
-  if (cmd === "disk_prepare_delete") {
-    const item = nodes[Number(data.id)];
-    if (
-      !item ||
-      demoRow(item).blocked ||
-      !nodes[item.parent].children.includes(item)
-    )
-      throw "Удаление недоступно";
+  if (cmd === "preview_file") {
+    const f = files.find((v) => v.id === data.id);
+    const n = nodes[Number(data.id)];
+    const file = data.token ? n?.name : f?.path;
+    const variant = file?.includes("small")
+      ? 1
+      : file?.includes("warm")
+        ? 2
+        : 0;
+    return {
+      size: data.token ? n.bytes : (f?.size ?? 0),
+      modified: f?.modified ?? Date.now() * 1e6,
+      ...(file?.includes("Glacier")
+        ? {
+            image: sampleImage(variant, !!data.thumb),
+            width: [3840, 960, 1920][variant],
+            height: [2400, 600, 1200][variant],
+          }
+        : file?.endsWith(".log")
+          ? { text: "[Demo] Application log" }
+          : { message: "Для этого формата доступны только свойства" }),
+    };
+  }
+  if (cmd === "compare_photos") {
+    await scanDemo();
+    const group = files
+      .filter((f) => f.path.includes("Glacier"))
+      .map((f, i) => ({
+        id: f.id,
+        width: [3840, 960, 1920][i],
+        height: [2400, 600, 1200][i],
+      }));
+    return {
+      groups: group.length > 1 ? [group] : [],
+      checked: group.length,
+      skipped: 0,
+      limited: false,
+    };
+  }
+  if (cmd === "disk_prepare_delete" || cmd === "review_disk_selection") {
+    const ids = new Set(
+      (data.ids as number[] | undefined) ?? [Number(data.id)],
+    );
+    const items = [...ids]
+      .map((id) => nodes[id])
+      .filter((n) => {
+        if (
+          !n ||
+          !belongs(n) ||
+          demoRow(n).blocked ||
+          !nodes[n.parent].children.includes(n)
+        )
+          throw "Удаление недоступно";
+        while (n !== demoRoot) {
+          n = nodes[n.parent];
+          if (ids.has(n.id)) return false;
+        }
+        return true;
+      });
+    const first = items[0];
     const count = (d: DemoNode): number =>
       d.folder ? 1 + d.children.reduce((sum, c) => sum + count(c), 0) : 0;
-    prepared = {
-      ticket: String(performance.now()),
-      item,
-      folders: count(item),
-    };
+    const folders = items.reduce((s, n) => s + count(n), 0);
+    const entries = items.map((n) => ({
+      item: demoRow(n),
+      path: diskPage(n.id, "", 0).path,
+    }));
+    const view = nodes[Number(data.view)] ?? nodes[first.parent];
+    const ticket = String(performance.now());
+    prepared = { ticket, items, entries, folders, view };
+    const bytes = items.reduce((s, n) => s + n.bytes, 0),
+      files = items.reduce((s, n) => s + n.files, 0);
     return {
-      ...prepared,
-      allocated: item.bytes,
-      item: demoRow(item),
-      path: diskPage(item.id, "", 0).path,
+      ticket,
+      folders,
+      entries,
+      allocated: bytes,
+      item: {
+        ...demoRow(first),
+        bytes,
+        files,
+        folder: first.folder || items.length > 1,
+      },
+      path: entries[0].path,
     };
   }
   if (cmd === "disk_delete") {
     if (!prepared || data.ticket !== prepared.ticket)
       throw "Карта устарела. Повторите анализ диска.";
-    const { item, folders } = prepared;
+    const { items, folders, view } = prepared;
     prepared = undefined;
-    const parent = nodes[item.parent];
-    parent.children = parent.children.filter((c) => c !== item);
-    let p = parent;
-    for (;;) {
-      p.bytes -= item.bytes;
-      p.files -= item.files;
-      p.children.sort((a, b) => b.bytes - a.bytes);
-      if (p === demoRoot) break;
-      p = nodes[p.parent];
+    let bytes = 0,
+      files = 0;
+    for (const item of items) {
+      bytes += item.bytes;
+      files += item.files;
+      const parent = nodes[item.parent];
+      parent.children = parent.children.filter((c) => c !== item);
+      for (let p = parent; ; p = nodes[p.parent]) {
+        p.bytes -= item.bytes;
+        p.files -= item.files;
+        p.children.sort((a, b) => b.bytes - a.bytes);
+        if (p === demoRoot) break;
+      }
     }
-    const source = sources[demoDrives.indexOf(demoRoot)];
-    const before = source.free;
-    source.free += item.bytes;
+    const source = sources[demoDrives.indexOf(demoRoot)],
+      before = source.free;
+    source.free += bytes;
     if (demoRoot === drive) sys.free = source.free;
     return {
       root: diskPage(demoRoot.id, "", 0),
+      parent: diskPage(items.includes(view) ? demoRoot.id : view.id, "", 0),
+      files,
+      bytes,
+      folders,
       before,
       after: source.free,
-      parent: diskPage(parent.id, "", 0),
-      files: item.files,
-      bytes: item.bytes,
-      folders,
     };
   }
   if (cmd === "disk_page")

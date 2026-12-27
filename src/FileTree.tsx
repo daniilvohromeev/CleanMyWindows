@@ -1,3 +1,5 @@
+import { InspectButton, Keep, Look } from "./Media";
+import { useContext } from "react";
 import { Protect } from "./Safety";
 import { useMemo, useState } from "react";
 import {
@@ -41,6 +43,8 @@ type Options<T extends Entry> = {
   blocked?: (f: T) => boolean;
   busy?: boolean;
   reveal?: (f: T) => void;
+  keep?: (item: Item) => void;
+  pins?: Record<number, string>;
   searching?: boolean;
 };
 const batch = 80;
@@ -148,6 +152,7 @@ function TreeLevel<T extends Entry>({
   depth?: number;
 }) {
   const { files, selected, mark, blocked, reveal, busy, searching } = options;
+  const openFile = useContext(Look);
   const [limit, more] = useState(batch);
   const [changes, setChanges] = useState(new Map<string, boolean>());
   const { rows, leaves } = useMemo(
@@ -262,6 +267,19 @@ function TreeLevel<T extends Entry>({
         return (
           <div
             key={f.id}
+            tabIndex={"kind" in f && f.kind !== "cloud" ? 0 : undefined}
+            onKeyDown={(e) => {
+              if (
+                e.key === " " &&
+                e.currentTarget === e.target &&
+                "kind" in f &&
+                f.kind !== "cloud"
+              ) {
+                e.preventDefault();
+                e.stopPropagation();
+                openFile(f, parent?.files);
+              }
+            }}
             className={"line file treeLeaf" + (kept ? " kept" : "")}
           >
             <label title={"app" in f ? f.path + " · " + info : f.path}>
@@ -285,6 +303,16 @@ function TreeLevel<T extends Entry>({
                 : new Date(f.modified / 1e6).toLocaleDateString(locale())}
             </small>
             <b>{size(f.size)}</b>
+            {"group" in f && f.group && options.keep && (
+              <Keep
+                item={f}
+                keep={options.keep}
+                active={options.pins?.[f.group] === f.id}
+              />
+            )}
+            {"kind" in f && f.kind !== "cloud" && (
+              <InspectButton item={f} group={parent?.files} />
+            )}
             <Protect path={f.path} />
             {reveal && (
               <button

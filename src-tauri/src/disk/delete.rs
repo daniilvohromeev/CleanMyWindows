@@ -9,7 +9,13 @@ const STALE: &str = "Карта устарела. Повторите анали�
 const BLOCKED: &str = "Системная или служебная папка. Удаление недоступно.";
 
 #[derive(Serialize)]
+pub struct Target {
+    pub item: Row,
+    pub path: String,
+}
+#[derive(Serialize)]
 pub struct Confirmation {
+    pub entries: Vec<Target>,
     pub ticket: String,
     pub allocated: Option<u64>,
     pub path: String,
@@ -261,25 +267,75 @@ impl Tree {
         Ok(ids)
     }
     pub fn prepare_delete(&mut self, token: &str, id: usize) -> Result<Confirmation, String> {
+        let parent = self.nodes.get(id).ok_or(STALE)?.parent;
+        self.prepare_many(token, &[id], parent)
+    }
+    fn targets(&self, requested: &[usize]) -> Result<Vec<usize>, String> {
+        if requested.is_empty() || requested.len() > 10000 {
+            return Err("Выберите от 1 до 10 000 объектов".into());
+        }
+        let set = requested
+            .iter()
+            .copied()
+            .collect::<std::collections::BTreeSet<_>>();
+        let mut roots = Vec::new();
+        for &id in &set {
+            if id == 0 || self.nodes.get(id).is_none_or(|n| n.deleted) {
+                return Err(STALE.into());
+            }
+            if self
+                .ancestors(self.nodes[id].parent)
+                .iter()
+                .all(|i| !set.contains(i))
+            {
+                roots.push(id)
+            }
+        }
+        Ok(roots)
+    }
+    pub fn prepare_many(
+        &mut self,
+        token: &str,
+        requested: &[usize],
+        view: usize,
+    ) -> Result<Confirmation, String> {
         self.confirmation = None;
-        if self.token != token {
+        self.directory(token, view)?;
+        if self.nodes[view].children.is_none() {
             return Err(STALE.into());
         }
-        let ids = self.checked_subtree(id)?;
-        let ticket = now().to_string();
-        self.confirmation = Some((ticket.clone(), id));
-        let allocated = ids
+        let roots = self.targets(requested)?;
+        let mut nodes = Vec::new();
+        let mut entries = Vec::with_capacity(roots.len());
+        let mut item = self.row(roots[0]);
+        for &id in &roots {
+            nodes.extend(self.checked_subtree(id)?);
+            entries.push(Target {
+                item: self.row(id),
+                path: self.path_of(id).display().to_string(),
+            });
+        }
+        if roots.len() > 1 {
+            item.files = entries.iter().map(|t| t.item.files).sum();
+            item.bytes = entries.iter().map(|t| t.item.bytes).sum();
+            item.folder = true;
+        }
+        let folders = nodes.len() - item.files as usize;
+        let allocated = nodes
             .iter()
             .filter(|&&id| self.nodes[id].children.is_none())
             .try_fold(0_u64, |sum, &id| {
                 sum.checked_add(crate::volumes::allocated(&self.path_of(id))?)
             });
+        let ticket = now().to_string();
+        self.confirmation = Some((ticket.clone(), roots, view));
         Ok(Confirmation {
             allocated,
             ticket,
-            path: self.path_of(id).display().to_string(),
-            item: self.row(id),
-            folders: ids.len() - self.nodes[id].files as usize,
+            path: entries[0].path.clone(),
+            item,
+            folders,
+            entries,
         })
     }
     fn refresh_branch(&mut self, id: usize) {
@@ -298,13 +354,18 @@ impl Tree {
         }
     }
     pub fn delete(&mut self, token: &str, ticket: &str) -> Result<Deleted, String> {
-        let (expected, id) = self.confirmation.take().ok_or(STALE)?;
+        let (expected, roots, mut parent) = self.confirmation.take().ok_or(STALE)?;
         if self.token != token || ticket != expected {
             return Err(STALE.into());
         }
-        let ids = self.checked_subtree(id)?;
+        // Preflight every branch before mutating any of them.
+        let mut ids = Vec::new();
+        let mut dirty = std::collections::BTreeSet::new();
+        for &id in &roots {
+            ids.extend(self.checked_subtree(id)?);
+            dirty.extend(self.ancestors(self.nodes[id].parent));
+        }
         let before = crate::volumes::space(&self.root).map(|s| s.0);
-        let parent = self.nodes[id].parent;
         let (mut files, mut bytes, mut folders, mut error) = (0, 0, 0, None);
         for &j in ids.iter().rev() {
             let path = match self.verify(j, false) {
@@ -345,8 +406,11 @@ impl Tree {
                 self.refresh_branch(j)
             }
         }
-        for j in self.ancestors(parent).into_iter().rev() {
+        for j in dirty.into_iter().rev() {
             self.refresh_branch(j)
+        }
+        while parent != 0 && self.nodes[parent].deleted {
+            parent = self.nodes[parent].parent
         }
         let after = crate::volumes::space(&self.root).map(|s| s.0);
         if let (Some(source), Some(free)) = (&mut self.source, after) {
@@ -484,5 +548,63 @@ mod tests {
             .id;
         assert!(tree.prepare_delete(&key, id).is_err());
         assert!(p.join("keep.txt").is_file());
+    }
+}
+
+#[cfg(test)]
+mod batch_tests {
+    use super::*;
+    use std::sync::atomic::AtomicBool;
+    #[test]
+    fn collapse_nested_targets_and_update_both_branches() {
+        let d = tempfile::tempdir().unwrap();
+        let base = d.path().canonicalize().unwrap();
+        for file in ["Left/tree/old.txt", "Right/other.dat", "Right/keep.txt"] {
+            let p = base.join(file);
+            fs::create_dir_all(p.parent().unwrap()).unwrap();
+            fs::write(p, b"12345").unwrap()
+        }
+        let mut tree = Tree::scan(&base, &AtomicBool::new(false), |_, _| {}).unwrap();
+        let k = tree.home().token;
+        let id = |s: &str| tree.find(&k, s, 0).unwrap().rows[0].item.id;
+        let (left, child, deep, other) = (id("Left"), id("old"), id("tree"), id("other"));
+        let plan = tree
+            .prepare_many(&k, &[left, child, other, left], deep)
+            .unwrap();
+        assert_eq!(
+            (plan.item.files, plan.item.bytes, plan.entries.len()),
+            (2, 10, 2)
+        );
+        let out = tree.delete(&k, &plan.ticket).unwrap();
+        assert_eq!(
+            (
+                out.folders,
+                out.files,
+                out.bytes,
+                out.parent.current.id,
+                out.root.current.files
+            ),
+            (2, 2, 10, 0, 1)
+        );
+        assert_eq!(out.root.rows[0].bytes, 5);
+        assert!(base.join("Right/keep.txt").is_file());
+        assert!(tree.delete(&k, &plan.ticket).is_err())
+    }
+    #[test]
+    fn no_partial_start_after_any_staged_item_changes() {
+        let d = tempfile::tempdir().unwrap();
+        let base = d.path().canonicalize().unwrap();
+        for file in ["a.txt", "b.txt"] {
+            fs::write(base.join(file), "old").unwrap()
+        }
+        let mut tree = Tree::scan(&base, &AtomicBool::new(false), |_, _| {}).unwrap();
+        let root = tree.home();
+        let ids = root.rows.iter().map(|r| r.id).collect::<Vec<_>>();
+        let plan = tree.prepare_many(&root.token, &ids, 0).unwrap();
+        fs::write(base.join("b.txt"), "different").unwrap();
+        assert!(tree.delete(&root.token, &plan.ticket).is_err());
+        assert!(base.join("a.txt").is_file());
+        assert!(tree.prepare_many(&root.token, &[0, ids[0]], 0).is_err());
+        assert!(tree.prepare_many(&root.token, &[], 0).is_err())
     }
 }

@@ -2,6 +2,7 @@ import { tr, locale } from "./i18n";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 export const preview = import.meta.env.DEV && !isTauri();
 export type Item = {
+  cloud?: { root: string; status: string };
   id: string;
   path: string;
   kind: string;

@@ -28,7 +28,7 @@ pub struct Tree {
     source: Option<Source>,
     policy: delete::Policy,
     rules: crate::protection::Rules,
-    confirmation: Option<(String, usize)>,
+    confirmation: Option<(String, Vec<usize>, usize)>,
     token: String,
     pub executables: HashSet<String>,
 }
@@ -87,6 +87,20 @@ pub struct ResultPage {
 }
 
 impl Tree {
+    pub fn file_snapshot(&self, token: &str, id: usize) -> Result<(PathBuf, u64, u64), String> {
+        self.directory(token, id)?;
+        self.attached()?;
+        let n = &self.nodes[id];
+        if n.children.is_some() || self.rules.covers(&self.path_of(id)) {
+            return Err("Предпросмотр недоступен".into());
+        }
+        let path = self.path_of(id);
+        if self.policy.check(self.policy_root(), &path).is_some() {
+            return Err("Предпросмотр недоступен".into());
+        }
+        Ok((path, n.bytes, n.modified.ok_or("Предпросмотр недоступен")?))
+    }
+
     pub fn bind(&mut self, source: Source) -> Result<(), String> {
         if self.root != source.root {
             return Err("Карта устарела. Повторите анализ диска.".into());

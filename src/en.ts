@@ -740,4 +740,68 @@ export const en: Record<string, string> = {
   "В этом снимке нет кандидатов. Проверяются только известные служебные папки в AppData. После изменения файлов повторите поиск.":
     "No matches in this snapshot. Only known service folders in AppData are checked. Scan again after files change.",
   "Почему папка пропущена?": "Why was this folder skipped?",
+  "Предпросмотр недоступен": "Preview unavailable",
+  "Слишком большое изображение для предпросмотра": "Image too large to preview",
+  "Изображение не удалось прочитать": "Could not decode image",
+  "Выберите от 1 до 10 000 объектов": "Select 1 to 10,000 items",
+  "Уже выбрана родительская папка": "Parent folder already selected",
+  "Проверить выбор": "Review selection",
+  Отметить: "Select",
+  Похожие: "Similar",
+  "Какую копию оставить": "Copy to keep",
+  "Выбрать вручную": "Choose manually",
+  "Оставить новую": "Keep newest",
+  "Оставить старую": "Keep oldest",
+  "Оставить в документах": "Keep in Documents",
+  "Оставить в изображениях": "Keep in Pictures",
+  "Выбранные объекты и содержимое папок будут удалены навсегда, без корзины.":
+    "Selected items and folder contents will be permanently deleted without going to the Recycle Bin.",
+  "Быстрый просмотр": "Quick preview",
+  "· Показано начало файла": "· Showing the beginning of the file",
+  "Быстрый просмотр · Пробел": "Quick preview · Space",
+  "Сравниваем изображения": "Comparing images",
+  "Похожие снимки": "Similar photos",
+  "Сравним изображения в выбранных папках на этом ПК. Масштабированные версии и близкие кадры появятся группами. Удаление только по вашему выбору.":
+    "Compare local images in the selected folders. Resized versions and similar shots appear together. Only files you choose can be removed.",
+  "Сравнить фотографии": "Compare photos",
+  "До 8 000 изображений · до 32 МБ и 24 Мп каждое":
+    "Up to 8,000 images · up to 32 MB and 24 MP each",
+  Групп: "Groups",
+  "Сравнить снова": "Compare again",
+  "Сходство приблизительное. Отметьте только лишние кадры.":
+    "Similarity is approximate. Select only photos you do not need.",
+  Серия: "Set",
+  "Точные копии — в «Дубликатах»": "Exact copies are in Duplicates",
+  "Наибольшее разрешение": "Highest resolution",
+  "Похожие изображения могут отличаться. Эти файлы будут удалены без корзины.":
+    "Similar pictures may be different. These files will bypass the Recycle Bin.",
+  Архивы: "Archives",
+  Другие: "Other",
+  "Фильтры файлов": "File filters",
+  Сбросить: "Reset",
+  Применить: "Apply",
+  "Тип файла": "File type",
+  "От, МБ": "Min MB",
+  "До, МБ": "Max MB",
+  "Без изменений, дней": "Unchanged, days",
+  "Укажите целые неотрицательные значения и проверьте границы.":
+    "Enter nonnegative whole numbers and check the range.",
+  "Только выбранные": "Selected only",
+  "Оставить эту копию": "Keep this copy",
+  "Для этого формата доступны только свойства":
+    "Only file information is available for this format",
+  "Доступны только синхронизированные локальные копии":
+    "Only synced local copies are available",
+  "На этом ПК": "On this PC",
+  Онлайн: "Online",
+  Закреплено: "Pinned",
+  "Не подтверждено": "Unverified",
+  Синхронизация: "Syncing",
+  "Логический размер · статусы в списке": "Logical size · see status in list",
+  "Состояние OneDrive": "OneDrive status",
+  "Карта OneDrive": "OneDrive map",
+  "Освободить можно только синхронизированные локальные копии. Закреплённые файлы и неподтверждённые статусы защищены.":
+    "Only synced local copies can be released. Pinned files and items with an unverified status are protected.",
+  "Не удалось подтвердить синхронизацию OneDrive":
+    "OneDrive sync status could not be verified",
 };

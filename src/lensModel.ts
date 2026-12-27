@@ -29,7 +29,7 @@ export type ReadPage = (
 
 // Build only the personal view from already authorized scan items. Disk IDs
 // are deliberately never used as file deletion IDs.
-export function personalTree(report: Report) {
+export function personalTree(report: Report, cloud = false) {
   const nodes: Row[] = [];
   const parents: number[] = [];
   const dirs = new Map<number, number[]>();
@@ -51,10 +51,10 @@ export function personalTree(report: Report) {
     if (!file) dirs.set(id, []);
     return id;
   }
-  add(tr("Мои файлы"), -1);
+  add(cloud ? "OneDrive" : tr("Мои файлы"), -1);
   for (const file of report.files) {
-    if (category(file) !== "files") continue;
-    const base = report.folders?.[file.kind];
+    if (category(file) !== (cloud ? "cloud" : "files")) continue;
+    const base = file.cloud?.root ?? report.folders?.[file.kind];
     const path = file.path.replaceAll("/", "\\");
     const prefix = base?.replaceAll("/", "\\").replace(/\\+$/, "");
     const parts =
@@ -63,7 +63,12 @@ export function personalTree(report: Report) {
         : [path.split("\\").at(-1)!];
     const leaf = parts.pop()!;
     let parent = 0;
-    for (const name of [kinds[file.kind] || file.kind, ...parts]) {
+    const folderLabel = cloud
+      ? base?.split(/[\\/]/).at(-1) || "OneDrive"
+      : file.kind === "location"
+        ? base
+        : kinds[file.kind];
+    for (const name of [folderLabel || file.kind, ...parts]) {
       const key = parent + ":" + name;
       let child = byName.get(key);
       if (child === undefined) {

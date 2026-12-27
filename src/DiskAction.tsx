@@ -4,6 +4,7 @@ import { call, size } from "./api";
 import type { Row, DiskPage } from "./lensModel";
 
 type Preview = {
+  entries?: { item: Row; path: string }[];
   allocated?: number | null;
   ticket: string;
   path: string;
@@ -23,6 +24,9 @@ export type Deleted = {
 
 export function DiskAction({
   item,
+  batch,
+  view,
+  unmark,
   path,
   token,
   remove,
@@ -30,6 +34,9 @@ export function DiskAction({
   changed,
 }: {
   item: Row;
+  batch?: number[];
+  view: number;
+  unmark: (id: number) => void;
   path: string;
   token: string;
   remove: boolean;
@@ -46,7 +53,10 @@ export function DiskAction({
     d.showModal();
     let mounted = true;
     if (remove)
-      void call<Preview>("disk_prepare_delete", { token, id: item.id })
+      void call<Preview>(
+        batch ? "review_disk_selection" : "disk_prepare_delete",
+        batch ? { token, ids: batch, view } : { token, id: item.id },
+      )
         .then((data) => {
           if (mounted) setReview(data);
         })
@@ -74,11 +84,13 @@ export function DiskAction({
       setBusy(false);
     }
   }
-  const title = remove
-    ? item.folder
-      ? tr("Удалить папку со всем содержимым?")
-      : tr("Удалить файл?")
-    : tr("Сведения");
+  const title = batch
+    ? tr("Проверить выбор")
+    : remove
+      ? item.folder
+        ? tr("Удалить папку со всем содержимым?")
+        : tr("Удалить файл?")
+      : tr("Сведения");
   const row = review?.item ?? item;
   return (
     <dialog
@@ -91,7 +103,32 @@ export function DiskAction({
       }}
     >
       <h2>{title}</h2>
-      <div className="diskPath">{review?.path ?? path}</div>
+      {batch ? (
+        <div className="review batchReview">
+          {review?.entries?.map((entry) => (
+            <div key={entry.item.id} className="line">
+              <div className="text">
+                <b>{entry.path}</b>
+                <small>
+                  {size(entry.item.bytes)}
+                  {tr(" · Файлов: ")}
+                  {entry.item.files}
+                </small>
+              </div>
+              <button
+                className="link"
+                disabled={busy}
+                aria-label={tr("Снять выбор") + " · " + entry.path}
+                onClick={() => unmark(entry.item.id)}
+              >
+                {tr("Снять выбор")}
+              </button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="diskPath">{review?.path ?? path}</div>
+      )}
       <b>
         {size(row.bytes)}
         {row.folder && (
@@ -119,9 +156,13 @@ export function DiskAction({
             (busy
               ? tr("Удаляем…")
               : review
-                ? tr(
-                    "Объект будет удалён навсегда, без корзины. Отменить удаление нельзя.",
-                  )
+                ? batch
+                  ? tr(
+                      "Выбранные объекты и содержимое папок будут удалены навсегда, без корзины.",
+                    )
+                  : tr(
+                      "Объект будет удалён навсегда, без корзины. Отменить удаление нельзя.",
+                    )
                 : tr("Проверяем содержимое…"))}
         </p>
       ) : (

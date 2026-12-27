@@ -1,3 +1,5 @@
+import { Look } from "./Media";
+import { Eye } from "lucide-react";
 import { DiskSearch } from "./Storage";
 import { Protections, covers } from "./Safety";
 import { useContext } from "react";
@@ -61,6 +63,7 @@ type Props = {
     toggle: (item: Item) => void;
     protectedCopy: (item: Item) => boolean;
     busy: boolean;
+    cloud?: boolean;
   };
 };
 const limit = 14;
@@ -148,7 +151,15 @@ export function Lens({
   const [loading, setLoading] = useState(false);
   const [active, highlight] = useState<number>();
   const [focus, pin] = useState<number>();
-  const [action, setAction] = useState<{ row: Row; remove: boolean }>();
+  const [action, setAction] = useState<{
+    row: Row;
+    remove: boolean;
+    batch?: boolean;
+  }>();
+  const preview = useContext(Look);
+  const [marks, setMarks] = useState(
+    new Map<number, { row: Row; path: string }>(),
+  );
   const trigger = useRef<HTMLElement | null>(null);
   const [menu, setMenu] = useState<{ row: Row; x: number; y: number }>();
   const [history, setHistory] = useState<{ entries: Location[]; at: number }>({
@@ -210,12 +221,49 @@ export function Lens({
     );
   }, [page, pos, locale(), guards.rules]);
   const layout = useMemo(() => pack(rows, box.width, box.height), [rows, box]);
-  const selected = (r: Row) => !!r.file && selection?.selected.has(r.file.id);
+  const inherited = !!onDeleted && trail.some((r) => marks.has(r.id));
+  const selected = (r: Row) =>
+    onDeleted
+      ? r.id >= 0 && (marks.has(r.id) || inherited)
+      : !!r.file && selection?.selected.has(r.file.id);
+  function toggleMark(r: Row) {
+    setMenu(undefined);
+    if (
+      !onDeleted ||
+      r.blocked ||
+      r.id < 0 ||
+      inherited ||
+      loading ||
+      query !== pos.query
+    )
+      return;
+    const full = path(r);
+    const map = new Map(marks);
+    if (map.has(r.id)) map.delete(r.id);
+    else {
+      if (r.folder)
+        for (const [id, item] of map)
+          if (item.path.startsWith(full + "\\")) map.delete(id);
+      if (map.size >= 10000) {
+        notify(tr("Выберите от 1 до 10 000 объектов"));
+        return;
+      }
+      map.set(r.id, { row: r, path: full });
+    }
+    setMarks(map);
+  }
+  function quick(r: Row) {
+    if (r.id < 0 || r.folder || r.file?.kind === "cloud") return;
+    setMenu(undefined);
+    preview(r.file || { token: root.token, id: String(r.id), path: path(r) });
+  }
   const picked = menu?.row ?? rows.find((r) => r.id === (active ?? focus));
   const items = page.matches - pos.offset;
   const total = page.matched_bytes - pos.omitted;
   const context = selection
-    ? tr("Личные папки")
+    ? selection.cloud
+      ? "OneDrive"
+      : tr("Личные папки")
     : sys?.disk?.slice(0, 2) || page.trail[0].name;
   const used = sys?.total && !selection ? sys.total - sys.free : total;
   const capacity = sys?.total && !selection ? sys.total : root.current.bytes;
@@ -384,7 +432,11 @@ export function Lens({
     }
     if (r.file && selection) {
       if (selection.protectedCopy(r.file))
-        notify(tr("В группе должна остаться одна копия"));
+        notify(
+          selection.cloud
+            ? tr("Доступны только синхронизированные локальные копии")
+            : tr("В группе должна остаться одна копия"),
+        );
       else if (!selection.busy) selection.toggle(r.file);
     }
     pin(r.id);
@@ -461,6 +513,17 @@ export function Lens({
       contextMenu(r, e.clientX, e.clientY, e.currentTarget as HTMLElement);
     },
     onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+      if (e.key === " " && r.id >= 0 && !r.folder && !e.repeat) {
+        e.preventDefault();
+        e.stopPropagation();
+        quick(r);
+        return;
+      }
+      if (e.key === "Enter" && e.ctrlKey && onDeleted) {
+        e.preventDefault();
+        toggleMark(r);
+        return;
+      }
       if (e.key === "Delete" && onDeleted && !e.repeat) {
         e.preventDefault();
         trigger.current = e.currentTarget;
@@ -488,7 +551,13 @@ export function Lens({
     <div
       className="lens"
       onKeyDown={(e) => {
-        if (menu || action || e.target === input.current) return;
+        if (
+          menu ||
+          action ||
+          e.target instanceof HTMLInputElement ||
+          (e.target as HTMLElement).closest("dialog")
+        )
+          return;
         if (e.key === "Backspace") {
           e.preventDefault();
           parent();
@@ -576,6 +645,23 @@ export function Lens({
                   className={onDeleted && r.id >= 0 ? "lensEntry" : undefined}
                   key={r.id}
                 >
+                  {onDeleted && r.id >= 0 && (
+                    <input
+                      className="diskCheck"
+                      type="checkbox"
+                      checked={selected(r) || false}
+                      disabled={!!r.blocked || inherited || loading}
+                      onChange={() => toggleMark(r)}
+                      aria-label={tr("Выбрать ветку · ") + r.name}
+                      title={
+                        r.blocked
+                          ? tr(r.blocked)
+                          : inherited
+                            ? tr("Уже выбрана родительская папка")
+                            : r.name
+                      }
+                    />
+                  )}
                   <button
                     className={
                       "driveRow " +
@@ -797,9 +883,20 @@ export function Lens({
                     {picked.skipped
                       ? tr(" · Пропущено: ") + count(picked.skipped)
                       : ""}
-                    {picked.file && selection?.protectedCopy(picked.file)
-                      ? tr(" · Последняя копия")
-                      : ""}
+                    {picked.file?.cloud
+                      ? " · " +
+                        (
+                          {
+                            pinned: tr("Закреплено"),
+                            local: tr("На этом ПК"),
+                            online: tr("Онлайн"),
+                            unknown: tr("Не подтверждено"),
+                            pending: tr("Синхронизация"),
+                          } as Record<string, string>
+                        )[picked.file.cloud.status]
+                      : picked.file && selection?.protectedCopy(picked.file)
+                        ? tr(" · Последняя копия")
+                        : ""}
                   </small>
                 </div>
                 {picked.id !== -1 && (
@@ -829,7 +926,33 @@ export function Lens({
           </div>
         </div>
       </div>
-      {footer}
+      {onDeleted && marks.size ? (
+        <footer className="selectionBar">
+          <b>
+            {tr("Выбрано: ")}
+            {marks.size} ·{" "}
+            {size([...marks.values()].reduce((s, v) => s + v.row.bytes, 0))}
+          </b>
+          <button className="link" onClick={() => setMarks(new Map())}>
+            {tr("Снять выбор")}
+          </button>
+          <button
+            className="soft accent"
+            disabled={loading}
+            onClick={() =>
+              setAction({
+                row: [...marks.values()][0].row,
+                remove: true,
+                batch: true,
+              })
+            }
+          >
+            {tr("Проверить выбор")}
+          </button>
+        </footer>
+      ) : (
+        footer
+      )}
       {menu &&
         createPortal(
           <div
@@ -842,6 +965,21 @@ export function Lens({
             <div className="menuName" title={menu.row.name}>
               {menu.row.name}
             </div>
+            {onDeleted && (
+              <button
+                disabled={!!menu.row.blocked || inherited}
+                onClick={() => toggleMark(menu.row)}
+              >
+                <Check size={16} />
+                {marks.has(menu.row.id) ? tr("Снять выбор") : tr("Отметить")}
+              </button>
+            )}
+            {!menu.row.folder && menu.row.file?.kind !== "cloud" && (
+              <button onClick={() => quick(menu.row)}>
+                <Eye size={16} />
+                {tr("Быстрый просмотр")}
+              </button>
+            )}
             {menu.row.folder && (
               <button onClick={() => hit(menu.row)}>
                 <Folder size={16} />
@@ -873,7 +1011,7 @@ export function Lens({
                 {tr("Скопировать путь")}
               </button>
             )}
-            {(!selection || menu.row.file) && (
+            {(!selection || (menu.row.file && !selection.cloud)) && (
               <button
                 onClick={() => {
                   guards.ask({ path: path(menu.row) });
@@ -908,6 +1046,16 @@ export function Lens({
         )}
       {action && onDeleted && (
         <DiskAction
+          key={action.batch ? [...marks.keys()].join(",") : "single"}
+          batch={action.batch ? [...marks.keys()] : undefined}
+          view={current.id}
+          unmark={(id) => {
+            const next = new Map(marks);
+            next.delete(id);
+            setMarks(next);
+            if (!next.size) setAction(undefined);
+            else setAction({ ...action, row: [...next.values()][0].row });
+          }}
           item={action.row}
           path={path(action.row)}
           remove={action.remove}
@@ -917,6 +1065,7 @@ export function Lens({
             trigger.current?.focus({ preventScroll: true });
           }}
           changed={(result) => {
+            setMarks(new Map());
             clearTimeout(timer.current);
             seq.current++;
             const entries = result.parent.trail.map(({ id }) => ({
@@ -942,6 +1091,7 @@ export function Lens({
 
 export function PersonalLens({
   report,
+  cloud = false,
   selection,
   notify,
   show,
@@ -951,6 +1101,7 @@ export function PersonalLens({
   total,
 }: {
   report: Report;
+  cloud?: boolean;
   selection: NonNullable<Props["selection"]>;
   notify: Props["notify"];
   show: (id: string) => void;
@@ -959,7 +1110,10 @@ export function PersonalLens({
   remove: () => void;
   total: number;
 }) {
-  const tree = useMemo(() => personalTree(report), [report, locale()]);
+  const tree = useMemo(
+    () => personalTree(report, cloud),
+    [report, cloud, locale()],
+  );
   return (
     <Lens
       key={String(report.files[0]?.id) + ":" + report.files.length}
@@ -967,7 +1121,7 @@ export function PersonalLens({
       read={tree.read}
       motion={motion}
       notify={notify}
-      selection={selection}
+      selection={{ ...selection, cloud }}
       reveal={(row) => row.file && show(row.file.id)}
       footer={
         <footer>
@@ -983,12 +1137,12 @@ export function PersonalLens({
             )}
           </div>
           <button
-            className="soft danger"
+            className={cloud ? "soft accent" : "soft danger"}
             disabled={!selection.selected.size || selection.busy}
             onClick={remove}
           >
-            <Trash2 size={16} />
-            {tr("Удалить")}
+            {cloud ? <FolderOpen size={16} /> : <Trash2 size={16} />}
+            {cloud ? tr("Только в облаке") : tr("Удалить")}
           </button>
         </footer>
       }

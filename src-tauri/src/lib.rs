@@ -1,4 +1,5 @@
 pub mod catalog;
+pub mod media;
 pub mod volumes;
 use serde::{Deserialize, Serialize};
 pub mod cloud;
@@ -61,6 +62,8 @@ pub fn roots() -> Vec<Root> {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Item {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cloud: Option<cloud::CloudInfo>,
     pub id: String,
     pub path: PathBuf,
     pub kind: String,
@@ -317,6 +320,7 @@ pub fn scan_with(
                 sizes.entry(m.len()).or_default().push(i)
             }
             out.files.push(Item {
+                cloud: None,
                 id: format!("{run}-{i}"),
                 path: e.into_path(),
                 kind: k.clone(),

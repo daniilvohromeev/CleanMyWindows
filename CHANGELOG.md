@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.9.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.9.0)
+
+- Preview raster images and text locally. Filter by size, age and type, choose the copy to keep and review visually similar photos.
+- Select across folders in Disk Analysis. Review each path and remove overlapping selections only once.
+- Explore OneDrive storage and limit release requests to confirmed synced local copies.
+
 ## [0.8.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.8.0)
 
 - Choose a local drive or folder, search the full map and verify drive identity before cleanup.

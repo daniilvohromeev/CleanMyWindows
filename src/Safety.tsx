@@ -337,6 +337,7 @@ export function outcomeReason(code: string | undefined) {
   return (
     (
       {
+        unsynced: tr("Не удалось подтвердить синхронизацию OneDrive"),
         drive: tr("Диск или выбранная папка изменились. Повторите анализ."),
         changed: tr("Файл изменился или недоступен"),
         protected: tr("Защищено правилом исключения"),

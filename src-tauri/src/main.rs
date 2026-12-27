@@ -456,6 +456,74 @@ async fn disk_page(
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
+async fn review_disk_selection(
+    app: tauri::AppHandle,
+    token: String,
+    ids: Vec<usize>,
+    view: usize,
+) -> Result<disk::Confirmation, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut disk = state.disk.try_lock().map_err(|_| busy())?;
+        let tree = disk.as_mut().ok_or("Сначала выполните анализ")?;
+        tree.rules(state.exclusions()?.clone());
+        tree.prepare_many(&token, &ids, view)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn preview_file(
+    app: tauri::AppHandle,
+    id: String,
+    token: Option<String>,
+    thumb: bool,
+) -> Result<media::Preview, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let rules = state.exclusions()?.clone();
+        let (path, size, modified) = if let Some(token) = token {
+            let guard = state.disk.try_lock().map_err(|_| busy())?;
+            let tree = guard.as_ref().ok_or("Сначала выполните анализ")?;
+            tree.file_snapshot(&token, id.parse().map_err(|_| "Предпросмотр недоступен")?)?
+        } else {
+            let files = state.files.try_lock().map_err(|_| busy())?;
+            let file = files
+                .iter()
+                .find(|f| f.id == id && personal(&f.kind))
+                .ok_or("Предпросмотр недоступен")?;
+            if let Some(s) = state.scope.try_lock().map_err(|_| busy())?.as_ref() {
+                s.refresh()?;
+            }
+            (file.path.clone(), file.size, file.modified)
+        };
+        if rules.covers(&path) {
+            return Err(protection::LOCKED.into());
+        }
+        media::preview(&path, size, modified, thumb)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn compare_photos(app: tauri::AppHandle) -> Result<media::Comparison, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let files = state.files.try_lock().map_err(|_| busy())?;
+        if let Some(s) = state.scope.try_lock().map_err(|_| busy())?.as_ref() {
+            s.refresh()?;
+        }
+        let rules = state.exclusions()?.clone();
+        state.stop.store(false, Ordering::Relaxed);
+        media::compare(&files, &rules, &state.stop, |n, kind| {
+            let _ = app.emit("progress", (n, kind));
+        })
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
 async fn disk_prepare_delete(
     app: tauri::AppHandle,
     token: String,
@@ -639,6 +707,9 @@ fn main() {
             disk_page,
             disk_show,
             disk_prepare_delete,
+            review_disk_selection,
+            preview_file,
+            compare_photos,
             disk_delete,
             find_remnants,
             delete_remnants,

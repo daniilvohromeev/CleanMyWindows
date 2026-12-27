@@ -222,7 +222,102 @@ async function drives({ page, button, click, nav, sheet, snap, choice }) {
   assert.match(await page.locator(".excludedFolder").innerText(), /Live Title/);
 }
 
-const scenarios = [safety, drives];
+async function media({ page, click, button, nav, sheet, snap, choice }) {
+  await nav("Мои файлы");
+  await click("Сканировать");
+  await page.locator(".treeBranch").first().waitFor();
+  await click("Фильтры файлов");
+  await sheet.getByRole("button", { name: "Изображения" }).click();
+  await sheet.getByLabel("До, МБ").fill("21");
+  await snap("file-filters");
+  await click("Применить");
+  assert.equal(await page.locator(".treeBranch").count(), 1);
+  await page
+    .locator(".branchToggle")
+    .filter({ hasText: "Изображения" })
+    .click();
+  await page.locator(".branchToggle").filter({ hasText: "Alpine" }).click();
+  assert.equal(await page.locator(".treeLeaf").count(), 3);
+  await page.locator(".treeLeaf").first().focus();
+  await page.keyboard.press("Space");
+  await sheet.locator(".look img").waitFor();
+  await snap("quicklook");
+  await page.keyboard.press("ArrowRight");
+  await sheet.locator(".look img").waitFor();
+  await page.keyboard.press("Escape");
+  await click("Дубликаты");
+  await choice("Какую копию оставить", "Оставить в документах");
+  assert.equal(await page.locator(".keepButton.active").count(), 2);
+  const keep = page.locator(".keepButton").filter({ visible: true }).first();
+  await keep.click();
+  await snap("keep");
+  await click("Похожие");
+  await click("Сравнить фотографии");
+  await page.locator(".thumb img").last().waitFor();
+  assert.equal(await page.locator(".photoTile input:checked").count(), 0);
+  await page.locator(".photoTile input").nth(1).check();
+  await page.locator(".photoTile input").nth(2).check();
+  assert.ok(await page.locator(".photoTile input").first().isDisabled());
+  await snap("similar");
+  await click("Удалить");
+  assert.equal(await sheet.locator(".review small").count(), 2);
+  await click("Отмена");
+  await nav("Анализ диска");
+  const row = (s) => page.locator(".driveRow").filter({ hasText: s });
+  const mark = (name) =>
+    page.getByRole("checkbox", {
+      name: "Выбрать ветку · " + name,
+      exact: true,
+    });
+  await row("Projects").click();
+  await mark("Архив").check();
+  await click("На уровень выше");
+  await mark("Games").check();
+  await mark("Projects").check();
+  await snap("map-marked");
+  await click("Проверить выбор");
+  await sheet.locator(".batchReview .line").first().waitFor();
+  assert.equal(await sheet.locator(".batchReview .line").count(), 2);
+  await snap("multi-review");
+  await sheet.getByRole("button", { name: /Снять выбор · .*Games/ }).click();
+  await sheet.locator(".batchReview .line").first().waitFor();
+  assert.equal(await sheet.locator(".batchReview .line").count(), 1);
+  await click("Удалить навсегда");
+  await row("Projects").waitFor({ state: "detached" });
+  assert.equal(await row("Games").count(), 1);
+}
+
+async function onedrive({ page, nav, click, button, choice, snap }) {
+  await nav("Облако");
+  await click("Сканировать");
+  await page.locator(".file").first().waitFor();
+  assert.equal(await page.locator(".file").count(), 3);
+  await choice("Состояние OneDrive", "Все файлы · 6");
+  assert.equal(await page.locator(".file input:disabled").count(), 3);
+  await snap("onedrive-status");
+  await page.locator(".tools input[type=checkbox]").first().check();
+  assert.equal(await page.locator(".file input:checked").count(), 3);
+  await click("Снять выбор");
+  await click("Карта OneDrive");
+  await page.locator(".driveRow").filter({ hasText: "OneDrive" }).click();
+  await page.locator(".driveRow").filter({ hasText: "Documents" }).click();
+  await page.locator(".driveRow").filter({ hasText: "Presentation" }).click();
+  assert.ok(await button("Только в облаке").isDisabled());
+  await page.locator(".driveRow").filter({ hasText: "Проект" }).click();
+  assert.ok(await button("Только в облаке").isEnabled());
+  await snap("onedrive-map");
+  await click("Только в облаке");
+  assert.match(await page.locator("dialog[open]").innerText(), /Проект/);
+  assert.doesNotMatch(
+    await page.locator("dialog[open]").innerText(),
+    /Presentation/,
+  );
+  await click("Отмена");
+  await click("К списку");
+  assert.equal(await page.locator(".file input:checked").count(), 1);
+}
+
+const scenarios = [safety, drives, media, onedrive];
 try {
   for (const s of scenarios) {
     if (process.argv.length > 2 && !process.argv.slice(2).includes(s.name))

@@ -7,8 +7,50 @@ use std::{
     path::{Path, PathBuf},
     sync::atomic::{AtomicBool, Ordering},
 };
+#[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
+pub struct CloudInfo {
+    pub root: PathBuf,
+    pub status: String,
+}
+
+#[derive(Clone, Copy)]
+struct Attr {
+    flags: u32,
+    cloud: bool,
+    in_sync: bool,
+}
 #[cfg(windows)]
-fn attrs(p: &Path) -> Option<(u32, bool)> {
+fn sync_flag(flags: u32, tag: u32) -> bool {
+    use windows_sys::core::{s, w};
+    use windows_sys::Win32::System::LibraryLoader::{
+        GetProcAddress, LoadLibraryExW, LOAD_LIBRARY_SEARCH_SYSTEM32,
+    };
+    // Cloud Files may be unavailable on older Windows editions. In that case
+    // show the inventory, but never offer an unverified placeholder for release.
+    type State = unsafe extern "system" fn(u32, u32) -> u32;
+    static CHECK: std::sync::OnceLock<Option<State>> = std::sync::OnceLock::new();
+    let function = CHECK.get_or_init(|| unsafe {
+        let dll = LoadLibraryExW(
+            w!("cldapi.dll"),
+            std::ptr::null_mut(),
+            LOAD_LIBRARY_SEARCH_SYSTEM32,
+        );
+        if dll.is_null() {
+            return None;
+        }
+        let f = GetProcAddress(dll, s!("CfGetPlaceholderStateFromAttributeTag"))?;
+        Some(std::mem::transmute::<
+            unsafe extern "system" fn() -> isize,
+            State,
+        >(f))
+    });
+    function.is_some_and(|check| {
+        let state = unsafe { check(flags, tag) };
+        state != u32::MAX && state & 0x09 == 0x09 && state & 0x30 == 0
+    })
+}
+#[cfg(windows)]
+fn attrs(p: &Path) -> Option<Attr> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::{
         Foundation::INVALID_HANDLE_VALUE,
@@ -26,47 +68,81 @@ fn attrs(p: &Path) -> Option<(u32, bool)> {
             return None;
         }
         FindClose(handle);
-        Some((
-            data.dwFileAttributes,
-            data.dwReserved0 & 0xffff0fff == 0x9000001a,
-        ))
+        let flags = data.dwFileAttributes;
+        let cloud = data.dwReserved0 & 0xffff0fff == 0x9000001a;
+        Some(Attr {
+            flags,
+            cloud,
+            in_sync: cloud && sync_flag(flags, data.dwReserved0),
+        })
     }
 }
 #[cfg(not(windows))]
-fn attrs(_: &Path) -> Option<(u32, bool)> {
+fn attrs(_: &Path) -> Option<Attr> {
     None
 }
 
-fn roots() -> Vec<PathBuf> {
+pub fn roots() -> Vec<PathBuf> {
     let mut seen = HashSet::new();
-    ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"]
+    let mut dirs: Vec<_> = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"]
         .into_iter()
         .filter_map(std::env::var_os)
         .map(PathBuf::from)
-        .filter(|p| {
-            p.is_absolute()
-                && p.parent().is_some()
-                && p.is_dir()
-                && seen.insert(p.to_string_lossy().to_lowercase())
-        })
-        .collect()
+        .collect();
+    #[cfg(windows)]
+    {
+        if let Ok(accounts) = winreg::HKCU.open_subkey(r"Software\Microsoft\OneDrive\Accounts") {
+            for name in accounts.enum_keys().flatten() {
+                if let Ok(folder) = accounts
+                    .open_subkey(&name)
+                    .and_then(|k| k.get_value::<String, _>("UserFolder"))
+                {
+                    dirs.push(PathBuf::from(folder))
+                }
+            }
+        }
+    }
+    dirs.retain(|p| {
+        crate::protection::local_path(p)
+            && p.parent().is_some()
+            && directory(p)
+            && seen.insert(p.to_string_lossy().to_lowercase())
+    });
+    dirs
 }
 fn directory(p: &Path) -> bool {
-    attrs(p).is_some_and(|(flags, cloud)| flags & 0x10 != 0 && (flags & 0x400 == 0 || cloud))
+    attrs(p).is_some_and(|a| a.flags & 0x10 != 0 && (a.flags & 0x400 == 0 || a.cloud))
+}
+fn status(a: Attr) -> &'static str {
+    if a.flags & (0x10 | 0x4) != 0 {
+        return "unknown";
+    }
+    if a.flags & 0x80000 != 0 {
+        return "pinned";
+    }
+    if a.cloud && a.flags & (0x1000 | 0x40000 | 0x400000) != 0 {
+        return "online";
+    }
+    if !a.cloud || !a.in_sync || a.flags & 0x100000 != 0 {
+        return "unknown";
+    }
+    "local"
 }
 fn local(p: &Path) -> bool {
-    attrs(p).is_some_and(|(f, cloud)| {
-        cloud && f & (0x10 | 0x4 | 0x1000 | 0x40000 | 0x80000 | 0x100000 | 0x400000) == 0
-    })
+    attrs(p).is_some_and(|a| status(a) == "local")
 }
 pub fn list(stop: &AtomicBool, event: impl Fn(usize, &str)) -> Result<Report, String> {
-    let mut dirs = roots();
+    let mut dirs = roots()
+        .into_iter()
+        .map(|p| (p.clone(), p))
+        .collect::<Vec<_>>();
     if dirs.is_empty() {
         return Err("Папка OneDrive не найдена. Подключите OneDrive в Windows.".into());
     }
     let mut out = Report::default();
     let epoch = now();
-    while let Some(dir) = dirs.pop() {
+    let mut seen = HashSet::new();
+    while let Some((root, dir)) = dirs.pop() {
         if !directory(&dir) {
             out.skipped += 1;
             continue;
@@ -84,8 +160,19 @@ pub fn list(stop: &AtomicBool, event: impl Fn(usize, &str)) -> Result<Report, St
                 continue;
             };
             let p = e.path();
-            if directory(&p) {
-                dirs.push(p);
+            if !seen.insert(p.to_string_lossy().to_lowercase()) {
+                continue;
+            }
+            let Some(attr) = attrs(&p) else {
+                out.skipped += 1;
+                continue;
+            };
+            if attr.flags & 0x400 != 0 && !attr.cloud {
+                out.skipped += 1;
+                continue;
+            }
+            if attr.flags & 0x10 != 0 {
+                dirs.push((root.clone(), p));
                 continue;
             }
             out.checked += 1;
@@ -96,7 +183,7 @@ pub fn list(stop: &AtomicBool, event: impl Fn(usize, &str)) -> Result<Report, St
                 out.limited = true;
                 return Ok(out);
             }
-            if !local(&p) || p.to_str().is_none() {
+            if p.to_str().is_none() {
                 continue;
             }
             let Ok(meta) = fs::symlink_metadata(&p) else {
@@ -108,6 +195,10 @@ pub fn list(stop: &AtomicBool, event: impl Fn(usize, &str)) -> Result<Report, St
             };
             if meta.len() > 0 {
                 out.files.push(Item {
+                    cloud: Some(CloudInfo {
+                        root: root.clone(),
+                        status: status(attr).into(),
+                    }),
                     id: format!("{epoch}-{}", out.checked),
                     path: p,
                     kind: "cloud".into(),
@@ -136,7 +227,11 @@ pub fn release(
             }
             return true;
         }
-        if i.kind != "cloud" || !ids.contains(&i.id) || !local(&i.path) {
+        if i.kind != "cloud" || !ids.contains(&i.id) {
+            return true;
+        }
+        if i.cloud.as_ref().is_none_or(|c| c.status != "local") || !local(&i.path) {
+            result.errors.insert(i.id.clone(), "unsynced");
             return true;
         }
         if !roots.iter().any(|r| {
@@ -164,7 +259,7 @@ pub fn release(
                     .creation_flags(0x08000000)
                     .output()
                     .is_ok_and(|v| v.status.success());
-                if ok && attrs(&i.path).is_some_and(|(f, cloud)| cloud && f & 0x101000 != 0) {
+                if ok && attrs(&i.path).is_some_and(|a| a.cloud && a.flags & 0x101000 != 0) {
                     result.success.push(i.id.clone());
                     return false;
                 }
@@ -174,4 +269,32 @@ pub fn release(
     });
     result.failed = ids.len() - result.success.len();
     result
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn only_synced_resident_data_can_be_released() {
+        let mut a = Attr {
+            flags: 0x400,
+            cloud: true,
+            in_sync: true,
+        };
+        assert_eq!(status(a), "local");
+        a.in_sync = false;
+        assert_eq!(status(a), "unknown");
+        a.flags |= 0x1000;
+        assert_eq!(status(a), "online");
+        a.flags |= 0x80000;
+        assert_eq!(status(a), "pinned");
+        assert_eq!(
+            status(Attr {
+                flags: 0,
+                cloud: false,
+                in_sync: true
+            }),
+            "unknown"
+        );
+    }
 }
