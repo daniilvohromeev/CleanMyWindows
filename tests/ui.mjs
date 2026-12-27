@@ -681,6 +681,10 @@ async function updaterSettings() {
   try {
     await page.goto("http://127.0.0.1:1432/?demoUpdate=1");
     await settings();
+    assert.equal(
+      await page.getByRole("combobox", { name: "Update channel" }).innerText(),
+      "Stable",
+    );
     await select("Automatic updates", "Install");
     await button("Cancel").click();
     assert.equal(

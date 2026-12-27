@@ -189,9 +189,9 @@ pub(super) enum Binding {
 }
 fn hive(machine: bool) -> &'static RegKey {
     if machine {
-        &HKLM
+        HKLM
     } else {
-        &HKCU
+        HKCU
     }
 }
 fn label(machine: bool, key: &str) -> String {

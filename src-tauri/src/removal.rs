@@ -252,7 +252,7 @@ fn roots_for(app: &Product) -> Vec<(String, PathBuf)> {
             .install
             .file_name()
             .and_then(|s| s.to_str())
-            .is_some_and(|s| safe_name(s))
+            .is_some_and(safe_name)
     {
         let leaf = app.install.file_name().unwrap().to_string_lossy();
         let normalized = |s: &str| {

@@ -645,7 +645,7 @@ mod tests {
             ),
         )
         .unwrap();
-        assert!(steam_roots(&[root.clone()]).contains(&extra));
+        assert!(steam_roots(std::slice::from_ref(&root)).contains(&extra));
         let json = serde_json::json!({"AppName":"racing_8","InstallLocation":extra.join("Racing"),"DisplayName":"Racing Title"});
         fs::write(root.join("sample.item"), json.to_string()).unwrap();
         let mut cat = Catalog::default();

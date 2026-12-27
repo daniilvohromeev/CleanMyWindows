@@ -142,7 +142,7 @@ fn count(
             continue;
         }
         *total += 1;
-        if *total % 300 == 0 {
+        if (*total).is_multiple_of(300) {
             event(*total, &area.name)
         }
         if area.files >= 250_000 {
@@ -258,7 +258,7 @@ pub fn empty(previous: &Bin, rules: &crate::protection::Rules) -> Result<Bin, St
         if unsafe { SHEmptyRecycleBinW(std::ptr::null_mut(), root.as_ptr(), 0) } < 0 {
             return Err("Корзина не очищена".into());
         }
-        return bin(&source).ok_or_else(|| "Обновите список".into());
+        bin(&source).ok_or_else(|| "Обновите список".into())
     }
     #[cfg(not(windows))]
     Err("Требуется Windows".into())

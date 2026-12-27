@@ -232,7 +232,7 @@ export function Uninstall({
                         )}
                         <span className="text">
                           <b>{tr(g.kind)}</b>
-                          <small>{g.path}</small>
+                          <small title={g.path}>{g.path}</small>
                         </span>
                       </label>
                       <button
@@ -243,8 +243,17 @@ export function Uninstall({
                           setLimit(60);
                         }}
                         title={tr("Состав группы")}
+                        aria-label={
+                          tr("Состав группы") +
+                          " · " +
+                          tr(g.kind) +
+                          " · " +
+                          (g.size ? size(g.size) : g.count + tr(" зап."))
+                        }
                       >
-                        {g.size ? size(g.size) : g.count + tr(" зап.")}
+                        <span className="traceAmount">
+                          {g.size ? size(g.size) : g.count + tr(" зап.")}
+                        </span>
                         <ChevronRight size={16} />
                       </button>
                     </div>

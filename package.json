@@ -1,14 +1,16 @@
 {
   "name": "cleanmywindows",
   "private": true,
-  "version": "0.11.0",
+  "version": "1.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
     "test:ui": "node tests/ui.mjs",
-    "test:features": "node tests/features.mjs"
+    "test:features": "node tests/features.mjs",
+    "test:layout": "node tests/layout.mjs",
+    "test:desktop": "npm run build && node tests/desktop.mjs"
   },
   "dependencies": {
     "@tauri-apps/api": "2.11.0",

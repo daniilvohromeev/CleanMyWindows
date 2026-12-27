@@ -11,7 +11,7 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. Add `?demoUpdate=1` to simulate an available preview update.
+Open the URL printed by Vite. Use `?tray=1` for the compact window. Use `?demoUpdate=1` and select the Preview channel to simulate an update.
 
 ## Desktop development
 
@@ -23,9 +23,15 @@ Use Windows x64, the [Tauri prerequisites](https://v2.tauri.app/start/prerequisi
 npm run build
 npx playwright install chromium
 npm run test:ui
+npm run test:features
+npm run test:layout
+npm run test:desktop
+pwsh -NoProfile -File tests/providers.ps1
 cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
 ```
+
+The desktop test runs a production build against Tauri mock responses. The PowerShell checks use local fixtures. Native validation still requires Windows with WebView2. See [the Windows checklist](docs/WINDOWS-QA.md).
 
 For UI work, check both themes, Russian and English, keyboard access and the 960 × 640 minimum window. Keep user filenames and app names unchanged when translating.
 

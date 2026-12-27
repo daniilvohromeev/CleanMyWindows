@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.0.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.0.0)
+
+- Bring together reviewed cleanup plans, local volume analysis, file previews, duplicate protection, game libraries, app traces, WinGet updates and optional health monitoring.
+- Default new installs to the Stable channel and preserve an explicit Preview preference. Reopening the app restores the existing window.
+- Keep illustrations inside the Smart Scan panels. Align duplicate shields, OneDrive statuses, group sizes and folder menus across both languages and themes.
+- Check WebView2 registration at setup and retain the uninstall entry when the running app cannot be removed.
+
 ## [0.11.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.11.0)
 
 - Inspect CPU, GPU, memory, network, battery and storage readings. Review third-party services and tasks without modifying them.

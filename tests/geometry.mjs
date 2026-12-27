@@ -30,6 +30,7 @@ export async function assertCenteredIcons(page, screen) {
     [],
     screen + " off-center glyphs " + JSON.stringify(shifted.slice(0, 5)),
   );
+  await assertTraceActions(page, screen);
   return report;
 }
 
@@ -148,4 +149,46 @@ export async function assertTray(page) {
       layout.rings.flat().every((i) => Math.abs(i) <= 0.2),
     JSON.stringify(layout),
   );
+}
+
+// A mixed button is allowed to grow, but its label may never slip behind
+// the scrollbar or put the chevron on the next line.
+async function assertTraceActions(page, screen) {
+  const records = await page
+    .locator(".trace button.details")
+    .evaluateAll((els) =>
+      els
+        .filter((b) => b.getClientRects().length)
+        .map((b) => {
+          const rect = b.getBoundingClientRect(),
+            row = b.closest(".line").getBoundingClientRect(),
+            h = b.querySelector("span").getBoundingClientRect(),
+            arrow = b.querySelector("svg").getBoundingClientRect();
+          const label = b
+            .closest(".line")
+            .querySelector("label")
+            .getBoundingClientRect();
+          return {
+            id: b.getAttribute("aria-label"),
+            end: arrow.right,
+            amount: h.right,
+            dy: (arrow.top + arrow.bottom - h.top - h.bottom) / 2,
+            offset: row.right - rect.right - (label.left - row.left),
+            gap: arrow.left - h.right,
+            space: row.right - arrow.right,
+            over: b.scrollWidth - b.clientWidth,
+          };
+        }),
+    );
+  for (const item of records)
+    assert.ok(
+      Math.abs(item.dy) < 0.3 &&
+        Math.abs(item.offset) < 0.2 &&
+        item.gap >= 6 &&
+        item.space >= 16 &&
+        item.over <= 1 &&
+        Math.abs(item.end - records[0].end) < 0.15 &&
+        Math.abs(item.amount - records[0].amount) < 0.15,
+      screen + " " + JSON.stringify(item),
+    );
 }

@@ -51,7 +51,7 @@ mod platform {
                 ),
             };
             (
-                if machine { &HKLM } else { &HKCU },
+                if machine { HKLM } else { HKCU },
                 format!("{APPROVAL}\\{area}"),
                 name,
             )

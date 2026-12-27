@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.11.0"><img alt="0.11.0 Preview" src="https://img.shields.io/badge/preview-v0.11.0-0969da?style=flat-square"></a>
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.0.0"><img alt="1.0.0" src="https://img.shields.io/badge/release-v1.0.0-0969da?style=flat-square"></a>
   <img alt="Windows 10 and 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-227ce6?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-core-d26c43?style=flat-square&amp;logo=rust">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-218e9b?style=flat-square&amp;logo=tauri">
@@ -17,8 +17,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.11.0/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.11.0/CleanMyWindows-x64.exe">Без установки</a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.0.0/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.0.0/CleanMyWindows-x64.exe">Без установки</a> &nbsp; · &nbsp;
   <a href="CHANGELOG.md">Что нового</a> &nbsp; · &nbsp;
   <a href="docs/GUIDE.ru.md#gallery">Галерея</a> &nbsp; · &nbsp;
   <a href="CONTRIBUTING.md">Разработка</a>
@@ -30,21 +30,29 @@
 </p>
 
 > [!IMPORTANT]
-> **Предварительная версия для Windows 10 и 11 x64.** Нужен [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). Подписи Windows Authenticode у EXE нет. [Проверить загрузку](SECURITY.md). После подтверждения файлы удаляются **без корзины**.
+> **1.0.0 для Windows 10 и 11 x64.** Нужен [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). Установщик и переносимый EXE пока без Authenticode. [Сверьте SHA-256](SECURITY.md). Проверка выполнена в Chromium и CrossOver. [Полного прогона на Windows пока не было](docs/AUDIT.md). После подтверждения файлы удаляются **без корзины**.
 
 ## Как найти лишние файлы
 
-Откройте **Анализ диска** и нажмите на большой круг, чтобы увидеть содержимое папки. При наведении на маленький круг под картой появятся название, объём и доля занятого места. Через ПКМ или ⋯ можно открыть папку в Проводнике, скопировать путь и проверить удаление.
+Откройте **Анализ диска**, выберите том или папку и нажмите на круг, чтобы перейти внутрь. При наведении на маленький круг под картой появятся название, объём и доля занятого места. Нажмите правой кнопкой или выберите **⋯**, чтобы открыть папку в Проводнике, скопировать путь, защитить его от очистки или проверить удаление. Для нескольких папок поставьте галочки в списке.
 
 ![От системного тома до вложенной папки](docs/images/map.webp)
 
 | Экран | Что можно сделать |
 | --- | --- |
-| [Умная проверка](docs/images/care-light.png) | Найти временные данные, кэш браузеров и точные дубликаты |
-| [Мои файлы](docs/images/duplicates.png) | Разобрать личные папки, установщики и крупные файлы. В каждой группе дубликатов останется одна копия |
-| [Приложения](docs/images/registry-light.png) | Перед деинсталляцией проверить папки, ярлыки и записи реестра |
+| [Умная проверка](docs/images/care-light.png) | Собрать план очистки, посмотреть его состав и подтвердить действия |
+| [Мои файлы](docs/images/duplicates.png) | Сравнить дубликаты и похожие фотографии, просмотреть файл пробелом, выбрать папку целиком |
+| [Приложения](docs/images/registry-light.png) | Просмотреть игры, обновления WinGet и подтверждённые следы программ, включая реестр |
 | [Быстродействие](docs/images/startup-light.png) | Управлять автозагрузкой и просматривать нагрузку процессов |
 | [OneDrive](docs/images/cloud.png) | Освободить место на компьютере, сохранив синхронизированные файлы в облаке |
+
+## От проверки до удаления
+
+В **Умной проверке** выберите быструю или полную проверку. Поставьте галочки на нужных карточках и откройте **План действий**. Внутри можно снять отметки, исключить файлы и просмотреть итоговый список. Личные файлы и обновления требуют явного выбора.
+
+| План действий | Выбор источника |
+| :-: | :-: |
+| [![Проверка выбранных задач](docs/images/plan.png)](docs/images/plan.png) | [![Локальные диски и папки](docs/images/drives-light.png)](docs/images/drives-light.png) |
 
 ## Монитор и история дисков
 
@@ -76,7 +84,7 @@
 
 ## Настройки
 
-Программа учитывает язык и тему Windows. Можно выбрать русский или английский язык и светлое или тёмное оформление. По умолчанию включены уведомления о выпусках Preview. Для установленной копии доступна автоматическая установка при запуске. Обновления проверяются по подписи Tauri с привязкой к версии.
+Программа учитывает язык и тему Windows. Можно выбрать русский или английский язык и светлое или тёмное оформление. По умолчанию приложение сообщает о стабильных выпусках. Установленная копия может обновляться автоматически при запуске, если разрешить это в настройках. Канал Preview можно выбрать отдельно. Обновления проверяются по подписи Tauri с привязкой к версии.
 
 | Светлая тема | Тёмная тема |
 | :-: | :-: |

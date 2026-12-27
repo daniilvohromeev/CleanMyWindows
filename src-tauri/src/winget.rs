@@ -170,10 +170,7 @@ fn invoke(args: &[&str], installing: bool) -> Result<(u32, String), String> {
     let reader = std::thread::spawn(move || {
         let mut bytes = Vec::new();
         let mut block = [0; 8192];
-        loop {
-            let Ok(n) = stdout.read(&mut block) else {
-                break;
-            };
+        while let Ok(n) = stdout.read(&mut block) {
             if n == 0 {
                 break;
             }

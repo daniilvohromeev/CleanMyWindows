@@ -14,7 +14,7 @@ Download from [GitHub Releases](https://github.com/daniilvohromeev/CleanMyWindow
 Get-FileHash .\CleanMyWindows-Setup-x64.exe -Algorithm SHA256
 ```
 
-In-app updates additionally verify a Tauri signature bound to the announced version. The preview executables do not carry a Windows Authenticode signature.
+In-app updates additionally verify a Tauri signature bound to the announced version. The Windows executables do not carry a Windows Authenticode signature.
 
 ## По-русски
 

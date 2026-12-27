@@ -1,0 +1,96 @@
+// For tests only. Loaded by Playwright before the release bundle. No native
+// file changes or network calls are made. Unknown commands fail the test.
+import { mockIPC, mockWindows } from "@tauri-apps/api/mocks";
+import { emit } from "@tauri-apps/api/event";
+
+window.isTauri = true;
+const widget = location.search.includes("widget");
+mockWindows(widget ? "monitor" : "main");
+window.commands = [];
+window.commandErrors = [];
+window.events = emit;
+window.failTray = false;
+window.check = "offline";
+window.install = "update-download";
+window.counters = 0;
+mockIPC(
+  async (name, args = {}) => {
+    window.commands.push({ name, args });
+    switch (name) {
+      case "plugin:window|theme":
+        return "dark";
+      case "system_locale":
+        return "en-US";
+      case "stored":
+      case "exclusion_list":
+        return [];
+      case "system_info":
+        return {
+          apps: [],
+          processes: [],
+          broken: [],
+          startup: [],
+          hostName: "Desk",
+          os: "Windows 11",
+          total: 1024 ** 4,
+          free: 2 * 1024 ** 3,
+          ram: 8 * 1024 ** 3,
+          available: 320 * 1024 ** 2,
+          cpu: 12,
+          disk: "C:",
+        };
+      case "check_update": {
+        if (window.check === "offline") throw "update-check";
+        if (window.check === "invalid") throw "update-invalid";
+        return { version: "1.0.1", installed: window.check !== "portable" };
+      }
+      case "install_update":
+        throw window.install;
+      case "monitor_configure":
+        if (window.failTray) throw "Не удалось показать значок в трее";
+        return;
+      case "monitor_sample":
+        window.counters++;
+        return {
+          timestamp: Date.now(),
+          total: 8 * 1024 ** 3,
+          available: 1024 ** 3,
+          rx: null,
+          tx: null,
+          cpu: null,
+          gpu: null,
+          battery: null,
+          uptime: 931,
+        };
+      case "storage_sources":
+        return [
+          {
+            drive: "C:\\",
+            root: "C:\\",
+            id: "drive",
+            system: true,
+            folder: false,
+            removable: false,
+            readonly: false,
+            name: "Desk",
+            free: 2 * 1024 ** 3,
+            total: 1024 ** 4,
+          },
+        ];
+      case "hardware_info":
+        return { disks: [], gpus: [], temperatures: [], batteryHealth: null };
+      case "background_items":
+        return { items: [], issues: ["task", "service"] };
+      case "monitor_open":
+        return;
+      case "monitor_quick":
+        return { count: 0, bytes: 0, partial: true };
+      case "task_list":
+        return [];
+      default:
+        window.commandErrors.push(name);
+        throw new Error("Unmocked desktop operation " + name);
+    }
+  },
+  { shouldMockEvents: true },
+);

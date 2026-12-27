@@ -153,17 +153,18 @@
 .trace .line:has(input:checked) {
   background: var(--highlight);
 }
-/* Icon-only row actions share a square hit area and a centered SVG. */
-.scroll .line > button.plain:has(> svg:only-child) {
-  display: inline-grid;
-  place-items: center;
-  flex: 0 0 30px;
-  width: 30px;
-  height: 30px;
+/* Let text actions grow. CSS :only-child also matches a single SVG next
+   to a text node, so it cannot identify an icon-only button. */
+.scroll .line > button.plain {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  min-width: 30px;
+  min-height: 30px;
   padding: 0;
-  gap: 0;
 }
-.scroll .line > button.plain > svg:only-child {
+.scroll .line > button.plain > svg {
   display: block;
   margin: 0;
   pointer-events: none;
@@ -285,6 +286,9 @@ dialog .review small:last-child {
 .uninstall .appHeading .gem {
   width: 48px;
 }
+.uninstall .appHeading .text {
+  min-width: 0;
+}
 .uninstall .appHeading h2 {
   font-size: 23px;
 }
@@ -330,15 +334,30 @@ dialog .review small:last-child {
   flex: 1;
   min-width: 0;
 }
+.trace .text small {
+  font-size: 12px;
+  line-height: 1.55;
+  direction: ltr;
+}
 .trace .text small,
 .trace .text b {
   white-space: normal;
   overflow-wrap: anywhere;
 }
-.trace .details {
-  gap: 6px;
+.scroll .trace .line > button.details {
+  gap: 8px;
   padding: 7px 0 7px 8px;
+  justify-content: flex-end;
   white-space: nowrap;
+  min-width: 98px;
+  font-variant-numeric: tabular-nums;
+}
+.trace .details .traceAmount {
+  text-align: right;
+  line-height: 1.3;
+}
+.uninstall .trace label .text {
+  min-width: 0;
 }
 .trace .details[aria-expanded="true"] svg {
   transform: rotate(90deg);
@@ -652,7 +671,7 @@ nav .nav {
 }
 @media (max-width: 1020px) {
   .search input {
-    width: 128px;
+    width: 136px;
   }
 }
 .updateSettings .text small {
@@ -687,4 +706,8 @@ nav .nav {
 }
 .scroll .line.file > label :is(input, svg) {
   flex-shrink: 0;
+}
+
+.shell[data-page="tools"] .tools .search input {
+  width: clamp(158px, 18vw, 265px);
 }

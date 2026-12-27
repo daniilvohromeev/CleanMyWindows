@@ -91,10 +91,10 @@ pub async fn list() -> Result<Plan, String> {
             model.active = active.contains(&model.digest) || !valid(model)
         }
         models.sort_by_key(|m| std::cmp::Reverse(m.size));
-        return Ok(Plan {
+        Ok(Plan {
             models,
             token: crate::now().to_string(),
-        });
+        })
     }
     #[cfg(not(windows))]
     Err(UNAVAILABLE.into())

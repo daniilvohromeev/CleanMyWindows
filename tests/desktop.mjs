@@ -1,0 +1,189 @@
+import { chromium } from "playwright";
+import { preview, build } from "vite";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { assertCenteredIcons, assertTray } from "./geometry.mjs";
+
+const files = readdirSync("dist/assets").filter((f) => f.endsWith(".js"));
+assert.ok(files.length > 0);
+for (const file of files)
+  assert.doesNotMatch(
+    readFileSync("dist/assets/" + file, "utf8"),
+    /demoUpdate|demoRoot|Fixture disk|Screen recording\.mp4|CleanMyWindowsTests|mockIPC/,
+  );
+const chunks = await build({
+  configFile: false,
+  logLevel: "silent",
+  build: {
+    lib: {
+      entry: "tests/desktop-fixture.js",
+      name: "Fixture",
+      formats: ["iife"],
+    },
+    write: false,
+    minify: false,
+  },
+});
+const fixture = (Array.isArray(chunks) ? chunks[0] : chunks).output.find(
+  (f) => f.type === "chunk",
+).code;
+const server = await preview({
+  preview: { host: "127.0.0.1", port: 1463, strictPort: true },
+});
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH,
+});
+const errors = [];
+async function openWindow(widget) {
+  const page = await browser.newPage({
+    locale: "en-US",
+    colorScheme: "dark",
+    viewport: widget
+      ? { width: 386, height: 530 }
+      : { width: 960, height: 640 },
+  });
+  page.setDefaultTimeout(5500);
+  page.on("pageerror", (err) => errors.push(err.message));
+  page.on("console", (msg) => {
+    if (["error", "warning"].includes(msg.type())) errors.push(msg.text());
+  });
+  await page.route("**/*", (route) => {
+    if (new URL(route.request().url()).origin === "http://127.0.0.1:1463")
+      return route.continue();
+    errors.push("unexpected network request " + route.request().url());
+    return route.abort();
+  });
+  await page.addInitScript({ content: fixture });
+  await page.goto("http://127.0.0.1:1463/" + (widget ? "?widget" : ""));
+  return page;
+}
+const commandList = (page) =>
+  page.evaluate(() => window.commands.map((c) => c.name));
+async function main() {
+  const page = await openWindow(false);
+  const button = (name) =>
+    page.getByRole("button", { name, exact: true }).first();
+  const nav = (id) => page.locator(".nav:has(.badge-" + id + ")").click();
+  const send = (value) =>
+    page.evaluate((val) => window.events("tray-action", val), value);
+  const label = page.locator(".updateSettings");
+  const toggle = page.getByRole("switch", {
+    name: "Tray monitor",
+    exact: true,
+  });
+  await page.locator(".orb.start").waitFor();
+  assert.equal(await page.getByText("Demo mode").count(), 0);
+  await nav("settings");
+  await label.getByText(/Could not check for updates/).waitFor();
+  assert.equal(
+    await page.getByRole("combobox", { name: "Update channel" }).innerText(),
+    "Stable",
+  );
+  assert.ok(!(await commandList(page)).includes("install_update"));
+  await page.evaluate(() => (window.check = "invalid"));
+  await label.getByRole("button", { name: "Check", exact: true }).click();
+  await label.getByText("Invalid update package.").waitFor();
+  await page.evaluate(() => (window.check = "available"));
+  await label.getByRole("button", { name: "Check", exact: true }).click();
+  await label.getByText("Available version 1.0.1").waitFor();
+  await label.getByRole("button", { name: "Install", exact: true }).click();
+  await page
+    .locator("dialog[open]")
+    .getByRole("button", { name: "Install", exact: true })
+    .click();
+  await page.getByText("Update not installed", { exact: true }).waitFor();
+  assert.match(
+    await page.locator("dialog[open]").innerText(),
+    /verify its signature/,
+  );
+  assert.equal(
+    (await commandList(page)).filter((n) => n === "install_update").length,
+    1,
+  );
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => (window.failTray = true));
+  await toggle.click();
+  await page.locator(".monitorSettings [role=alert]").waitFor();
+  assert.ok(!(await toggle.isChecked()));
+  await page.evaluate(() => (window.failTray = false));
+  await toggle.check();
+  await page.getByRole("switch", { name: "Windows notifications" }).check();
+  await page.getByRole("combobox", { name: "Disk threshold" }).waitFor();
+  await send("health");
+  await page.locator(".loadSeries").first().waitFor();
+  await page.getByText("Low disk space", { exact: true }).waitFor();
+  await button("Read sensors").click();
+  await page.getByText(/Windows did not report drive health/).waitFor();
+  assert.equal(await page.locator(".loadSeries.gpu > b").innerText(), "—");
+  await assertCenteredIcons(page, "desktop health");
+  await button("Background items").click();
+  await page.getByText(/Sections unavailable/).waitFor();
+  await send("tasks");
+  await page.getByPlaceholder(/Name or PID/i).waitFor();
+  await nav("assistant");
+  await page.getByText(/Low disk space/).waitFor();
+  await page.evaluate(() =>
+    window.events("monitor-notice", {
+      kind: "removed",
+      timestamp: Date.now(),
+      drive: "",
+      value: 1,
+    }),
+  );
+  await page
+    .locator(".line")
+    .filter({ hasText: "Check for leftovers" })
+    .first()
+    .waitFor();
+  assert.deepEqual(await page.evaluate(() => window.commandErrors), []);
+  console.log(
+    "Release UI: update errors, tray rollback, sensors, routing and advisory events PASS",
+  );
+  await page.close();
+}
+async function small() {
+  const page = await openWindow(true);
+  await page.locator(".trayWidget .driveCapacity").waitFor();
+  await assertTray(page);
+  await page.locator(".widgetBottom > button").click();
+  await page.getByText(/Partial/).waitFor();
+  await page.locator(".widgetBottom > button").click();
+  await page.waitForFunction(() =>
+    window.commands.some(
+      (c) => c.name === "monitor_open" && c.args.target === "clean",
+    ),
+  );
+  const commands = await commandList(page);
+  assert.deepEqual(
+    commands.filter(
+      (n) =>
+        ![
+          "plugin:window|theme",
+          "system_locale",
+          "monitor_sample",
+          "monitor_open",
+          "storage_sources",
+          "monitor_quick",
+        ].includes(n),
+    ),
+    [],
+  );
+  assert.deepEqual(await page.evaluate(() => window.commandErrors), []);
+  console.log(
+    "Release UI: compact window, missing telemetry and command scope PASS",
+  );
+  await page.close();
+}
+try {
+  await small();
+  await main();
+  assert.deepEqual(errors, []);
+} catch (e) {
+  console.error(errors.slice(0, 6));
+  for (const page of browser.contexts().flatMap((c) => c.pages()))
+    console.error((await page.locator("body").innerText()).slice(-510));
+  throw e;
+} finally {
+  await browser.close();
+  await new Promise((r) => server.httpServer.close(r));
+}

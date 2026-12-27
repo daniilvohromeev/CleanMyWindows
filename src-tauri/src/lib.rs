@@ -303,7 +303,7 @@ pub fn scan_with(
                 continue;
             }
             if !personal(k)
-                && run.saturating_sub(modified) < days.clamp(1, 365) as u64 * 86400_000_000_000
+                && run.saturating_sub(modified) < days.clamp(1, 365) as u64 * 86_400_000_000_000
             {
                 continue;
             }

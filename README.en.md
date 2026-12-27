@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.11.0"><img alt="0.11.0 Preview" src="https://img.shields.io/badge/preview-v0.11.0-0969da?style=flat-square"></a>
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.0.0"><img alt="1.0.0" src="https://img.shields.io/badge/release-v1.0.0-0969da?style=flat-square"></a>
   <img alt="Windows 10 and 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-227ce6?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-core-d26c43?style=flat-square&amp;logo=rust">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-218e9b?style=flat-square&amp;logo=tauri">
@@ -17,8 +17,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.11.0/CleanMyWindows-Setup-x64.exe"><strong>Download installer</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.11.0/CleanMyWindows-x64.exe">Portable EXE</a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.0.0/CleanMyWindows-Setup-x64.exe"><strong>Download installer</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.0.0/CleanMyWindows-x64.exe">Portable EXE</a> &nbsp; · &nbsp;
   <a href="CHANGELOG.md">Changelog</a> &nbsp; · &nbsp;
   <a href="docs/GUIDE.ru.md#gallery">Gallery</a> &nbsp; · &nbsp;
   <a href="CONTRIBUTING.md">Contribute</a>
@@ -30,19 +30,19 @@
 </p>
 
 > [!IMPORTANT]
-> **Preview for Windows 10 and 11 x64.** Requires [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). The executables have no Authenticode signature. [Verify your download](SECURITY.md). After confirmation, deleted files **bypass the Recycle Bin**.
+> **1.0.0 for Windows 10 and 11 x64.** Requires [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). The executables have no Authenticode signature. [Verify your download](SECURITY.md). Tested in Chromium and CrossOver. [Native Windows verification is pending](docs/AUDIT.md). Confirmed file deletion **bypasses the Recycle Bin**.
 
 ## Explore your disk
 
-Open **Disk Analysis** and click a bubble to explore a folder. Hover over a small bubble to see its name, size and share of the parent folder. Right-click a bubble or use ⋯ in the list to open File Explorer, copy the path or review a deletion.
+Open **Disk Analysis**, choose a volume or local folder, then click a bubble to explore it. Hover over a small bubble to see its name, size and share of the parent folder. Right-click a bubble or use ⋯ in the list to open File Explorer, copy the path or review a deletion.
 
 ![Navigating the system volume and nested folders](docs/images/map.webp)
 
 | Screen | What you can do |
 | --- | --- |
-| [Smart Scan](docs/images/care-light.png) | Find temporary files, browser caches and exact duplicates |
-| [My Files](docs/images/duplicates.png) | Review personal folders, installers and large files. Duplicate cleanup keeps at least one copy per group |
-| [Applications](docs/images/registry-light.png) | Review folders, shortcuts and registry entries before uninstalling an app |
+| [Smart Scan](docs/images/care-light.png) | Choose a quick or full scan, review the action plan, and confirm the selected tasks |
+| [My Files](docs/images/duplicates.png) | Compare duplicates and similar photos, press Space to preview files and choose entire branches |
+| [Applications](docs/images/registry-light.png) | Review games, WinGet updates and verified leftovers including registry entries |
 | [Performance](docs/images/startup-light.png) | Manage startup items and see process memory and CPU usage |
 | [OneDrive](docs/images/cloud.png) | Free up local storage while keeping synced files online |
 
@@ -72,7 +72,7 @@ EXE names, processes and Windows registrations help identify active apps. Apps o
 
 ## Preferences
 
-The app follows the Windows locale and theme. Choose English or Russian, and switch between light and dark themes. Preview update notifications are on by default. Installed copies can opt in to updates at launch. The updater verifies a Tauri signature bound to the release version.
+The app follows the Windows locale and theme. Choose English or Russian, and switch between light and dark themes. Stable release notifications are on by default. Choose Preview to receive pre-releases. Installed copies can opt in to updates at launch. The updater verifies a Tauri signature bound to the release version.
 
 | Light | Dark |
 | :-: | :-: |

@@ -21,6 +21,9 @@ struct Node {
     bytes: u64,
     files: u64,
     skipped: u64,
+    // Leaves are the common case when walking a whole volume. Box just
+    // the directory vectors to save two words for every file on the map.
+    #[expect(clippy::box_collection, reason = "Keep file nodes compact")]
     children: Option<Box<Vec<usize>>>,
 }
 pub struct Tree {

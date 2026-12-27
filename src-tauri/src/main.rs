@@ -409,15 +409,17 @@ async fn apply(
 }
 
 fn win(exe: &str) -> Command {
-    let mut cmd = Command::new(
+    let cmd = Command::new(
         PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into()))
             .join(exe),
     );
     #[cfg(windows)]
-    {
+    let cmd = {
         use std::os::windows::process::CommandExt;
-        cmd.creation_flags(0x08000000);
-    }
+        let mut hidden = cmd;
+        hidden.creation_flags(0x08000000);
+        hidden
+    };
     cmd
 }
 #[tauri::command]
@@ -847,6 +849,11 @@ fn main() {
     let builder = tauri::Builder::default();
     #[cfg(windows)]
     let builder = builder
+        // Keep the existing review and any pending selection intact. A second
+        // launch only restores the window and cannot pass in an operation.
+        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
+            tray::restore(app, "")
+        }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_notification::init());
     builder

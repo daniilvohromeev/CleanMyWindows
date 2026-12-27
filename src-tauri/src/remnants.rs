@@ -765,7 +765,7 @@ fn collect_with(
         evidence: e,
         stop,
         epoch: now(),
-        age: u64::from(days) * 86400_000_000_000,
+        age: u64::from(days) * 86_400_000_000_000,
         out: Found::default(),
         seen: HashSet::new(),
         package,

@@ -3,6 +3,16 @@ Unicode True
 !include "MUI2.nsh"
 !include "x64.nsh"
 !include "FileFunc.nsh"
+!include "WordFunc.nsh"
+!define APP_VERSION "1.0.0"
+!define WV2_KEY "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+!define REG_PATH "Software\Microsoft\Windows\CurrentVersion\Uninstall\CleanMyWindows"
+VIProductVersion "${APP_VERSION}.0"
+VIAddVersionKey /LANG=1033 "ProductName" "CleanMyWindows"
+VIAddVersionKey /LANG=1033 "ProductVersion" "${APP_VERSION}"
+VIAddVersionKey /LANG=1033 "FileDescription" "CleanMyWindows Setup"
+VIAddVersionKey /LANG=1033 "FileVersion" "${APP_VERSION}"
+VIAddVersionKey /LANG=1033 "LegalCopyright" "CleanMyWindows contributors"
 Var UpdateMode
 Name "CleanMyWindows"
 OutFile "..\..\CleanMyWindows-Setup-x64.exe"
@@ -22,9 +32,29 @@ LangString InstallPrompt ${LANG_ENGLISH} "Install CleanMyWindows for the current
 LangString InstallPrompt ${LANG_RUSSIAN} "Установить CleanMyWindows для текущего пользователя? Для запуска нужен Microsoft Edge WebView2 Runtime."
 LangString ReplaceFailed ${LANG_ENGLISH} "Close CleanMyWindows and run the installer again. The existing app was kept."
 LangString ReplaceFailed ${LANG_RUSSIAN} "Закройте CleanMyWindows и повторите установку. Прежняя версия сохранена."
+LangString NoRuntime ${LANG_ENGLISH} "WebView2 Runtime was not detected. Open Microsoft's download page? You can also install it later, before starting CleanMyWindows."
+LangString NoRuntime ${LANG_RUSSIAN} "WebView2 Runtime не обнаружен. Открыть страницу загрузки Microsoft? Компонент можно установить позже, до первого запуска CleanMyWindows."
+LangString Running ${LANG_ENGLISH} "Close CleanMyWindows, including its tray monitor, then try again."
+LangString Running ${LANG_RUSSIAN} "Закройте CleanMyWindows, включая монитор в трее, и повторите попытку."
+
+; Microsoft's documented per-user and machine keys. The NSIS process
+; reads the 32-bit view of HKLM on x64. No bootstrapper runs silently.
+Function CheckWebView
+  SetRegView 32
+  ReadRegStr $0 HKCU "${WV2_KEY}" "pv"
+  ${VersionCompare} "$0" "0.0.0.0" $1
+  StrCmp $1 1 detected
+  ReadRegStr $0 HKLM "${WV2_KEY}" "pv"
+  ${VersionCompare} "$0" "0.0.0.0" $1
+  StrCmp $1 1 detected
+  MessageBox MB_YESNO|MB_ICONINFORMATION "$(NoRuntime)" /SD IDNO IDNO detected
+  ExecShell "open" "https://developer.microsoft.com/microsoft-edge/webview2/"
+  detected:
+FunctionEnd
+
 Function .onInit
   ${IfNot} ${RunningX64}
-    MessageBox MB_ICONSTOP "$(NeedX64)"
+    MessageBox MB_ICONSTOP "$(NeedX64)" /SD IDOK
     Abort
   ${EndIf}
   ${GetParameters} $R0
@@ -35,9 +65,10 @@ Function .onInit
     SetAutoClose true
     Return
   ${EndIf}
-  MessageBox MB_OKCANCEL "$(InstallPrompt)" IDOK proceed
+  MessageBox MB_OKCANCEL "$(InstallPrompt)" /SD IDOK IDOK proceed
   Abort
   proceed:
+  Call CheckWebView
 FunctionEnd
 Section
   SetShellVarContext current
@@ -54,24 +85,41 @@ Section
   IntCmp $0 0 failed failed retry
   failed:
   Delete "$INSTDIR\CleanMyWindows.new.exe"
-  MessageBox MB_ICONSTOP "$(ReplaceFailed)"
+  MessageBox MB_ICONSTOP "$(ReplaceFailed)" /SD IDOK
   Abort
   replaced:
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\CleanMyWindows.lnk" "$INSTDIR\CleanMyWindows.exe"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CleanMyWindows" "DisplayName" "CleanMyWindows"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CleanMyWindows" "DisplayVersion" "0.11.0"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CleanMyWindows" "DisplayIcon" "$INSTDIR\CleanMyWindows.exe"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CleanMyWindows" "UninstallString" '"$INSTDIR\Uninstall.exe"'
+  WriteRegStr HKCU "${REG_PATH}" "DisplayName" "CleanMyWindows"
+  WriteRegStr HKCU "${REG_PATH}" "DisplayVersion" "${APP_VERSION}"
+  WriteRegStr HKCU "${REG_PATH}" "InstallLocation" "$INSTDIR"
+  WriteRegStr HKCU "${REG_PATH}" "URLInfoAbout" "https://github.com/daniilvohromeev/CleanMyWindows"
+  WriteRegDWORD HKCU "${REG_PATH}" "NoRepair" 1
+  WriteRegDWORD HKCU "${REG_PATH}" "NoModify" 1
+  FileOpen $2 "$INSTDIR\CleanMyWindows.exe" r
+  FileSeek $2 0 END $3
+  FileClose $2
+  IntOp $3 $3 / 1024
+  WriteRegDWORD HKCU "${REG_PATH}" "EstimatedSize" $3
+  WriteRegStr HKCU "${REG_PATH}" "DisplayIcon" "$INSTDIR\CleanMyWindows.exe"
+  WriteRegStr HKCU "${REG_PATH}" "UninstallString" '"$INSTDIR\Uninstall.exe"'
   ${If} $UpdateMode == 1
     Exec '"$INSTDIR\CleanMyWindows.exe"'
   ${EndIf}
 SectionEnd
 Section "Uninstall"
   SetShellVarContext current
-  Delete "$SMPROGRAMS\CleanMyWindows.lnk"
+  retryUninstall:
+  IfFileExists "$INSTDIR\CleanMyWindows.exe" 0 finish
+  ClearErrors
   Delete "$INSTDIR\CleanMyWindows.exe"
+  IfErrors 0 finish
+  MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(Running)" /SD IDCANCEL IDRETRY retryUninstall
+  SetErrorLevel 1
+  Abort
+  finish:
+  Delete "$SMPROGRAMS\CleanMyWindows.lnk"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"
-  DeleteRegKey HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CleanMyWindows"
+  DeleteRegKey HKCU "${REG_PATH}"
 SectionEnd

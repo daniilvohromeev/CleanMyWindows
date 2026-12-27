@@ -26,13 +26,14 @@ pub struct Sample {
 #[cfg_attr(not(windows), allow(dead_code))]
 pub struct Sampler {
     cpu: Option<(u64, u64)>,
-    network: Option<(u64, HashMap<u32, (u64, u64)>)>,
+    network: Option<(u64, Octets)>,
     last: Option<Sample>,
     #[cfg(windows)]
     gpu: Option<platform::Gpu>,
     #[cfg(windows)]
     attempted: bool,
 }
+#[cfg(any(windows, test))]
 fn cpu_delta(previous: (u64, u64), current: (u64, u64)) -> Option<f64> {
     let idle = current.0.checked_sub(previous.0)?;
     let total = current.1.checked_sub(previous.1)?;
@@ -42,8 +43,9 @@ fn cpu_delta(previous: (u64, u64), current: (u64, u64)) -> Option<f64> {
     Some((total - idle) as f64 * 100.0 / total as f64)
 }
 type Octets = HashMap<u32, (u64, u64)>;
+#[cfg(any(windows, test))]
 fn speeds(before: &Octets, after: &Octets, elapsed: u64) -> Option<(u64, u64)> {
-    if elapsed < 300 || elapsed > 120_000 {
+    if !(300..=120_000).contains(&elapsed) {
         return None;
     }
     let mut matched = false;
@@ -61,6 +63,7 @@ fn speeds(before: &Octets, after: &Octets, elapsed: u64) -> Option<(u64, u64)> {
         tx.saturating_mul(1000) / elapsed,
     ))
 }
+#[cfg(any(windows, test))]
 fn busiest(values: impl IntoIterator<Item = (String, f64)>) -> Option<f64> {
     let mut load = HashMap::<String, f64>::new();
     for (name, value) in values {
@@ -266,7 +269,7 @@ mod platform {
                         continue;
                     }
                     let name = item.szName as usize;
-                    if name < start || name >= end || name % 2 != 0 {
+                    if name < start || name >= end || !name.is_multiple_of(2) {
                         continue;
                     }
                     let units =
@@ -364,8 +367,11 @@ impl Alerts {
         }
         let mut metrics = Vec::<(&str, String, u64, bool)>::new();
         if let (true, Some(total), Some(available)) = (p.notify, s.total, s.available) {
-            if total > 0 {
-                let used = total.saturating_sub(available) * 100 / total;
+            if let Some(used) = total
+                .saturating_sub(available)
+                .saturating_mul(100)
+                .checked_div(total)
+            {
                 metrics.push((
                     "memory",
                     String::new(),
@@ -389,7 +395,7 @@ impl Alerts {
             let id = format!("{kind}-{drive}");
             let seq = self.active.entry(id.clone()).or_default();
             *seq = if bad { seq.saturating_add(1) } else { 0 };
-            if *seq >= 3 && self.allow(&id, now, 6 * 3600_000) {
+            if *seq >= 3 && self.allow(&id, now, 6 * 3_600_000) {
                 out.push(Notice {
                     kind: kind.into(),
                     drive,
@@ -400,8 +406,8 @@ impl Alerts {
         }
         if p.remind
             && p.last_scan > 0
-            && now.saturating_sub(p.last_scan) > 7 * 86400_000
-            && self.allow("remind", now, 7 * 86400_000)
+            && now.saturating_sub(p.last_scan) > 7 * 86_400_000
+            && self.allow("remind", now, 7 * 86_400_000)
         {
             out.push(Notice {
                 kind: "remind".into(),
@@ -421,7 +427,7 @@ impl Alerts {
         let gone = prev.difference(&apps).cloned().collect::<HashSet<_>>();
         let count = self.missing.difference(&apps).count() as u64;
         self.missing = gone;
-        (count > 0 && self.allow("removed", now, 3600_000)).then_some(Notice {
+        (count > 0 && self.allow("removed", now, 3_600_000)).then_some(Notice {
             kind: "removed".into(),
             drive: String::new(),
             value: count,
@@ -522,7 +528,7 @@ mod tests {
         assert!(alerts.evaluate(&p, &s, &[]).is_empty());
         assert_eq!(alerts.evaluate(&p, &s, &[])[0].kind, "memory");
         assert!(alerts.evaluate(&p, &s, &[]).is_empty());
-        s.timestamp += 7 * 3600_000;
+        s.timestamp += 7 * 3_600_000;
         assert_eq!(alerts.evaluate(&p, &s, &[]).len(), 1);
         assert!(alerts.evaluate(&Preferences::default(), &s, &[]).is_empty());
     }

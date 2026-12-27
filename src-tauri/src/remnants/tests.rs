@@ -339,7 +339,7 @@ fn offline_libraries_block_uncertain_cleanup_and_owners_are_explained() {
     stale(&root.join("Slay the Spire/Cache/x.tmp"));
     let mut e = Evidence::default();
     e.active.insert(key("SlayTheSpire"));
-    let mut result = collect(&[root.clone()], &e, &AtomicBool::new(false)).unwrap();
+    let mut result = collect(std::slice::from_ref(&root), &e, &AtomicBool::new(false)).unwrap();
     assert_eq!(result.files.len(), 1);
     let mut catalog = Catalog::default();
     catalog.apps.push(Application {

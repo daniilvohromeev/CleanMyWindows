@@ -5,7 +5,6 @@ import {
   ChevronRight,
   AlertTriangle,
   LoaderCircle,
-  FileCheck2,
   RefreshCw,
   ShieldCheck,
 } from "lucide-react";

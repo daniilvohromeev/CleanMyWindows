@@ -57,7 +57,7 @@ impl Runtime {
             .map_err(|_| busy())
     }
 }
-fn restore(app: &AppHandle, route: &str) {
+pub(super) fn restore(app: &AppHandle, route: &str) {
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
@@ -231,6 +231,8 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
 
 fn report(app: &AppHandle, n: Notice, p: &Preferences) {
     let _ = app.emit_to("main", "monitor-notice", &n);
+    #[cfg(not(windows))]
+    let _ = p;
     #[cfg(windows)]
     if p.notify {
         let en = p.lang == "en";

@@ -45,7 +45,7 @@ export function useUpdates(notify: (message: string) => void) {
     return value === "manual" || value === "auto" ? value : "notify";
   });
   const [channel, setChannel] = useState<Channel>(() =>
-    preference("updates.channel") === "stable" ? "stable" : "preview",
+    preference("updates.channel") === "preview" ? "preview" : "stable",
   );
   const [status, setStatus] = useState<Result>();
   const [checked, stamp] = useState(0);

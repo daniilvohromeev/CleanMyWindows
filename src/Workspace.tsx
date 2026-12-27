@@ -23,8 +23,6 @@ import {
   Monitor,
   Layers,
   Cpu,
-  Check,
-  HardDrive,
   ScanSearch,
 } from "lucide-react";
 import { call, size, sum, type Outcome, type Info } from "./api";

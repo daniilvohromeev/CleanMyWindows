@@ -15,7 +15,7 @@ import {
   X,
 } from "lucide-react";
 import { call, size, type Product } from "./api";
-import { Sheet, Protect } from "./Safety";
+import { Sheet } from "./Safety";
 import { ScrollBox, Select } from "./Controls";
 import { tr, locale } from "./i18n";
 import type { Row } from "./lensModel";

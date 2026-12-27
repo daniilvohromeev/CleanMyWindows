@@ -10,7 +10,7 @@ body:
     id: environment
     attributes:
       label: "Version, Windows build and installation type · Версия, сборка Windows и тип установки"
-      placeholder: "0.7.1 · Windows 11 · Portable"
+      placeholder: "1.0.0 · Windows 11 · Portable"
     validations:
       required: true
   - type: textarea
