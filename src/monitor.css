@@ -469,3 +469,106 @@ button.loadSeries:hover,
   gap: 10px;
   padding-block: 12px;
 }
+.sensorRow,
+.alertChoice {
+  font-size: 14px;
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+}
+.sensorRow .text,
+.alertChoice .text {
+  align-items: stretch;
+  min-width: 0;
+}
+.sensorRow:hover,
+.alertChoice:hover {
+  background: var(--hover);
+}
+.sensorRow > b,
+.peripheral > b {
+  min-width: 128px;
+  text-align: right;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.sensorRow > span:not(.text) {
+  text-align: right;
+  width: 78px;
+}
+.sensorRow > .text small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  direction: ltr;
+}
+.sensorTime {
+  font-size: 13px;
+  color: var(--muted);
+}
+.sensorHistory > div {
+  display: flex;
+  justify-content: space-between;
+}
+.sensorHistory svg {
+  width: 100%;
+  max-height: 88px;
+  color: var(--ice);
+}
+.monitorChannel .text small {
+  white-space: normal;
+  direction: ltr;
+}
+.monitorChannel > .choice:last-child {
+  width: 218px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.monitorChannel > .choice:not(:last-child) {
+  white-space: nowrap;
+  min-width: 92px;
+  width: 112px;
+}
+.monitorChannel .text,
+.noticeLine .text {
+  min-width: 0;
+}
+.noticeLine .text b,
+.noticeLine .text small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.sheetContent .line.sensorDatum {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+  min-height: 42px;
+  padding-block: 9px;
+}
+.sensorDatum b {
+  white-space: nowrap;
+}
+.sheetContent:has(.sensorDatum) .sensorHistory h3 {
+  margin: 12px 0 5px;
+}
+.sheetContent:has(.sensorDatum) .sensorHistory svg {
+  height: clamp(46px, 8vh, 77px);
+}
+.sheetContent .line.sensorDatum {
+  min-height: clamp(32px, 5vh, 44px);
+  padding: 4px 0;
+  box-shadow: none;
+  border: 0;
+}
+.sheetContent:has(.sensorDatum) > p {
+  margin: 6px 0;
+  font-size: 13px;
+}
+@media (max-height: 680px) {
+  .sheetContent:has(.sensorDatum) .sensorHistory h3 {
+    font-size: 15px;
+    margin-block: 6px 2px;
+  }
+  .sheetContent:has(.sensorDatum) .sensorHistory svg {
+    height: 43px;
+  }
+}

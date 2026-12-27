@@ -1,5 +1,15 @@
+import { NoticeList } from "./Notices";
 import { useEffect, useId, useState, useRef } from "react";
 import { Readings, readingTitle, ReadingSheet, type Reading } from "./Readings";
+import { listen } from "@tauri-apps/api/event";
+import {
+  Accessories,
+  Cells,
+  Temperature,
+  type Battery,
+  type Track,
+  type Devices,
+} from "./Sensors";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   ArrowLeft,
@@ -36,7 +46,6 @@ import {
   readOptions,
   spaceStatus,
   useSamples,
-  message,
   type MonitorController,
   type Options,
   type Sample,
@@ -420,15 +429,19 @@ export function TrayWidget({
 
 type Hardware = {
   gpus: string[];
-  disks: {
+  disks: (Track & {
+    volumes?: string[];
     name: string;
     type: string;
     health: string;
     temp: number | null;
     wear: number | null;
     bytes: number;
-  }[];
-  temperatures: { name: string; value: number }[];
+  })[];
+  checked?: number;
+  batteries?: Battery[];
+  storageError?: string;
+  temperatures: (Track & { source?: string; value: number })[];
   batteryHealth: number | null;
 };
 function healthLabel(value: string) {
@@ -443,9 +456,38 @@ function healthLabel(value: string) {
       return tr("Состояние неизвестно");
   }
 }
-function HardwareData({ data }: { data: Hardware }) {
+function HardwareData({
+  data,
+  monitor,
+}: {
+  data: Hardware;
+  monitor: MonitorController;
+}) {
+  const [sensor, inspect] = useState<
+    Track & { value?: number | null; source?: string }
+  >();
   return (
     <>
+      {data.storageError && <p role="alert">{tr(data.storageError)}</p>}
+      {data.checked && (
+        <p className="sensorTime">
+          {tr("Показания получены")} {date(data.checked)}
+        </p>
+      )}
+      {data.disks.some((d) => /^(warning|unhealthy)$/i.test(d.health)) && (
+        <p className="warn">
+          {tr(
+            "Сначала сделайте резервную копию важных файлов. Windows сообщает о проблеме с накопителем.",
+          )}
+        </p>
+      )}
+      {sensor && (
+        <Temperature
+          sensor={sensor}
+          close={() => inspect(undefined)}
+          monitor={monitor}
+        />
+      )}
       {data.gpus.map((name, i) => (
         <div className="line" key={i}>
           <Display size={21} />
@@ -456,12 +498,19 @@ function HardwareData({ data }: { data: Hardware }) {
         </div>
       ))}
       {data.disks.map((d, i) => (
-        <div className="line" key={i}>
+        <button
+          className="line sensorRow"
+          key={i}
+          onClick={() =>
+            inspect({ ...d, value: d.temp, source: "Windows Storage" })
+          }
+        >
           <DriveGlyph size={27} />
           <span className="text">
             <b>{d.name || tr("Физический диск")}</b>
             <small>
               {[
+                d.volumes?.join(", "),
                 d.type === "Unspecified" ? "" : d.type,
                 d.bytes ? size(d.bytes) : "",
                 d.wear != null
@@ -480,16 +529,28 @@ function HardwareData({ data }: { data: Hardware }) {
           >
             {healthLabel(d.health)}
           </b>
-        </div>
+          <ChevronRight size={16} />
+        </button>
       ))}
       {data.temperatures.map((s, i) => (
-        <div className="line" key={i}>
+        <button className="line sensorRow" key={i} onClick={() => inspect(s)}>
           <Thermometer size={19} />
           <span className="text">
             <b>{s.name}</b>
+            <small>
+              {s.source || tr("Нет данных")}
+              {s.key && monitor.opts.thresholds[s.key]
+                ? "  " +
+                  tr("Порог предупреждения") +
+                  " " +
+                  monitor.opts.thresholds[s.key] +
+                  " °C"
+                : ""}
+            </small>
           </span>
           <b>{s.value.toLocaleString(locale())} °C</b>
-        </div>
+          <ChevronRight size={16} />
+        </button>
       ))}
       {!data.temperatures.length && (
         <div className="line">
@@ -508,15 +569,19 @@ function HardwareData({ data }: { data: Hardware }) {
           {tr("Windows не передала состояние накопителей")}
         </div>
       )}
-      {data.batteryHealth != null && (
-        <div className="line">
-          <BatteryCharging size={19} />
-          <span className="text">
-            <b>{tr("Ёмкость батареи")}</b>
-            <small>{tr("Полная ёмкость относительно заводской")}</small>
-          </span>
-          <b>{pct(data.batteryHealth)}</b>
-        </div>
+      {data.batteries?.length ? (
+        <Cells batteries={data.batteries} checked={data.checked} />
+      ) : (
+        data.batteryHealth != null && (
+          <div className="line">
+            <BatteryCharging size={19} />
+            <span className="text">
+              <b>{tr("Ёмкость батареи")}</b>
+              <small>{tr("Полная ёмкость относительно заводской")}</small>
+            </span>
+            <b>{pct(data.batteryHealth)}</b>
+          </div>
+        )
       )}
     </>
   );
@@ -533,17 +598,32 @@ function elapsed(seconds: number) {
   );
 }
 export function Health({
-  opts,
+  monitor,
+  initial,
   manage,
   disk,
 }: {
-  opts: Options;
+  monitor: MonitorController;
+  initial?: Reading;
   manage: (r: string) => void;
   disk: (source: Source) => void;
 }) {
   const { values, sample, issue, drives } = useSamples();
   const [details, show] = useState<Hardware>();
-  const [readingKind, inspect] = useState<Reading>();
+  const { opts } = monitor;
+  const [peripherals, updateDevices] = useState<Devices>();
+  const [readingKind, inspect] = useState<Reading | undefined>(initial);
+  useEffect(() => {
+    if (preview) return;
+    const un = listen<Hardware | Devices>("monitor-provider", (e) => {
+      const data = e.payload;
+      if ("items" in data) updateDevices(data);
+      else show(data);
+    });
+    return () => {
+      void un.then((close) => close());
+    };
+  }, []);
   const [reading, lock] = useState(false);
   const [failed, warn] = useState("");
   const ram = memory(sample);
@@ -643,7 +723,8 @@ export function Health({
             {failed}
           </div>
         )}
-        {details && <HardwareData data={details} />}
+        {details && <HardwareData data={details} monitor={monitor} />}
+        <Accessories monitor={monitor} updates={peripherals} />
       </ScrollBox>
       <footer className="healthFooter">
         <small>
@@ -667,45 +748,14 @@ export function Hints({
   monitor: MonitorController;
   open: Route;
 }) {
-  const { notice, opts } = monitor;
+  const { opts } = monitor;
   const low = !!sys?.total && sys.free < opts.freeGb * 1024 ** 3;
   const memoryHigh =
     !!sys?.ram && (1 - sys.available / sys.ram) * 100 >= opts.memoryPercent;
   const broken = sys?.broken?.length || 0;
   return (
     <>
-      {notice && (
-        <div className="line">
-          <Activity size={20} />
-          <span className="text">
-            <b>{message(notice)}</b>
-            <small>{date(notice.timestamp)}</small>
-          </span>
-          <button
-            className="link"
-            onClick={() =>
-              open(
-                notice.kind === "removed"
-                  ? "leftovers"
-                  : notice.kind === "remind"
-                    ? "smart"
-                    : notice.kind === "memory"
-                      ? "tasks"
-                      : "space",
-              )
-            }
-          >
-            {tr("Открыть")}
-          </button>
-          <button
-            className="plain"
-            aria-label={tr("Закрыть")}
-            onClick={monitor.dismiss}
-          >
-            <X size={17} />
-          </button>
-        </div>
-      )}
+      <NoticeList monitor={monitor} open={open} />
       {low && (
         <div className="line">
           <DriveGlyph size={24} />

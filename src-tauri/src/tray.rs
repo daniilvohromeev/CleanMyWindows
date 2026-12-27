@@ -49,7 +49,7 @@ impl Drop for Worker {
     }
 }
 impl Runtime {
-    fn options(&self) -> Preferences {
+    pub(crate) fn options(&self) -> Preferences {
         self.settings.lock().map(|p| p.clone()).unwrap_or_default()
     }
     fn processes(&self) -> Result<Vec<cleanmywindows::monitor::consumers::Process>, String> {
@@ -255,7 +255,7 @@ fn report(app: &AppHandle, n: Notice, p: &Preferences) {
     #[cfg(not(windows))]
     let _ = p;
     #[cfg(windows)]
-    if p.notify {
+    if p.notify && !p.in_app.contains(&n.kind) {
         let en = p.lang == "en";
         let body = match (n.kind.as_str(), en) {
             ("disk", true) => format!(
@@ -276,7 +276,28 @@ fn report(app: &AppHandle, n: Notice, p: &Preferences) {
             ),
             ("removed", true) => "An app may have been uninstalled. Check for leftovers.".into(),
             ("removed", false) => "Похоже, приложение удалено. Можно проверить потеряшки.".into(),
-            (_, true) => "It has been a week since your last check. Open Smart Scan.".into(),
+            ("external", true) => format!("Drive {} connected.", n.drive),
+            ("external", false) => format!("Подключён диск {}", n.drive),
+            ("externalLow", true) => format!("Drive {} is low on space.", n.drive),
+            ("externalLow", false) => format!("На внешнем диске {} мало места.", n.drive),
+            ("driveHealth", true) => {
+                format!("Back up your files. Check the health of {}.", n.drive)
+            }
+            ("driveHealth", false) => format!(
+                "Создайте резервную копию. Проверьте накопитель {}.",
+                n.drive
+            ),
+            ("temperature", true) => format!("{} reached your temperature threshold.", n.drive),
+            ("temperature", false) => format!("{} достиг заданного порога температуры.", n.drive),
+            ("bin", true) => format!("Review the Recycle Bin on {}.", n.drive),
+            ("bin", false) => format!("Проверьте корзину диска {}.", n.drive),
+            ("accessory", true) => format!("{} battery is low.", n.drive),
+            ("accessory", false) => format!("Низкий заряд устройства {}.", n.drive),
+            ("hung", true) => format!("{} is not responding. Check its window.", n.drive),
+            ("hung", false) => format!("{} не отвечает. Проверьте окно приложения.", n.drive),
+            ("battery", true) => "Battery is low. Review power use.".into(),
+            ("battery", false) => "Батарея разряжается. Проверьте энергопотребление.".into(),
+            (_, true) => "Time for a new Smart Scan.".into(),
             (_, false) => "Пора проверить компьютер. Откройте умную проверку.".into(),
         };
         if app
@@ -299,6 +320,8 @@ fn start_worker(app: AppHandle) -> Result<Worker, String> {
         .name("cmw-monitor".into())
         .spawn(move || {
             let mut inventory = None::<Instant>;
+            let mut hardware = None::<Instant>;
+            let mut peripherals = None::<Instant>;
             let mut round = 0;
             while !end.load(Ordering::Acquire) {
                 let state = app.state::<Runtime>();
@@ -307,10 +330,35 @@ fn start_worker(app: AppHandle) -> Result<Worker, String> {
                     break;
                 }
                 if let Ok(sample) = state.sample() {
-                    let disks = if round == 0 && p.notify {
-                        volumes::list()
+                    let survey =
+                        round == 0 && (p.on("disk") || p.on("external") || p.on("externalLow"));
+                    let disks = if survey { volumes::list() } else { vec![] };
+                    let bins = if round == 0 && p.on("bin") {
+                        Some(cleanmywindows::resources::bins())
                     } else {
-                        vec![]
+                        None
+                    };
+                    let tasks = if p.on("hung") {
+                        state.processes().ok()
+                    } else {
+                        None
+                    };
+                    let store = app.state::<Store>();
+                    let sensors = if p.sensor_watch
+                        && hardware.is_none_or(|t| t.elapsed() >= Duration::from_secs(600))
+                    {
+                        hardware = Some(Instant::now());
+                        super::diagnostics::readings(&app, &store).ok()
+                    } else {
+                        None
+                    };
+                    let devices = if p.on("accessory")
+                        && peripherals.is_none_or(|t| t.elapsed() >= Duration::from_secs(300))
+                    {
+                        peripherals = Some(Instant::now());
+                        super::diagnostics::accessories(&store).ok()
+                    } else {
+                        None
                     };
                     let installed = if p.removed
                         && inventory.is_none_or(|t| t.elapsed() >= Duration::from_secs(300))
@@ -334,8 +382,29 @@ fn start_worker(app: AppHandle) -> Result<Worker, String> {
                             continue;
                         }
                         pending = alerts.evaluate(&p, &sample, &disks);
+                        let now = sample.timestamp;
+                        if survey && disks.is_empty() {
+                            alerts.storage(&p, &[], now);
+                        }
+                        if let Some(b) = bins {
+                            pending.extend(alerts.bins(&p, &b, now))
+                        }
+                        if let Some(processes) = tasks {
+                            pending.extend(alerts.processes(&p, &processes, now))
+                        }
+                        for data in [sensors, devices].into_iter().flatten() {
+                            pending.extend(alerts.instruments(&p, &data, now));
+                            let _ = app.emit_to("main", "monitor-provider", data);
+                        }
                         if let Some(apps) = installed {
                             pending.extend(alerts.observe(apps, sample.timestamp));
+                        }
+                        let cleared = alerts.resolved();
+                        if !cleared.is_empty() {
+                            let _ = app.emit_to("main", "monitor-resolved", cleared);
+                        }
+                        if alerts.flush().is_err() {
+                            let _ = app.emit_to("main", "monitor-storage-error", ());
                         }
                     }
                     if state.options() == p {
@@ -378,7 +447,7 @@ pub async fn monitor_configure(app: AppHandle, prefs: Preferences) -> Result<(),
             app.remove_tray_by_id(ID);
         }
         let mut worker = state.worker.lock().map_err(|_| PREFS)?;
-        if !p.enabled || !p.notify && !p.removed && !p.remind {
+        if !p.background() {
             worker.take();
         } else if worker.is_none() {
             match start_worker(app.clone()) {

@@ -1446,6 +1446,111 @@ async function launchItems({ page, nav, click, snap, choice, sheet }) {
     2,
   );
 }
+async function devices({ nav, page, click, snap, choice, sheet }) {
+  await nav("Настройки");
+  const toggle = (name) => page.getByRole("switch", { name, exact: true });
+  await toggle("Монитор в трее").check();
+  await toggle("История датчиков").check();
+  await toggle("Напоминать о проверке").check();
+  await choice("Период напоминания", "Каждые 2 недели");
+  await page
+    .locator(".monitorSettings")
+    .getByRole("button", { name: "Настроить", exact: true })
+    .click();
+  await choice("Заполнение корзины", "Только в приложении");
+  await choice("Порог корзины", "10 ГБ");
+  await choice("Низкий заряд аксессуаров", "Только в приложении");
+  await snap("notification-kinds");
+  assert.ok(
+    await sheet
+      .locator(".monitorChannel .choice")
+      .evaluateAll((els) =>
+        els.every(
+          (e) =>
+            e.scrollWidth <= e.clientWidth + 1 &&
+            getComputedStyle(e).whiteSpace === "nowrap",
+        ),
+      ),
+  );
+  await click("Готово");
+  await nav("Быстродействие");
+  await click("Состояние ПК");
+  await click("Прочитать датчики");
+  await page.locator(".sensorRow").filter({ hasText: "Notebook" }).click();
+  assert.match(await sheet.innerText(), /244/);
+  await snap("battery-cycles");
+  const valuesRight = await sheet
+    .locator(".sensorDatum b")
+    .evaluateAll((els) =>
+      els.map((e) => Math.round(e.getBoundingClientRect().right)),
+    );
+  assert.equal(new Set(valuesRight).size, 1);
+  const clipped = await sheet
+    .locator(".sheetContent")
+    .evaluate((el) => el.scrollHeight - el.clientHeight);
+  assert.ok(clipped <= 1, "battery history behind footer " + clipped);
+  await click("Готово");
+  await page.locator(".sensorRow").filter({ hasText: "Base" }).click();
+  assert.match(await sheet.innerText(), /Циклы зарядки\s+0/);
+  assert.match(await sheet.innerText(), /Нет данных/);
+  await click("Готово");
+  await page.locator(".sensorRow").filter({ hasText: "CPU Package" }).click();
+  await choice("Порог предупреждения", "89 °C");
+  await snap("sensor-threshold");
+  await click("Готово");
+  await page.locator(".sensorRow").filter({ hasText: "NVMe" }).click();
+  await sheet.locator(".sensorHistory").waitFor();
+  await snap("disk-temperature");
+  await click("Готово");
+  await click("Показать устройства");
+  await page.locator(".peripheral").last().scrollIntoViewIfNeeded();
+  await snap("peripherals");
+  assert.match(await page.locator(".peripheral").first().innerText(), /0%/);
+  assert.match(
+    await page.locator(".peripheral").last().innerText(),
+    /Нет данных/,
+  );
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new CustomEvent("demo-monitor", {
+        detail: {
+          drive: "Studio Mouse",
+          value: 12,
+          kind: "accessory",
+          target: "f".repeat(64),
+          id: "a".repeat(64),
+          timestamp: Date.now(),
+        },
+      }),
+    ),
+  );
+  await nav("Помощник");
+  await click("Отложить");
+  await click("На неделю");
+  await page.locator(".noticeLine").waitFor({ state: "detached" });
+  await page.reload();
+  await nav("Настройки");
+  const values = await page.evaluate(() =>
+    JSON.parse(localStorage.getItem("monitoring-v1")),
+  );
+  assert.equal(values.reminderDays, 14);
+  assert.equal(values.binGb, 10);
+  assert.ok(values.snoozed["a".repeat(64)] > Date.now());
+  assert.equal(values.thresholds["a".repeat(64)], 89);
+  await page
+    .locator(".monitorSettings")
+    .getByRole("button", { name: "Настроить", exact: true })
+    .click();
+  await sheet.getByText(/Studio Mouse/).scrollIntoViewIfNeeded();
+  await snap("snoozed");
+  await sheet.getByRole("button", { name: "Вернуть", exact: true }).click();
+  await sheet.getByText(/Studio Mouse/).waitFor({ state: "detached" });
+  await click("Готово");
+  await click("Очистить историю датчиков");
+  await click("Очистить и выключить");
+  await page.locator("dialog[open]").waitFor({ state: "detached" });
+  assert.equal(await toggle("История датчиков").isChecked(), false);
+}
 async function readings({ nav, page, click, snap, sheet }) {
   await nav("Быстродействие");
   await click("Состояние ПК");
@@ -1641,6 +1746,7 @@ async function international({ page, nav, click, snap, choice }) {
 }
 
 const scenarios = [
+  devices,
   readings,
   mailbox,
   mailEnglish,

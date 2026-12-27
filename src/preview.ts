@@ -1145,12 +1145,76 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       battery: { percent: 81, charging: true, ac: true, remaining: null },
     };
   }
+  if (cmd === "clear_readings") return;
+  if (cmd === "peripherals_info")
+    return {
+      checked: Date.now(),
+      partial: false,
+      items: [
+        {
+          key: "a".repeat(64),
+          name: "Studio Mouse",
+          kind: "bluetooth",
+          state: "OK",
+          level: 12,
+          connected: true,
+        },
+        {
+          key: "b".repeat(64),
+          name: "Keyboard",
+          kind: "usb",
+          state: "OK",
+          level: null,
+          connected: true,
+        },
+        {
+          key: "c".repeat(64),
+          name: "Tablet",
+          kind: "portable",
+          state: "OK",
+          level: 0,
+          connected: null,
+        },
+      ],
+    };
   if (cmd === "hardware_info")
     return {
+      checked: Date.now(),
+      batteries: [
+        {
+          name: "Notebook",
+          key: "f".repeat(64),
+          health: 91,
+          design: 60000,
+          full: 54600,
+          cycles: 244,
+          temp: 31.2,
+          chargeMinutes: 35,
+          history: [
+            { t: Date.now() - 29 * 86400000, v: 93 },
+            { t: Date.now() - 15 * 86400000, v: 92 },
+            { t: Date.now(), v: 91 },
+          ],
+        },
+        {
+          name: "Base",
+          key: "e".repeat(64),
+          health: null,
+          full: 15400,
+          cycles: 0,
+        },
+      ],
       gpus: ["Intel Iris Xe Graphics", "NVIDIA GeForce RTX 4060"],
       disks: [
         {
           name: "NVMe 512 GB",
+          volumes: ["C:"],
+          key: "b".repeat(64),
+          history: [
+            { t: Date.now() - 1200000, v: 33 },
+            { t: Date.now() - 600000, v: 41 },
+            { t: Date.now(), v: 38 },
+          ],
           type: "SSD",
           health: "Healthy",
           temp: 38,
@@ -1167,7 +1231,12 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         },
       ],
       temperatures: [
-        { name: "CPU Package", value: 49 },
+        {
+          name: "CPU Package",
+          value: 49,
+          source: "LibreHardwareMonitor",
+          key: "a".repeat(64),
+        },
         { name: "GPU Core", value: 44 },
       ],
       batteryHealth: 91,

@@ -2,9 +2,14 @@
 // throughput is derived from Windows interface counters, one delta at a time.
 pub mod consumers;
 pub mod counters;
+mod events;
+pub mod history;
+pub use events::{Alerts, Notice, Preferences};
 pub mod speed;
-use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use serde::Serialize;
+use std::collections::HashMap;
+#[cfg(any(windows, test))]
+use std::collections::HashSet;
 #[derive(Clone, Serialize, Default)]
 pub struct Power {
     pub percent: Option<u8>,
@@ -396,154 +401,6 @@ mod platform {
     }
 }
 
-#[derive(Default, Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(default, rename_all = "camelCase")]
-pub struct Preferences {
-    pub enabled: bool,
-    pub minimize: bool,
-    pub notify: bool,
-    pub remind: bool,
-    pub removed: bool,
-    pub free_gb: u32,
-    pub memory_percent: u32,
-    pub lang: String,
-    pub last_scan: u64,
-}
-impl Preferences {
-    pub fn validated(mut self) -> Self {
-        self.free_gb = self.free_gb.clamp(1, 200);
-        self.memory_percent = self.memory_percent.clamp(70, 99);
-        if !self.enabled {
-            self.minimize = false;
-            self.notify = false;
-            self.remind = false;
-            self.removed = false
-        }
-        self
-    }
-}
-#[derive(Default)]
-pub struct Alerts {
-    active: HashMap<String, u8>,
-    last: HashMap<String, u64>,
-    installed: Option<HashSet<String>>,
-    missing: HashSet<String>,
-}
-#[derive(Serialize, Clone, Debug)]
-pub struct Notice {
-    pub kind: String,
-    pub drive: String,
-    pub value: u64,
-    pub timestamp: u64,
-}
-
-impl Alerts {
-    pub fn configure(&mut self, prev: &Preferences, p: &Preferences) {
-        if !p.enabled {
-            *self = Self::default();
-            return;
-        }
-        if !p.removed || !prev.removed {
-            self.installed = None;
-            self.missing.clear();
-        }
-        if prev.memory_percent != p.memory_percent || prev.free_gb != p.free_gb {
-            self.active.clear();
-        }
-    }
-
-    fn allow(&mut self, id: &str, now: u64, cooldown: u64) -> bool {
-        if self
-            .last
-            .get(id)
-            .is_some_and(|t| now.saturating_sub(*t) < cooldown)
-        {
-            return false;
-        }
-        self.last.insert(id.into(), now);
-        true
-    }
-    pub fn evaluate(
-        &mut self,
-        p: &Preferences,
-        s: &Sample,
-        drives: &[crate::volumes::Source],
-    ) -> Vec<Notice> {
-        let now = s.timestamp;
-        let mut out = Vec::new();
-        if !p.enabled {
-            return out;
-        }
-        let mut metrics = Vec::<(&str, String, u64, bool)>::new();
-        if let (true, Some(total), Some(available)) = (p.notify, s.total, s.available) {
-            if let Some(used) = total
-                .saturating_sub(available)
-                .saturating_mul(100)
-                .checked_div(total)
-            {
-                metrics.push((
-                    "memory",
-                    String::new(),
-                    used,
-                    used >= p.memory_percent as u64,
-                ))
-            }
-        }
-        for d in drives
-            .iter()
-            .filter(|v| !v.folder && !v.removable && v.total > 0)
-        {
-            metrics.push((
-                "disk",
-                d.drive.display().to_string(),
-                d.free,
-                d.free < (p.free_gb as u64) * 1024 * 1024 * 1024,
-            ))
-        }
-        for (kind, drive, value, bad) in metrics {
-            let id = format!("{kind}-{drive}");
-            let seq = self.active.entry(id.clone()).or_default();
-            *seq = if bad { seq.saturating_add(1) } else { 0 };
-            if *seq >= 3 && self.allow(&id, now, 6 * 3_600_000) {
-                out.push(Notice {
-                    kind: kind.into(),
-                    drive,
-                    value,
-                    timestamp: now,
-                })
-            }
-        }
-        if p.remind
-            && p.last_scan > 0
-            && now.saturating_sub(p.last_scan) > 7 * 86_400_000
-            && self.allow("remind", now, 7 * 86_400_000)
-        {
-            out.push(Notice {
-                kind: "remind".into(),
-                value: 0,
-                drive: String::new(),
-                timestamp: now,
-            })
-        }
-        out
-    }
-    // Require two consecutive observations before reporting a missing app.
-    pub fn observe(&mut self, apps: HashSet<String>, now: u64) -> Option<Notice> {
-        if apps.is_empty() {
-            return None;
-        }
-        let prev = self.installed.replace(apps.clone())?;
-        let gone = prev.difference(&apps).cloned().collect::<HashSet<_>>();
-        let count = self.missing.difference(&apps).count() as u64;
-        self.missing = gone;
-        (count > 0 && self.allow("removed", now, 3_600_000)).then_some(Notice {
-            kind: "removed".into(),
-            drive: String::new(),
-            value: count,
-            timestamp: now,
-        })
-    }
-}
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -599,7 +456,7 @@ mod tests {
         assert_eq!(a.evaluate(&previous, &s, &[])[0].kind, "remind");
         assert!(a.evaluate(&previous, &s, &[]).is_empty());
         a.configure(&previous, &p);
-        assert!(a.installed.is_none() && a.last.is_empty());
+        assert!(a.cleared());
     }
     #[test]
     fn network_reset_cpu_deltas_and_gpu_engines() {

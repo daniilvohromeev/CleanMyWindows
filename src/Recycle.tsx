@@ -30,10 +30,12 @@ const route = (item: Deleted) =>
   item.source.replace(/[\\/]$/, "") + "\\" + item.name;
 type Result = { label: string; error?: string; count?: number };
 export function Recycle({
+  binSource,
   lock,
   done,
   notify,
 }: {
+  binSource?: string;
   lock: (v: boolean) => void;
   done: (title: string, detail: string, volumes?: Outcome["volumes"]) => void;
   notify: (msg: string) => void;
@@ -58,8 +60,24 @@ export function Recycle({
     select(new Set());
     more(60);
     try {
-      volumes(await call<Bin[]>("bin_list"));
-      set(next === "items" ? await call<Review>("bin_items") : undefined);
+      const bins = await call<Bin[]>("bin_list");
+      const scoped = bins.filter((d) => !binSource || d.source === binSource);
+      volumes(scoped);
+      if (binSource && !scoped.length) {
+        set(undefined);
+        throw tr(
+          "Диск или папка недоступны. Подключите устройство и повторите проверку.",
+        );
+      }
+      if (next === "items") {
+        const entries = await call<Review>("bin_items");
+        set({
+          ...entries,
+          rows: entries.rows.filter(
+            (row) => !binSource || row.drive === binSource,
+          ),
+        });
+      } else set(undefined);
     } catch (e) {
       warn(String(e));
     } finally {

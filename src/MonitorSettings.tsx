@@ -1,3 +1,4 @@
+import { Channels } from "./Notices";
 import { useState, type ReactNode } from "react";
 import {
   Activity,
@@ -17,7 +18,7 @@ import {
 import { Select } from "./Controls";
 import { Sheet } from "./Safety";
 import { tr } from "./i18n";
-import { call, preview } from "./api";
+import { call, preview, date } from "./api";
 import type { MonitorController, Options } from "./monitoring";
 
 export function MonitorSettings({
@@ -32,17 +33,32 @@ export function MonitorSettings({
   showWidget: () => void;
 }) {
   const { opts, change, pending, error } = monitor;
-  const [clear, choose] = useState<"growth" | "observed">();
+  const [channels, configure] = useState(false);
+  const [clear, choose] = useState<"growth" | "observed" | "sensors">();
   const [waiting, busy] = useState(false);
   const [failed, warn] = useState("");
   const clearTitle =
-    clear === "growth"
-      ? tr("Удалить снимки дисков?")
-      : tr("Забыть историю приложений?");
+    clear === "sensors"
+      ? tr("Удалить историю датчиков?")
+      : clear === "growth"
+        ? tr("Удалить снимки дисков?")
+        : tr("Забыть историю приложений?");
   async function forget() {
     busy(true);
     try {
-      await call(clear === "growth" ? "clear_growth" : "clear_observed");
+      if (
+        clear === "sensors" &&
+        opts.sensorWatch &&
+        !(await change({ sensorWatch: false }))
+      )
+        return;
+      await call(
+        clear === "sensors"
+          ? "clear_readings"
+          : clear === "growth"
+            ? "clear_growth"
+            : "clear_observed",
+      );
       if (
         clear === "growth" &&
         opts.growth &&
@@ -99,7 +115,7 @@ export function MonitorSettings({
       </>,
     );
   }
-  function reset(what: "growth" | "observed", label: string) {
+  function reset(what: "growth" | "observed" | "sensors", label: string) {
     return (
       <button
         className="plain"
@@ -171,9 +187,24 @@ export function MonitorSettings({
             "notify",
             Bell,
             tr("Уведомления Windows"),
-            tr("Предупреждать, если три замера подряд превышают пороги"),
+            opts.notify
+              ? tr("Дублировать выбранные предупреждения в Windows")
+              : tr("Сейчас сообщения доступны только в «Помощнике»"),
           )}
-          {opts.notify && (
+          {row(
+            Bell,
+            tr("Виды уведомлений"),
+            tr("Диски, память, заряд и зависшие приложения"),
+            <button className="soft" onClick={() => configure(true)}>
+              {tr("Настроить")}
+            </button>,
+          )}
+          {channels && (
+            <Channels monitor={monitor} close={() => configure(false)} />
+          )}
+          {(opts.channels.includes("disk") ||
+            opts.channels.includes("externalLow") ||
+            opts.channels.includes("memory")) && (
             <>
               {row(
                 HardDrive,
@@ -203,7 +234,36 @@ export function MonitorSettings({
             "remind",
             Clock,
             tr("Напоминать о проверке"),
-            tr("Раз в неделю, пока приложение работает"),
+            opts.remind
+              ? tr("Следующее напоминание") + "  " + date(monitor.next)
+              : tr("Напоминания после последней проверки"),
+          )}
+          {opts.remind &&
+            row(
+              Clock,
+              tr("Период напоминания"),
+              tr("Новая проверка переносит напоминание"),
+              <Select
+                label={tr("Период напоминания")}
+                value={String(opts.reminderDays)}
+                change={(v) => change({ reminderDays: Number(v) })}
+                options={{
+                  1: tr("Каждый день"),
+                  3: tr("Каждые 3 дня"),
+                  7: tr("Раз в неделю"),
+                  14: tr("Каждые 2 недели"),
+                  30: tr("Каждые 30 дней"),
+                }}
+              />,
+            )}
+          {toggle(
+            "sensorWatch",
+            Activity,
+            tr("История датчиков"),
+            tr(
+              "Раз в 10 минут. До 288 замеров на датчик за 30 дней. Сохраняются только время, показание и отпечаток устройства.",
+            ),
+            reset("sensors", tr("Очистить историю датчиков")),
           )}
           {toggle(
             "removed",
@@ -259,13 +319,17 @@ export function MonitorSettings({
           }
         >
           <p>
-            {clear === "growth"
+            {clear === "sensors"
               ? tr(
-                  "Удалятся сохранённые пути и размеры папок. Сами папки останутся на диске.",
+                  "Показания датчиков будут удалены, а периодические измерения отключены.",
                 )
-              : tr(
-                  "Удалятся локальные отпечатки названий. Установленные приложения сохранятся.",
-                )}
+              : clear === "growth"
+                ? tr(
+                    "Удалятся сохранённые пути и размеры папок. Сами папки останутся на диске.",
+                  )
+                : tr(
+                    "Удалятся локальные отпечатки названий. Установленные приложения сохранятся.",
+                  )}
           </p>
           {failed && <p className="warn">{failed}</p>}
         </Sheet>

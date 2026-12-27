@@ -369,6 +369,7 @@ function App() {
   const [privacyTab, changePrivacy] = useState<PrivacyTab>("cache");
   const [profile, filterProfile] = useState("all");
   const [diagnostic, setDiagnostic] = useState<Diagnostic>();
+  const [selectedBin, binSource] = useState<string>();
   const [fileShortcut, shortcut] = useState("");
   const [systemError, infoError] = useState("");
   const [appTab, setAppTab] = useState("installed");
@@ -379,6 +380,7 @@ function App() {
   const [widget, previewWidget] = useState(false);
   const [mode, setMode] = useState<Mode>("overview");
   const [processId, focusProcess] = useState("");
+  const [openPower, wantPower] = useState(false);
   function manage(tab: Mode) {
     go("speed");
     setMode(tab);
@@ -455,11 +457,44 @@ function App() {
       void call("monitor_quit").catch(notify);
       return;
     }
+    if (/^(volume|bins|large)\//.test(target)) {
+      const [action, id] = target.split("/");
+      void call<Source[]>("storage_sources")
+        .then((sources) => {
+          const source = sources.find((s) => !s.folder && s.id === id);
+          if (!source) {
+            notify(
+              tr(
+                "Диск или папка недоступны. Подключите устройство и повторите проверку.",
+              ),
+            );
+            return;
+          }
+          if (action === "bins") {
+            shortcutAction("bins");
+            binSource(source.id);
+          } else if (action === "large") {
+            go("files");
+            setFileSource(source);
+            shortcut("large");
+          } else {
+            go("space");
+            setDisk(undefined);
+            setInitialSource(source);
+          }
+        })
+        .catch(notify);
+      return;
+    }
     if (target === "health" || target === "startup") manage(target);
     else if (target.startsWith("process/")) {
       manage("task");
       focusProcess(target.slice(8));
-    } else if (target === "tasks") manage("task");
+    } else if (target === "power") {
+      manage("health");
+      wantPower(true);
+    } else if (target === "bins") shortcutAction("bins");
+    else if (target === "tasks") manage("task");
     else if (target === "leftovers") shortcutAction("lost");
     else if (["settings", "space", "clean", "smart"].includes(target))
       go(target);
@@ -576,11 +611,13 @@ function App() {
     reset();
     setPage(k);
     focusProcess("");
+    wantPower(false);
     connect(false);
     if (k === "cloud" && report?.sync?.release === false) setCloudFilter("all");
     changePrivacy("cache");
     setInitialSource(undefined);
     setDiagnostic(undefined);
+    binSource(undefined);
     shortcut("");
     setAppTab("installed");
     setOwner("");
@@ -737,7 +774,9 @@ function App() {
       : all.filter((i) => category(i) === page);
   const known =
     inVault ||
-    (!!report && ((scope === "smart" && !isCloud) || scope === page));
+    (!!report &&
+      !(page === "files" && fileShortcut) &&
+      ((scope === "smart" && !isCloud) || scope === page));
   const cloudNames: Record<string, string> = {
     local: tr("На этом ПК"),
     resident: tr("На ПК, защищён"),
@@ -2429,7 +2468,8 @@ function App() {
             />
           ) : (
             <Health
-              opts={monitor.opts}
+              initial={openPower ? "power" : undefined}
+              monitor={monitor}
               manage={route}
               disk={(d) => {
                 go("space");
@@ -2696,6 +2736,7 @@ function App() {
       ["resources", "bins", "models", "assets", "mail", "build"].includes(id)
     ) {
       if (page !== "tools") go("tools");
+      binSource(undefined);
       setDiagnostic(id as Diagnostic);
       clearProgress();
       return;
@@ -2746,6 +2787,7 @@ function App() {
             }[diagnostic],
           )}
           <ResourceScreen
+            binSource={selectedBin}
             tool={diagnostic}
             progress={progress}
             lock={setBusy}
@@ -3506,6 +3548,7 @@ function App() {
                     </React.Suspense>
                   ) : page === "space" ? (
                     <DiskView
+                      key={initialSource?.id}
                       cloud={() => go("cloud")}
                       sys={sys}
                       onDiskChanged={() => {

@@ -19,7 +19,10 @@ function Get-CimInstance {
   switch ($ClassName) {
     'Win32_VideoController' { [pscustomobject]@{Name='Test GPU'} }
     'Sensor' { [pscustomobject]@{Name='CPU Package';Value=47.6}; [pscustomobject]@{Name='GPU Core';Value=200} }
-    'BatteryFullChargedCapacity' { [pscustomobject]@{InstanceName='BAT0';FullChargedCapacity=75} }
+    'BatteryFullChargedCapacity' { [pscustomobject]@{InstanceName='BAT0';FullChargedCapacity=75};[pscustomobject]@{InstanceName='BAT1';FullChargedCapacity=50} }
+    'BatteryCycleCount' { [pscustomobject]@{InstanceName='BAT0';CycleCount=0} }
+    'BatteryTemperature' { [pscustomobject]@{InstanceName='BAT0';Temperature=3052};[pscustomobject]@{InstanceName='Unrelated';Temperature=3280} }
+    'Win32_Battery' { [pscustomobject]@{PNPDeviceID='BAT0';TimeToFullCharge=38;BatteryStatus=6};[pscustomobject]@{PNPDeviceID='BAT1';TimeToFullCharge=35;BatteryStatus=2} }
     'BatteryStaticData' { [pscustomobject]@{InstanceName='BAT0';DesignedCapacity=100} }
     'Win32_Service' {
       if ($Filter -eq "Name='WSearch'") {return [pscustomobject]@{Name='WSearch';StartMode='Disabled';State='Stopped'}}
@@ -30,6 +33,25 @@ function Get-CimInstance {
     }
     default { throw 'Unexpected class' }
   }
+}
+function Get-Disk { [pscustomobject]@{UniqueId='StorageIdentity';Size=10000;Number=0};[pscustomobject]@{UniqueId='NotTheSame';Size=10000;Number=1} }
+function Get-Partition {param($DiskNumber) if ($DiskNumber -eq 0){[pscustomobject]@{DriveLetter='C'};[pscustomobject]@{DriveLetter='D'}} }
+function Get-PnpDevice {
+  param([switch]$PresentOnly)
+  if(!$PresentOnly){throw 'Only current devices'}
+  foreach($n in @('BTHENUM\device1','BTHENUM\device2','BTHENUM\gone','USB\alt','SWD\WPDBUSENUM\phone','NET\skip')){
+      [pscustomobject]@{InstanceId=$n;FriendlyName=if($n -match 'phone'){'Phone'}else{'Keyboard'};Class=if($n -match 'phone'){'WPD'}else{'HIDClass'};Status='OK'}
+  }
+}
+function Get-PnpDeviceProperty {
+   param($InstanceId,$KeyName,$ErrorAction)
+   foreach ($id in $InstanceId){
+       $owner=if ($id -like '*device*'){'same-container'}else{$id}
+       [pscustomobject]@{InstanceId=$id;KeyName=$KeyName[0];Data=$owner}
+       [pscustomobject]@{InstanceId=$id;KeyName=$KeyName[1];Data=($id -notlike '*gone*')}
+       if($id -like '*device2'){[pscustomobject]@{InstanceId=$id;KeyName=$KeyName[2];Data=0}}
+       if($id -like 'USB*'){[pscustomobject]@{InstanceId=$id;KeyName=$KeyName[2];Data=101}}
+   }
 }
 function Get-Service {
   [pscustomobject]@{Name='FixtureLaunch'; ServicesDependedOn=@([pscustomobject]@{DisplayName='Remote Procedure Call'});DependentServices=@([pscustomobject]@{DisplayName='Print Studio'})}
@@ -54,7 +76,7 @@ function Get-ScheduledTask {
 }
 function Get-PhysicalDisk {
   if ($fixtureProvidersUnavailable) { throw 'Fixture unavailable' }
-  [pscustomobject]@{FriendlyName='Fixture disk';MediaType='SSD';HealthStatus='Healthy';Size=10000}
+  [pscustomobject]@{FriendlyName='Fixture disk';MediaType='SSD';HealthStatus='Healthy';Size=10000;UniqueId='StorageIdentity'}
 }
 function Get-StorageReliabilityCounter {
   process { [pscustomobject]@{Temperature=37;Wear=0} }
@@ -82,6 +104,11 @@ try {
   $hardware = & (Join-Path $Root 'hardware.ps1') | ConvertFrom-Json
   Assert-CleanMyWindowsFixture ($hardware.disks.Count -eq 1 -and $hardware.disks[0].wear -eq 0 -and $hardware.gpus[0] -eq 'Test GPU') 'drive wear of zero and graphics adapter'
   Assert-CleanMyWindowsFixture ($hardware.batteryHealth -eq 75 -and $hardware.temperatures.Count -eq 1 -and $hardware.temperatures[0].value -eq 47.6) 'battery and sensor validity'
+  Assert-CleanMyWindowsFixture ($hardware.disks[0].volumes.Count -eq 2 -and $hardware.disks[0].volumes[1] -eq 'D:' -and $hardware.disks[0].key.Length -eq 64) 'physical disk matched to partitions by unique ID and size'
+  Assert-CleanMyWindowsFixture ($hardware.batteries[0].cycles -eq 0 -and $null -eq $hardware.batteries[1].cycles -and $null -eq $hardware.batteries[1].health -and $hardware.batteries[0].chargeMinutes -eq 38 -and $null -eq $hardware.batteries[1].chargeMinutes) 'separate cycles, capacity and charging estimates'
+  Assert-CleanMyWindowsFixture ($hardware.batteries[0].temp -gt 31 -and $hardware.batteries[0].temp -lt 33 -and $null -eq $hardware.batteries[1].temp) 'temperature scoped to the matching battery'
+  $accessory = & (Join-Path $Root 'peripherals.ps1') | ConvertFrom-Json
+  Assert-CleanMyWindowsFixture ($accessory.items.Count -eq 3 -and @($accessory.items|Where-Object kind -eq 'bluetooth').Count -eq 1 -and ($accessory.items|Where-Object kind -eq 'bluetooth').level -eq 0 -and $null -eq ($accessory.items|Where-Object kind -eq 'usb').level -and !($accessory|ConvertTo-Json).Contains('same-container')) 'current USB, Bluetooth, portable devices, deduplication and missing charge'
   $json = & (Join-Path $Root 'background.ps1')
   $list = $json | ConvertFrom-Json
   Assert-CleanMyWindowsFixture ($list.issues.Count -eq 0 -and $list.items.Count -eq 2 -and $json -notmatch 'sensitive') 'local services and tasks omit arguments and Windows entries'

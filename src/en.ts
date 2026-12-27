@@ -1996,4 +1996,98 @@ export const en: Record<string, string> = {
   "Эти счётчики пересекаются. Выделение включает виртуальную память, обеспеченную RAM или подкачкой. Размер сжатой памяти этим способом не измеряется.":
     "These counters overlap. Commit includes virtual memory backed by RAM or a paging file. Compressed memory is not measured by this method.",
   "Этот процесс уже завершён": "This process has ended",
+  "Не удалось сохранить локальные показатели": "Could not save local readings",
+  "Для сравнения нужны два измерения. Историю датчиков можно включить в настройках.":
+    "Two measurements are needed to compare readings. Enable sensor history in Settings.",
+  "Изменение показаний": "Reading history",
+  Температура: "Temperature",
+  "Порог предупреждения": "Alert threshold",
+  "Укажите значение для своей модели по данным производителя.":
+    "Use the manufacturer’s value for your model.",
+  "Для предупреждений включите монитор, историю датчиков и оповещения о температуре.":
+    "Enable the tray monitor, sensor history and temperature notifications for alerts.",
+  мВтч: "mWh",
+  "Циклы зарядки": "Charge cycles",
+  "Число циклов неизвестно": "Cycle count unknown",
+  "Данные контроллера батареи": "Battery controller data",
+  "Заводская ёмкость": "Design capacity",
+  "Полная ёмкость сейчас": "Current full capacity",
+  "До полной зарядки": "Until fully charged",
+  "Контроллер передаёт ёмкость в относительных единицах.":
+    "The controller reports capacity in relative units.",
+  "Состояние определяется по отношению полной ёмкости к заводской. Время зарядки показывается только по оценке контроллера.":
+    "Battery health compares full capacity with design capacity. Charge time is shown only when supplied by the controller.",
+  "Переносное устройство": "Portable device",
+  "Подключённые устройства": "Connected devices",
+  "USB, Bluetooth и переносные устройства":
+    "USB, Bluetooth and portable devices",
+  "Показать устройства": "Show devices",
+  "Windows не передала список подключённых устройств.":
+    "Windows did not report connected devices.",
+  Заряд: "Battery",
+  "Предупреждения доступны только при подтверждённом подключении и известном заряде.":
+    "Alerts require a confirmed connection and a battery reading.",
+  "Заполнение корзины": "Recycle Bin size",
+  "Низкий заряд компьютера": "Low PC battery",
+  "Низкий заряд аксессуаров": "Low accessory battery",
+  "Приложение не отвечает": "Unresponsive app",
+  "Подключён внешний диск": "External drive connected",
+  "Мало места на внешнем диске": "Low external drive space",
+  "Проблемы с накопителем": "Drive health warning",
+  "Температура датчика": "Sensor temperature",
+  Отложить: "Snooze",
+  "Скрыть предупреждение": "Dismiss alert",
+  "Изменится только это предупреждение для выбранного источника. Вернуть его можно в настройках уведомлений.":
+    "This changes only the alert for this source. Restore it in notification settings.",
+  "На сутки": "One day",
+  "На неделю": "One week",
+  "До включения вручную": "Until I turn it back on",
+  "После трёх проверок окна": "After three window checks",
+  "Проверка по каждому диску": "Checked per volume",
+  "Порог задаётся в настройках диска": "Uses the disk threshold",
+  "Заряд не выше 15% при работе от батареи":
+    "At or below 15% while discharging",
+  "До 20% у подключённого устройства. Проверка раз в пять минут.":
+    "At or below 20% on a connected device. Checked every five minutes.",
+  "Выберите порог для датчика в разделе «Состояние ПК».":
+    "Set a per-sensor threshold in PC health.",
+  "Только в приложении": "Only in app",
+  "Виды уведомлений": "Notification types",
+  "Выберите, какие события попадут в уведомления Windows. Все включённые события видны в «Помощнике».":
+    "Choose which alerts also appear in Windows notifications. All enabled alerts appear in Assistant.",
+  "Уведомления Windows выключены. Выбранные события будут видны в «Помощнике».":
+    "Windows notifications are off. Enabled alerts appear in Assistant.",
+  "Порог корзины": "Recycle Bin threshold",
+  "Также в Windows": "Also in Windows",
+  "Отложенные предупреждения": "Snoozed alerts",
+  "Показания получены": "Readings taken",
+  "Сначала сделайте резервную копию важных файлов. Windows сообщает о проблеме с накопителем.":
+    "Back up important files first. Windows reported a drive health problem.",
+  "Батарея разряжается": "Battery running low",
+  "Сохраните резервную копию данных": "Back up your files",
+  Устройство: "Device",
+  "Осталось заряда": "Battery left",
+  "Пора проверить компьютер": "Time to check your PC",
+  "Удалить историю датчиков?": "Delete sensor history?",
+  "Дублировать выбранные предупреждения в Windows":
+    "Send selected alerts to Windows as well",
+  "Сейчас сообщения доступны только в «Помощнике»":
+    "Currently shown only in Assistant",
+  "Диски, память, заряд и зависшие приложения":
+    "Drives, memory, battery and unresponsive apps",
+  "Следующее напоминание": "Next reminder",
+  "Напоминания после последней проверки": "Reminders since your last scan",
+  "Период напоминания": "Reminder interval",
+  "Новая проверка переносит напоминание": "A new scan postpones the reminder",
+  "Каждый день": "Every day",
+  "Каждые 3 дня": "Every 3 days",
+  "Раз в неделю": "Weekly",
+  "Каждые 2 недели": "Every 2 weeks",
+  "Каждые 30 дней": "Every 30 days",
+  "История датчиков": "Sensor history",
+  "Раз в 10 минут. До 288 замеров на датчик за 30 дней. Сохраняются только время, показание и отпечаток устройства.":
+    "Every 10 minutes. Up to 288 readings per sensor over 30 days. Only time, value and a device fingerprint are saved.",
+  "Очистить историю датчиков": "Clear sensor history",
+  "Показания датчиков будут удалены, а периодические измерения отключены.":
+    "Stored sensor readings will be removed and scheduled readings turned off.",
 };

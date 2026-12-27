@@ -27,6 +27,7 @@ struct LeftoverScan {
 #[derive(Default)]
 struct Store {
     hardware: Mutex<()>,
+    peripherals: Mutex<()>,
     background: Mutex<background::Inventory>,
     startup: Mutex<()>,
     recent: Mutex<Vec<privacy::Recent>>,
@@ -1188,6 +1189,8 @@ fn main() {
             diagnostics::disk_growth,
             diagnostics::clear_growth,
             diagnostics::hardware_info,
+            diagnostics::peripherals_info,
+            diagnostics::clear_readings,
             maintenance::upkeep_status,
             maintenance::upkeep_space,
             diagnostics::background_items,

@@ -15,6 +15,15 @@ export type Options = {
   growth: boolean;
   observe: boolean;
   since: number;
+  channels: string[];
+  inApp: string[];
+  snoozed: Record<string, number>;
+  mutedNames: Record<string, string>;
+  reminderDays: number;
+  binGb: number;
+  sensorWatch: boolean;
+  thresholds: Record<string, number>;
+  tips: boolean;
 };
 const defaults: Options = {
   enabled: false,
@@ -27,6 +36,15 @@ const defaults: Options = {
   growth: false,
   observe: false,
   since: 0,
+  channels: ["disk", "memory"],
+  inApp: [],
+  snoozed: {},
+  mutedNames: {},
+  reminderDays: 7,
+  binGb: 5,
+  sensorWatch: false,
+  thresholds: {},
+  tips: true,
 };
 const key = "monitoring-v1";
 export function readOptions(): Options {
@@ -44,15 +62,71 @@ export function readOptions(): Options {
     safe.memoryPercent = [75, 80, 85, 90, 95].includes(safe.memoryPercent)
       ? safe.memoryPercent
       : 90;
+    for (const k of ["channels", "inApp"] as const) {
+      safe[k] = Array.isArray(saved[k])
+        ? saved[k].filter(
+            (s: unknown) => typeof s === "string" && s.length < 24,
+          )
+        : defaults[k];
+    }
+    for (const k of ["thresholds", "snoozed"] as const) {
+      safe[k] = Object.fromEntries(
+        Object.entries(saved[k] ?? {}).filter(
+          ([id, v]) =>
+            /^[0-9a-f]{64}$/.test(id) &&
+            Number.isSafeInteger(v) &&
+            Number(v) > 0,
+        ),
+      ) as Record<string, number>;
+    }
+    safe.mutedNames = Object.fromEntries(
+      Object.entries(saved.mutedNames ?? {}).filter(
+        ([id, name]) => safe.snoozed[id] && typeof name === "string",
+      ),
+    ) as Record<string, string>;
+    if (![1, 3, 7, 14, 30].includes(safe.reminderDays)) safe.reminderDays = 7;
+    if (![1, 2, 5, 10, 20, 50].includes(safe.binGb)) safe.binGb = 5;
     return safe;
   } catch {
     return { ...defaults };
   }
 }
 
-type Notice = { kind: string; drive: string; value: number; timestamp: number };
+export type Notice = {
+  kind: string;
+  drive: string;
+  value: number;
+  timestamp: number;
+  id?: string;
+  target?: string;
+};
 export function message(n: Notice) {
   switch (n.kind) {
+    case "hung":
+      return n.drive + "  " + tr("Не отвечает");
+    case "external":
+      return tr("Подключён внешний диск") + " " + n.drive;
+    case "externalLow":
+      return tr("Мало места на диске") + " " + n.drive;
+    case "battery":
+      return tr("Батарея разряжается") + " " + n.value + "%";
+    case "driveHealth":
+      return tr("Сохраните резервную копию данных") + "  " + n.drive;
+    case "accessory":
+      return (
+        (n.drive || tr("Устройство")) +
+        "  " +
+        tr("Осталось заряда") +
+        " " +
+        n.value +
+        "%"
+      );
+    case "bin":
+      return tr("Корзина Windows") + "  " + n.drive + "  " + size(n.value);
+    case "temperature":
+      return n.drive + "  " + n.value + " °C";
+    case "remind":
+      return tr("Пора проверить компьютер");
     case "memory":
       return tr("Высокая загрузка памяти") + " " + n.value + "%";
     case "disk":
@@ -69,7 +143,7 @@ export function useMonitor(
   notify: (s: string) => void,
 ) {
   const [opts, setOpts] = useState(readOptions);
-  const [notice, setNotice] = useState<Notice>();
+  const [notices, setNotices] = useState<Notice[]>([]);
   const [pending, setPending] = useState(false);
   const [error, warn] = useState("");
   const english = locale() === "en";
@@ -85,6 +159,7 @@ export function useMonitor(
       call("monitor_configure", {
         prefs: {
           ...state,
+          mutedNames: undefined,
           lang: english ? "en" : "ru",
           lastScan: last || state.since,
         },
@@ -108,7 +183,17 @@ export function useMonitor(
         if (!localOnly) await configure(p);
         if (user) {
           committed.current = p;
-          if (!p.enabled) setNotice(undefined);
+          setNotices((list) =>
+            list.filter(
+              (n) =>
+                p.enabled &&
+                (n.kind === "remind"
+                  ? p.remind
+                  : n.kind === "removed"
+                    ? p.removed
+                    : p.channels.includes(n.kind)),
+            ),
+          );
         }
         warn("");
         return true;
@@ -134,6 +219,19 @@ export function useMonitor(
   }, [last, english]);
   function change(delta: Partial<Options>) {
     const next = { ...latest.current, ...delta };
+    if (
+      delta.sensorWatch !== undefined &&
+      delta.sensorWatch !== latest.current.sensorWatch
+    ) {
+      next.channels = next.channels.filter(
+        (k) => !["temperature", "driveHealth"].includes(k),
+      );
+      if (delta.sensorWatch) next.channels.push("temperature", "driveHealth");
+    }
+    if (delta.remind === false || delta.removed === false)
+      next.channels = next.channels.filter(
+        (k) => k !== "remind" && k !== "removed",
+      );
     if (next.remind && !next.since) next.since = Date.now();
     if (!next.enabled)
       Object.assign(next, {
@@ -141,6 +239,7 @@ export function useMonitor(
         notify: false,
         remind: false,
         removed: false,
+        sensorWatch: false,
       });
     return update(
       next,
@@ -149,15 +248,35 @@ export function useMonitor(
     );
   }
   useEffect(() => {
-    if (preview) return;
+    function receive(n: Notice) {
+      if (n.id && latest.current.snoozed[n.id] > Date.now()) return;
+      setNotices((old) =>
+        [n, ...old.filter((a) => (a.id ?? a.kind) !== (n.id ?? n.kind))].slice(
+          0,
+          20,
+        ),
+      );
+      live.current.notify(message(n));
+    }
+    if (preview) {
+      const show = (event: Event) =>
+        receive((event as CustomEvent<Notice>).detail);
+      window.addEventListener("demo-monitor", show);
+      return () => window.removeEventListener("demo-monitor", show);
+    }
     const remove = [
       listen<string>("tray-action", (e) => live.current.route(e.payload)),
-      listen<Notice>("monitor-notice", (e) => {
-        setNotice(e.payload);
-        live.current.notify(message(e.payload));
-      }),
+      listen<Notice>("monitor-notice", (e) => receive(e.payload)),
+      listen<string[]>("monitor-resolved", (e) =>
+        setNotices((list) =>
+          list.filter((n) => !n.id || !e.payload.includes(n.id)),
+        ),
+      ),
       listen("monitor-delivery-error", () =>
         live.current.notify(tr("Уведомления Windows недоступны")),
+      ),
+      listen("monitor-storage-error", () =>
+        live.current.notify(tr("Не удалось сохранить локальные показатели")),
       ),
     ];
     return () =>
@@ -165,13 +284,45 @@ export function useMonitor(
         void p.then((fn) => fn());
       });
   }, []);
+  useEffect(() => {
+    if (last)
+      setNotices((entries) => entries.filter((n) => n.kind !== "remind"));
+  }, [last]);
+  function dismiss(n?: Notice) {
+    setNotices((entries) =>
+      n ? entries.filter((v) => v !== n) : entries.slice(1),
+    );
+  }
+  async function snooze(n: Notice, days: number) {
+    if (!n.id) return;
+    const current = latest.current;
+    const until = days ? Date.now() + days * 86400000 : Number.MAX_SAFE_INTEGER;
+    if (
+      await change({
+        snoozed: { ...current.snoozed, [n.id]: until },
+        mutedNames: { ...current.mutedNames, [n.id]: message(n) },
+      })
+    )
+      dismiss(n);
+  }
+  async function restore(id: string) {
+    const quiet = { ...latest.current.snoozed },
+      names = { ...latest.current.mutedNames };
+    delete quiet[id];
+    delete names[id];
+    return change({ snoozed: quiet, mutedNames: names });
+  }
   return {
     opts,
     change,
     error,
     pending,
-    notice,
-    dismiss: () => setNotice(undefined),
+    notices,
+    notice: notices[0],
+    dismiss,
+    snooze,
+    restore,
+    next: (last || opts.since) + opts.reminderDays * 86400000,
   };
 }
 export type MonitorController = ReturnType<typeof useMonitor>;

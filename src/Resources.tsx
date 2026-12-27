@@ -22,6 +22,7 @@ type Area = {
   large: { name: string; bytes: number }[];
 };
 export type ToolProps = {
+  binSource?: string;
   tool: Diagnostic;
   progress: [number, string];
   lock: (on: boolean) => void;

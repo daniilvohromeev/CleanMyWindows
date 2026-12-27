@@ -78,15 +78,42 @@ pub fn query_input(
         .ok_or_else(|| FAILED.into())
 }
 
+pub fn readings(app: &AppHandle, state: &Store) -> Result<Value, String> {
+    let _permit = state.hardware.try_lock().map_err(|_| busy())?;
+    let mut result = query(include_str!("hardware.ps1"), 45)?;
+    let opts = app.state::<super::tray::Runtime>().options();
+    if let Err(e) =
+        cleanmywindows::monitor::history::annotate(&mut result, opts.enabled && opts.sensor_watch)
+    {
+        result["storageError"] = Value::String(e)
+    }
+    Ok(result)
+}
+pub fn accessories(state: &Store) -> Result<Value, String> {
+    let _permit = state.peripherals.try_lock().map_err(|_| busy())?;
+    query(include_str!("peripherals.ps1"), 30)
+}
 #[tauri::command]
-pub async fn hardware_info(app: AppHandle) -> Result<Value, String> {
+pub async fn peripherals_info(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || accessories(&app.state::<Store>()))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn clear_readings(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
         let _permit = state.hardware.try_lock().map_err(|_| busy())?;
-        query(include_str!("hardware.ps1"), 35)
+        cleanmywindows::monitor::history::clear()
     })
     .await
     .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn hardware_info(app: AppHandle) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || readings(&app, &app.state::<Store>()))
+        .await
+        .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 pub async fn background_items(app: AppHandle) -> Result<background::Inventory, String> {
