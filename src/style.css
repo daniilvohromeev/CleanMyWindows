@@ -168,24 +168,7 @@ svg {
   shape-rendering: geometricPrecision;
   flex-shrink: 0;
 }
-/* Keep icon outlines legible independently of the viewBox-to-pixel ratio. */
-.lucide > * {
-  vector-effect: non-scaling-stroke;
-  stroke-width: 1.75px;
-}
-.empty .lucide > * {
-  stroke-width: 2.5px;
-}
-.top .lucide > * {
-  stroke-width: 1.5px;
-}
-.line .lucide,
-.meter .lucide {
-  stroke: var(--icon, currentColor);
-}
-:root[data-theme="light"] :is(.line, .meter) .lucide {
-  stroke: color-mix(in srgb, var(--icon, currentColor) 56%, #00254f);
-}
+
 .gem {
   overflow: visible;
 }
@@ -724,7 +707,7 @@ nav,
   height: 24px;
   overflow: visible;
 }
-.badge .lucide {
+.badge .cmwIcon {
   width: 20px;
   height: 20px;
 }

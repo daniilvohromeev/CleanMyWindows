@@ -54,9 +54,9 @@ type Notice = { kind: string; drive: string; value: number; timestamp: number };
 export function message(n: Notice) {
   switch (n.kind) {
     case "memory":
-      return tr("Высокая загрузка памяти") + " · " + n.value + "%";
+      return tr("Высокая загрузка памяти") + " " + n.value + "%";
     case "disk":
-      return n.drive + " · " + tr("Свободно ") + size(n.value);
+      return n.drive + " " + tr("Свободно ") + size(n.value);
     case "removed":
       return tr("Есть удалённые программы. Проверьте потеряшки.");
     default:

@@ -9,6 +9,9 @@ pub struct Entry {
     pub enabled: Option<bool>,
     pub editable: bool,
     pub broken: bool,
+    pub status: &'static str,
+    pub destination: Option<String>,
+    pub restriction: &'static str,
     #[cfg(windows)]
     #[serde(skip)]
     target: platform::Target,
@@ -39,6 +42,62 @@ mod platform {
     pub(super) enum Target {
         Run(bool, &'static str, String, String),
         Shortcut(bool, PathBuf),
+    }
+    // Read the stored path without invoking Resolve or launching the target.
+    fn shortcut(path: &std::path::Path) -> Option<PathBuf> {
+        use windows::{
+            core::{Interface, HSTRING},
+            Win32::{
+                System::Com::{
+                    CoCreateInstance, CoInitializeEx, CoUninitialize, IPersistFile,
+                    CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, STGM_READ,
+                },
+                UI::Shell::{IShellLinkW, ShellLink, SLGP_RAWPATH},
+            },
+        };
+        if !crate::valid(path) || !path.is_file() {
+            return None;
+        }
+        struct Guard;
+        impl Drop for Guard {
+            fn drop(&mut self) {
+                unsafe { CoUninitialize() }
+            }
+        }
+        let mut buffer = vec![0u16; 32768];
+        unsafe {
+            CoInitializeEx(None, COINIT_MULTITHREADED).ok().ok()?;
+            let _guard = Guard;
+            let link: IShellLinkW =
+                CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+            let file: IPersistFile = link.cast().ok()?;
+            file.Load(&HSTRING::from(path.as_os_str()), STGM_READ)
+                .ok()?;
+            link.GetPath(&mut buffer, std::ptr::null_mut(), SLGP_RAWPATH.0 as u32)
+                .ok()?;
+        }
+        let end = buffer.iter().position(|v| *v == 0)?;
+        if end == 0 || end + 1 >= buffer.len() {
+            return None;
+        }
+        Some(PathBuf::from(String::from_utf16(&buffer[..end]).ok()?))
+    }
+    fn check_path(target: Option<&std::path::Path>) -> &'static str {
+        let Some(p) = target.filter(|p| {
+            crate::protection::local_path(p)
+                && p.extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
+        }) else {
+            return "unknown";
+        };
+        if !crate::volumes::anchor(p).is_dir() {
+            return "disconnected";
+        }
+        match p.try_exists() {
+            Ok(true) if p.is_file() => "present",
+            Ok(false) => "missing",
+            _ => "unknown",
+        }
     }
     impl Target {
         fn key(&self) -> (&'static RegKey, String, String) {
@@ -108,7 +167,7 @@ mod platform {
             };
             let machine = self.machine();
             let source = format!(
-                "{} · {origin}",
+                "{} {origin}",
                 if machine {
                     "Все пользователи"
                 } else {
@@ -116,7 +175,18 @@ mod platform {
                 }
             );
             let enabled = self.state();
-            let check = format!("{name} {location}").to_lowercase();
+            let dest = match &self {
+                Self::Run(..) => Some(PathBuf::from(&location)),
+                Self::Shortcut(_, p) => shortcut(p),
+            }
+            .filter(|p| crate::protection::local_path(p));
+            let status = check_path(dest.as_deref());
+            let destination = dest.and_then(|p| p.to_str().map(str::to_owned));
+            let check = format!(
+                "{name} {location} {}",
+                destination.as_deref().unwrap_or_default()
+            )
+            .to_lowercase();
             let protected = [
                 "securityhealth",
                 "windows defender",
@@ -131,16 +201,20 @@ mod platform {
             .iter()
             .any(|k| check.contains(k));
             let editable = !machine && !protected && enabled.is_some() && !name.trim().is_empty();
-            let path = std::path::Path::new(&location);
-            let broken = matches!(&self, Self::Run(..))
-                && crate::protection::local_path(path)
-                && path
-                    .extension()
-                    .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
-                && crate::volumes::anchor(path).is_dir()
-                && matches!(path.try_exists(), Ok(false));
+            let restriction = if machine {
+                "machine"
+            } else if protected {
+                "protected"
+            } else if !editable {
+                "unknown"
+            } else {
+                ""
+            };
             Entry {
-                broken,
+                broken: status == "missing",
+                status,
+                destination,
+                restriction,
                 id: self.identity(),
                 name,
                 source,
@@ -258,6 +332,19 @@ mod platform {
     #[cfg(test)]
     mod tests {
         use super::*;
+        #[test]
+        fn target_status_does_not_conflate_missing_and_unavailable() {
+            let tmp = tempfile::tempdir().unwrap();
+            let exe = tmp.path().join("test.exe");
+            assert_eq!(check_path(Some(&exe)), "missing");
+            fs::write(&exe, b"test").unwrap();
+            assert_eq!(check_path(Some(&exe)), "present");
+            assert_eq!(check_path(None), "unknown");
+            assert_eq!(
+                check_path(Some(std::path::Path::new("shell:appsFolder"))),
+                "unknown"
+            );
+        }
         #[test]
         fn system_is_read_only() {
             let e = Target::Run(true, RUN, "Windows Security".into(), "system.exe".into()).row();

@@ -1,9 +1,18 @@
+import { menuKey, type FileMenu } from "./Actions";
 import { FolderGlyph } from "./StorageArt";
-import { InspectButton, Keep, Look } from "./Media";
+import {
+  band,
+  setupLabel,
+  fileDate,
+  type Grouping,
+  type ClockKey,
+  type Setup,
+} from "./fileFacts";
+import { InspectButton, Keep, Look, Thumbnail, typeOf } from "./Media";
 import { useContext } from "react";
 import { Protect } from "./Safety";
 import { useMemo, useState } from "react";
-import { ChevronRight, Copy, File, LockKeyhole } from "lucide-react";
+import { ChevronRight, Copy, File, LockKeyhole } from "./Glyphs";
 import { kinds, size, sum, type Item } from "./api";
 import { locale, tr } from "./i18n";
 import "./fileTree.css";
@@ -32,6 +41,12 @@ type Options<T extends Entry> = {
   selected: Set<string>;
   mark: (files: T[], value: boolean) => void;
   folders?: Record<string, string>;
+  menu?: FileMenu;
+  ascending?: boolean;
+  grouping?: Grouping;
+  clock?: ClockKey;
+  groupOrder?: string;
+  installers?: Map<string, Setup>;
   duplicates?: boolean;
   sort?: string;
   blocked?: (f: T) => boolean;
@@ -83,6 +98,11 @@ function level<T extends Entry>(
   const groups = new Map<string, Group<T>>();
   const leaves: T[] = [];
   const { folders, duplicates, sort } = options;
+  const virtual =
+    !parent &&
+    !duplicates &&
+    !!options.grouping &&
+    options.grouping !== "folder";
   for (const f of files) {
     let key: string, label: string, path: string;
     if (!parent) {
@@ -93,6 +113,10 @@ function level<T extends Entry>(
       } else if (duplicates) {
         label = name(f.path);
         key = "duplicate:" + f.group;
+        path = "";
+      } else if (virtual) {
+        label = band(f, options.grouping!, options.clock ?? "modified");
+        key = "band:" + label;
         path = "";
       } else {
         label = kinds[f.kind] || name(path);
@@ -124,15 +148,48 @@ function level<T extends Entry>(
         path,
         files: [f],
         duplicate: !parent && duplicates,
+        multiple: virtual,
       });
   }
   const rows = Array.from(groups.values(), (g) => ({
     ...g,
     total: sum(g.files),
   }));
-  if (sort === "name")
-    rows.sort((a, b) => a.name.localeCompare(b.name, locale()));
-  else if (sort !== "date") rows.sort((a, b) => b.total - a.total);
+  const by = duplicates && !parent ? options.groupOrder : sort;
+  const sign =
+    duplicates && !parent
+      ? by === "name"
+        ? 1
+        : -1
+      : options.ascending
+        ? 1
+        : -1;
+  const time = (g: Group<T>) =>
+    g.files.reduce(
+      (n, f) =>
+        Math.max(
+          n,
+          "kind" in f
+            ? (fileDate(f, options.clock ?? "modified") ?? 0)
+            : f.modified / 1e6,
+        ),
+      0,
+    );
+  rows.sort((a, b) => {
+    const diff =
+      by === "name"
+        ? a.name.localeCompare(b.name, locale(), { numeric: true })
+        : by === "path"
+          ? a.path.localeCompare(b.path, locale(), { numeric: true })
+          : by === "date"
+            ? time(a) - time(b)
+            : by === "count"
+              ? a.files.length - b.files.length
+              : by === "savings"
+                ? a.total - a.files[0].size - (b.total - b.files[0].size)
+                : a.total - b.total;
+    return sign * diff;
+  });
   return { rows, leaves };
 }
 
@@ -156,6 +213,10 @@ function TreeLevel<T extends Entry>({
       parent,
       options.folders,
       options.sort,
+      options.groupOrder,
+      options.ascending,
+      options.grouping,
+      options.clock,
       options.duplicates,
       locale(),
     ],
@@ -177,12 +238,31 @@ function TreeLevel<T extends Entry>({
           setChanges((prev) => new Map(prev).set(g.key, !open));
         const first = g.files[0];
         const lost = "app" in first;
+        const pinned =
+          "group" in first && first.group
+            ? options.pins?.[first.group]
+            : undefined;
+        const best = g.duplicate
+          ? (g.files.find((f) => f.id === pinned) ??
+            g.files
+              .filter((f) => !selected.has(f.id))
+              .sort((a, b) => b.modified - a.modified)[0])
+          : undefined;
+        const explanation = pinned
+          ? tr("Закреплённая копия остаётся")
+          : tr("Оставим самую новую копию");
         const locked =
           lost &&
           depth === 0 &&
           g.files.some((f) => "keep_root" in f && f.keep_root);
         const description = g.duplicate
-          ? tr("Группа копий ") + (first as Item).group
+          ? tr("Оставить") +
+            " " +
+            size(first.size) +
+            ", " +
+            tr("Экономия до").toLocaleLowerCase(locale()) +
+            " " +
+            size(Math.max(0, g.total - first.size))
           : g.multiple
             ? tr("Расположений: ") + new Set(g.files.map((f) => base(f))).size
             : g.path;
@@ -201,7 +281,7 @@ function TreeLevel<T extends Entry>({
                 ref={(el) => {
                   if (el) el.indeterminate = some;
                 }}
-                aria-label={tr("Выбрать ветку · ") + g.name}
+                aria-label={tr("Выбрать ветку ") + g.name}
                 disabled={busy || (!available && !checked)}
                 checked={all}
                 onChange={() => mark(g.files, !all)}
@@ -224,7 +304,13 @@ function TreeLevel<T extends Entry>({
               >
                 <ChevronRight className="branchArrow" size={16} />
                 {g.duplicate ? (
-                  <Copy className="treeFolder" size={20} />
+                  !lost && typeOf(first) === "image" ? (
+                    <span className="treeThumb">
+                      <Thumbnail item={first} />
+                    </span>
+                  ) : (
+                    <Copy className="treeFolder" size={20} />
+                  )
                 ) : (
                   <FolderGlyph open={!!open} size={22} />
                 )}
@@ -253,6 +339,27 @@ function TreeLevel<T extends Entry>({
                   module={"app" in first ? "lost" : "files"}
                 />
               )}
+              {g.duplicate && best && g.files.length > 1 && (
+                <button
+                  className="link selectExtras"
+                  title={explanation + " " + best.path}
+                  aria-label={
+                    (checked ? tr("Снять выбор") : tr("Выбрать лишние")) +
+                    " " +
+                    g.name
+                  }
+                  onClick={() =>
+                    checked
+                      ? mark(g.files, false)
+                      : mark(
+                          g.files.filter((f) => f.id !== best.id),
+                          true,
+                        )
+                  }
+                >
+                  {checked ? tr("Снять") : tr("Лишние")}
+                </button>
+              )}
               {g.duplicate && (
                 <Protect
                   paths={g.files.map((f) => f.path)}
@@ -270,12 +377,27 @@ function TreeLevel<T extends Entry>({
       {leaves.slice(0, Math.max(0, limit - rows.length)).map((f) => {
         const kept = !!blocked?.(f);
         const Icon = "group" in f && f.group ? Copy : File;
-        const info = "app" in f ? tr(f.reason) : f.path;
+        const info =
+          "app" in f
+            ? tr(f.reason)
+            : options.installers
+              ? setupLabel(options.installers.get(f.id)) + " " + f.path
+              : f.path;
+        const stamp =
+          "kind" in f
+            ? fileDate(f, options.clock ?? "modified")
+            : f.modified / 1e6;
         return (
           <div
             key={f.id}
             tabIndex={"kind" in f && f.kind !== "cloud" ? 0 : undefined}
+            onContextMenu={(e) => {
+              if ("kind" in f)
+                options.menu?.(e, f, parent?.files as Item[] | undefined);
+            }}
             onKeyDown={(e) => {
+              if (menuKey(e) && "kind" in f)
+                options.menu?.(e, f, parent?.files as Item[] | undefined);
               if (
                 e.key === " " &&
                 e.currentTarget === e.target &&
@@ -289,7 +411,7 @@ function TreeLevel<T extends Entry>({
             }}
             className={"line file treeLeaf" + (kept ? " kept" : "")}
           >
-            <label title={"app" in f ? f.path + " · " + info : f.path}>
+            <label title={"app" in f ? f.path + " " + info : f.path}>
               <input
                 style={indent}
                 type="checkbox"
@@ -307,7 +429,9 @@ function TreeLevel<T extends Entry>({
             <small>
               {kept
                 ? tr("Эта копия останется")
-                : new Date(f.modified / 1e6).toLocaleDateString(locale())}
+                : stamp
+                  ? new Date(stamp).toLocaleDateString(locale())
+                  : "—"}
             </small>
             <b>{size(f.size)}</b>
             {"group" in f && f.group && options.keep && (
@@ -325,7 +449,7 @@ function TreeLevel<T extends Entry>({
               <button
                 className="plain"
                 title={tr("Открыть папку")}
-                aria-label={tr("Открыть папку") + " · " + f.path}
+                aria-label={tr("Открыть папку") + " " + f.path}
                 onClick={() => reveal(f)}
               >
                 <FolderGlyph open size={17} />
@@ -391,11 +515,10 @@ export function ReviewTree({
       {[...groups].map(([path, items]) => (
         <details key={path} open={files.length <= 5}>
           <summary>
-            {path}{" "}
-            <span>
-              {" "}
-              · {fileCount(items.length)} · {size(sum(items))}
-            </span>
+            <ChevronRight className="disclosure" size={16} />
+            <span className="reviewName">{path}</span>
+            <span>{fileCount(items.length)}</span>
+            <b>{size(sum(items))}</b>
           </summary>
           <ReviewPaths files={items} root={path} />
         </details>

@@ -595,3 +595,103 @@
 .lensMenu button:focus-visible {
   outline-offset: -2px;
 }
+
+:root {
+  --usage-used: linear-gradient(#89dcff, #2087ed 48%, #0452c8);
+  --usage-clean: linear-gradient(#a7ffe0, #12c493 62%, #078671);
+  --usage-selection: linear-gradient(#ffe49e, #ffb040 55%, #e5791e);
+  --usage-free: var(--track-light);
+}
+.lensCapacity.usageButton {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-content: stretch;
+  opacity: 1;
+  cursor: pointer;
+  text-align: left;
+}
+.lensCapacity.usageButton:disabled {
+  cursor: default;
+}
+.usageButton > div:first-child {
+  min-width: 0;
+  gap: 7px;
+}
+.usageButton > div > b {
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.usageButton > div > small {
+  white-space: nowrap;
+}
+.spaceBar {
+  display: flex;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 6px;
+  box-shadow: var(--inner-depth);
+}
+.spaceBar > i {
+  height: 100%;
+  box-shadow:
+    inset 0 1px 1.5px #fff3,
+    inset 0 -1px 1px #07335f2b;
+}
+.sheet .spaceBar {
+  height: 16px;
+  margin-block: 18px;
+}
+.usageTitle {
+  display: flex;
+  gap: 14px;
+  justify-content: space-between;
+  overflow-wrap: anywhere;
+}
+.usageLine > i {
+  width: 26px;
+  height: 12px;
+  border-radius: 4px;
+  box-shadow:
+    inset 0 -1px 2px var(--panel-shade),
+    0 1px 2px var(--panel-shade);
+}
+.lensHeading .selectLevel {
+  height: 31px;
+  width: 33px;
+  padding: 0;
+  flex-shrink: 0;
+  margin-inline-start: auto;
+}
+.lensNav .lensTrail .trailMore {
+  flex-shrink: 0;
+}
+.diskAction .reviewPath {
+  text-align: left;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  display: block;
+  max-width: 100%;
+  color: var(--ice);
+}
+.diskAction .reviewPath:enabled:hover {
+  text-decoration: underline;
+}
+.diskAction .diskPath.reviewPath {
+  width: 100%;
+  opacity: 1;
+}
+.diskProperties {
+  display: grid;
+  gap: 7px;
+  margin: 12px 0;
+}
+.diskProperties small {
+  line-height: 1.55;
+}
+@media (max-aspect-ratio: 1/1) {
+  .lensCapacity.usageButton {
+    display: none;
+  }
+}

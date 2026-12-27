@@ -83,6 +83,9 @@ fn attrs(_: &Path) -> Option<Attr> {
     None
 }
 
+pub(crate) fn placeholder(p: &Path) -> bool {
+    attrs(p).is_some_and(|a| a.cloud)
+}
 pub fn roots() -> Vec<PathBuf> {
     let mut seen = HashSet::new();
     let mut dirs: Vec<_> = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"]
@@ -237,6 +240,9 @@ pub fn list(
                 }
                 row.candidates += 1;
                 out.files.push(Item {
+                    created: crate::timestamp(meta.created()),
+                    accessed: crate::timestamp(meta.accessed()),
+                    known: None,
                     locked: false,
                     profile: None,
                     cloud: Some(CloudInfo {

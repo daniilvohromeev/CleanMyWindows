@@ -84,7 +84,7 @@ fn paths() -> Vec<(&'static str, String, PathBuf)> {
                 {
                     continue;
                 }
-                list.push(("virtual", format!("WSL · {name}"), root))
+                list.push(("virtual", format!("WSL {name}"), root))
             }
         }
     }

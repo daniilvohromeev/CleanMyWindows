@@ -124,7 +124,7 @@ export function cloudDetail(e: Operation) {
     failed ? tr("Без подтверждения") + " " + failed : "",
   ]
     .filter(Boolean)
-    .join(" · ");
+    .join(" ");
 }
 export function useActivity() {
   const [log, setLog] = useState<Operation[]>(read);

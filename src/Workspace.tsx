@@ -24,7 +24,7 @@ import {
   Layers,
   Cpu,
   ScanSearch,
-} from "lucide-react";
+} from "./Glyphs";
 import { call, size, sum, type Outcome, type Info } from "./api";
 import { Select, ScrollBox } from "./Controls";
 import { Gem } from "./Scene";
@@ -139,7 +139,7 @@ function Working({ progress, title }: { progress: Progress; title: string }) {
       <ScanSearch />
       <h3>{title}</h3>
       <span>
-        {tr("Проверено файлов · ")}
+        {tr("Проверено файлов ")}
         {num(progress[0])}
       </span>
       <small>{progress[1] || tr("Подготовка…")}</small>
@@ -152,6 +152,7 @@ function Working({ progress, title }: { progress: Progress; title: string }) {
 }
 
 export function DiskView({
+  cloud,
   sys,
   snapshot,
   initialSource,
@@ -166,6 +167,7 @@ export function DiskView({
   motion,
 }: Common & {
   sys?: Info;
+  cloud: () => void;
   snapshot?: DiskPage;
   initialSource?: Source;
   save: (v: DiskPage) => void;
@@ -195,7 +197,7 @@ export function DiskView({
       if (history?.opts.growth) await storeSnapshot(data.token).catch(notify);
       record(
         tr("Анализ диска"),
-        data.path + " · " + num(data.current.files) + tr(" файлов"),
+        data.path + " " + num(data.current.files) + tr(" файлов"),
       );
     } catch (e) {
       if (page) notify(e);
@@ -224,8 +226,8 @@ export function DiskView({
             ? source.root
             : (source?.system === false ? tr("Диск ") : tr("Системный том ")) +
               drive}
-          {volume?.total
-            ? tr(" · Свободно ") +
+          {!source?.folder && volume?.total
+            ? tr(" Свободно ") +
               size(volume.free) +
               tr(" из ") +
               size(volume.total)
@@ -258,6 +260,8 @@ export function DiskView({
     <>
       {title}
       <Lens
+        cloud={cloud}
+        retry={() => scan()}
         key={page.token}
         root={page}
         sys={volume}
@@ -275,12 +279,12 @@ export function DiskView({
           const detail =
             tr("Удалено файлов: ") +
             num(result.files) +
-            tr(" · Папок: ") +
+            tr(" Папок: ") +
             num(result.folders) +
-            " · " +
+            " " +
             size(result.bytes) +
             (result.before != null && result.after != null
-              ? " · " +
+              ? " " +
                 tr("Свободно до и после") +
                 " " +
                 size(result.before) +
@@ -291,7 +295,7 @@ export function DiskView({
             onDiskChanged();
             record(tr("Удаление с диска"), detail, result.bytes, result.files);
           }
-          notify(result.error ? detail + " · " + tr(result.error) : detail);
+          notify(result.error ? detail + " " + tr(result.error) : detail);
         }}
         footer={
           <div className="diskNotice">
@@ -311,6 +315,7 @@ export function DiskView({
   );
 }
 export function Remnants({
+  count: reportTotal,
   owner,
   lock,
   clearProgress,
@@ -320,6 +325,7 @@ export function Remnants({
   refresh,
 }: Common & {
   owner?: string;
+  count?: (r: { files: number; bytes: number }) => void;
   lock: (v: boolean) => void;
   progress: Progress;
   clearProgress: () => void;
@@ -342,11 +348,11 @@ export function Remnants({
       const reason = covers(rules, path, false, "lost")
         ? tr("Защищено правилом исключения")
         : blocked
-          ? tr(blocked.reason) + (blocked.proof ? " · " + blocked.proof : "")
+          ? tr(blocked.reason) + (blocked.proof ? " " + blocked.proof : "")
           : matches.length
             ? tr("Найдено файлов: ") +
               num(matches.length) +
-              " · " +
+              " " +
               size(sum(matches))
             : tr(
                 "В этом снимке нет кандидатов. Проверяются только известные служебные папки в AppData. После изменения файлов повторите поиск.",
@@ -406,6 +412,7 @@ export function Remnants({
         showExcluded(false);
         describe(undefined);
         setData(result);
+        reportTotal?.({ files: result.files.length, bytes: sum(result.files) });
         record(
           tr("Потеряшки"),
           tr("Найдено файлов: ") + num(result.files.length),
@@ -422,11 +429,13 @@ export function Remnants({
         const detail =
           tr("Удалено: ") +
           done.size +
-          " · " +
+          " " +
           size(bytes) +
-          (result.folders ? tr(" · Папок: ") + num(result.folders) : "") +
-          (result.failed ? tr(" · Пропущено: ") + result.failed : "");
-        setData({ ...data!, files: files.filter((f) => !done.has(f.id)) });
+          (result.folders ? tr(" Папок: ") + num(result.folders) : "") +
+          (result.failed ? tr(" Пропущено: ") + result.failed : "");
+        const left = files.filter((f) => !done.has(f.id));
+        setData({ ...data!, files: left });
+        reportTotal?.({ files: left.length, bytes: sum(left) });
         record(tr("Удаление потеряшек"), detail, bytes, done.size);
         notify(detail);
         select(
@@ -449,7 +458,7 @@ export function Remnants({
     <>
       {owner && query === owner && (
         <small>
-          {tr("Фильтр по программе")} · {owner}
+          {tr("Фильтр по программе")} {owner}
         </small>
       )}
       {prior && data && (
@@ -470,8 +479,7 @@ export function Remnants({
                 <LockKeyhole size={17} />
                 <span className="text">
                   <b>
-                    {f.app} ·{" "}
-                    {f.source === "registry" ? tr("Реестр") : f.source}
+                    {f.app} {f.source === "registry" ? tr("Реестр") : f.source}
                   </b>
                   <small>{f.path}</small>
                 </span>
@@ -530,7 +538,8 @@ export function Remnants({
         <div className="lostViews">
           {!!data.prior?.length && (
             <button onClick={() => showPrior(true)}>
-              {tr("Прежние установки")} · {data.prior.length}
+              {tr("Прежние установки")}{" "}
+              <span className="quantity">{data.prior.length}</span>
             </button>
           )}
           <button
@@ -541,7 +550,8 @@ export function Remnants({
             }}
             disabled={!matches.length && !!hidden.length && !!query.trim()}
           >
-            {tr("Файлы")} · {num(matches.length)}
+            {tr("Файлы")}{" "}
+            <span className="quantity">{num(matches.length)}</span>
           </button>
           <button
             aria-pressed={!!showingExcluded}
@@ -551,7 +561,8 @@ export function Remnants({
             }}
           >
             <LockKeyhole size={14} />
-            {tr("Исключённые папки")} · {num(hidden.length)}
+            {tr("Исключённые папки")}{" "}
+            <span className="quantity">{num(hidden.length)}</span>
           </button>
           <small>
             {showingExcluded
@@ -571,11 +582,11 @@ export function Remnants({
       {data && explain && (
         <Sheet title={tr("Область проверки")} close={() => setExplain(false)}>
           <p>
-            {tr("Имена EXE проверены на дисках")} ·{" "}
+            {tr("Имена EXE проверены на дисках")}{" "}
             {data.drives?.join(", ") || "—"}
           </p>
           <p>
-            {tr("Записей из реестра, магазинов и библиотек")} ·{" "}
+            {tr("Записей из реестра, магазинов и библиотек")}{" "}
             {data.applications ?? 0}
           </p>
           <p>
@@ -637,13 +648,13 @@ export function Remnants({
                 <small title={f.path}>{f.path}</small>
                 <small>
                   {tr(f.reason)}
-                  {f.proof ? " · " + f.proof : ""}
+                  {f.proof ? " " + f.proof : ""}
                 </small>
               </span>
               <button
                 className="plain"
                 title={tr("Скопировать путь")}
-                aria-label={tr("Скопировать путь") + " · " + f.path}
+                aria-label={tr("Скопировать путь") + " " + f.path}
                 onClick={() =>
                   navigator.clipboard
                     .writeText(f.path)
@@ -682,7 +693,7 @@ export function Remnants({
         <footer>
           <b>
             {tr("Выбрано: ")}
-            {picked.length} · {size(sum(picked))}
+            {picked.length} <span className="readout">{size(sum(picked))}</span>
           </b>
           {onlySelected ? (
             <button className="link" onClick={() => viewSelected(false)}>
@@ -736,7 +747,7 @@ export function Remnants({
           </p>
           <b>
             {tr("Выбрано: ")}
-            {num(picked.length)} · {size(sum(picked))}
+            {num(picked.length)} {size(sum(picked))}
           </b>
           <p>
             {tr(
@@ -862,7 +873,7 @@ export function Performance({
         : tr("Изменение вступит в силу при следующем входе в Windows."),
       act: async () => {
         await call("startup_change", { id: e.id, action });
-        record(tr("Автозагрузка"), e.name + " · " + verb);
+        record(tr("Автозагрузка"), e.name + " " + verb);
         refresh();
         await read();
       },
@@ -876,7 +887,7 @@ export function Performance({
         "PID " +
         t.pid +
         tr(
-          " · Окна программы получат запрос на закрытие. Сохраните изменения перед продолжением.",
+          " Окна программы получат запрос на закрытие. Сохраните изменения перед продолжением.",
         ),
       act: async () => {
         await call("task_close", { id: t.id });
@@ -894,8 +905,8 @@ export function Performance({
       <div className="tools">
         <b>
           {mode === "startup"
-            ? tr("Записи входа · ") + visible.length
-            : tr("Процессы · ") + matching.length}
+            ? tr("Записи входа ") + visible.length
+            : tr("Процессы ") + matching.length}
         </b>
         <Find
           query={query}
@@ -939,8 +950,8 @@ export function Performance({
                 <div className="text">
                   <b>{e.name}</b>
                   <small title={tr(e.location)}>
-                    {e.broken ? tr("Файл запуска не найден · ") : ""}
-                    {tr(e.source)} · {tr(e.location)}
+                    {e.broken ? tr("Файл запуска не найден ") : ""}
+                    {tr(e.source)} {tr(e.location)}
                   </small>
                 </div>
                 <small>

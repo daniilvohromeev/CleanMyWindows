@@ -30,6 +30,8 @@ struct Store {
     files: Mutex<Vec<Item>>,
     roots: Mutex<Vec<Root>>,
     receipts: Mutex<cloud::receipt::Receipts>,
+    series: Mutex<Vec<Vec<media::Image>>>,
+    scanned_cleanup: AtomicBool,
     stop: AtomicBool,
     review: Mutex<Option<removal::Plan>>,
     disk: Mutex<Option<disk::Tree>>,
@@ -333,6 +335,7 @@ async fn analyze(
             })?;
             allowed.clear();
             *state.scope.try_lock().map_err(|_| busy())? = None;
+            state.scanned_cleanup.store(false, Ordering::Relaxed);
             *current = result.files.clone();
             return Ok(result);
         }
@@ -369,7 +372,15 @@ async fn analyze(
         report.coverage.extend(sources.omitted);
         report.source = chosen.map(|s| s.refresh()).transpose()?;
         *state.scope.try_lock().map_err(|_| busy())? = report.source.clone();
+        *state.series.try_lock().map_err(|_| busy())? = vec![];
         *allowed = sources.roots;
+        state.scanned_cleanup.store(
+            report
+                .coverage
+                .iter()
+                .any(|r| !personal(&r.kind) && matches!(r.status, "complete" | "partial")),
+            Ordering::Relaxed,
+        );
         *current = report.files.clone();
         Ok(report)
     })
@@ -416,6 +427,17 @@ async fn apply(
         let mut disk = state.disk.try_lock().map_err(|_| busy())?;
         let rules = state.exclusions()?;
         let source = state.scope.try_lock().map_err(|_| busy())?;
+        let action = if action == "photo_delete" {
+            media::approve_photos(
+                &current,
+                &state.series.try_lock().map_err(|_| busy())?[..],
+                &ids,
+                &rules.for_scope("files"),
+            )?;
+            String::from("delete")
+        } else {
+            action
+        };
         let roots = if action == "delete" && source.is_some() {
             let s = source.as_ref().unwrap();
             s.writable()?;
@@ -697,8 +719,11 @@ async fn preview_file(
             let files = state.files.try_lock().map_err(|_| busy())?;
             let file = files
                 .iter()
-                .find(|f| f.id == id && personal(&f.kind))
+                .find(|f| f.id == id && f.kind != "cloud")
                 .ok_or("Предпросмотр недоступен")?;
+            if protection.covers_kind(&file.kind, &file.path) {
+                return Err(protection::LOCKED.into());
+            }
             if let Some(s) = state.scope.try_lock().map_err(|_| busy())?.as_ref() {
                 s.refresh()?;
             }
@@ -713,7 +738,10 @@ async fn preview_file(
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
-async fn compare_photos(app: tauri::AppHandle) -> Result<media::Comparison, String> {
+async fn compare_photos(
+    app: tauri::AppHandle,
+    previous: Option<usize>,
+) -> Result<media::Comparison, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
         let files = state.files.try_lock().map_err(|_| busy())?;
@@ -723,9 +751,17 @@ async fn compare_photos(app: tauri::AppHandle) -> Result<media::Comparison, Stri
         let protection = state.exclusions()?;
         let rules = protection.for_scope("files");
         state.stop.store(false, Ordering::Relaxed);
-        media::compare(&files, &rules, &state.stop, |n, kind| {
-            let _ = app.emit("progress", (n, kind));
-        })
+        let result = media::compare_batch(
+            &files,
+            &rules,
+            &state.stop,
+            previous.unwrap_or(0),
+            |n, kind| {
+                let _ = app.emit("progress", (n, kind));
+            },
+        )?;
+        *state.series.try_lock().map_err(|_| busy())? = result.groups.clone();
+        Ok(result)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -763,9 +799,49 @@ async fn disk_delete(
         tree.rules(rules.clone());
         let result = tree.delete(&token, &ticket)?;
         if result.files > 0 || result.folders > 0 {
+            state.scanned_cleanup.store(false, Ordering::Relaxed);
             files.clear()
         }
         Ok(result)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn disk_usage(
+    app: tauri::AppHandle,
+    token: String,
+    ids: Vec<usize>,
+) -> Result<disk::Space, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let files = state.files.try_lock().map_err(|_| busy())?;
+        let mut map = state.disk.try_lock().map_err(|_| busy())?;
+        let tree = map.as_mut().ok_or("Сначала выполните анализ")?;
+        let rules = state.exclusions()?.clone();
+        tree.rules(rules.for_scope("space"));
+        let cleanup = state
+            .scanned_cleanup
+            .load(Ordering::Relaxed)
+            .then_some(files.as_slice());
+        tree.usage(&token, &ids, cleanup, &rules)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn disk_level(
+    app: tauri::AppHandle,
+    token: String,
+    id: usize,
+    query: String,
+) -> Result<disk::Level, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut map = state.disk.try_lock().map_err(|_| busy())?;
+        let tree = map.as_mut().ok_or("Сначала выполните анализ")?;
+        tree.rules(state.exclusions()?.for_scope("space"));
+        tree.level(&token, id, &query)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -777,7 +853,7 @@ fn disk_show(state: tauri::State<Store>, token: String, id: usize) -> Result<(),
     let path = disk
         .as_ref()
         .ok_or("Повторите анализ")?
-        .directory(&token, id)?;
+        .reveal(&token, id)?;
     if !path.is_dir() {
         return Err("Папка недоступна".into());
     }
@@ -952,6 +1028,7 @@ fn main() {
             applications::app_measure_start,
             applications::app_open,
             applications::package_remove,
+            applications::installer_info,
             applications::app_plugins,
             applications::update_status,
             analyze,
@@ -981,6 +1058,8 @@ fn main() {
             disk_search,
             disk_page,
             disk_show,
+            disk_usage,
+            disk_level,
             disk_prepare_delete,
             review_disk_selection,
             preview_file,

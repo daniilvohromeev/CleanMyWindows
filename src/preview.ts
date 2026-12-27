@@ -102,6 +102,16 @@ const list: [string, string, number, number?][] = [
 ];
 let files: Item[] = list.map(([kind, path, n, g], i) => ({
   id: String(i),
+  created:
+    Date.now() -
+    (kind === "downloads" && path.endsWith(".zip") ? 10 : 230) * 86400000,
+  accessed: Date.now() - i * 86400000,
+  origin:
+    kind === "downloads" && path.endsWith("msi")
+      ? "Microsoft Edge"
+      : kind === "downloads" && path.endsWith(".zip")
+        ? "Google Chrome"
+        : undefined,
   path: ("C:/Users/Alex/" + path).replaceAll("/", "\\"),
   size: n * mb,
   modified: (Date.now() - (i + 1) * 20 * 86400000) * 1e6,
@@ -126,10 +136,10 @@ const login = sys.startup.map((name, i) => ({
   name,
   source:
     i === 1 || i === 5
-      ? "Все пользователи · Run"
+      ? "Все пользователи Run"
       : i === 2
-        ? "Мой профиль · Ярлык"
-        : "Мой профиль · Run",
+        ? "Мой профиль Ярлык"
+        : "Мой профиль Run",
   location: "C:\\Program Files\\" + name + "\\" + name + ".exe",
   enabled: i !== 3,
   editable: i !== 5 && i !== 1,
@@ -376,6 +386,12 @@ add("Document backup.zip", externalDrive, 9);
 add("Screen recording.mp4", externalDrive, 5);
 add("Game library", custom);
 add("Notes.log", custom.children[0], 0.001);
+if (new URLSearchParams(location.search).has("deep")) {
+  const p = drive.children.find((r) => r.name === "Projects")!;
+  let prev = p;
+  for (let i = 1; i <= 10; i++) prev = add("Depth " + i, prev);
+  for (let j = 0; j < 150; j++) add("Data " + (j + 1) + ".txt", prev, 0.008);
+}
 const demoDrives = [drive, dataDrive, externalDrive, custom];
 const sources = demoDrives.map((d, i) => ({
   id: "drive" + i,
@@ -516,6 +532,8 @@ function demoRow(node: DemoNode) {
         (top === users && demoOutsideProfile(node))));
   return {
     ...row,
+    modified: Date.now() * 1e6,
+    cloud: node === users ? 8 : 0,
     blocked: blocked
       ? "Системная или служебная папка. Удаление недоступно."
       : null,
@@ -748,7 +766,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       token: "demo",
       packages: [...demoPackages],
       skipped: 1,
-      manual: [{ label: "Legacy Editor · Example.Legacy", reason: "unknown" }],
+      manual: [{ label: "Legacy Editor Example.Legacy", reason: "unknown" }],
     };
   }
   if (cmd === "package_alerts") return [...demoPackages];
@@ -986,6 +1004,19 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       demoDrives[sources.findIndex((s) => data.target === s.id)] ?? drive;
     return diskPage(demoRoot.id, "", 0);
   }
+  if (cmd === "installer_info")
+    return {
+      items: files
+        .filter((f) => (data.ids as string[]).includes(f.id))
+        .map((f) => ({
+          id: f.id,
+          kind: f.path.endsWith("msi") ? "msi" : "unknown",
+          version: "3.6",
+          product: "Blender",
+          publisher: "Blender Foundation",
+          mounted: null,
+        })),
+    };
   if (cmd === "preview_file") {
     const f = files.find((v) => v.id === data.id);
     const n = nodes[Number(data.id)];
@@ -998,9 +1029,20 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     return {
       size: data.token ? n.bytes : (f?.size ?? 0),
       modified: f?.modified ?? Date.now() * 1e6,
+      created: Date.now() - 400 * 86400000,
+      accessed: Date.now() - 2 * 86400000,
+      ...(file?.endsWith(".mp4")
+        ? {
+            image: sampleImage(1, false),
+            duration: 85200,
+            width: 1920,
+            height: 1080,
+          }
+        : {}),
       ...(file?.includes("Glacier")
         ? {
             image: sampleImage(variant, !!data.thumb),
+            taken: Date.now() - 401 * 86400000,
             width: [3840, 960, 1920][variant],
             height: [2400, 600, 1200][variant],
           }
@@ -1016,15 +1058,45 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       .map((f, i) => ({
         id: f.id,
         width: [3840, 960, 1920][i],
+        sharpness: [65, 23, 36][i],
         height: [2400, 600, 1200][i],
       }));
     return {
       groups: group.length > 1 ? [group] : [],
+      attempted: group.length,
+      remaining: 0,
+      formats: {},
       checked: group.length,
       skipped: 0,
       limited: false,
     };
   }
+  if (cmd === "disk_usage") {
+    const logical = (data.ids as number[]).reduce(
+      (s, i) => s + nodes[i].bytes,
+      0,
+    );
+    return {
+      logical,
+      allocated: Math.floor(logical * 0.95),
+      eligible: 4380 * mb,
+      cleanup_known: true,
+      partial: false,
+    };
+  }
+  if (cmd === "disk_level") {
+    const rows = nodes[Number(data.id)].children
+      .filter((c) =>
+        c.name.toLowerCase().includes(String(data.query).toLowerCase()),
+      )
+      .map(demoRow);
+    return {
+      rows: rows.filter((r) => !r.blocked),
+      limited: false,
+      skipped: rows.filter((r) => r.blocked).length,
+    };
+  }
+  if (cmd === "disk_show") return;
   if (cmd === "disk_prepare_delete" || cmd === "review_disk_selection") {
     const ids = new Set(
       (data.ids as number[] | undefined) ?? [Number(data.id)],
@@ -1131,7 +1203,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       files: [...lost],
       excluded: excluded.map((v, i) => ({
         ...v,
-        proof: i === 1 ? "Epic Games · Live Title" : undefined,
+        proof: i === 1 ? "Epic Games Live Title" : undefined,
       })),
       skipped: 0,
       limited: false,
@@ -1297,6 +1369,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     }
     if (
       data.action === "delete" ||
+      data.action === "photo_delete" ||
       data.action === "purge" ||
       data.action === "release"
     )

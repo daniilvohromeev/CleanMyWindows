@@ -74,6 +74,19 @@ fn read(
                     continue;
                 };
                 if skip(&meta) {
+                    if index && crate::cloud::placeholder(&entry.path()) {
+                        batch.entries.push(Node {
+                            name: name.into_boxed_str(),
+                            protected: true,
+                            cloud: 1,
+                            skipped: 1,
+                            parent,
+                            modified: crate::stamp(&meta),
+                            children: meta.is_dir().then(Box::default),
+                            ..Default::default()
+                        });
+                        continue;
+                    }
                     batch.skipped += 1;
                     continue;
                 }
@@ -159,7 +172,7 @@ pub(super) fn collect(
             }
             for child in batch.entries {
                 let id = tree.as_ref().map_or(1, |nodes| nodes.len());
-                if child.children.is_some() {
+                if child.children.is_some() && child.cloud == 0 {
                     pending.push((id, batch.path.join(&*child.name)));
                 }
                 if let Some(nodes) = tree.as_deref_mut() {

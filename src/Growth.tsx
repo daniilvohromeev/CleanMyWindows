@@ -1,5 +1,5 @@
 import { createContext, useContext, useState } from "react";
-import { History, ChevronRight } from "lucide-react";
+import { History, ChevronRight } from "./Glyphs";
 import { Sheet } from "./Safety";
 import { call, size } from "./api";
 import { tr, locale } from "./i18n";
@@ -139,7 +139,7 @@ export function GrowthButton({
                 </span>
                 <b>
                   {tr("Папок в снимке") +
-                    " · " +
+                    " " +
                     data.tracked.toLocaleString(locale())}
                 </b>
               </div>
@@ -208,8 +208,8 @@ export function GrowthButton({
               )}
               {data.partial && (
                 <p className="growthNote">
-                  {tr("Сравнение неполное")} · {tr("Пропущено папок")}{" "}
-                  {data.omitted.toLocaleString(locale())} · {tr("Лимит снимка")}{" "}
+                  {tr("Сравнение неполное")} {tr("Пропущено папок")}{" "}
+                  {data.omitted.toLocaleString(locale())} {tr("Лимит снимка")}{" "}
                   {Number(4096).toLocaleString(locale())}
                 </p>
               )}

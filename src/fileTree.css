@@ -159,3 +159,60 @@ dialog .review.branchReview {
 .treeBranch .branchToggle .text {
   grid-template-columns: minmax(0, 1fr);
 }
+.treeThumb,
+.treeThumb > .thumb {
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  border-radius: 6px;
+  flex-shrink: 0;
+  width: 31px;
+  height: 31px;
+}
+.treeGroup .treeBranch .selectExtras {
+  margin: 0;
+  min-height: 32px;
+  font-size: 13px;
+  padding: 4px 6px;
+}
+.openFileSummary {
+  font: inherit;
+  letter-spacing: inherit;
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  text-align: left;
+  max-width: 100%;
+}
+.openFileSummary svg {
+  color: var(--ice);
+}
+.fileInsight .line {
+  padding-inline: 15px;
+}
+.fileInsight .line > b {
+  min-width: 80px;
+  text-align: right;
+}
+.fileInsight .line > svg {
+  color: var(--ice);
+}
+.filterPresentation {
+  margin-bottom: 14px;
+  justify-content: space-between;
+}
+.filterPresentation .choice {
+  max-width: 54%;
+}
+.dupNote small {
+  min-width: 0;
+  line-height: 1.35;
+}
+.dupNote .choice {
+  flex-shrink: 0;
+  max-width: 40%;
+  font-size: 13px;
+}
+.dupNote small + .choice {
+  margin-left: auto;
+}

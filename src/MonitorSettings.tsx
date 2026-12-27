@@ -12,8 +12,8 @@ import {
   ChevronRight,
   MonitorCog,
   NotebookTabs,
-  type LucideIcon,
-} from "lucide-react";
+  type Glyph,
+} from "./Glyphs";
 import { Select } from "./Controls";
 import { Sheet } from "./Safety";
 import { tr } from "./i18n";
@@ -63,12 +63,7 @@ export function MonitorSettings({
       busy(false);
     }
   }
-  function row(
-    I: LucideIcon,
-    title: string,
-    detail: string,
-    control: ReactNode,
-  ) {
+  function row(I: Glyph, title: string, detail: string, control: ReactNode) {
     return (
       <div className="line">
         <I size={21} />
@@ -82,7 +77,7 @@ export function MonitorSettings({
   }
   function toggle(
     name: keyof Options,
-    I: LucideIcon,
+    I: Glyph,
     title: string,
     detail: string,
     other?: ReactNode,

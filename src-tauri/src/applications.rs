@@ -88,3 +88,52 @@ pub async fn package_alerts(app: AppHandle) -> Result<Vec<super::winget::Package
     })
     .await
 }
+
+#[tauri::command]
+pub async fn installer_info(
+    app: AppHandle,
+    ids: std::collections::HashSet<String>,
+) -> Result<serde_json::Value, String> {
+    work(move || {
+        if ids.len() > 200 {
+            return Err("Обновите список".into());
+        }
+        let state = app.state::<Store>();
+        let input = {
+            let files = state.files.try_lock().map_err(|_| busy())?;
+            let rules = state.exclusions()?.for_scope("files");
+            let subset = files
+                .iter()
+                .filter(|f| {
+                    ids.contains(&f.id)
+                        && super::personal(&f.kind)
+                        && !rules.covers(&f.path)
+                        && super::snapshot_valid(f)
+                        && f.path
+                            .extension()
+                            .and_then(|s| s.to_str())
+                            .is_some_and(|s| {
+                                matches!(
+                                    s.to_ascii_lowercase().as_str(),
+                                    "exe"
+                                        | "msi"
+                                        | "msix"
+                                        | "appx"
+                                        | "msixbundle"
+                                        | "appxbundle"
+                                        | "iso"
+                                        | "img"
+                                )
+                            })
+                })
+                .map(|f| serde_json::json!({"id":f.id,"path":f.path,"bytes":f.size}))
+                .collect::<Vec<_>>();
+            if subset.is_empty() {
+                return Ok(serde_json::json!({"items":[]}));
+            }
+            serde_json::to_vec(&subset).map_err(|_| busy())?
+        };
+        diagnostics::query_input(include_str!("installers.ps1"), 30, Some(input))
+    })
+    .await
+}

@@ -270,7 +270,7 @@ impl Tree {
         let parent = self.nodes.get(id).ok_or(STALE)?.parent;
         self.prepare_many(token, &[id], parent)
     }
-    fn targets(&self, requested: &[usize]) -> Result<Vec<usize>, String> {
+    pub(super) fn targets(&self, requested: &[usize]) -> Result<Vec<usize>, String> {
         if requested.is_empty() || requested.len() > 10000 {
             return Err("Выберите от 1 до 10 000 объектов".into());
         }

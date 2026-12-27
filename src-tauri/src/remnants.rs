@@ -360,8 +360,8 @@ impl Found {
             };
             row.proof = catalog
                 .owner(name)
-                .map(|p| format!("{} · {}", p.source, p.name))
-                .or_else(|| names.get(&key(name)).map(|s| format!("EXE · {s}")));
+                .map(|p| format!("{} {}", p.source, p.name))
+                .or_else(|| names.get(&key(name)).map(|s| format!("EXE {s}")));
         }
         // An unavailable library is not evidence that its apps were removed.
         // Leave candidates read-only until the missing source is rechecked.

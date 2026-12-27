@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 // Check the painted control, not just the gap between adjacent buttons.
 // This catches one-sided padding even when the row has no overflow.
 export async function assertCenteredIcons(page, screen) {
+  await assertMaterials(page, screen);
   const report = await page.evaluate(() => {
     const buttons = [...document.querySelectorAll("button")].filter(
       (button) =>
@@ -191,4 +192,65 @@ async function assertTraceActions(page, screen) {
         Math.abs(item.amount - records[0].amount) < 0.15,
       screen + " " + JSON.stringify(item),
     );
+}
+
+// Keep release copy and controls consistent across every captured flow.
+export async function assertMaterials(page, screen) {
+  const issues = await page.evaluate(() => {
+    const issues = [];
+    const visible = (selector) =>
+      Array.from(document.querySelectorAll(selector)).filter(
+        (el) => el.getClientRects().length && el.clientWidth,
+      );
+    const text = document.body.innerText;
+    if (/[\u00b7\u2022\u2219\u22c5]/u.test(text)) issues.push("separator");
+    for (const el of visible(
+      "button.soft,button.choice,.nav.chosen,.top .plain,.tabs button.on",
+    )) {
+      const s = getComputedStyle(el);
+      if (!s.backgroundImage.includes("gradient") || s.boxShadow === "none")
+        issues.push("flat " + el.className + " " + el.textContent.slice(0, 40));
+    }
+    for (const el of visible("svg.cmwIcon")) {
+      const ref = el.querySelector("use")?.getAttribute("href");
+      const def = ref && document.getElementById(ref.slice(1));
+      if (!def || def.querySelectorAll("path,rect,circle,ellipse").length < 2)
+        issues.push("missing glyph " + ref);
+    }
+    for (const el of visible(".scopeCount>.link,.seriesTitle>.link")) {
+      const r = el.getBoundingClientRect(),
+        p = el.parentElement.getBoundingClientRect();
+      if (
+        r.height < 40 &&
+        p.height < 42 &&
+        Math.abs((r.top + r.bottom - p.top - p.bottom) / 2) > 1
+      )
+        issues.push("link baseline " + el.innerText);
+    }
+    for (const row of visible(".appMeta")) {
+      const first = row.firstElementChild;
+      if (
+        first &&
+        first.getBoundingClientRect().left >
+          row.getBoundingClientRect().left + 2
+      )
+        issues.push("misaligned version " + row.innerText.slice(0, 45));
+    }
+    for (const control of visible(
+      "button.soft,button.choice,.nav.chosen,.tabs .on",
+    )) {
+      const style = getComputedStyle(control);
+      if (
+        style.textShadow !== "none" ||
+        /inset 0px -[2-9]px/.test(style.boxShadow)
+      )
+        issues.push("heavy bevel " + control.className);
+    }
+    return issues.slice(0, 8);
+  });
+  assert.deepEqual(
+    issues,
+    [],
+    screen + " control and label consistency " + JSON.stringify(issues),
+  );
 }

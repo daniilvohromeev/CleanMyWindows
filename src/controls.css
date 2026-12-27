@@ -642,7 +642,7 @@ nav .nav {
   border-top: 1px solid var(--rule);
 }
 .uninstall .trace input,
-:is(.sheet, .appRow, .upgradeRow, .bulkRow, .appQueue)
+:is(.sheet, .appRow, .upgradeRow, .bulkRow, .appQueue, .photoTile)
   input[type="checkbox"]:not([role="switch"]),
 .allTraces input {
   appearance: none;
@@ -653,13 +653,13 @@ nav .nav {
   border: 1px solid var(--stroke);
   border-radius: 5px;
 }
-:is(.sheet, .appRow, .upgradeRow, .bulkRow, .appQueue)
+:is(.sheet, .appRow, .upgradeRow, .bulkRow, .appQueue, .photoTile)
   input[type="checkbox"]:not([role="switch"]):is(:checked, :indeterminate),
 .uninstall input:is(:checked, :indeterminate) {
   background: #0067c0;
   border-color: #359cf2;
 }
-:is(.sheet, .appRow, .upgradeRow, .bulkRow, .appQueue)
+:is(.sheet, .appRow, .upgradeRow, .bulkRow, .appQueue, .photoTile)
   input[type="checkbox"]:not([role="switch"]):checked:after,
 .uninstall input:checked:after {
   content: "";
@@ -669,7 +669,7 @@ nav .nav {
   border-bottom: 2px solid white;
   transform: translateY(-1px) rotate(-45deg);
 }
-:is(.sheet, .appRow, .upgradeRow, .bulkRow, .appQueue)
+:is(.sheet, .appRow, .upgradeRow, .bulkRow, .appQueue, .photoTile)
   input[type="checkbox"]:not([role="switch"]):indeterminate:after,
 .uninstall input:indeterminate:after {
   content: "";

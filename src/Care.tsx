@@ -1,3 +1,4 @@
+import { Gem } from "./Scene";
 import { useEffect, useState } from "react";
 import {
   CheckCircle2,
@@ -7,7 +8,7 @@ import {
   LoaderCircle,
   RefreshCw,
   ShieldCheck,
-} from "lucide-react";
+} from "./Glyphs";
 import {
   call,
   kinds,
@@ -26,7 +27,7 @@ import { RuleInfo, ScanLimit } from "./ScanOptions";
 import "./care.css";
 
 export const scopeLabel = (i: Item) =>
-  [kinds[i.kind] || i.kind, i.profile].filter(Boolean).join(" · ");
+  [kinds[i.kind] || i.kind, i.profile].filter(Boolean).join(" ");
 export function meaning(kind: string) {
   if (kind === "temp")
     return tr(
@@ -84,7 +85,7 @@ export function Explain({ item }: { item: Item }) {
     <>
       <button
         className="plain"
-        aria-label={title + " · " + item.path}
+        aria-label={title + " " + item.path}
         title={title}
         onClick={() => show(true)}
       >
@@ -97,7 +98,7 @@ export function Explain({ item }: { item: Item }) {
           <p>{meaning(item.kind)}</p>
           <RuleInfo item={item} />
           <small>
-            {size(item.size)} · {tr("Изменено")}{" "}
+            {size(item.size)} {tr("Изменено")}{" "}
             {new Date(item.modified / 1e6).toLocaleString(locale())}
           </small>
           {item.locked && (
@@ -291,13 +292,13 @@ export function CarePlan({
       const detail =
         tr("Удалено файлов: ") +
         success.size +
-        " · " +
+        " " +
         size(bytes) +
-        " · " +
+        " " +
         tr("Выполнено задач") +
         " " +
         tasks +
-        tr(" · Пропущено: ") +
+        tr(" Пропущено: ") +
         errors.length;
       setStatus(detail);
       showFailures(errors);
@@ -330,7 +331,7 @@ export function CarePlan({
           <span className="text">
             <b>
               {scopeLabel(i)}
-              {last ? " · " + tr("Эта копия останется") : ""}
+              {last ? " " + tr("Эта копия останется") : ""}
             </b>
             <small>{i.path}</small>
           </span>
@@ -410,8 +411,12 @@ export function CarePlan({
           <div className="planTotal">
             <ShieldCheck size={18} />
             {tr("Выбрано: ")}
-            {selected.length} · {size(sum(selected))} · {tr("Других действий")}{" "}
-            {count - selected.length}
+            {selected.length}{" "}
+            <span className="readout">{size(sum(selected))}</span>{" "}
+            <span className="otherTotal">
+              {tr("Других действий")}{" "}
+              <span className="quantity">{count - selected.length}</span>
+            </span>
           </div>
           {phase === "edit" ? (
             <>
@@ -445,15 +450,23 @@ export function CarePlan({
                             );
                           }}
                         />
+                        <Gem name={k} />
                         <b>{names[k]}</b>
-                        <span>
-                          {included.length} / {files.length} ·{" "}
-                          {size(sum(included))}
+                        <span className="planAmounts">
+                          <small>
+                            {included.length}
+                            {tr(" из ")}
+                            {files.length}
+                          </small>
+                          <b>{size(sum(included))}</b>
                         </span>
                       </label>
                       {!!files.length && (
                         <details>
-                          <summary>{tr("Проверить файлы")}</summary>
+                          <summary>
+                            <ChevronRight size={15} className="disclosure" />
+                            {tr("Проверить файлы")}
+                          </summary>
                           {fileList(files)}
                           {next(files.length)}
                         </details>
@@ -464,7 +477,9 @@ export function CarePlan({
               {chosen.has("files") && (
                 <details className="planBlock">
                   <summary>
-                    {tr("Дубликаты")} · {duplicateGroups.size}
+                    <ChevronRight size={15} className="disclosure" />
+                    {tr("Дубликаты")}{" "}
+                    <span className="quantity">{duplicateGroups.size}</span>
                   </summary>
                   <small>
                     {tr("В каждой группе останется хотя бы один файл.")}
@@ -484,7 +499,7 @@ export function CarePlan({
                         checked={disable.has(s.id)}
                         onChange={() => toggle(toggleID(disable, s.id))}
                       />
-                      {tr("Отключить запуск отсутствующего приложения")} ·{" "}
+                      {tr("Отключить запуск отсутствующего приложения")}{" "}
                       {s.name}
                     </label>
                   ))}
@@ -553,7 +568,7 @@ export function CarePlan({
               {dns && chosen.has("speed") && <p>{tr("Кэш DNS")}</p>}
               {toDisable.map((e) => (
                 <p key={e.id}>
-                  {tr("Отключить")} · {e.name}
+                  {tr("Отключить")} {e.name}
                 </p>
               ))}
               {jobs.length > 0 && (

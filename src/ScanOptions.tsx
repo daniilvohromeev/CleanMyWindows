@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronRight, ShieldCheck } from "lucide-react";
+import { ChevronRight, ShieldCheck } from "./Glyphs";
 import { tr, locale } from "./i18n";
 import { groupFor, kinds, type Item, type Report } from "./api";
 import { Sheet } from "./Safety";
@@ -96,7 +96,7 @@ export function ScanOptions({
                 <button
                   className="sourceToggle"
                   aria-expanded={visible}
-                  aria-label={tr("Источники") + " · " + label}
+                  aria-label={tr("Источники") + " " + label}
                   onClick={() => expand(visible ? "" : k)}
                 >
                   <span className="text">
@@ -219,7 +219,7 @@ export function ScanLimit({
   return (
     <div className="scanLimit" role="status">
       <small>
-        {tr("Неполный результат")} · {tr("В списке")}{" "}
+        {tr("Неполный результат")} {tr("В списке")}{" "}
         {report.files.length.toLocaleString(locale())}
       </small>
       {more && (
@@ -241,22 +241,22 @@ export function RuleInfo({ item }: { item: Item }) {
     <div className="ruleInfo">
       <b>
         <ShieldCheck size={16} />
-        {policy.owner} · {tr("Правила")} {catalog.version}
+        {policy.owner} {tr("Правила")} {catalog.version}
       </b>
       <small>
-        {tr("Основание")} · {policy.folder}{" "}
+        {tr("Основание")} {policy.folder}{" "}
         {item.profile ? " / " + item.profile : ""}
       </small>
       {policy.process && (
         <small>
-          {tr("Очистка блокируется во время работы")} · {policy.process}
+          {tr("Очистка блокируется во время работы")} {policy.process}
         </small>
       )}
       <small>
-        {tr("Под защитой")} · {policy.protected.join(", ")}
+        {tr("Под защитой")} {policy.protected.join(", ")}
       </small>
       <small>
-        {tr("Схема папок")} {policy.schema} ·{" "}
+        {tr("Схема папок")} {policy.schema}{" "}
         {tr("Совпадение по пути. Версия программы не проверялась.")}
       </small>
     </div>

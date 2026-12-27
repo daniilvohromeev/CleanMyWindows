@@ -1,0 +1,560 @@
+/*
+ * Illustrated files and module artwork carry the depth. The control layer is
+ * translucent, with a single fine top edge and quiet contact shadow.
+ */
+:root {
+  --key-face: linear-gradient(180deg, #ffffff21, #edf6ff17);
+  --key-over: linear-gradient(180deg, #fff3, #d8ecff25);
+  --key-depth: inset 0 1px 0 #f1faff10, 0 1px 2px #0411261c;
+  --key-outline: #c9e6ff24;
+  --key-down: inset 0 1px 2px #04122628;
+  --tab-face: linear-gradient(175deg, #77bcff3b, #72adfd30);
+  --tab-text: #f9fcff;
+  --tab-ink: #d3e4f8;
+  --track-light: #07183236;
+  --track-floor: #d0e5ff0e;
+  --track-lower: #7db2eb16;
+  --track-inner: inset 0 1px 2px #06142617, 0 1px 0 var(--track-lower);
+  --tick-edge: #afd4f175;
+  --tick-fill: linear-gradient(#cdeaff12, #d0e6ff09);
+  --bevel-focus: #79d4ff;
+  --panel-shine: #d8f4ff24;
+  --panel-shade: #020f2321;
+  --shell-rim: #c8edff29;
+  --inner-glass: linear-gradient(160deg, #badfff17, #accdff0b);
+  --bowl: linear-gradient(160deg, #0c213b6e, #0617334f);
+  --panel-depth: inset 0 1px 2px #0000000c, inset 0 0 0 1px #bddfff16;
+  --bright-face: linear-gradient(177deg, #1178de, #0063c3);
+  --red-face: linear-gradient(177deg, #d33257, #ba2348);
+  --accent-depth: inset 0 1px 0 #ffffff31, 0 2px 4px #04122226;
+  --quiet-chip: #d1e4ff18;
+  --sheet-top: #1c375b;
+  --sheet-base: #132d50;
+}
+:root[data-theme="light"] {
+  --key-face: linear-gradient(180deg, #ffffffde, #f4f9ffc7);
+  --key-over: linear-gradient(180deg, #fffffffa, #fafdffe6);
+  --key-depth: inset 0 1px 0 #ffffff9e, 0 1px 2px #1e436810;
+  --key-outline: #6487ad40;
+  --key-down: inset 0 1px 2px #26517b21;
+  --track-light: #5f8aaf23;
+  --track-floor: #ffffff94;
+  --track-lower: #ffffff73;
+  --track-inner: inset 0 1px 2px #3a6e9810, 0 1px 0 var(--track-lower);
+  --tick-fill: linear-gradient(#ffffff58, #f8fbff8a);
+  --tick-edge: #44678683;
+  --tab-face: linear-gradient(173deg, #bfdfffbf, #b5d8fa99);
+  --tab-text: #0c385e;
+  --tab-ink: #203b58;
+  --panel-shine: #ffffff99;
+  --panel-shade: #30629414;
+  --shell-rim: #ffffffbf;
+  --bowl: linear-gradient(150deg, #ffffffa6, #f3f8ff95);
+  --panel-depth: inset 0 0 0 1px #ffffff95, 0 1px 2px #3756750b;
+  --sheet-top: #fcfdff;
+  --sheet-base: #eff6ff;
+  --bevel-focus: #056cc6;
+  --inner-glass: linear-gradient(152deg, #ffffffa3, #f0f7ff6b);
+  --quiet-chip: #5988bc1b;
+  --accent-depth: inset 0 1px 0 #fff4, 0 1px 3px #03386d25;
+}
+:root[data-theme]
+  :is(
+    button.soft,
+    button.choice,
+    button.sourceChoice,
+    .top button.plain,
+    .lensNav > button.plain,
+    .module .inspect,
+    .widgetBottom button.soft
+  ) {
+  background: var(--key-face);
+  border-color: var(--key-outline);
+  color: var(--text);
+  box-shadow: var(--key-depth);
+  text-shadow: none;
+  font-weight: 500;
+  transition:
+    background-color 0.15s,
+    box-shadow 0.16s ease,
+    color 0.15s;
+}
+:root[data-theme]
+  :is(
+    button.soft,
+    button.choice,
+    button.sourceChoice,
+    .top button.plain,
+    .lensNav > button.plain
+  ):enabled:hover {
+  background: var(--key-over);
+}
+:root[data-theme]
+  :is(button.soft, button.choice, .lensNav > button.plain):disabled {
+  opacity: 0.5;
+  box-shadow: inset 0 1px 0 var(--panel-shine);
+}
+:root[data-theme] button.soft.accent,
+:root[data-theme] button.soft.danger {
+  color: white;
+  background: var(--bright-face);
+  border-color: transparent;
+  font-weight: 600;
+  box-shadow: var(--accent-depth);
+}
+:root[data-theme] button.soft.danger {
+  background: var(--red-face);
+}
+:root[data-theme] button.soft.accent:enabled:hover {
+  background: linear-gradient(#187fe2, #0569ca);
+}
+:root[data-theme] button.soft.danger:enabled:hover {
+  background: linear-gradient(#dc335b, #c51f48);
+}
+:root[data-theme]
+  :is(
+    button.soft,
+    button.choice,
+    button.sourceChoice,
+    .top button.plain,
+    .lensNav > button.plain
+  ):enabled:active,
+:root[data-theme] button.choice[aria-expanded="true"] {
+  box-shadow: var(--key-down);
+  transform: none;
+}
+:root[data-theme] button.choice[aria-expanded="true"] {
+  border-color: var(--bevel-focus);
+}
+:root[data-theme] .appRow button.inspectApp {
+  background: var(--inner-glass);
+  box-shadow: inset 0 1px 0 var(--panel-shine);
+}
+:root[data-theme] .appRow button.inspectApp:enabled:hover {
+  color: var(--danger-text);
+  background: var(--key-over);
+  border-color: #dc496646;
+}
+:root[data-theme] :is(.tabs, .lostViews) button {
+  color: var(--tab-ink);
+  text-shadow: none;
+  transition:
+    color 0.15s,
+    background-color 0.15s;
+}
+:root[data-theme]
+  :is(.tabs, .lostViews)
+  :is(button.on, button[aria-pressed="true"]) {
+  background: var(--tab-face);
+  color: var(--tab-text);
+  box-shadow: inset 0 1px 0 var(--panel-shine);
+  font-weight: 550;
+}
+:root[data-theme]
+  :is(.tabs, .lostViews)
+  button:not(.on):not([aria-pressed="true"]):hover {
+  background: var(--inner-glass);
+}
+:root[data-theme] :is(.tabs, .lostViews) button:active:enabled {
+  transform: none;
+  box-shadow: var(--key-down);
+}
+:root[data-theme] .nav.chosen {
+  background: var(--selected);
+  box-shadow:
+    inset 0 1px 1px var(--shell-rim),
+    0 2px 6px var(--panel-shade);
+}
+:root[data-theme]
+  :is(
+    .search,
+    .pathInput,
+    .limitFields input,
+    .pathText,
+    .auditJson,
+    .diskPath
+  ) {
+  background: var(--track-floor);
+  border-color: var(--key-outline);
+  box-shadow: var(--track-inner);
+}
+:root[data-theme] .search:focus-within {
+  outline-color: var(--bevel-focus);
+  outline-offset: 1px;
+}
+:root[data-theme] .scrollBox,
+.sourceList,
+.lensList {
+  background: var(--bowl);
+  box-shadow: var(--panel-depth);
+}
+:root[data-theme] .lensList .scrollBox {
+  background: transparent;
+  box-shadow: none;
+}
+:root[data-theme]
+  .scroll
+  .line:has(
+    input[type="checkbox"]:not([role="switch"]):is(:checked, :indeterminate)
+  ) {
+  background: var(--highlight);
+}
+:root[data-theme]
+  :is(.summary, .meters, .lensCapacity, .loadGraphs, .photoTile) {
+  background: var(--inner-glass);
+  box-shadow:
+    inset 0 1px 0 var(--panel-shine),
+    0 1px 3px var(--panel-shade);
+}
+:root[data-theme] .photoTile.selected {
+  background: var(--highlight);
+  box-shadow: inset 0 0 0 1px var(--bevel-focus);
+}
+:root[data-theme] .module {
+  box-shadow:
+    inset 0 1px 1px var(--panel-shine),
+    inset 0 0 0 1px var(--shell-rim),
+    0 5px 15px -7px var(--panel-shade);
+}
+:root[data-theme] .module .inspect {
+  background: linear-gradient(170deg, #ffffff2b, #ffffff1a);
+  box-shadow: inset 0 1px 0 var(--shell-rim);
+  font-weight: 500;
+}
+:root[data-theme="light"] .module .inspect {
+  background: var(--key-face);
+}
+:root[data-theme] .module:hover .inspect {
+  background: var(--key-over);
+}
+:root[data-theme] dialog:not(.widgetPreview) {
+  background: linear-gradient(158deg, var(--sheet-top), var(--sheet-base));
+  border-color: var(--shell-rim);
+  box-shadow:
+    0 6px 12px -4px #01162728,
+    0 20px 58px -6px #03142e52;
+}
+:root[data-theme] .popupSurface {
+  background: var(--floating-pane);
+  box-shadow: var(--floating-shade);
+}
+:root[data-theme] .popupSurface [role="option"][aria-selected="true"] {
+  background: var(--bright-face);
+  box-shadow: inset 0 1px 0 #ffffff24;
+}
+:root[data-theme] .quantity {
+  display: inline-grid;
+  place-items: center;
+  min-width: 19px;
+  min-height: 18px;
+  padding-inline: 5px;
+  background: var(--quiet-chip);
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  border-radius: 5px;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+:root[data-theme] :is(.accent, .danger) .quantity {
+  background: #ffffff29;
+  color: #fff;
+}
+.readout {
+  margin-inline-start: 0.55em;
+  white-space: nowrap;
+  color: var(--muted);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+:root[data-theme]
+  :is(
+    footer,
+    .buttons,
+    .seriesTitle,
+    .appCaption,
+    .tools,
+    .scanLimit,
+    .healthCaption,
+    .installSize
+  )
+  .link {
+  align-self: center;
+}
+:root[data-theme] .link {
+  line-height: 1.35;
+}
+:root[data-theme]
+  :is(.line, .tools, footer, .sheetHead, .widgetTop)
+  button.plain:not(.details):hover {
+  background: var(--hover);
+}
+:root[data-theme]
+  :is(.line, .tools, footer, .sheetHead, .widgetTop)
+  button.plain:not(.details):active {
+  transform: none;
+  background: var(--active);
+}
+
+@media (forced-colors: none) {
+  :root[data-theme] body .shell input[type="checkbox"]:not([role="switch"]),
+  :root[data-theme] dialog input[type="checkbox"]:not([role="switch"]),
+  :root[data-theme]
+    .shell
+    .line.file
+    input[type="checkbox"]:not([role="switch"]) {
+    appearance: none;
+    display: inline-grid;
+    vertical-align: middle;
+    place-items: center;
+    position: relative;
+    border-radius: 5px;
+    background: var(--tick-fill);
+    border: 1px solid var(--tick-edge);
+    box-shadow: inset 0 1px 1px var(--panel-shade);
+    transition:
+      box-shadow 0.16s ease,
+      filter 0.16s ease;
+  }
+  :root[data-theme]
+    body
+    .shell
+    input[type="checkbox"]:not([role="switch"]):is(:checked, :indeterminate),
+  :root[data-theme]
+    dialog
+    input[type="checkbox"]:not([role="switch"]):is(:checked, :indeterminate),
+  :root[data-theme]
+    body
+    .shell
+    .line.file
+    input[type="checkbox"]:is(:checked, :indeterminate) {
+    border-color: transparent;
+    background: linear-gradient(178deg, #1384ec, #086ad7);
+    box-shadow: inset 0 1px 0 #ffffff31;
+  }
+  :root[data-theme] body input[type="checkbox"]:not([role="switch"]):before {
+    content: none;
+  }
+  :root[data-theme]
+    body
+    .shell
+    input[type="checkbox"]:not([role="switch"]):checked:after,
+  :root[data-theme]
+    dialog
+    input[type="checkbox"]:not([role="switch"]):checked:after {
+    content: "";
+    width: 8px;
+    height: 4px;
+    border: solid white;
+    border-width: 0 0 2px 2px;
+    background: none;
+
+    transform: translateY(-1px) rotate(-45deg);
+  }
+  :root[data-theme]
+    body
+    .shell
+    input[type="checkbox"]:not([role="switch"]):indeterminate:after,
+  :root[data-theme]
+    dialog
+    input[type="checkbox"]:not([role="switch"]):indeterminate:after {
+    content: "";
+    width: 9px;
+    height: 2px;
+    border: 0;
+    background: #fff;
+    transform: none;
+    border-radius: 1px;
+  }
+  :root[data-theme] input[type="checkbox"][role="switch"] {
+    background: color-mix(in srgb, var(--muted) 32%, transparent);
+    box-shadow: var(--track-inner);
+  }
+  :root[data-theme] input[type="checkbox"][role="switch"]:checked {
+    background: linear-gradient(#1586ed, #0875d8);
+  }
+  :root[data-theme] input[type="checkbox"][role="switch"]:after {
+    background: linear-gradient(#fff, #f2f7ff);
+    box-shadow: 0 1px 2px #09264350;
+  }
+  input[type="checkbox"]:enabled:hover {
+    filter: brightness(1.09);
+  }
+  input[type="checkbox"]:enabled:active {
+    filter: brightness(0.93);
+  }
+}
+:root[data-theme] input[type="checkbox"]:focus-visible,
+:root[data-theme] button:focus-visible {
+  outline: 2px solid var(--bevel-focus);
+}
+:root[data-theme] .moduleOpen:focus-visible {
+  outline-offset: -4px;
+}
+:root[data-theme] .scroll button:focus-visible {
+  outline-offset: -1px;
+}
+:root[data-theme] .shell.still *,
+:root[data-theme] body:has(.shell.still) .popupSurface * {
+  transition-duration: 0s;
+}
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme] :is(button, input, button > svg, .popupSurface *) {
+    transition-duration: 0s;
+  }
+}
+:root {
+  --toolShine: #eff7ff;
+  --toolHi: #dbecff;
+  --toolMid: #b5dcff;
+  --toolLo: #a8c8ed;
+  --toolEdge: #7d9eca;
+}
+:root[data-theme="light"] {
+  --toolShine: #6388af;
+  --toolHi: #426894;
+  --toolMid: #30517e;
+  --toolLo: #23456a;
+  --toolEdge: #0b2856;
+}
+.cmwIcon {
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+.cmwIcon[data-off] {
+  opacity: 0.69;
+}
+:root[data-theme] .soft > .cmwIcon,
+:root[data-theme] .iconKey > .cmwIcon {
+  scale: 1.02;
+}
+:root[data-theme] .scroll .line > .plain .cmwIcon:not([data-glyph^="Chevron"]) {
+  scale: 1.2;
+}
+:root[data-theme] .popupSurface button .cmwIcon {
+  height: 20px;
+  width: 20px;
+}
+:root[data-theme] .popupSurface .menuName .cmwIcon {
+  width: 24px;
+  height: 24px;
+}
+:root[data-theme] .choice > .cmwIcon {
+  width: 15px;
+  height: 15px;
+}
+:root[data-theme] .soft .cmwIcon[data-glyph="Trash2"] {
+  scale: 1.04;
+}
+:root[data-theme] .keepButton.active {
+  background: var(--inner-glass);
+  box-shadow: var(--key-depth);
+}
+@media (forced-colors: active) {
+  :root[data-theme]
+    :is(button.soft, button.choice, .nav.chosen, .tabs button.on) {
+    border: 1px solid ButtonText;
+  }
+  :root[data-theme] :is(button, input):focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+:root[data-theme] .appMeta {
+  direction: ltr;
+  unicode-bidi: isolate;
+  justify-content: flex-start;
+  display: flex;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+}
+.appMeta span {
+  unicode-bidi: isolate;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.appMeta span:first-child {
+  font-weight: 550;
+  flex-shrink: 0;
+  max-width: 60%;
+}
+:root[data-theme] .planRow > .gem {
+  width: 27px;
+  height: 27px;
+  margin: 0;
+}
+:root[data-theme] .planBlock > .line.planRow:has(> .gem) {
+  border-radius: 11px;
+  padding: 8px 13px;
+  background: var(--inner-glass);
+  box-shadow:
+    inset 0 1px 1.5px var(--shell-rim),
+    0 2px 6px var(--panel-shade);
+}
+.planAmounts {
+  display: flex;
+  align-items: baseline;
+  gap: 15px;
+}
+.planAmounts b {
+  min-width: 70px;
+  text-align: right;
+  font-size: 14px;
+}
+.planTotal .otherTotal {
+  margin-left: auto;
+}
+:root[data-theme] .planBlock summary:has(.disclosure),
+:root[data-theme] .branchReview summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border-radius: 8px;
+}
+:root[data-theme] .planBlock summary:has(.disclosure):hover,
+:root[data-theme] .branchReview summary:hover {
+  background: var(--hover);
+}
+:root[data-theme] .branchReview summary {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr) auto auto;
+  gap: 10px;
+}
+:root[data-theme] .branchReview summary .reviewName {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--text);
+}
+.disclosure {
+  transition: transform 0.18s ease-out;
+}
+details[open] > summary > .disclosure {
+  transform: rotate(90deg);
+}
+
+:root[data-theme] .treeBranch .selectExtras {
+  color: var(--ice);
+  background: none;
+  box-shadow: none;
+  padding: 4px 7px;
+  border-radius: 7px;
+}
+:root[data-theme] .treeBranch .selectExtras:hover {
+  background: var(--hover);
+}
+:root[data-theme] .sheetContent .readout {
+  white-space: normal;
+}
+:root[data-theme] .soft > .cmwIcon[data-glyph^="Chevron"] {
+  scale: 1;
+}
+:root[data-theme] .planBlock > .line.planRow:has(> .gem) {
+  box-shadow: inset 0 1px 0 var(--shell-rim);
+}

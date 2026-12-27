@@ -5,7 +5,7 @@ import {
   ChevronRight,
   Clock3,
   Activity,
-} from "lucide-react";
+} from "./Glyphs";
 import { tr, historyTitle, historyDetail } from "./i18n";
 import { Sheet, outcomeReason } from "./Safety";
 import { traceStatus } from "./Uninstall";
@@ -107,7 +107,7 @@ export function ActivityRow({
       className="line activityRow"
       onClick={open}
       aria-label={
-        tr("Открыть отчёт") + " · " + historyTitle(e.title) + " · " + date(e.t)
+        tr("Открыть отчёт") + " " + historyTitle(e.title) + " " + date(e.t)
       }
     >
       <Clock3 size={20} />
@@ -190,7 +190,7 @@ export function ActivityReport({
       <small>
         {date(e.t)}
         {e.finished ? " → " + date(e.finished) : ""}
-        {e.id && " · " + e.id}
+        {e.id && " " + e.id}
       </small>
       <p>{activityDetail(e)}</p>
       {!!rows.length && (
@@ -301,7 +301,7 @@ export function Diagnostics({
           <b>{tr("Временная диагностика")}</b>
           <small>
             {expires
-              ? tr("Сбор до") + " " + date(expires) + " · " + events.length
+              ? tr("Сбор до") + " " + date(expires) + " " + events.length
               : tr(
                   "15 минут. Только названия системных команд, время и статус. Данные остаются в памяти.",
                 )}

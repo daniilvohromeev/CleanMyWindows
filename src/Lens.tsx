@@ -1,15 +1,18 @@
-import { FolderGlyph, DriveGlyph } from "./StorageArt";
+import { DiskUsage } from "./DiskUsage";
+import { useActions } from "./Actions";
+import { ListChecks, Cloud } from "./Glyphs";
+import { FolderGlyph } from "./StorageArt";
 import { GrowthButton } from "./Growth";
 import { Look } from "./Media";
-import { Eye } from "lucide-react";
+import { Eye } from "./Glyphs";
 import { DiskSearch } from "./Storage";
 import { Protections, covers } from "./Safety";
 import { useContext } from "react";
-import { ShieldPlus } from "lucide-react";
+import { ShieldPlus } from "./Glyphs";
 import { tr, locale } from "./i18n";
 import { createPortal } from "react-dom";
 import { DiskAction, type Deleted } from "./DiskAction";
-import { Info as InfoIcon } from "lucide-react";
+import { Info as InfoIcon } from "./Glyphs";
 import {
   useEffect,
   useLayoutEffect,
@@ -34,9 +37,9 @@ import {
   Ellipsis,
   Check,
   X,
-  Trash2,
-} from "lucide-react";
-import { size, type Info, type Item, type Report } from "./api";
+  TrashRed,
+} from "./Glyphs";
+import { call, size, type Info, type Item, type Report } from "./api";
 import { ScrollBox } from "./Controls";
 import {
   pack,
@@ -51,6 +54,8 @@ const count = (n: number) => n.toLocaleString(locale());
 type Location = { id: number; offset: number; omitted: number; query: string };
 type Props = {
   root: DiskPage;
+  cloud?: () => void;
+  retry?: () => void;
   read: ReadPage;
   sys?: Info;
   notify: (msg: unknown) => void;
@@ -114,6 +119,8 @@ function useMeasure() {
 
 export function Lens({
   root,
+  cloud,
+  retry,
   read,
   notify,
   reveal,
@@ -124,6 +131,8 @@ export function Lens({
   onDeleted,
 }: Props) {
   const [page, setPage] = useState(root);
+  const crumbs = useActions();
+  const [selecting, waitForLevel] = useState(false);
   const guards = useContext(Protections);
   const [query, search] = useState("");
   const [loading, setLoading] = useState(false);
@@ -231,8 +240,64 @@ export function Lens({
     }
     setMarks(map);
   }
+  async function selectLevel() {
+    if (!onDeleted || loading || inherited || selecting || pos.query !== query)
+      return;
+    const serial = seq.current;
+    waitForLevel(true);
+    try {
+      const result = await call<{
+        rows: Row[];
+        skipped: number;
+        limited: boolean;
+      }>("disk_level", { token: page.token, id: current.id, query });
+      if (serial !== seq.current) return;
+      const eligible = result.rows.filter(
+        (r) =>
+          r.id !== current.id &&
+          !r.blocked &&
+          !covers(guards.rules, path(r), true, "space"),
+      );
+      if (!eligible.length) {
+        notify(tr("На этом уровне нет доступных объектов"));
+        return;
+      }
+      const map = new Map(marks);
+      const clear = eligible.every((r) => marks.has(r.id));
+      if (clear) for (const r of eligible) map.delete(r.id);
+      else {
+        const dirs = new Set(
+          eligible.filter((r) => r.folder).map((r) => path(r).toLowerCase()),
+        );
+        for (const [id, item] of map) {
+          let parent = item.path.toLowerCase();
+          while (parent.lastIndexOf("\\") > 0) {
+            parent = parent.slice(0, parent.lastIndexOf("\\"));
+            if (dirs.has(parent)) {
+              map.delete(id);
+              break;
+            }
+          }
+        }
+        if (
+          result.limited ||
+          eligible.filter((r) => !map.has(r.id)).length + map.size > 10000
+        ) {
+          notify(tr("Больше 10 000 объектов. Уточните поиск в папке."));
+          return;
+        }
+        for (const row of eligible) map.set(row.id, { row, path: path(row) });
+      }
+      setMarks(map);
+      if (result.skipped) notify(tr("Пропущено: ") + result.skipped);
+    } catch (e) {
+      notify(e);
+    } finally {
+      waitForLevel(false);
+    }
+  }
   function quick(r: Row) {
-    if (r.id < 0 || r.folder || r.file?.kind === "cloud") return;
+    if (r.id < 0 || r.folder || r.cloud || r.file?.kind === "cloud") return;
     setMenu(undefined);
     preview(r.file || { token: root.token, id: String(r.id), path: path(r) });
   }
@@ -528,7 +593,7 @@ export function Lens({
     onClick: () => hit(r),
   });
   function describe(r: Row) {
-    return r.name + " · " + size(r.bytes);
+    return r.name + " " + size(r.bytes);
   }
   const path = (r: Row) =>
     r.file?.path ?? page.path.replace(/\\$/, "") + "\\" + r.name;
@@ -549,6 +614,11 @@ export function Lens({
           (e.target as HTMLElement).closest("dialog")
         )
           return;
+        if (e.ctrlKey && e.key.toLowerCase() === "a" && onDeleted) {
+          e.preventDefault();
+          void selectLevel();
+          return;
+        }
         if (e.key === "Backspace") {
           e.preventDefault();
           parent();
@@ -569,26 +639,14 @@ export function Lens({
     >
       <div className="lensSplit">
         <div className="lensSide">
-          <div className="lensCapacity">
-            <div>
-              <DriveGlyph size={21} />
-              <b>{context}</b>
-              <small>
-                {selection
-                  ? size(root.current.bytes)
-                  : sys?.total
-                    ? size(used) + tr(" из ") + size(capacity)
-                    : size(root.current.bytes)}
-              </small>
-            </div>
-            <div className="bar">
-              <i
-                style={{
-                  width: Math.min(100, (100 * used) / (capacity || 1)) + "%",
-                }}
-              />
-            </div>
-          </div>
+          <DiskUsage
+            root={root}
+            title={context}
+            marks={marks}
+            capacity={capacity}
+            used={used}
+            enabled={!selection}
+          />
           <div className="lensList">
             <div className="lensHeading">
               <Glyph row={current} />
@@ -596,10 +654,27 @@ export function Lens({
                 <b title={navigationLabel}>{navigationLabel}</b>
                 <small>
                   {size(current.bytes)}
-                  {tr(" · Файлов: ")}
+                  {tr(" Файлов: ")}
                   {count(current.files)}
                 </small>
               </span>
+              {onDeleted && (
+                <button
+                  className="soft iconKey selectLevel"
+                  disabled={
+                    loading ||
+                    selecting ||
+                    inherited ||
+                    query !== pos.query ||
+                    !page.matches
+                  }
+                  title={tr("Выбрать всё на уровне (Ctrl+A)")}
+                  aria-label={tr("Выбрать всё на уровне")}
+                  onClick={selectLevel}
+                >
+                  <ListChecks size={17} />
+                </button>
+              )}
             </div>
             <label className="search">
               <Search size={16} />
@@ -635,7 +710,7 @@ export function Lens({
                       checked={selected(r) || false}
                       disabled={!!r.blocked || inherited || loading}
                       onChange={() => toggleMark(r)}
-                      aria-label={tr("Выбрать ветку · ") + r.name}
+                      aria-label={tr("Выбрать ветку ") + r.name}
                       title={
                         r.blocked
                           ? tr(r.blocked)
@@ -676,7 +751,7 @@ export function Lens({
                     <button
                       className="rowMore"
                       {...events(r)}
-                      aria-label={tr("Действия · ") + r.name}
+                      aria-label={tr("Действия ") + r.name}
                       aria-haspopup="true"
                       onClick={(e) =>
                         contextMenu(r, e.clientX, e.clientY, e.currentTarget)
@@ -699,9 +774,9 @@ export function Lens({
             </ScrollBox>
             <small className="lensTotals">
               {tr("Объектов: ")}
-              {count(items)} · {size(total)}
+              {count(items)} {size(total)}
               {current.skipped
-                ? tr(" · Пропущено: ") + count(current.skipped)
+                ? tr(" Пропущено: ") + count(current.skipped)
                 : ""}
             </small>
           </div>
@@ -736,21 +811,42 @@ export function Lens({
               <ArrowUp size={16} />
             </button>
             <div className="lensTrail" title={page.path}>
-              {trail
-                .filter((_, i) => !i || i >= trail.length - 3)
-                .map((part, i) => (
+              {trail.map((part, i) => {
+                if (trail.length > 4 && i > 0 && i < trail.length - 2) {
+                  return i === 1 ? (
+                    <button
+                      key="rest"
+                      className="trailMore"
+                      aria-label={tr("Скрытые папки пути")}
+                      onClick={(e) =>
+                        crumbs.show(
+                          e,
+                          tr("Путь к папке"),
+                          String(trail.length - 3),
+                          trail.slice(1, -2).map((p) => ({
+                            title: p.name,
+                            icon: <FolderGlyph />,
+                            run: () => go(p.id),
+                          })),
+                          <FolderGlyph />,
+                        )
+                      }
+                    >
+                      <Ellipsis size={18} />
+                    </button>
+                  ) : null;
+                }
+                return (
                   <button
                     key={part.id}
                     onClick={() => go(part.id)}
                     title={part.name}
                   >
                     {i > 0 && <ChevronRight size={14} />}
-                    <span>
-                      {i === 1 && trail.length > 4 ? "… / " : ""}
-                      {part.name}
-                    </span>
+                    <span>{part.name}</span>
                   </button>
-                ))}
+                );
+              })}
             </div>
             {!selection && (
               <GrowthButton token={root.token} jump={(id) => go(id)} />
@@ -859,18 +955,16 @@ export function Lens({
                 <div className="lensDetails" role="tooltip" id="lens-details">
                   <b title={picked.name}>{picked.name}</b>
                   <small>
-                    {size(picked.bytes)} · {percent(picked.bytes)}
-                    {picked.folder
-                      ? tr(" · Файлов: ") + count(picked.files)
-                      : ""}
+                    {size(picked.bytes)} {percent(picked.bytes)}
+                    {picked.folder ? tr(" Файлов: ") + count(picked.files) : ""}
                     {picked.id === -1
-                      ? tr(" · Объектов: ") + count(picked.files)
+                      ? tr(" Объектов: ") + count(picked.files)
                       : ""}
                     {picked.skipped
-                      ? tr(" · Пропущено: ") + count(picked.skipped)
+                      ? tr(" Пропущено: ") + count(picked.skipped)
                       : ""}
                     {picked.file?.cloud
-                      ? " · " +
+                      ? " " +
                         (
                           {
                             pinned: tr("Закреплено"),
@@ -881,7 +975,7 @@ export function Lens({
                           } as Record<string, string>
                         )[picked.file.cloud.status]
                       : picked.file && selection?.protectedCopy(picked.file)
-                        ? tr(" · Последняя копия")
+                        ? tr(" Последняя копия")
                         : ""}
                   </small>
                 </div>
@@ -916,8 +1010,10 @@ export function Lens({
         <footer className="selectionBar">
           <b>
             {tr("Выбрано: ")}
-            {marks.size} ·{" "}
-            {size([...marks.values()].reduce((s, v) => s + v.row.bytes, 0))}
+            {marks.size}{" "}
+            <span className="readout">
+              {size([...marks.values()].reduce((s, v) => s + v.row.bytes, 0))}
+            </span>
           </b>
           <button className="link" onClick={() => setMarks(new Map())}>
             {tr("Снять выбор")}
@@ -939,6 +1035,7 @@ export function Lens({
       ) : (
         footer
       )}
+      {crumbs.menu}
       {menu &&
         createPortal(
           <div
@@ -961,12 +1058,25 @@ export function Lens({
                 {marks.has(menu.row.id) ? tr("Снять выбор") : tr("Отметить")}
               </button>
             )}
-            {!menu.row.folder && menu.row.file?.kind !== "cloud" && (
-              <button onClick={() => quick(menu.row)}>
-                <Eye size={16} />
-                {tr("Быстрый просмотр")}
+            {!!menu.row.cloud && cloud && (
+              <button
+                onClick={() => {
+                  setMenu(undefined);
+                  cloud();
+                }}
+              >
+                <Cloud size={17} />
+                {tr("Открыть облако")}
               </button>
             )}
+            {!menu.row.cloud &&
+              !menu.row.folder &&
+              menu.row.file?.kind !== "cloud" && (
+                <button onClick={() => quick(menu.row)}>
+                  <Eye size={16} />
+                  {tr("Быстрый просмотр")}
+                </button>
+              )}
             {menu.row.folder && (
               <button onClick={() => hit(menu.row)}>
                 <FolderGlyph size={18} />
@@ -1001,7 +1111,10 @@ export function Lens({
             {(!selection || (menu.row.file && !selection.cloud)) && (
               <button
                 onClick={() => {
-                  guards.ask({ path: path(menu.row) });
+                  guards.ask({
+                    path: path(menu.row),
+                    module: selection ? "files" : "space",
+                  });
                   setMenu(undefined);
                 }}
               >
@@ -1021,7 +1134,7 @@ export function Lens({
                   disabled={!!menu.row.blocked}
                   onClick={() => inspect(menu.row, true)}
                 >
-                  <Trash2 size={16} />
+                  <TrashRed size={16} />
                   {tr("Удалить… ")}
                   <kbd>Del</kbd>
                 </button>
@@ -1044,6 +1157,8 @@ export function Lens({
             else setAction({ ...action, row: [...next.values()][0].row });
           }}
           item={action.row}
+          retry={retry}
+          cloud={cloud}
           path={path(action.row)}
           remove={action.remove}
           token={page.token}
@@ -1115,7 +1230,8 @@ export function PersonalLens({
           <div>
             <b>
               {tr("Выбрано: ")}
-              {selection.selected.size} · {size(total)}
+              {selection.selected.size}{" "}
+              <span className="readout">{size(total)}</span>
             </b>
             {selection.selected.size > 0 && (
               <button className="link" onClick={clear}>
@@ -1128,7 +1244,7 @@ export function PersonalLens({
             disabled={!selection.selected.size || selection.busy}
             onClick={remove}
           >
-            {cloud ? <FolderGlyph open size={16} /> : <Trash2 size={16} />}
+            {cloud ? <FolderGlyph open size={16} /> : <TrashRed size={16} />}
             {cloud ? tr("Только в облаке") : tr("Удалить")}
           </button>
         </footer>

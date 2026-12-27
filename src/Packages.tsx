@@ -10,7 +10,7 @@ import {
   RefreshCw,
   Search,
   X,
-} from "lucide-react";
+} from "./Glyphs";
 import { call, date } from "./api";
 import { tr } from "./i18n";
 import { Sheet, Protect, type Rule } from "./Safety";
@@ -98,8 +98,9 @@ export function VersionLine({ upgrade: p }: { upgrade: Upgrade }) {
   return (
     <span className="text">
       <b>{p.name}</b>
-      <small>
-        {p.id} · {p.source}
+      <small className="appMeta">
+        <span>{p.id}</span>
+        <span>{p.source}</span>
       </small>
       <span className="versionPair">
         {p.installed}
@@ -170,7 +171,7 @@ export function PackageScreen({
       <div className="tools">
         <b>
           {tr("Обновления WinGet")}
-          {list ? " · " + list.packages.length : ""}
+          {list ? " " + list.packages.length : ""}
         </b>
         {list && (
           <label className="search">
@@ -219,9 +220,9 @@ export function PackageScreen({
       </small>
       {list && checked && (
         <small>
-          {tr("Проверено · ")}
+          {tr("Проверено ")}
           {date(checked)}
-          {tr(" · Пропущено: ")}
+          {tr(" Пропущено: ")}
           {list.skipped}
         </small>
       )}
@@ -254,13 +255,13 @@ export function PackageScreen({
                 else s.add(p.id);
                 select(s);
               }}
-              aria-label={tr("Выбрать обновление") + " · " + p.name}
+              aria-label={tr("Выбрать обновление") + " " + p.name}
             />
             <PackageCheck size={22} />
             <VersionLine upgrade={p} />
             <button
               className="plain"
-              aria-label={tr("Свойства") + " · " + p.name}
+              aria-label={tr("Свойства") + " " + p.name}
               onClick={() => inspect(p)}
             >
               <Info size={17} />
@@ -268,7 +269,7 @@ export function PackageScreen({
             <Protect
               available={p.available}
               packageId={p.id}
-              label={p.name + " · " + p.id}
+              label={p.name + " " + p.id}
             />
             <button
               className="soft"
@@ -293,7 +294,8 @@ export function PackageScreen({
         <footer className="packageActions">
           {!!list.manual?.length && (
             <button className="link" onClick={() => showManual(true)}>
-              {tr("Проверить вручную")} · {list.manual.length}
+              {tr("Проверить вручную")}{" "}
+              <span className="quantity">{list.manual.length}</span>
             </button>
           )}
           {!!rows.length && (
@@ -318,7 +320,8 @@ export function PackageScreen({
             disabled={!chosen.length || checking}
             onClick={() => queue(chosen)}
           >
-            {tr("Обновить выбранные")} · {chosen.length}
+            {tr("Обновить выбранные")}{" "}
+            <span className="quantity">{chosen.length}</span>
           </button>
         </footer>
       )}
@@ -468,7 +471,7 @@ function PackageCard({
       {details ? (
         <>
           <p>
-            {details.publisher || tr("Издатель неизвестен")} ·{" "}
+            {details.publisher || tr("Издатель неизвестен")}{" "}
             {details.bytes
               ? Math.ceil(details.bytes / 1024 / 1024) + " " + tr("МБ")
               : tr("Размер неизвестен")}
@@ -595,7 +598,7 @@ function UpgradeQueue({
             </button>
             {remaining.length > 0 && (
               <button className="soft accent" onClick={start}>
-                {attempted ? tr("Повторить оставшиеся") : tr("Установить")} ·{" "}
+                {attempted ? tr("Повторить оставшиеся") : tr("Установить")}{" "}
                 {remaining.length}
               </button>
             )}

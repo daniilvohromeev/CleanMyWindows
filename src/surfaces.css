@@ -259,3 +259,27 @@ input[role="switch"]:disabled {
     display: none;
   }
 }
+.commandPopup {
+  width: max-content;
+  min-width: 245px;
+  max-width: min(330px, calc(100vw - 24px));
+}
+.commandPopup .menuName {
+  min-width: 0;
+  max-width: 290px;
+}
+.commandPopup button > span {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+.commandPopup button {
+  min-height: 37px;
+  height: auto;
+  padding-block: 6px;
+}
+.commandPopup .diskRemove {
+  border-top: 1px solid var(--rule);
+  margin-top: 5px;
+}

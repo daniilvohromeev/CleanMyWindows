@@ -16,13 +16,31 @@ const MAX_OUTPUT: u64 = 8 * 1024 * 1024;
 // Only compile-time scripts enter this helper. Limit both elapsed time and
 // captured output, including when a WMI provider stops responding.
 pub fn query(script: &'static str, seconds: u64) -> Result<Value, String> {
+    query_input(script, seconds, None)
+}
+pub fn query_input(
+    script: &'static str,
+    seconds: u64,
+    input: Option<Vec<u8>>,
+) -> Result<Value, String> {
     let mut process = win("System32/WindowsPowerShell/v1.0/powershell.exe")
         .args(["-NonInteractive", "-NoProfile", "-Command", script])
-        .stdin(Stdio::null())
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
         .stderr(Stdio::null())
         .stdout(Stdio::piped())
         .spawn()
         .map_err(|_| "PowerShell недоступен")?;
+    if let Some(data) = input {
+        let mut stdin = process.stdin.take().ok_or(FAILED)?;
+        thread::spawn(move || {
+            use std::io::Write;
+            let _ = stdin.write_all(&data);
+        });
+    }
     let out = process.stdout.take().ok_or(FAILED)?;
     let (send, recv) = std::sync::mpsc::channel();
     thread::spawn(move || {

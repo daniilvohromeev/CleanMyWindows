@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, RefreshCw, Radio } from "lucide-react";
+import { Download, RefreshCw, Radio } from "./Glyphs";
 import { call, date } from "./api";
 import { Select } from "./Controls";
 import { tr } from "./i18n";
@@ -95,7 +95,7 @@ export function useUpdates(notify: (message: string) => void) {
           document.hasFocus()
         ) {
           void install(info.version, true);
-        } else notify(tr("Доступно обновление в настройках · ") + info.version);
+        } else notify(tr("Доступно обновление в настройках ") + info.version);
       }
     } catch (e) {
       if (id === sequence.current) {
@@ -220,7 +220,7 @@ export function useUpdates(notify: (message: string) => void) {
               {error
                 ? failure(error)
                 : checked
-                  ? tr("Проверено · ") + date(checked)
+                  ? tr("Проверено ") + date(checked)
                   : tr("Источник — GitHub Releases")}
             </small>
           </div>
@@ -252,7 +252,7 @@ export function useUpdates(notify: (message: string) => void) {
             )
           ) : prompt === "review" ? (
             <>
-              CleanMyWindows {version} ·{" "}
+              CleanMyWindows {version}{" "}
               {status?.installed
                 ? tr("Приложение закроется и запустится снова.")
                 : tr(

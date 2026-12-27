@@ -7,6 +7,8 @@ export type Row = {
   files: number;
   bytes: number;
   skipped: number;
+  modified?: number;
+  cloud?: number;
   folder: boolean;
   blocked?: string | null;
   file?: Item;

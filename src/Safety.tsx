@@ -13,7 +13,7 @@ import {
   ClipboardList,
   X,
   RotateCcw,
-} from "lucide-react";
+} from "./Glyphs";
 import { call, kinds, size, type Report, type Outcome, type Item } from "./api";
 import { tr, locale } from "./i18n";
 import { Select } from "./Controls";
@@ -141,7 +141,7 @@ export function Protect(target: Target) {
           type="button"
           className="plain guardButton"
           title={name}
-          aria-label={name + " · " + (label || path)}
+          aria-label={name + " " + (label || path)}
           onClick={() => ask(target)}
         >
           <ShieldPlus size={17} />
@@ -236,7 +236,7 @@ export function useProtectionManager(notify: (s: unknown) => void) {
         <ShieldCheck size={22} />
         <div className="text">
           <b>
-            {tr("Исключения")} · {rules.length}
+            {tr("Исключения")} <span className="quantity">{rules.length}</span>
           </b>
           <small>{tr("Файлы, папки и программы, защищённые от очистки")}</small>
         </div>
@@ -266,7 +266,8 @@ export function useProtectionManager(notify: (s: unknown) => void) {
             disabled={!shown.length}
             onClick={() => requestReset(shown)}
           >
-            {tr("Сбросить список")} · {shown.length}
+            {tr("Сбросить список")}{" "}
+            <span className="quantity">{shown.length}</span>
           </button>
         </div>
       )}
@@ -277,14 +278,14 @@ export function useProtectionManager(notify: (s: unknown) => void) {
             <b title={r.label}>{r.label}</b>
             <small>
               {r.session ? tr("До выхода из приложения") : tr("Постоянно")}
-              {" · " + labels[r.scope || "all"]}
+              {" " + labels[r.scope || "all"]}
               {r.scope === "updates" &&
-                " · " + r.product + " · " + (r.version ?? tr("Все версии"))}
+                " " + r.product + " " + (r.version ?? tr("Все версии"))}
             </small>
           </div>
           <button
             className="plain"
-            aria-label={tr("Снять защиту") + " · " + r.label}
+            aria-label={tr("Снять защиту") + " " + r.label}
             title={tr("Снять защиту")}
             onClick={() => setRemove(r)}
           >
@@ -334,7 +335,8 @@ export function useProtectionManager(notify: (s: unknown) => void) {
     >
       {clearing ? (
         <p>
-          {tr("Будут сняты пользовательские правила")} · {batch.length}
+          {tr("Будут сняты пользовательские правила")}{" "}
+          <span className="quantity">{batch.length}</span>
         </p>
       ) : remove || target?.label || target?.path ? (
         <div className="pathText">
@@ -352,7 +354,8 @@ export function useProtectionManager(notify: (s: unknown) => void) {
       {target?.paths && (
         <details>
           <summary>
-            {tr("Файлы")} · {target.paths.length}
+            {tr("Файлы")}{" "}
+            <span className="quantity">{target.paths.length}</span>
           </summary>
           {target.paths.slice(0, 2048).map((p) => (
             <small className="pathLine" key={p}>
@@ -370,7 +373,7 @@ export function useProtectionManager(notify: (s: unknown) => void) {
       )}
       {target?.packageId && (
         <div className="line">
-          <span className="text">WinGet · {target.packageId}</span>
+          <span className="text">WinGet {target.packageId}</span>
           <Select
             label={tr("Какие версии скрывать")}
             value={currentOnly ? "one" : "all"}
@@ -463,26 +466,26 @@ export function CoverageButton({ report }: { report: Report }) {
           <p>
             {tr("Проверено файлов: ")}
             {report.checked.toLocaleString(locale())}
-            {" · " +
+            {" " +
               tr("В списке") +
               " " +
               report.files.length.toLocaleString(locale())}
-            {tr(" · Пропущено: ")}
+            {tr(" Пропущено: ")}
             {report.skipped.toLocaleString(locale())}
           </p>
           {rows.map((r, i) => (
             <div className="line scopeRow" key={i}>
               <div className="text">
                 <b>
-                  {kinds[r.kind] || r.kind} ·{" "}
+                  {kinds[r.kind] || r.kind}{" "}
                   {r.status === "complete" && !r.checked
                     ? tr("Папка пуста")
                     : states[r.status]}
                 </b>
                 <small>{r.path}</small>
                 <small>
-                  {tr("В списке")} {r.candidates ?? 0} · {tr("Пропущено: ")}
-                  {r.skipped} · {tr("Исключено")} {r.excluded}
+                  {tr("В списке")} {r.candidates ?? 0} {tr("Пропущено: ")}
+                  {r.skipped} {tr("Исключено")} {r.excluded}
                 </small>
               </div>
               <b>{r.checked.toLocaleString(locale())}</b>
@@ -543,11 +546,11 @@ export function OperationResult({
       }
     >
       <p>
-        {tr("Обработано")} {done.size} ·{" "}
+        {tr("Обработано")} {done.size}{" "}
         {size(
           entries.filter((i) => done.has(i.id)).reduce((s, i) => s + i.size, 0),
         )}
-        {tr(" · Пропущено: ")}
+        {tr(" Пропущено: ")}
         {failed.length}
       </p>
       {failed.slice(0, limit).map((i) => (

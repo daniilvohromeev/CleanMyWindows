@@ -16,7 +16,7 @@ import {
   RefreshCw,
   History,
   CheckCircle2,
-} from "lucide-react";
+} from "./Glyphs";
 import { call, date, size, type Product, type RemovalResult } from "./api";
 import { tr, locale } from "./i18n";
 import { ScrollBox, Select } from "./Controls";
@@ -244,7 +244,7 @@ export function Applications({
     complete(p, r);
     add((prev) => ({
       ...prev,
-      [p.id]: tr("Программа удалена") + " · " + r.removed,
+      [p.id]: tr("Программа удалена") + " " + r.removed,
     }));
     select((prev) => {
       const next = new Set(prev);
@@ -358,7 +358,7 @@ export function Applications({
             ? tr("Загружаем библиотеки…")
             : roster.measuring
               ? tr("Измеряем размер…")
-              : tr("≈ оценка · ≥ неполный итог")}
+              : tr("≈ оценка, ≥ неполный итог")}
         </small>
         {!!(roster.error || roster.issues.length) && (
           <button className="link" onClick={() => showIssues(true)}>
@@ -369,7 +369,7 @@ export function Applications({
         <button className="link" onClick={() => previous(true)}>
           <History size={15} />
           {tr("Изменения")}
-          {usage.missing.length ? " · " + usage.missing.length : ""}
+          {usage.missing.length ? " " + usage.missing.length : ""}
         </button>
       </div>
       <ScrollBox label={tr("Приложения")} key={subset + source + sort}>
@@ -385,7 +385,8 @@ export function Applications({
                     vendor(a).toLowerCase()) && (
                   <div className="appPublisher">
                     <b>
-                      {vendor(a)} · {group.count}
+                      {vendor(a)}{" "}
+                      <span className="quantity">{group.count}</span>
                     </b>
                     <small>{size(group.bytes)}</small>
                   </div>
@@ -393,33 +394,36 @@ export function Applications({
               <div className="line appRow">
                 <input
                   type="checkbox"
-                  aria-label={tr("В очередь") + " · " + a.name}
+                  aria-label={tr("В очередь") + " " + a.name}
                   disabled={!!state || !a.registered}
                   checked={selected.has(a.id) && !state}
                   onChange={() => choose(a)}
                 />
                 <button
                   className="appInspect"
-                  aria-label={tr("Свойства") + " · " + a.name}
+                  aria-label={tr("Свойства") + " " + a.name}
                   onClick={() => notify(a)}
                 >
                   <AppMark app={a} />
                   <span className="text">
                     <b title={a.name}>{a.name}</b>
-                    <small title={[a.publisher, a.path, a.issue].join(" · ")}>
-                      {[
-                        a.source,
-                        a.version,
-                        sort === "last"
+                    <small
+                      className="appMeta"
+                      title={[a.publisher, a.path, a.issue]
+                        .filter(Boolean)
+                        .join(", ")}
+                    >
+                      <span>{a.source}</span>
+                      {a.version && <span>{a.version}</span>}
+                      <span>
+                        {sort === "last"
                           ? obs?.last
                             ? date(obs.last)
                             : tr("Нет истории")
                           : state
                             ? reasonsByKey[state]
-                            : vendor(a),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
+                            : vendor(a)}
+                      </span>
                     </small>
                   </span>
                 </button>
@@ -481,7 +485,8 @@ export function Applications({
               open(true);
             }}
           >
-            {tr("Проверить очередь")} · {checked.length}
+            {tr("Проверить очередь")}{" "}
+            <span className="quantity">{checked.length}</span>
           </button>
         ) : (
           <small>
@@ -523,7 +528,7 @@ export function Applications({
                   <span className="text">
                     <b>{p.name}</b>
                     <small>
-                      {p.version} · {date(p.absent!)}
+                      {p.version} {date(p.absent!)}
                     </small>
                   </span>
                   <button className="link" onClick={() => showLost(p.name)}>
@@ -606,7 +611,7 @@ export function Applications({
               <small>
                 {[focused.source, focused.version, focused.native]
                   .filter(Boolean)
-                  .join(" · ")}
+                  .join(" ")}
               </small>
             </span>
             <b>{volume(focused)}</b>
@@ -617,7 +622,7 @@ export function Applications({
           )}
           {focused.issue && (
             <p className="warn">
-              {tr("Windows сообщает о проблеме пакета")} · {focused.issue}
+              {tr("Windows сообщает о проблеме пакета")} {focused.issue}
             </p>
           )}
           {focused.footprint?.inspected ? (
@@ -635,8 +640,8 @@ export function Applications({
                 ))}
               </div>
               <small>
-                {tr("Файлы")} · {focused.footprint.files} · {tr("Общие")}{" "}
-                {focused.footprint.shared} · {tr("Пропущено: ")}
+                {tr("Файлы")} {focused.footprint.files} {tr("Общие")}{" "}
+                {focused.footprint.shared} {tr("Пропущено: ")}
                 {focused.footprint.skipped}
               </small>
             </>
@@ -650,10 +655,10 @@ export function Applications({
             </p>
           )}
           <p>
-            {tr("Последний замеченный запуск")} ·{" "}
+            {tr("Последний замеченный запуск")}{" "}
             {usage.data[focused.id]?.last
               ? date(usage.data[focused.id].last) +
-                " · " +
+                " " +
                 usage.data[focused.id].days +
                 tr(" дней")
               : tr("Нет истории")}
@@ -713,7 +718,7 @@ export function Applications({
             )}
           </p>
           <b>
-            {tr("Измерено без повторов")} · {measured.length}/{queue.length} ·{" "}
+            {tr("Измерено без повторов")} {measured.length}/{queue.length}{" "}
             {size(measured.reduce((s, p) => s + appSize(p), 0))}
           </b>
           {queue.map((p) => (
@@ -722,14 +727,14 @@ export function Applications({
               <span className="text">
                 <b>{p.name}</b>
                 <small>
-                  {results[p.id] || [p.source, p.version].join(" · ")}
+                  {results[p.id] || [p.source, p.version].join(" ")}
                 </small>
               </span>
               <b>{volume(p)}</b>
               {!results[p.id] && (
                 <button
                   className="plain"
-                  aria-label={tr("Убрать из очереди") + " · " + p.name}
+                  aria-label={tr("Убрать из очереди") + " " + p.name}
                   onClick={() => {
                     schedule(queue.filter((i) => i.id !== p.id));
                     choose(p);
@@ -801,7 +806,7 @@ export function Components({ launch }: { launch: (k: string) => void }) {
           <b>{tr("Центр обновления Windows")}</b>
           <small>
             {status
-              ? tr("В локальном каталоге") + " · " + status.available
+              ? tr("В локальном каталоге") + " " + status.available
               : tr("Сведения с этого компьютера, без загрузки и установки")}
           </small>
         </div>
@@ -818,7 +823,8 @@ export function Components({ launch }: { launch: (k: string) => void }) {
         <details className="osInfo">
           <summary>
             <ChevronDown size={16} />
-            {tr("Доступные обновления")} · {status.available}
+            {tr("Доступные обновления")}{" "}
+            <span className="quantity">{status.available}</span>
           </summary>
           {status.updates.map((u, i) => (
             <div className="line" key={i}>
@@ -856,7 +862,8 @@ export function Components({ launch }: { launch: (k: string) => void }) {
         <AudioLines size={22} />
         <div className="text">
           <b>
-            {tr("Аудиоплагины VST3")} · {plugins?.length ?? "…"}
+            {tr("Аудиоплагины VST3")}{" "}
+            <span className="quantity">{plugins?.length ?? "…"}</span>
           </b>
           <small>{tr("Общие компоненты доступны только для просмотра.")}</small>
         </div>
@@ -878,11 +885,11 @@ export function Components({ launch }: { launch: (k: string) => void }) {
         <Sheet title={chosen.name} close={() => select(undefined)}>
           <div className="pathText">{chosen.path}</div>
           <p>
-            {[chosen.vendor, chosen.version].filter(Boolean).join(" · ") ||
+            {[chosen.vendor, chosen.version].filter(Boolean).join(" ") ||
               tr("Издатель неизвестен")}
           </p>
           <p>
-            {tr("Приложения-владельцы")} ·{" "}
+            {tr("Приложения-владельцы")}{" "}
             {chosen.owners.join(", ") || tr("Нет данных")}
           </p>
           <small>

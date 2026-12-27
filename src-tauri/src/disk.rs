@@ -1,10 +1,12 @@
 pub mod history;
 // Only one level at a time crosses IPC.
 mod delete;
+mod usage;
 mod walk;
 use crate::volumes::Source;
 pub(crate) use delete::Policy;
 pub use delete::{Confirmation, Deleted};
+pub use usage::{Level, Space};
 // Paths are reconstructed from node IDs; the client never supplies a path.
 use super::{now, AtomicBool, HashSet, Ordering, Path, PathBuf};
 use serde::Serialize;
@@ -17,6 +19,7 @@ struct Node {
     created: Option<std::time::SystemTime>,
     deleted: bool,
     protected: bool,
+    cloud: u32,
     parent: usize,
     bytes: u64,
     files: u64,
@@ -38,6 +41,8 @@ pub struct Tree {
 }
 #[derive(Serialize, Clone)]
 pub struct Row {
+    pub modified: Option<u64>,
+    pub cloud: u32,
     pub id: usize,
     pub name: String,
     pub bytes: u64,
@@ -178,6 +183,7 @@ impl Tree {
                 nodes[p].bytes += nodes[i].bytes;
                 nodes[p].files += nodes[i].files;
                 nodes[p].skipped += nodes[i].skipped;
+                nodes[p].cloud = nodes[p].cloud.saturating_add(nodes[i].cloud);
             }
         }
 
@@ -195,6 +201,8 @@ impl Tree {
     fn row(&self, i: usize) -> Row {
         let n = &self.nodes[i];
         Row {
+            modified: n.modified,
+            cloud: n.cloud,
             id: i,
             name: n.name.to_string(),
             bytes: n.bytes,

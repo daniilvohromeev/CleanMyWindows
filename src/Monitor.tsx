@@ -22,7 +22,7 @@ import {
   Check,
   HardDrive,
   Search,
-} from "lucide-react";
+} from "./Glyphs";
 import { call, preview, size, date, type Info } from "./api";
 import { tr, locale, useLanguage } from "./i18n";
 import { useTheme } from "./theme";
@@ -360,10 +360,10 @@ export function TrayWidget({
         <small role="status">
           {scan
             ? size(scan.bytes) +
-              " · " +
+              " " +
               tr("Файлов: ") +
               scan.count +
-              (scan.partial ? tr(" · Частично") : "")
+              (scan.partial ? tr(" Частично") : "")
             : loading
               ? tr("Проверяем временные файлы…")
               : tr("Временные файлы и кэш")}
@@ -428,7 +428,7 @@ function HardwareData({ data }: { data: Hardware }) {
                   : tr("Износ неизвестен"),
               ]
                 .filter(Boolean)
-                .join(" · ")}
+                .join(" ")}
             </small>
           </span>
           <span>{d.temp != null ? d.temp + " °C" : "—"}</span>
@@ -664,7 +664,8 @@ export function Background() {
     <>
       <div className="tools">
         <b>
-          {tr("Фоновые элементы")} · {rows.length}
+          {tr("Фоновые элементы")}{" "}
+          <span className="quantity">{rows.length}</span>
         </b>
         <label className="search">
           <Search size={16} />
@@ -702,7 +703,7 @@ export function Background() {
       {list && list.issues.length > 0 && (
         <small>
           {tr("Нет доступа к разделам") +
-            " · " +
+            " " +
             list.issues.map(source).join(", ")}
         </small>
       )}
@@ -720,7 +721,7 @@ export function Background() {
             </span>
             <small title={entry.start}>
               {entry.kind === "service"
-                ? source(entry.kind) + " · " + serviceTerm(entry.start)
+                ? source(entry.kind) + " " + serviceTerm(entry.start)
                 : source(entry.kind)}
             </small>
             <b>{serviceTerm(entry.state)}</b>
@@ -801,7 +802,7 @@ export function Hints({
             </b>
             <small>
               {size(sys.free) +
-                " · " +
+                " " +
                 tr("Меньше заданного порога") +
                 " " +
                 opts.freeGb +
@@ -832,7 +833,7 @@ export function Hints({
           <span className="text">
             <b>{tr("Автозагрузка без программы")}</b>
             <small>
-              {tr("Проверьте записи без найденного EXE") + " · " + broken}
+              {tr("Проверьте записи без найденного EXE") + " " + broken}
             </small>
           </span>
           <button className="link" onClick={() => open("startup")}>

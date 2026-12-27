@@ -45,6 +45,12 @@ pub struct Item {
     #[serde(default)]
     pub locked: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub created: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub accessed: Option<u64>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub known: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud: Option<cloud::CloudInfo>,
@@ -137,6 +143,9 @@ fn valid(path: &Path) -> bool {
             .ancestors()
             .all(|p| fs::symlink_metadata(p).is_ok_and(|m| ordinary(&m)))
 }
+fn timestamp(t: io::Result<SystemTime>) -> Option<u64> {
+    u64::try_from(t.ok()?.duration_since(UNIX_EPOCH).ok()?.as_millis()).ok()
+}
 fn stamp(meta: &fs::Metadata) -> Option<u64> {
     Some(
         meta.modified()
@@ -151,6 +160,9 @@ fn now() -> u64 {
         .duration_since(UNIX_EPOCH)
         .unwrap_or_default()
         .as_nanos() as u64
+}
+pub fn snapshot_valid(item: &Item) -> bool {
+    matches_file(item, &item.path)
 }
 fn matches_file(item: &Item, path: &Path) -> bool {
     valid(path)
@@ -213,6 +225,15 @@ pub fn scan_batch(
         ..Default::default()
     };
     let running = cleanup::running();
+    let locations = [
+        ("documents", dirs::document_dir()),
+        ("downloads", dirs::download_dir()),
+        ("pictures", dirs::picture_dir()),
+        ("desktop", dirs::desktop_dir()),
+    ]
+    .into_iter()
+    .filter_map(|(k, p)| p.filter(|p| p.parent().is_some()).map(|p| (k, p)))
+    .collect::<Vec<_>>();
     let mut sizes = HashMap::<u64, Vec<usize>>::new();
     let mut seen = HashSet::new();
     let policy = disk::Policy::new();
@@ -334,6 +355,17 @@ pub fn scan_batch(
                 sizes.entry(m.len()).or_default().push(i)
             }
             out.files.push(Item {
+                created: timestamp(m.created()),
+                accessed: timestamp(m.accessed()),
+                known: if k == "location" {
+                    locations
+                        .iter()
+                        .filter(|(_, base)| e.path().starts_with(base))
+                        .max_by_key(|(_, p)| p.components().count())
+                        .map(|(n, _)| (*n).to_string())
+                } else {
+                    None
+                },
                 locked: cleanup::locked(k, &running),
                 profile: cleanup::profile(k, base),
                 cloud: None,

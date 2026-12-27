@@ -117,3 +117,13 @@ Use the shared vector artwork in StorageArt for every storage object. Folders ha
 Use Select for all dropdowns, popupSurface for command menus and Sheet for tasks that need a review. Use a check box for a selection and a switch for an immediate preference. Keep 12px of clear space around a command menu. Place the menu above or below the triggering row when space permits. Preserve keyboard focus on dismissal and respect the motion preference in portals too.
 
 Check both themes, keyboard focus, Russian and English, the minimum window and tall layouts. Recheck the position of every icon-only button and the bounds of status text whenever row actions change.
+
+## Depth and small controls
+
+Use the light source above the left edge of the monitor for all controls. The upper rim catches light. Files, archives, folders and the five module illustrations keep sculpted edges. Control surfaces use low-contrast translucent fills, a fine upper highlight and a faint contact shadow. Avoid raised lower rims, dark bevels and glossy tracks. On press, the shadow moves inside the control while the text stays aligned. Search, inactive checkbox wells and switch tracks use the inverse light direction. Selection stays flush to both sides of the list.
+
+Use the shared surfaces from [materials.css](src/materials.css) for actions, selectors, active tabs and menus. Use [Glyphs.tsx](src/Glyphs.tsx) for toolbar and row icons. Each small object uses a front face, a deeper edge and a highlight. Share the artwork through SVG definitions in each webview. Keep control glyphs free from image filters so they remain sharp at fractional display scales. Folder and disk artwork lives in [StorageArt.tsx](src/StorageArt.tsx).
+
+Keep labels, counts and sizes legible as separate fields. Use aligned columns for measurements, a compact inset numeral for an action count and normal language for a sentence. Omit dot separators everywhere in the interface, including Russian and English labels, menu options, confirmations, tooltips and activity text.
+
+Verify these choices by comparing rendered captures in both themes. The shared geometry tests check icon centering, depth on interactive controls, material definitions and separator-free interface text.

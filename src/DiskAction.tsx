@@ -1,3 +1,4 @@
+import { Cloud, RefreshCw } from "./Glyphs";
 import { tr, locale } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import { call, size } from "./api";
@@ -24,6 +25,8 @@ export type Deleted = {
 
 export function DiskAction({
   item,
+  retry,
+  cloud,
   batch,
   view,
   unmark,
@@ -34,6 +37,8 @@ export function DiskAction({
   changed,
 }: {
   item: Row;
+  retry?: () => void;
+  cloud?: () => void;
   batch?: number[];
   view: number;
   unmark: (id: number) => void;
@@ -45,13 +50,29 @@ export function DiskAction({
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [review, setReview] = useState<Preview>();
+  const [space, measure] = useState<{ allocated: number; partial: boolean }>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submitted = useRef(false);
   useEffect(() => {
     const d = ref.current!;
     d.showModal();
+    d.querySelector<HTMLButtonElement>(".buttons button")?.focus({
+      preventScroll: true,
+    });
     let mounted = true;
+    if (!remove && !item.cloud)
+      void call<{ allocated: number; partial: boolean }>("disk_usage", {
+        token,
+        ids: [item.id],
+      }).then(
+        (v) => {
+          if (mounted) measure(v);
+        },
+        (e) => {
+          if (mounted) setError(String(e));
+        },
+      );
     if (remove)
       void call<Preview>(
         batch ? "review_disk_selection" : "disk_prepare_delete",
@@ -84,6 +105,15 @@ export function DiskAction({
       setBusy(false);
     }
   }
+  async function reveal(id: number) {
+    if (busy) return;
+    try {
+      await call("disk_show", { token, id });
+    } catch (e) {
+      setError(String(e));
+      setReview(undefined);
+    }
+  }
   const title = batch
     ? tr("Проверить выбор")
     : remove
@@ -108,17 +138,24 @@ export function DiskAction({
           {review?.entries?.map((entry) => (
             <div key={entry.item.id} className="line">
               <div className="text">
-                <b>{entry.path}</b>
+                <button
+                  className="reviewPath"
+                  disabled={busy}
+                  onClick={() => reveal(entry.item.id)}
+                  title={tr("В Проводнике")}
+                >
+                  <b>{entry.path}</b>
+                </button>
                 <small>
                   {size(entry.item.bytes)}
-                  {tr(" · Файлов: ")}
+                  {tr(" Файлов: ")}
                   {entry.item.files}
                 </small>
               </div>
               <button
                 className="link"
                 disabled={busy}
-                aria-label={tr("Снять выбор") + " · " + entry.path}
+                aria-label={tr("Снять выбор") + " " + entry.path}
                 onClick={() => unmark(entry.item.id)}
               >
                 {tr("Снять выбор")}
@@ -127,26 +164,61 @@ export function DiskAction({
           ))}
         </div>
       ) : (
-        <div className="diskPath">{review?.path ?? path}</div>
+        <button
+          className="diskPath reviewPath"
+          disabled={busy || !!item.cloud}
+          onClick={() => reveal(item.id)}
+        >
+          {review?.path ?? path}
+        </button>
       )}
       <b>
         {size(row.bytes)}
         {row.folder && (
           <>
-            {tr(" · Файлов: ")}
+            {tr(" Файлов: ")}
             {row.files.toLocaleString(locale())}
             {review && (
               <>
-                {tr(" · Папок: ")}
+                {tr(" Папок: ")}
                 {review.folders.toLocaleString(locale())}
               </>
             )}
           </>
         )}
       </b>
+      {!remove && (
+        <div className="diskProperties">
+          <small>
+            {row.folder
+              ? tr("Папка")
+              : row.name.split(".").at(-1)?.toUpperCase() || tr("Файлы")}
+          </small>
+          {!!row.modified && (
+            <small>
+              {tr("Изменено")}{" "}
+              {new Date(row.modified / 1e6).toLocaleString(locale())}
+            </small>
+          )}
+          {space && (
+            <small>
+              {tr("Оценка на диске без общих жёстких ссылок")}{" "}
+              {space.partial ? "≥ " : ""}
+              {size(space.allocated)}
+            </small>
+          )}
+          {!!row.cloud && (
+            <small>
+              {tr("Пропущены облачные объекты")} {row.cloud}.{" "}
+              {tr("Содержимое не скачивалось.")}
+            </small>
+          )}
+          {error && <small className="warn">{error}</small>}
+        </div>
+      )}
       {review?.allocated != null && (
         <p>
-          {tr("Оценка на диске без общих жёстких ссылок")} ·{" "}
+          {tr("Оценка на диске без общих жёстких ссылок")}{" "}
           {size(review.allocated)}
         </p>
       )}
@@ -172,6 +244,30 @@ export function DiskAction({
         <button className="soft" autoFocus disabled={busy} onClick={close}>
           {remove && !error ? tr("Отмена") : tr("Закрыть")}
         </button>
+        {!!row.cloud && cloud && (
+          <button
+            className="soft"
+            onClick={() => {
+              close();
+              cloud();
+            }}
+          >
+            <Cloud size={15} />
+            {tr("Открыть облако")}
+          </button>
+        )}
+        {error && retry && (
+          <button
+            className="soft"
+            onClick={() => {
+              close();
+              retry();
+            }}
+          >
+            <RefreshCw size={15} />
+            {tr("Проверить снова")}
+          </button>
+        )}
         {remove && !error && (
           <button
             className="soft danger"

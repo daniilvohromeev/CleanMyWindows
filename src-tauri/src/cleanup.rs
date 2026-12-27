@@ -387,6 +387,9 @@ mod tests {
             }
             fs::write(&sample, b"cache").unwrap();
             let item = crate::Item {
+                created: None,
+                accessed: None,
+                known: None,
                 locked: false,
                 profile: None,
                 cloud: None,

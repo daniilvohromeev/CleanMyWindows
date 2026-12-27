@@ -9,7 +9,7 @@ import {
   LoaderCircle,
   Trash2,
   X,
-} from "lucide-react";
+} from "./Glyphs";
 import {
   call,
   size,
@@ -137,6 +137,7 @@ export function Uninstall({
           );
         return;
       }
+      setLimit(60);
       setResult(response);
       setPhase("done");
       complete(response);
@@ -167,10 +168,16 @@ export function Uninstall({
           <h2 id="remove-title" title={app.name}>
             {app.name}
           </h2>
-          <small>
-            {[app.publisher, app.version, app.size ? size(app.size) : null]
-              .filter(Boolean)
-              .join(" · ")}
+          <small className="appMeta">
+            {app.publisher && app.publisher !== app.name && (
+              <span>{app.publisher}</span>
+            )}
+            {app.version && (
+              <span>
+                {tr("Версия")} {app.version}
+              </span>
+            )}
+            {!!app.size && <span>{size(app.size)}</span>}
           </small>
         </div>
         {!working && (
@@ -202,7 +209,7 @@ export function Uninstall({
                         aria-pressed={view === label}
                         onClick={() => setView(label)}
                       >
-                        {label} · {count}
+                        {label} <span className="quantity">{count}</span>
                       </button>
                     )
                   );
@@ -231,7 +238,8 @@ export function Uninstall({
                   {tr("Выбрано: ")}
                   {chosen.length}
                   {tr(" из ")}
-                  {plan.groups.length} · {size(sum(chosen))}
+                  {plan.groups.length}{" "}
+                  <span className="readout">{size(sum(chosen))}</span>
                 </b>
               </label>
               <ScrollBox label={tr("Связанные данные")} key={view}>
@@ -270,9 +278,9 @@ export function Uninstall({
                         title={tr("Состав группы")}
                         aria-label={
                           tr("Состав группы") +
-                          " · " +
+                          " " +
                           tr(g.kind) +
-                          " · " +
+                          " " +
                           (g.size ? size(g.size) : g.count + tr(" зап."))
                         }
                       >
@@ -346,12 +354,14 @@ export function Uninstall({
               {chosen.map((g) => (
                 <div key={g.id} className="traceConfirm">
                   <small>
-                    {tr(g.kind)} · {g.path}
+                    {tr(g.kind)} {g.path}
                   </small>
                   {g.parts?.length ? (
                     <details open={!selected.has(g.id)}>
                       <summary>
-                        {tr("Файлы")} · {g.details.length} · {size(g.size)}
+                        {tr("Файлы")}{" "}
+                        <span className="quantity">{g.details.length}</span>{" "}
+                        {size(g.size)}
                       </summary>
                       {g.details.slice(0, limit).map((v, i) => (
                         <small key={i}>{v}</small>
@@ -559,7 +569,7 @@ function TraceReport({ rows }: { rows: RemovalLine[] }) {
     ["all", ...new Set(rows.map((r) => r.status))].map((s) => [
       s,
       (s === "all" ? tr("Все") : labels[s]) +
-        " · " +
+        " " +
         (s === "all" ? rows.length : rows.filter((r) => r.status === s).length),
     ]),
   );

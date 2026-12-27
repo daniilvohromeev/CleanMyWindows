@@ -204,7 +204,7 @@ async function run(width, height, theme) {
     await page.locator(".driveRow").first().waitFor();
     await snap("disk");
     const diskBubble = (name) =>
-      page.locator('.volumeBubble[aria-label^="' + name + ' ·"]').first();
+      page.locator('.volumeBubble[aria-label^="' + name + '"]').first();
     // Measuring only settled layouts missed collisions during the old
     // per-button animation. Check every rendered frame through navigation.
     await page.evaluate(() => {
@@ -355,7 +355,7 @@ async function run(width, height, theme) {
         .first();
     const boxFor = (name) =>
       page.getByRole("checkbox", {
-        name: "Выбрать ветку · " + name,
+        name: "Выбрать ветку " + name,
         exact: true,
       });
     assert.ok(await boxFor("Видео").isChecked());
@@ -513,11 +513,20 @@ async function run(width, height, theme) {
     await page.getByRole("option", { name: "По имени" }).click();
     await click("Удалить Figma");
     await snap("uninstall");
-    await page.getByRole("button", { name: /Реестр ·/ }).click();
+    await page
+      .locator(".traceTabs")
+      .getByRole("button", { name: /^Реестр\s+\d+$/ })
+      .click();
     assert.equal(await page.locator(".trace").count(), 3);
-    await page.getByRole("button", { name: /Связи ·/ }).click();
+    await page
+      .locator(".traceTabs")
+      .getByRole("button", { name: /^Связи\s+\d+$/ })
+      .click();
     assert.equal(await page.locator(".trace").count(), 2);
-    await page.getByRole("button", { name: /Все ·/ }).click();
+    await page
+      .locator(".traceTabs")
+      .getByRole("button", { name: /^Все\s+\d+$/ })
+      .click();
     await page.locator(".details").first().click();
     await snap("expanded");
     await page.locator(".trace input").last().uncheck();

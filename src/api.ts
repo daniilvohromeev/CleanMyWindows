@@ -2,6 +2,10 @@ import { tr, locale } from "./i18n";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 export const preview = import.meta.env.DEV && !isTauri();
 export type Item = {
+  created?: number;
+  accessed?: number;
+  known?: string;
+  origin?: string;
   locked?: boolean;
   profile?: string;
   cloud?: { root: string; status: string };

@@ -257,3 +257,44 @@
     gap: 10px;
   }
 }
+.seriesTitle,
+.photoVerdict {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.seriesTitle > .link {
+  margin: 0;
+}
+.seriesTitle > .text {
+  display: grid;
+  gap: 4px;
+}
+.photoVerdict {
+  padding-left: 6px;
+  min-height: 30px;
+}
+.photoVerdict > small {
+  color: var(--ice);
+}
+.photoVerdict .rowMore {
+  flex-shrink: 0;
+}
+.photoGrid .photoTile {
+  grid-template-rows: auto auto 1fr;
+}
+.photoGrid .photoTile .photoVerdict {
+  align-self: end;
+}
+.lookContent audio {
+  width: min(450px, 96%);
+  margin: 18px;
+}
+.propertyList > small {
+  display: block;
+  margin: 10px 0;
+}
+.propertyList {
+  user-select: text;
+}

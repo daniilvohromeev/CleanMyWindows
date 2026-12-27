@@ -13,7 +13,7 @@ import {
   RefreshCw,
   ShieldCheck,
   X,
-} from "lucide-react";
+} from "./Glyphs";
 import { call, size, type Product } from "./api";
 import { Sheet } from "./Safety";
 import { ScrollBox, Select } from "./Controls";
@@ -168,7 +168,7 @@ export function SourcePicker({
                 </b>
                 <small>
                   {size(s.free) + tr(" свободно из ") + size(s.total)}
-                  {s.readonly ? " · " + tr("Только чтение") : ""}
+                  {s.readonly ? " " + tr("Только чтение") : ""}
                 </small>
                 <span className="bar">
                   <i
@@ -468,7 +468,8 @@ export function Libraries({
         </label>
         <button className="soft" disabled={busy} onClick={() => settings(true)}>
           <FolderPlus size={16} />
-          {tr("Мои библиотеки")} · {data?.libraries.length ?? 0}
+          {tr("Мои библиотеки")}{" "}
+          <span className="quantity">{data?.libraries.length ?? 0}</span>
         </button>
         <button
           className="plain"
@@ -484,13 +485,14 @@ export function Libraries({
         <div className="librarySummary">
           <small>
             {tr("Объектов: ")}
-            {filtered.length.toLocaleString(locale())} · {tr("Дисков")}{" "}
+            {filtered.length.toLocaleString(locale())} {tr("Дисков")}{" "}
             {data.drives.length}
           </small>
           {data.issues.length > 0 && (
             <button className="link" onClick={() => settings(true)}>
               <AlertTriangle size={15} />
-              {tr("Ограничения")} · {data.issues.length}
+              {tr("Ограничения")}{" "}
+              <span className="quantity">{data.issues.length}</span>
             </button>
           )}
         </div>
@@ -557,13 +559,13 @@ export function Libraries({
           }
         >
           <p>
-            {picked.source} · {status[picked.state]}
+            {picked.source} {status[picked.state]}
           </p>
           {picked.path && <div className="pathText">{picked.path}</div>}
           <p>
             {[picked.publisher, picked.version, picked.native_id]
               .filter(Boolean)
-              .join(" · ")}
+              .join(" ")}
           </p>
           {!product && (
             <small>
@@ -630,7 +632,7 @@ export function Libraries({
                     </small>
                   </span>
                   <button
-                    aria-label={tr("Забыть путь") + " · " + l.root}
+                    aria-label={tr("Забыть путь") + " " + l.root}
                     className="plain"
                     onClick={() => forget(l)}
                   >
@@ -667,7 +669,7 @@ export function FreeChange({
   if (before == null || after == null) return null;
   return (
     <small>
-      {tr("Свободно до и после")} · {size(before)} → {size(after)}
+      {tr("Свободно до и после")} {size(before)} → {size(after)}
     </small>
   );
 }

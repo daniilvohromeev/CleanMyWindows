@@ -1,6 +1,6 @@
 import { FolderGlyph } from "./StorageArt";
 import { useEffect, useState } from "react";
-import { HardDrive, Trash2, Boxes, Server, RefreshCw } from "lucide-react";
+import { HardDrive, Trash2, Boxes, Server, RefreshCw } from "./Glyphs";
 import { call, size } from "./api";
 import { Sheet } from "./Safety";
 import { ScrollBox } from "./Controls";
@@ -82,7 +82,7 @@ export function ResourceScreen({
         const next = await call<Bin>("empty_bin", { source: pending.source });
         const detail =
           pending.drive +
-          " · " +
+          " " +
           tr("Удалено: ") +
           Math.max(0, pending.count - next.count);
         done(title, detail);
@@ -112,7 +112,7 @@ export function ResourceScreen({
       <div className="tools">
         <b>
           {title}
-          {rows ? " · " + rows.length : ""}
+          {rows ? " " + rows.length : ""}
         </b>
         <button className="soft" disabled={working} onClick={scan}>
           <RefreshCw size={16} />
@@ -139,7 +139,7 @@ export function ResourceScreen({
           {tool === "resources" && (
             <>
               <small>
-                {progress[1]} · {progress[0].toLocaleString(locale())}
+                {progress[1]} {progress[0].toLocaleString(locale())}
               </small>
               <button className="soft" onClick={() => call("stop")}>
                 {tr("Остановить")}
@@ -163,7 +163,7 @@ export function ResourceScreen({
                     <span className="text">
                       <b>{area.name}</b>
                       <small>
-                        {labels[area.kind]} ·{" "}
+                        {labels[area.kind]}{" "}
                         {area.files.toLocaleString(locale())}
                       </small>
                     </span>
@@ -181,7 +181,7 @@ export function ResourceScreen({
                   {(area.limited || area.skipped > 0) && (
                     <small className="warn">
                       {tr("Проверено частично")}
-                      {tr(" · Пропущено: ")}
+                      {tr(" Пропущено: ")}
                       {area.skipped}
                     </small>
                   )}
@@ -271,7 +271,7 @@ export function ResourceScreen({
           {"digest" in pending ? (
             <>
               <div className="pathText">
-                {pending.name} · {size(pending.size)}
+                {pending.name} {size(pending.size)}
               </div>
               <p>
                 {tr(
@@ -282,7 +282,7 @@ export function ResourceScreen({
           ) : (
             <>
               <div className="pathText">
-                {pending.drive} · {pending.count} · {size(pending.bytes)}
+                {pending.drive} {pending.count} {size(pending.bytes)}
               </div>
               <p>
                 {tr(

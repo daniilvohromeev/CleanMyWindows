@@ -95,10 +95,10 @@ const parts = [
   "Кэш DNS очищен",
   "Найдено файлов:",
   "Удалено:",
-  "· Пропущено:",
+  "Пропущено:",
   "Удалено файлов:",
-  "· Папок:",
-  "· Дополнительно удалено:",
+  "Папок:",
+  "Дополнительно удалено:",
   "Включить",
   "Отключить",
   "Убрать",
@@ -109,16 +109,17 @@ const parts = [
   "ТБ",
 ];
 export function historyDetail(detail: string) {
-  const pos = detail.lastIndexOf(" · ");
+  const clean = detail.replace(/\s*\u00b7\s*/gu, " ");
+  const pos = clean.lastIndexOf(" ");
   if (
     pos >= 0 &&
-    parts.slice(10, 13).some((k) => [k, en[k]].includes(detail.slice(pos + 3)))
+    parts.slice(10, 13).some((k) => [k, en[k]].includes(clean.slice(pos + 1)))
   )
-    return detail.slice(0, pos + 3) + historyTitle(detail.slice(pos + 3));
-  const split = detail.match(
-    /^(.*)( · (?:Дополнительно удалено|Extra items removed): \d+)$/,
+    return clean.slice(0, pos + 1) + historyTitle(clean.slice(pos + 1));
+  const split = clean.match(
+    /^(.*)( (?:Дополнительно удалено|Extra items removed): \d+)$/,
   );
-  let value = split?.[2] ?? detail;
+  let value = split?.[2] ?? clean;
   for (const k of parts) {
     const from = locale() === "ru" ? en[k] : k;
     value = value.replace(

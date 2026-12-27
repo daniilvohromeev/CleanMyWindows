@@ -353,6 +353,6 @@ fn offline_libraries_block_uncertain_cleanup_and_owners_are_explained() {
     assert!(result
         .excluded
         .iter()
-        .any(|e| e.proof.as_deref() == Some("Steam · Slay the Spire")));
+        .any(|e| e.proof.as_deref() == Some("Steam Slay the Spire")));
     assert!(root.join("UnknownTitle/Logs/session.log").exists())
 }
