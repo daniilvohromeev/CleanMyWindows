@@ -73,7 +73,7 @@ Segoe UI Variable falls back to Segoe UI on Windows. The lightweight introductio
 
 ## Layout
 
-The expanded rail (205–275px) includes labels and a disk meter. The compact rail (76px) leaves room for three results above two wider results. File lists scroll independently of their headers and selection footers.
+The minimum window is 960 × 640 logical pixels. The expanded rail (205–275px) includes labels and a disk meter. The compact rail (76px) leaves room for three results above two wider results. File lists scroll independently of their headers and selection footers.
 
 At widths up to 1020px, the compact rail shrinks to 66px. At heights up to 700px, reduce navigation gaps and icon sizes. At aspect ratios of 6:5 or narrower, stack the monitor above centered text.
 
@@ -99,3 +99,7 @@ The circular control keeps the same silhouette for scanning, stopping and review
 - **Do** show the selected count and size before confirmation.
 - **Don't** cover the scan action with notifications.
 - **Don't** use animation as the only indication of progress.
+
+## Lists and menus
+
+Paint the full row to both edges of the clipped list. Keep the 20px horizontal inset on the row, reduced to 16px in compact windows. The scrollbar overlays the inset. A single themed combobox handles settings and sorting. The popup lives outside scrolling containers and opens upward when the lower edge is too close.

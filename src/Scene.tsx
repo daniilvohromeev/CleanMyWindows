@@ -202,6 +202,7 @@ export function MonitorArt({ moving }: { moving: boolean }) {
 }
 
 export const paint: Record<string, string[]> = {
+  cloud: ["#9ce5ff", "#2094f9", "#13268b"],
   clean: ["#80ff90", "#09bc53", "#014b22"],
   privacy: ["#ff9aca", "#ef2377", "#670638"],
   speed: ["#ffcc6c", "#ff851b", "#8b2814"],
@@ -211,6 +212,8 @@ export const paint: Record<string, string[]> = {
   tools: ["#d4cfff", "#895ad1", "#491286"],
 };
 const silhouettes: Record<string, string> = {
+  cloud:
+    "M68 21Q100 -12 132 21L180 68Q211 100 180 132L132 180Q100 211 68 180L20 132Q-11 100 20 68Z",
   clean: "M100 8A92 92 0 1 1 99.99 8Z",
   privacy:
     "M84 9Q100 2 116 9L172 35Q190 43 188 63L181 132Q178 155 156 168L115 190Q100 198 85 190L44 168Q22 155 19 132L12 63Q10 43 28 35Z",
@@ -224,6 +227,9 @@ const silhouettes: Record<string, string> = {
     "M15 49Q15 15 49 15H151Q185 15 185 49V151Q185 185 151 185H49Q15 185 15 151Z",
 };
 const glyphs: Record<string, React.ReactNode> = {
+  cloud: (
+    <path d="M66 138C25 137 24 83 63 81C76 32 148 45 144 95C177 98 174 138 144 138Z" />
+  ),
   clean: (
     <>
       <circle cx="100" cy="97" r="49" />
@@ -303,6 +309,16 @@ export function Gem({ name }: { name: string }) {
           <stop offset="1" stopColor={mid} stopOpacity=".13" />
         </linearGradient>
       </defs>
+      <defs>
+        <clipPath id={id + "clip"}>
+          <path d={body} />
+        </clipPath>
+        <linearGradient id={id + "shine"}>
+          <stop stopColor="white" stopOpacity="0" />
+          <stop offset=".5" stopColor="white" stopOpacity=".33" />
+          <stop offset="1" stopColor="white" stopOpacity="0" />
+        </linearGradient>
+      </defs>
       <path
         d={body}
         fill={lo}
@@ -330,11 +346,21 @@ export function Gem({ name }: { name: string }) {
       >
         {glyphs[name]}
       </g>
+      <g clipPath={"url(#" + id + "clip)"}>
+        <path
+          className="reflection"
+          d="M-125 -20H-15L-105 220H-215Z"
+          fill={"url(#" + id + "shine)"}
+        />
+      </g>
     </svg>
   );
 }
 
 const rail: Record<string, string> = {
+  cloud: "M8 23C-1 23 -1 11 8 11C11 1 25 4 24 14C31 15 31 23 24 23Z",
+  assistant:
+    "M12 3Q13 13 3 15Q13 17 12 27Q14 17 24 15Q14 13 12 3ZM23 1Q23 6 18 7Q23 8 23 13Q24 8 29 7Q24 6 23 1Z",
   smart:
     "M5 5Q5.5 3 8 3H23Q25 3 25.5 5L29 18Q29 20 26 20H4Q1 20 1.5 18Z M11 21H19L20 24H23V25H7V24H10Z",
   clean:

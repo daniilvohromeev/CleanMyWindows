@@ -1,4 +1,6 @@
 use serde::{Deserialize, Serialize};
+pub mod cloud;
+pub mod removal;
 use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},
@@ -278,7 +280,18 @@ pub fn contents(base: &Path) -> Vec<Item> {
     items.sort_by_key(|i| std::cmp::Reverse(i.staged));
     items
 }
-fn move_one(item: &Item, base: &Path, roots: &[Root], action: &str) -> io::Result<()> {
+fn remove_one(item: &Item, base: &Path, roots: &[Root], action: &str) -> io::Result<()> {
+    if action == "delete" {
+        if item.staged.is_some()
+            || !allowed(item, roots)
+            || item.path.starts_with(base)
+            || !matches_file(item, &item.path)
+        {
+            return Err(io::ErrorKind::InvalidInput.into());
+        }
+        return fs::remove_file(&item.path);
+    }
+    // Read-only compatibility with older releases: never create new entries.
     let bad = || io::Error::from(io::ErrorKind::InvalidInput);
     if item.id.is_empty()
         || !item.id.bytes().all(|b| b.is_ascii_digit() || b == b'-')
@@ -289,25 +302,6 @@ fn move_one(item: &Item, base: &Path, roots: &[Root], action: &str) -> io::Resul
     let dir = base.join(&item.id);
     let meta = dir.join("item.json");
     let file = dir.join("content");
-    if action == "stage" {
-        if !allowed(item, roots) || !matches_file(item, &item.path) || item.path.starts_with(base) {
-            return Err(bad());
-        }
-        fs::create_dir(&dir)?;
-        let mut record = item.clone();
-        record.staged = Some(now());
-        let res = (|| {
-            let mut output = fs::File::create_new(&meta)?;
-            serde_json::to_writer(&mut output, &record)?;
-            output.sync_all()?;
-            fs::rename(&item.path, &file)
-        })();
-        if res.is_err() {
-            let _ = fs::remove_file(meta);
-            let _ = fs::remove_dir(dir);
-        }
-        return res;
-    }
     let stored = read_item(&dir).ok_or_else(bad)?;
     if stored.path != item.path || stored.modified != item.modified || stored.size != item.size {
         return Err(bad());
@@ -337,19 +331,23 @@ pub fn change(
 ) -> Outcome {
     let mut out = Outcome::default();
     let mut keep = HashSet::new();
-    if action == "stage" {
-        // Refuse to stage the last known member of a duplicate group.
+    if action == "delete" {
+        // Refuse to delete the last known member of a duplicate group.
         let mut survivors = HashSet::new();
         for item in files.iter().filter(|i| !ids.contains(&i.id)) {
             if let Some(g) = item.group {
-                if matches_file(item, &item.path) {
+                if allowed(item, roots) && matches_file(item, &item.path) {
                     survivors.insert(g);
                 }
             }
         }
         for item in files.iter().filter(|i| ids.contains(&i.id)) {
             if let Some(g) = item.group {
-                if survivors.insert(g) {
+                if !survivors.contains(&g)
+                    && allowed(item, roots)
+                    && matches_file(item, &item.path)
+                    && survivors.insert(g)
+                {
                     keep.insert(item.id.clone());
                 }
             }
@@ -359,7 +357,7 @@ pub fn change(
         if !ids.contains(&i.id) || keep.contains(&i.id) {
             return true;
         }
-        if move_one(i, base, roots, action).is_ok() {
+        if remove_one(i, base, roots, action).is_ok() {
             out.success.push(i.id.clone());
             false
         } else {
@@ -399,16 +397,66 @@ mod tests {
         }
         let mut items = run(&r);
         assert_eq!(items.iter().filter(|i| i.group.is_some()).count(), 2);
-        assert_eq!(all(&v, &r, &mut items, "stage").success.len(), 2);
+        assert_eq!(all(&v, &r, &mut items, "delete").success.len(), 2);
         assert_eq!(fs::read(&items[0].path).unwrap(), b"abc");
+    }
+    #[test]
+    fn missing_copy_does_not_count_as_a_survivor() {
+        let (_t, roots, base) = setup();
+        for name in ["one", "two"] {
+            fs::write(roots[0].1.join(name), "original").unwrap()
+        }
+        let mut files = run(&roots);
+        fs::remove_file(&files[0].path).unwrap();
+        assert_eq!(all(&base, &roots, &mut files, "delete").success.len(), 0);
+        assert_eq!(fs::read(&files[1].path).unwrap(), b"original");
+    }
+    #[test]
+    fn rejects_foreign_and_replaced_paths() {
+        let (_t, r, v) = setup();
+        let f = r[0].1.join("before");
+        fs::write(&f, "file").unwrap();
+        let mut files = run(&r);
+        let outside = v.parent().unwrap().join("outside");
+        fs::rename(&f, &outside).unwrap();
+        files[0].path = outside.clone();
+        assert_eq!(all(&v, &r, &mut files, "delete").failed, 1);
+        assert_eq!(fs::read(outside).unwrap(), b"file");
+    }
+    #[test]
+    fn minimum_size_is_resizable() {
+        let cfg: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let window = &cfg["app"]["windows"][0];
+        assert_eq!(window["minWidth"], 960);
+        assert_eq!(window["minHeight"], 640);
+        assert_eq!(window["resizable"], true);
+    }
+    fn legacy_entry(r: &[Root], v: &Path) {
+        let mut item = run(r).pop().unwrap();
+        item.staged = Some(now());
+        let d = v.join(&item.id);
+        fs::create_dir(&d).unwrap();
+        fs::write(d.join("item.json"), serde_json::to_vec(&item).unwrap()).unwrap();
+        fs::rename(&item.path, d.join("content")).unwrap();
+    }
+    #[test]
+    fn deletes_immediately_without_creating_a_vault() {
+        let (_t, r, v) = setup();
+        fs::remove_dir(&v).unwrap();
+        let p = r[0].1.join("only");
+        fs::write(&p, "hello").unwrap();
+        let mut files = run(&r);
+        assert_eq!(all(&v, &r, &mut files, "stage").failed, 1);
+        assert_eq!(all(&v, &r, &mut files, "delete").success.len(), 1);
+        assert!(!v.exists() && !p.exists());
     }
     #[test]
     fn restore_preserves_existing_destination() {
         let (_t, r, v) = setup();
         let p = r[0].1.join("Фото.jpg");
         fs::write(&p, "hello").unwrap();
-        let mut files = run(&r);
-        assert_eq!(all(&v, &r, &mut files, "stage").success.len(), 1);
+        legacy_entry(&r, &v);
         assert!(!p.exists());
         fs::write(&p, "new").unwrap();
         let mut saved = contents(&v);
@@ -425,7 +473,7 @@ mod tests {
         fs::write(r[0].1.join("x"), "hello").unwrap();
         let mut files = run(&r);
         assert_eq!(all(&v, &r, &mut files, "purge").failed, 1);
-        assert_eq!(all(&v, &r, &mut files, "stage").success.len(), 1);
+        legacy_entry(&r, &v);
         assert_eq!(all(&v, &r, &mut contents(&v), "purge").success.len(), 1);
         assert!(contents(&v).is_empty());
     }
@@ -436,9 +484,16 @@ mod tests {
         fs::write(&p, "hello").unwrap();
         let mut files = run(&r);
         fs::write(&p, "changed").unwrap();
-        assert_eq!(all(&v, &r, &mut files, "stage").failed, 1);
+        assert_eq!(all(&v, &r, &mut files, "delete").failed, 1);
         assert_eq!(
-            change(&v, &r, &mut files, &HashSet::from(["../x".into()]), "stage").failed,
+            change(
+                &v,
+                &r,
+                &mut files,
+                &HashSet::from(["../x".into()]),
+                "delete"
+            )
+            .failed,
             1
         );
         assert_eq!(fs::read(p).unwrap(), b"changed");

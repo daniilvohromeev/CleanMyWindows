@@ -1,6 +1,6 @@
 {
   "productName": "CleanMyWindows",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "identifier": "app.cleanmywindows.desktop",
   "build": {
     "frontendDist": "../dist",
@@ -14,7 +14,9 @@
         "title": "CleanMyWindows",
         "width": 1160,
         "height": 760,
-        "minWidth": 920,
+        "minWidth": 960,
+        "resizable": true,
+        "maximizable": true,
         "minHeight": 640,
         "center": true,
         "decorations": false,

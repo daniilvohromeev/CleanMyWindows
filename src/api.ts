@@ -16,7 +16,13 @@ export type Info = {
   ram: number;
   available: number;
   cpu: number | null;
-  apps: { name: string; publisher: string; size: number; version: string }[];
+  apps: {
+    id: string;
+    name: string;
+    publisher: string;
+    size: number;
+    version: string;
+  }[];
   processes: { name: string; size: number }[];
   startup: string[];
   os: string;
@@ -38,6 +44,7 @@ export const call = async <T>(
   return invoke<T>(cmd, data);
 };
 export const kinds: Record<string, string> = {
+  cloud: "OneDrive",
   temp: "Временные файлы",
   logs: "Отчёты о сбоях",
   graphics: "Кэш DirectX",
@@ -54,6 +61,7 @@ export const kinds: Record<string, string> = {
   hash: "Сравнение содержимого",
 };
 export function category(i: Item) {
+  if (i.kind === "cloud") return "cloud";
   return ["logs", "graphics", "temp"].includes(i.kind)
     ? "clean"
     : ["chrome", "edge", "firefox", "brave"].includes(i.kind)
@@ -77,3 +85,20 @@ export const date = (n: number) =>
     hour: "2-digit",
     minute: "2-digit",
   });
+
+export type Product = Info["apps"][number];
+export type Trace = {
+  id: string;
+  kind: string;
+  path: string;
+  count: number;
+  size: number;
+  details: string[];
+};
+export type AppReview = { token: string; groups: Trace[]; skipped: number };
+export type RemovalResult = {
+  pending: boolean;
+  removed: number;
+  remaining: string[];
+  skipped: number;
+};

@@ -1,6 +1,6 @@
 [package]
 name = "cleanmywindows"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2021"
 build = "build.rs"
 
@@ -23,3 +23,7 @@ custom-protocol = ["tauri/custom-protocol"]
 
 [profile.release]
 strip = true
+
+[target.'cfg(windows)'.dependencies]
+winreg = "0.56"
+windows-sys = { version = "0.61", features=["Win32_Foundation","Win32_UI_Shell","Win32_Storage_FileSystem"] }

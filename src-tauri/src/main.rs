@@ -16,12 +16,12 @@ use tauri::{Emitter, Manager};
 struct Store {
     files: Mutex<Vec<Item>>,
     stop: AtomicBool,
+    review: Mutex<Option<removal::Plan>>,
 }
 fn vault() -> Result<PathBuf, String> {
     let p = dirs::data_local_dir()
         .ok_or("Профиль недоступен")?
         .join("CleanMyWindows.vault");
-    std::fs::create_dir_all(&p).map_err(|_| "Не удалось открыть хранилище")?;
     Ok(p)
 }
 fn busy() -> String {
@@ -33,6 +33,13 @@ async fn analyze(app: tauri::AppHandle, days: u32, scope: String) -> Result<Repo
         let state = app.state::<Store>();
         let mut current = state.files.try_lock().map_err(|_| busy())?;
         state.stop.store(false, Ordering::Relaxed);
+        if scope == "cloud" {
+            let result = cloud::list(&state.stop, |n, kind| {
+                let _ = app.emit("progress", (n, kind));
+            })?;
+            *current = result.files.clone();
+            return Ok(result);
+        }
         let selected = roots()
             .into_iter()
             .filter(|Root(k, _)| match scope.as_str() {
@@ -70,8 +77,11 @@ async fn apply(
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
         let mut current = state.files.try_lock().map_err(|_| busy())?;
+        if action == "release" {
+            return Ok(cloud::release(&mut current, &ids));
+        }
         let base = vault()?;
-        if action == "stage" {
+        if action == "delete" {
             Ok(change(&base, &roots(), &mut current, &ids, &action))
         } else {
             Ok(change(&base, &roots(), &mut contents(&base), &ids, &action))
@@ -105,8 +115,10 @@ async fn system_info() -> Result<Value, String> {
             ])
             .output()
             .map_err(|_| "PowerShell недоступен")?;
-        serde_json::from_slice(&data.stdout)
-            .map_err(|_| "Не удалось получить данные Windows. Обновите сводку.".into())
+        let mut info: Value = serde_json::from_slice(&data.stdout)
+            .map_err(|_| "Не удалось получить данные Windows. Обновите сводку.".to_string())?;
+        info["apps"] = serde_json::to_value(removal::inventory()?).map_err(|e| e.to_string())?;
+        Ok(info)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -122,6 +134,19 @@ async fn launch(target: String, id: Option<String>, app: tauri::AppHandle) -> Re
             "windows" => "ms-settings:windowsupdate",
             "storage" => "ms-settings:storagesense",
             "privacy" => "ms-settings:privacy-general",
+            "camera" => "ms-settings:privacy-webcam",
+            "microphone" => "ms-settings:privacy-microphone",
+            "location" => "ms-settings:privacy-location",
+            "onedrive" => {
+                let dir = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"]
+                    .into_iter()
+                    .filter_map(std::env::var_os)
+                    .map(PathBuf::from)
+                    .find(|p| p.is_absolute() && p.is_dir())
+                    .ok_or("Подключите OneDrive в Windows")?;
+                win("explorer.exe").arg(dir).spawn().map_err(|_| error)?;
+                return Ok(());
+            }
             "recycle" => "shell:RecycleBinFolder",
             "task" => {
                 win("System32/Taskmgr.exe").spawn().map_err(|_| error)?;
@@ -161,15 +186,58 @@ async fn launch(target: String, id: Option<String>, app: tauri::AppHandle) -> Re
     .await
     .map_err(|e| e.to_string())?
 }
+#[tauri::command]
+async fn app_review(app: tauri::AppHandle, id: String) -> Result<removal::Preview, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut slot = state.review.try_lock().map_err(|_| busy())?;
+        let plan = removal::prepare(&id)?;
+        let preview = plan.preview();
+        *slot = Some(plan);
+        Ok(preview)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn uninstall(
+    app: tauri::AppHandle,
+    token: String,
+    ids: HashSet<String>,
+    verify: bool,
+) -> Result<removal::ResultInfo, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut slot = state.review.try_lock().map_err(|_| busy())?;
+        let plan = slot
+            .as_mut()
+            .filter(|p| p.token == token)
+            .ok_or("Откройте список заново")?;
+        let result = plan.execute(ids, verify)?;
+        if !result.pending {
+            *slot = None
+        }
+        Ok(result)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
 fn main() {
     tauri::Builder::default()
         .manage(Store::default())
+        .setup(|app| {
+            let window = app.get_webview_window("main").ok_or("Нет главного окна")?;
+            window.set_min_size(Some(tauri::LogicalSize::new(960.0, 640.0)))?;
+            Ok(())
+        })
         .invoke_handler(tauri::generate_handler![
             analyze,
             stop,
             stored,
             apply,
             system_info,
+            app_review,
+            uninstall,
             launch
         ])
         .run(tauri::generate_context!())
