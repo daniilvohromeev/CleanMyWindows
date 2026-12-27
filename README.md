@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.4.0"><img alt="Предварительная версия 0.4.0" src="https://img.shields.io/badge/preview-v0.4.0-0067c0?style=flat-square"></a>
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.4.1"><img alt="Предварительная версия 0.4.1" src="https://img.shields.io/badge/preview-v0.4.1-0067c0?style=flat-square"></a>
   <img alt="Windows 10 и 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-227ce6?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-core-d26c43?style=flat-square&amp;logo=rust">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-218e9b?style=flat-square&amp;logo=tauri">
@@ -15,8 +15,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.4.0/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.4.0/CleanMyWindows-x64.exe">Запустить без установки</a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.4.1/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.4.1/CleanMyWindows-x64.exe">Запустить без установки</a> &nbsp; · &nbsp;
   <a href="#gallery">Галерея</a> &nbsp; · &nbsp;
   <a href="#build">Сборка</a>
 </p>
@@ -137,7 +137,7 @@ npm run tauri dev
 | `cargo test --manifest-path src-tauri/Cargo.toml --lib` | Файловые тесты во временных каталогах |
 | `npm run tauri build` | Приложение и NSIS в `src-tauri/target/release/bundle/nsis/` |
 
-Для публикации 0.4.0 использован [отдельный сценарий NSIS](packaging/portable.nsi), который упаковывает готовый `CleanMyWindows-x64.exe` из родительской папки. [Шаблон Windows CI](docs/windows.yml.example) хранится в документации и не запускается автоматически.
+Для публикации 0.4.1 использован [отдельный сценарий NSIS](packaging/portable.nsi), который упаковывает готовый `CleanMyWindows-x64.exe` из родительской папки. [Шаблон Windows CI](docs/windows.yml.example) хранится в документации и не запускается автоматически.
 
 ## Карта проекта
 

@@ -19,7 +19,6 @@
   --tool: #e3efff;
   --subtitle: #c2dbfe;
   --subtle: #b9d1ef;
-  --railshadow: #011f4899;
   --iconTop: #f4feff;
   --iconMid: #add9ff;
   --iconBase: #7299d0;
@@ -67,7 +66,6 @@
   --subtitle: #365675;
   --subtle: #405e7d;
   --nav: #223d59;
-  --railshadow: #46668b29;
   --iconTop: #7ea4c3;
   --iconMid: #466e9a;
   --iconBase: #305787;
@@ -137,7 +135,6 @@ button {
 }
 button:hover {
   color: var(--text);
-  filter: brightness(1.13);
 }
 button:active:not(:disabled) {
   transform: scale(0.975);
@@ -168,7 +165,32 @@ input[type="checkbox"] {
   flex-shrink: 0;
 }
 svg {
+  shape-rendering: geometricPrecision;
   flex-shrink: 0;
+}
+/* Keep icon outlines legible independently of the viewBox-to-pixel ratio. */
+.lucide > * {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1.75px;
+}
+.empty .lucide > * {
+  stroke-width: 2.5px;
+}
+.top .lucide > * {
+  stroke-width: 1.5px;
+}
+.line .lucide,
+.meter .lucide {
+  stroke: var(--icon, currentColor);
+}
+:root[data-theme="light"] :is(.line, .meter) .lucide {
+  stroke: color-mix(in srgb, var(--icon, currentColor) 56%, #00254f);
+}
+.gem {
+  overflow: visible;
+}
+.gemFace {
+  transform-origin: 100px 102.5px;
 }
 small,
 p,
@@ -492,12 +514,12 @@ dialog h2 {
 dialog p {
   margin: 16px 0;
 }
-.review {
+dialog .review {
   overflow: auto;
   max-height: 30vh;
   margin-top: 12px;
 }
-.review small {
+dialog .review small {
   display: block;
   overflow-wrap: anywhere;
   margin-bottom: 6px;
@@ -750,28 +772,20 @@ nav,
   min-width: 24px;
   display: grid;
   place-items: center;
-  filter: drop-shadow(0 2px 1px var(--railshadow));
   color: var(--iconMid);
   transition: transform 0.35s cubic-bezier(0.2, 1.5, 0.4, 1);
 }
 .badge svg {
-  width: 21px;
-  height: 21px;
-  fill: #8acbff36;
-}
-.badge-smart svg {
-  width: 23px;
+  width: 24px;
   height: 24px;
-  color: var(--pcMid);
-  fill: var(--pcMid);
+  overflow: visible;
 }
-.badge-files svg,
-.badge-speed svg,
-.badge-clean svg {
-  fill: #8acbff36;
+.badge .lucide {
+  width: 20px;
+  height: 20px;
 }
 .nav:hover .badge {
-  transform: translateY(-2px) scale(1.13);
+  transform: translateY(-2px);
 }
 .nav.chosen .badge:not(.badge-smart) {
   color: white;
@@ -931,8 +945,7 @@ main {
 }
 .art .gem {
   width: 74%;
-  transform: rotate(-8deg);
-  filter: drop-shadow(0 26px 26px #09245144);
+  --gem-shadow: #092451;
 }
 .copy {
   padding-bottom: 1vh;
@@ -984,10 +997,9 @@ main {
   color: white;
 }
 .copy li svg {
-  filter: drop-shadow(0 2px 1px #05338c75);
-  width: 69%;
-  height: 69%;
-  fill: #ffffff36;
+  width: clamp(18px, round(nearest, 1.65vw, 2px), 24px);
+  height: auto;
+  fill: #ffffff20;
 }
 .orbWrap {
   position: absolute;
@@ -1000,9 +1012,11 @@ main {
   isolation: isolate;
 }
 .orb {
-  position: relative;
-  width: var(--orb);
-  height: var(--orb);
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
   border-radius: 50%;
   border: 2px solid #a9ebff;
 
@@ -1105,9 +1119,7 @@ main {
   background: linear-gradient(90deg, transparent, #82cdff, transparent);
   animation: move 1.5s infinite linear;
 }
-.running .gem {
-  animation: pulse 1.8s ease-in-out infinite;
-}
+
 .care {
   padding-top: clamp(58px, 10vh, 95px);
   --orb: clamp(86px, 12.6vh, 123px);
@@ -1177,7 +1189,6 @@ main {
 }
 .module.waiting .gem {
   opacity: 0.55;
-  filter: saturate(0.6);
 }
 .module.working::before,
 .module.reading::before {
@@ -1203,20 +1214,24 @@ main {
   width: clamp(114px, 18.3vh, 210px);
   right: -5%;
   top: -19%;
-  transform: rotate(-12deg);
   z-index: -1;
-  transition:
-    transform 0.55s cubic-bezier(0.2, 1.6, 0.33, 1),
-    opacity 0.4s,
-    filter 0.4s;
-  filter: drop-shadow(0 11px 20px #06173742);
+  overflow: visible;
+  pointer-events: none;
+
+  transition: opacity 0.4s;
 }
-.module:nth-child(2n) .gem {
+.module .gemFace {
+  transform: rotate(-12deg);
+  transition: transform 0.55s cubic-bezier(0.2, 1.6, 0.33, 1);
+}
+.module:nth-child(2n) .gemFace {
   transform: rotate(12deg);
 }
-.module:hover:not(:disabled) .gem {
-  transform: translate(-5px, 5px) scale(1.1);
-  filter: drop-shadow(0 11px 20px #04163342);
+.module:hover:not(:disabled) {
+  filter: none;
+}
+.module:hover:not(:disabled) .gemFace {
+  transform: translate(-7px, 7px) scale(1.1);
 }
 .moduleTitle {
   font-weight: 500;
@@ -1442,27 +1457,14 @@ dialog[open] {
   overflow: hidden;
 }
 header > .gem {
-  width: 53px;
-  height: 53px;
-  transform: rotate(-9deg);
+  width: 54px;
+  height: 54px;
 }
 .headingText {
   margin-right: auto;
 }
 .panel header {
   justify-content: flex-start;
-}
-.module.working .gem,
-.module.reading .gem {
-  animation: work 1.8s ease-in-out infinite alternate;
-}
-@keyframes work {
-  from {
-    transform: translate(1px, 0) rotate(-8deg) scale(1.02);
-  }
-  to {
-    transform: translate(-9px, 12px) rotate(9deg) scale(1.08);
-  }
 }
 .module.working .reading strong {
   max-width: 90%;
@@ -1538,7 +1540,7 @@ header > .gem {
   opacity: 0.09;
 }
 :root[data-theme="light"] .module .gem {
-  filter: drop-shadow(0 10px 12px #3465a435);
+  --gem-shadow: #3465a4;
 }
 :root[data-theme="light"] .inspect,
 :root[data-theme="light"] .meters,
@@ -1554,10 +1556,7 @@ header > .gem {
 :root[data-theme="light"] .tools input[type="checkbox"] {
   border-color: #6887a3;
 }
-:root[data-theme="light"] .scroll svg:not(.gem),
-:root[data-theme="light"] .meters svg {
-  filter: brightness(0.62) saturate(1.7);
-}
+
 :root[data-theme="light"] .warn {
   color: #974306;
 }

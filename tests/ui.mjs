@@ -1,5 +1,23 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+// Check the embedded PNG dimensions as well as the ICO directory entries.
+const ico = readFileSync("src-tauri/icons/icon.ico");
+const resolutions = new Set();
+for (let i = 0; i < ico.readUInt16LE(4); i++) {
+  const entry = 6 + i * 16,
+    offset = ico.readUInt32LE(entry + 12);
+  const size = ico[entry] || 256;
+  assert.equal(ico.readUInt32BE(offset + 16), size);
+  assert.equal(ico.readUInt32BE(offset + 20), size);
+  resolutions.add(size);
+}
+for (const n of [
+  16, 20, 24, 28, 32, 36, 40, 44, 48, 60, 64, 72, 80, 96, 128, 160, 192, 256,
+]) {
+  assert.ok(resolutions.has(n), "Missing Windows icon size " + n);
+}
 
 import { createServer } from "vite";
 const vite = await createServer({
@@ -28,9 +46,35 @@ async function run(width, height, theme) {
   const click = async (name) => button(name).click();
   const nav = async (name) =>
     page.locator(".nav").filter({ hasText: name }).click();
+  const checkOrb = async (kind) => {
+    const metrics = await page.locator(".orb." + kind).evaluate((button) => {
+      const ring = button.parentElement.getBoundingClientRect();
+      const bounds = button.getBoundingClientRect();
+      const text = button.querySelector("span").getBoundingClientRect();
+      const dx = (rect) =>
+        rect.left + rect.width / 2 - ring.left - ring.width / 2;
+      const dy = (rect) =>
+        rect.top + rect.height / 2 - ring.top - ring.height / 2;
+      return [dx(bounds), dy(bounds), dx(text), dy(text)];
+    });
+    assert.ok(
+      metrics.every((offset) => Math.abs(offset) < 0.1),
+      id + " " + kind + " offset " + metrics.join(","),
+    );
+  };
   const snap = async (n) => {
     await wait(790);
 
+    const filteredIcons = await page.evaluate(() =>
+      [...document.querySelectorAll("svg,.badge")]
+        .filter(
+          (el) =>
+            el.getBoundingClientRect().width > 0 &&
+            getComputedStyle(el).filter !== "none",
+        )
+        .map((el) => el.getAttribute("class")),
+    );
+    assert.deepEqual(filteredIcons, [], id + " " + n + " filtered icon");
     const bugs = await page.evaluate(() =>
       [
         ...document.querySelectorAll(
@@ -58,6 +102,7 @@ async function run(width, height, theme) {
     await page.goto("http://127.0.0.1:1432");
     await page.waitForSelector(".computer");
     await snap("home");
+    await checkOrb("start");
     assert.equal(await page.getByText("Деморежим").count(), 1);
     assert.equal(await page.locator("select").count(), 0);
     assert.equal(
@@ -83,8 +128,29 @@ async function run(width, height, theme) {
     await nav("Умная проверка");
     await click("Сканировать");
     await snap("scan");
+    await checkOrb("stop");
     await page.waitForSelector(".complete");
+    await checkOrb("review");
     await snap("care");
+    await checkOrb("review");
+    await button("Смотреть").hover();
+    await wait(400);
+    await checkOrb("review");
+    assert.equal(
+      await page.locator(".complete .module svg.gem .gemFace").count(),
+      5,
+    );
+    assert.ok(
+      await page
+        .locator(".complete .module svg.gem")
+        .evaluateAll((icons) =>
+          icons.every(
+            (icon) =>
+              getComputedStyle(icon).filter === "none" &&
+              getComputedStyle(icon).transform === "none",
+          ),
+        ),
+    );
     await page.locator(".module").last().click();
     await page.waitForSelector(".file");
     await page

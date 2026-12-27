@@ -166,9 +166,9 @@ export function Uninstall({
                           }}
                         />
                         {g.path.startsWith("HKCU") ? (
-                          <Database size={19} />
+                          <Database size={20} />
                         ) : (
-                          <Folder size={19} />
+                          <Folder size={20} />
                         )}
                         <span className="text">
                           <b>{g.kind}</b>

@@ -96,13 +96,10 @@ export function MonitorArt({ moving }: { moving: boolean }) {
           <feGaussianBlur stdDeviation="7" />
         </filter>
         <filter id="under" x="-70%" width="240%" y="-120%" height="350%">
-          <feDropShadow
-            dx="-3"
-            dy="10"
-            stdDeviation="4"
-            floodColor="#022d84"
-            floodOpacity=".42"
-          />
+          <feGaussianBlur in="SourceAlpha" stdDeviation="4" result="blur" />
+          <feOffset in="blur" dx="-3" dy="10" result="shift" />
+          <feFlood floodColor="#022d84" floodOpacity=".42" result="color" />
+          <feComposite in="color" in2="shift" operator="in" />
         </filter>
         <path
           id="glass"
@@ -147,55 +144,65 @@ export function MonitorArt({ moving }: { moving: boolean }) {
       <g clipPath="url(#screen)">
         <path ref={sheen} fill="url(#coat)" />
       </g>
-      <g transform="translate(205 32)" filter="url(#under)">
-        <g ref={blade}>
-          <rect x="-7" y="-50" width="15" height="146" rx="7" fill="#44679c" />
-          <rect
-            x="-10"
-            y="-57"
-            width="22"
-            height="150"
-            rx="10"
-            fill="url(#ivory)"
-            stroke="#b7f4ff"
-            strokeOpacity=".47"
-          />
-          <rect
-            x="1"
-            y="-3"
-            width="4"
-            height="59"
-            rx="2"
-            fill="#44679c"
-            opacity=".7"
-          />
+      <g transform="translate(205 32)">
+        <use href="#wiper" filter="url(#under)" />
+        <g id="wiper">
+          <g ref={blade}>
+            <rect
+              x="-7"
+              y="-50"
+              width="15"
+              height="146"
+              rx="7"
+              fill="#44679c"
+            />
+            <rect
+              x="-10"
+              y="-57"
+              width="22"
+              height="150"
+              rx="10"
+              fill="url(#ivory)"
+              stroke="#b7f4ff"
+              strokeOpacity=".47"
+            />
+            <rect
+              x="1"
+              y="-3"
+              width="4"
+              height="59"
+              rx="2"
+              fill="#44679c"
+              opacity=".7"
+            />
+          </g>
+          <g ref={arm}>
+            <path
+              d="M-5 5Q92 -2 179 6"
+              fill="none"
+              stroke="#89a7cb"
+              strokeWidth="16"
+              strokeLinecap="round"
+            />
+            <path
+              d="M-4 -1Q87 -11 179 0"
+              fill="none"
+              stroke="url(#ivory)"
+              strokeWidth="17"
+              strokeLinecap="round"
+            />
+            <path
+              d="M0 -7Q84 -17 173 -7"
+              fill="none"
+              stroke="#fff"
+              strokeWidth="2"
+            />
+            <circle r="10" cx="179" fill="#44679c" />
+            <circle r="10" cx="178" cy="-4" fill="url(#ivory)" />
+          </g>
+          <ellipse cy="3" rx="11" ry="8" fill="#44679c" />
+          <ellipse cy="-3" rx="10" ry="7" fill="#effcff" />
         </g>
-        <g ref={arm}>
-          <path
-            d="M-5 5Q92 -2 179 6"
-            fill="none"
-            stroke="#89a7cb"
-            strokeWidth="16"
-            strokeLinecap="round"
-          />
-          <path
-            d="M-4 -1Q87 -11 179 0"
-            fill="none"
-            stroke="url(#ivory)"
-            strokeWidth="17"
-            strokeLinecap="round"
-          />
-          <path
-            d="M0 -7Q84 -17 173 -7"
-            fill="none"
-            stroke="#fff"
-            strokeWidth="2"
-          />
-          <circle r="10" cx="179" fill="#44679c" />
-          <circle r="10" cx="178" cy="-4" fill="url(#ivory)" />
-        </g>
-        <ellipse cy="3" rx="11" ry="8" fill="#44679c" />
-        <ellipse cy="-3" rx="10" ry="7" fill="#effcff" />
       </g>
     </svg>
   );
@@ -287,7 +294,15 @@ const glyphs: Record<string, React.ReactNode> = {
     <path d="M100 39L166 75L100 111L34 75ZM34 103L47 96L100 125L153 96L166 103L100 139ZM34 131L47 124L100 153L153 124L166 131L100 167Z" />
   ),
 };
-export function Gem({ name }: { name: string }) {
+export function Gem({
+  name,
+  card = false,
+  hero = false,
+}: {
+  name: string;
+  card?: boolean;
+  hero?: boolean;
+}) {
   const id = "gem" + useId().replace(/:/g, "");
   const [hi, mid, lo] = paint[name] || paint.tools;
   const body = silhouettes[name] || silhouettes.tools;
@@ -308,8 +323,24 @@ export function Gem({ name }: { name: string }) {
           <stop offset=".56" stopColor="white" stopOpacity="0" />
           <stop offset="1" stopColor={mid} stopOpacity=".13" />
         </linearGradient>
-      </defs>
-      <defs>
+        <linearGradient id={id + "rim"} x1="0" y1="0" x2=".28" y2="1">
+          <stop stopColor="#fff" stopOpacity=".78" />
+          <stop offset=".48" stopColor={hi} stopOpacity=".68" />
+          <stop offset="1" stopColor={mid} stopOpacity=".48" />
+        </linearGradient>
+        <linearGradient id={id + "edge"} x2="1" y2=".2">
+          <stop stopColor={lo} />
+          <stop offset=".35" stopColor={mid} />
+          <stop offset=".72" stopColor={lo} />
+          <stop offset="1" stopColor={mid} />
+        </linearGradient>
+        <filter id={id + "shadow"} x="-65%" width="230%" y="-65%" height="230%">
+          <feGaussianBlur stdDeviation="13" />
+        </filter>
+        <filter id={id + "soft"} x="-60%" width="220%" y="-60%" height="220%">
+          <feGaussianBlur stdDeviation="5" />
+        </filter>
+        <g id={id + "symbol"}>{glyphs[name]}</g>
         <clipPath id={id + "clip"}>
           <path d={body} />
         </clipPath>
@@ -319,39 +350,57 @@ export function Gem({ name }: { name: string }) {
           <stop offset="1" stopColor="white" stopOpacity="0" />
         </linearGradient>
       </defs>
-      <path
-        d={body}
-        fill={lo}
-        transform="translate(0 6)"
-        stroke={mid}
-        strokeWidth="1"
-      />
-      <path d={body} fill={"url(#" + id + ")"} stroke={hi} strokeWidth="1.8" />
-      <path
-        d={body}
-        fill={"url(#" + id + "h)"}
-        transform="translate(5 4) scale(.95 .85)"
-      />
-      <g
-        fill={"url(#" + id + "p)"}
-        color={hi}
-        style={{
-          filter:
-            "drop-shadow(0 4px 1px " +
-            lo +
-            "99) drop-shadow(0 8px 7px " +
-            lo +
-            "88)",
-        }}
-      >
-        {glyphs[name]}
-      </g>
-      <g clipPath={"url(#" + id + "clip)"}>
+      {/* Rotate vector paths before painting. Only the separate shadows need a filter. */}
+      <g className="gemFace">
+        {(card || hero) && (
+          <path
+            d={body}
+            transform={hero ? "translate(0 18)" : "translate(0 15)"}
+            fill="var(--gem-shadow, #061737)"
+            opacity=".28"
+            filter={"url(#" + id + "shadow)"}
+          />
+        )}
         <path
-          className="reflection"
-          d="M-125 -20H-15L-105 220H-215Z"
-          fill={"url(#" + id + "shine)"}
+          d={body}
+          fill={"url(#" + id + "edge)"}
+          transform="translate(0 5)"
         />
+        <path
+          d={body}
+          fill={"url(#" + id + ")"}
+          stroke={"url(#" + id + "rim)"}
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path
+          d={body}
+          fill={"url(#" + id + "h)"}
+          transform="translate(5 4) scale(.95 .85)"
+        />
+        <use
+          href={"#" + id + "symbol"}
+          y="9"
+          fill={lo}
+          color={lo}
+          opacity=".56"
+          filter={"url(#" + id + "soft)"}
+        />
+        <use
+          href={"#" + id + "symbol"}
+          y="3"
+          fill={lo}
+          color={lo}
+          opacity=".5"
+        />
+        <use href={"#" + id + "symbol"} fill={"url(#" + id + "p)"} color={hi} />
+        <g clipPath={"url(#" + id + "clip)"}>
+          <path
+            className="reflection"
+            d="M-125 -20H-15L-105 220H-215Z"
+            fill={"url(#" + id + "shine)"}
+          />
+        </g>
       </g>
     </svg>
   );

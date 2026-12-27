@@ -552,18 +552,14 @@ nav .nav {
 .activity b {
   font-size: 20px;
 }
-.art {
-  perspective: 820px;
-}
-.art .gem {
-  transform-origin: 50% 54%;
+
+.art .gemFace {
   animation: tiltIntro 3.8s cubic-bezier(0.44, 0.04, 0.5, 0.98) infinite;
-  will-change: transform;
 }
-.running .art .gem,
-.module.working .gem,
-.module.reading .gem,
-.panel header > svg.gem {
+.running .art .gemFace,
+.module.working .gemFace,
+.module.reading .gemFace,
+.panel header .gemFace {
   animation: tiltScan 2.45s ease-in-out infinite;
 }
 .art .reflection,
@@ -579,21 +575,29 @@ nav .nav {
   animation-duration: 2.45s;
 }
 @keyframes tiltIntro {
+  25%,
+  75% {
+    transform: rotate(0deg) skewY(0deg) scale(1);
+  }
   0%,
   100% {
-    transform: rotateX(-8deg) rotateY(-23deg) rotateZ(-8deg);
+    transform: rotate(-8deg) skewY(2deg) scale(0.92, 0.99);
   }
   50% {
-    transform: rotateX(8deg) rotateY(23deg) rotateZ(6deg);
+    transform: rotate(6deg) skewY(-2deg) scale(0.92, 0.99);
   }
 }
 @keyframes tiltScan {
+  25%,
+  75% {
+    transform: rotate(0deg) skewX(0deg) scaleX(1);
+  }
   0%,
   100% {
-    transform: perspective(620px) rotateY(-14deg) rotateZ(-6deg);
+    transform: rotate(-6deg) skewX(-3deg) scaleX(0.97);
   }
   50% {
-    transform: perspective(620px) rotateY(16deg) rotateZ(5deg);
+    transform: rotate(5deg) skewX(3deg) scaleX(0.97);
   }
 }
 @keyframes shine {

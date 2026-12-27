@@ -85,6 +85,8 @@ const pages: Record<string, [string, LucideIcon, string]> = {
   settings: ["Настройки", Settings, "#91a7ca"],
   history: ["История", History, "#91a7ca"],
 };
+const iconTint = (color: string) =>
+  ({ "--icon": color }) as React.CSSProperties;
 const colors = [
   "#68b6ff",
   "#a88aff",
@@ -124,7 +126,7 @@ function Icon({ name }: { name: string }) {
   const I = pages[name][1];
   return (
     <span className={"badge badge-" + name}>
-      {name === "settings" ? <I size={19} /> : <RailIcon name={name} />}
+      {name === "settings" ? <I size={20} /> : <RailIcon name={name} />}
     </span>
   );
 }
@@ -500,7 +502,7 @@ function App() {
   const action = (title: string, target: string) => (
     <button className="link" onClick={() => launch(target)}>
       {title}
-      <ArrowUpRight size={15} />
+      <ArrowUpRight size={16} />
     </button>
   );
   const search = (ph: string) => (
@@ -517,7 +519,7 @@ function App() {
       />
       {query && (
         <button aria-label="Очистить поиск" onClick={() => setQuery("")}>
-          <X size={15} />
+          <X size={16} />
         </button>
       )}
     </label>
@@ -541,7 +543,7 @@ function App() {
   );
   const meter = (n: number, label: string, I: LucideIcon, color: string) => (
     <div className="meter">
-      <I color={color} size={22} />
+      <I style={iconTint(color)} size={22} />
       <b>{label}</b>
       <strong>{Number.isFinite(n) ? Math.round(n) + "%" : "—"}</strong>
       <div className="bar">
@@ -557,7 +559,7 @@ function App() {
     color = "#83caff",
   ) => (
     <div className="line" key={name}>
-      <I size={22} color={color} />
+      <I size={22} style={iconTint(color)} />
       <div className="text">
         <b>{name}</b>
         <small>{sub}</small>
@@ -583,7 +585,7 @@ function App() {
             {page === "smart" ? (
               <MonitorArt moving={motion} />
             ) : (
-              <Gem name={page} />
+              <Gem name={page} hero />
             )}
           </div>
           <div className="copy">
@@ -602,7 +604,7 @@ function App() {
                 {features.map(([I, t]) => (
                   <li key={t}>
                     <span>
-                      <I size={17} />
+                      <I size={18} />
                     </span>
                     {t}
                   </li>
@@ -719,7 +721,7 @@ function App() {
                   if (k === "files" && duplicateCount) setFilter("duplicates");
                 }}
               >
-                <Gem name={k} />
+                <Gem name={k} card />
                 <span className="moduleTitle">{names[k]}</span>
                 <div className="reading" key={mode}>
                   <strong>
@@ -820,7 +822,7 @@ function App() {
                 <i style={{ background: colors[i] }} />
                 {names[k]}
                 <b>{size(n)}</b>
-                <ChevronRight size={15} />
+                <ChevronRight size={16} />
               </button>
             ))}
           </div>
@@ -960,7 +962,10 @@ function App() {
                     checked={selected.has(i.id)}
                     onChange={(e) => mark([i], e.target.checked)}
                   />
-                  <I size={20} color={i.group ? "#c6a9ff" : "#8accff"} />
+                  <I
+                    size={20}
+                    style={iconTint(i.group ? "#c6a9ff" : "#8accff")}
+                  />
                   <div className="text">
                     <b>{filename(i)}</b>
                     <small title={i.path}>{i.path}</small>
@@ -981,7 +986,7 @@ function App() {
                     title="Открыть папку"
                     onClick={() => launch("show", i.id)}
                   >
-                    <Folder size={17} />
+                    <Folder size={18} />
                   </button>
                 )}
               </div>
@@ -1021,7 +1026,7 @@ function App() {
                 confirm(isCloud ? "release" : inVault ? "purge" : "delete")
               }
             >
-              {isCloud ? <Cloud size={17} /> : <Trash2 size={17} />}
+              {isCloud ? <Cloud size={18} /> : <Trash2 size={18} />}
               {busy ? "Обработка…" : isCloud ? "Только в облаке" : "Удалить"}
             </button>
           </footer>
@@ -1091,7 +1096,7 @@ function App() {
               </h3>
               {sys.processes.map((pr, i) => (
                 <div className="process" key={i}>
-                  <Monitor size={17} />
+                  <Monitor size={18} />
                   {pr.name}
                   <b>{size(pr.size)}</b>
                 </div>
@@ -1118,7 +1123,7 @@ function App() {
             <ScrollBox label={names[page]}>
               {apps.map((a, i) => (
                 <div className="line appRow" key={a.id}>
-                  <Boxes size={22} color={colors[i % 6]} />
+                  <Boxes size={22} style={iconTint(colors[i % 6])} />
                   <div className="text">
                     <b title={a.name}>{a.name}</b>
                     <small>
@@ -1131,7 +1136,7 @@ function App() {
                     aria-label={"Удалить " + a.name}
                     onClick={() => setUninstall(a)}
                   >
-                    <Trash2 size={15} />
+                    <Trash2 size={16} />
                     Удалить
                   </button>
                 </div>
@@ -1182,7 +1187,7 @@ function App() {
               : "Проверьте компьютер, чтобы увидеть рекомендации",
             <button className="link" onClick={() => go("smart")}>
               Открыть
-              <ChevronRight size={15} />
+              <ChevronRight size={16} />
             </button>,
           )}
           {scope === "smart" && report && (
@@ -1318,7 +1323,7 @@ function App() {
                         }
                       >
                         {id === "dns" ? "Очистить" : "Открыть"}
-                        <ArrowUpRight size={15} />
+                        <ArrowUpRight size={16} />
                       </button>
                       <button
                         className="plain"
@@ -1336,7 +1341,7 @@ function App() {
                         <Star
                           size={18}
                           fill={flag ? "#ffc251" : "none"}
-                          color={flag ? "#ffc251" : "currentColor"}
+                          style={iconTint(flag ? "#ffc251" : "currentColor")}
                         />
                       </button>
                     </>,
@@ -1450,7 +1455,7 @@ function App() {
               "Восстановить или удалить ранее перемещённые файлы",
               <button className="link" onClick={() => go("vault")}>
                 {size(sum(vault))}
-                <ChevronRight size={15} />
+                <ChevronRight size={16} />
               </button>,
               colors[2],
             )}
@@ -1460,11 +1465,11 @@ function App() {
             "Только на этом компьютере",
             <button className="link" onClick={() => go("history")}>
               Открыть
-              <ChevronRight size={15} />
+              <ChevronRight size={16} />
             </button>,
           )}
           <h3>О программе</h3>
-          <p>CleanMyWindows 0.4.0 · Rust + Tauri</p>
+          <p>CleanMyWindows 0.4.1 · Rust + Tauri</p>
           <p>
             Проверяем до 100 000 файлов в личных папках, кэше и временных
             данных. Большие файлы занимают от 100 МБ, давние не менялись более
@@ -1547,9 +1552,9 @@ function App() {
           onClick={() => go("space")}
         >
           <b>
-            <HardDrive size={17} />
+            <HardDrive size={18} />
             Диск {sys?.disk || "Windows"}
-            <ChevronRight size={15} />
+            <ChevronRight size={16} />
           </b>
           <div className="bar">
             <i
@@ -1605,10 +1610,10 @@ function App() {
             aria-label="Развернуть"
             onClick={() => desk?.toggleMaximize()}
           >
-            <Square size={13} />
+            <Square size={14} />
           </button>
           <button aria-label="Закрыть" onClick={() => desk?.close()}>
-            <X size={17} />
+            <X size={18} />
           </button>
         </div>
         <section
