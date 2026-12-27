@@ -107,3 +107,5 @@ Paint the full row to both edges of the clipped list. Keep the 20px horizontal i
 ## Folder map
 
 The left pane pairs a storage bar, search and file list. The right pane uses a responsive circle layout, cooler hues for folders and warmer hues for files, with exact sizes in the list. At a portrait aspect ratio the map sits above the list. A fixed-height status area prevents hover feedback from moving the circles. Back actions have 10px of clearance above and 18–32px on the left.
+
+Keep at least 12 CSS pixels between resting bubbles. Zoom the entire layout around the chosen folder. Avoid independent position transitions, including during resize. Show the name, size and share of the highlighted item in the detail strip below the circles.

@@ -120,7 +120,7 @@ function include(b: Bounds, c: Circle): Bounds {
 export function pack(rows: Row[], width: number, height: number): Circle[] {
   if (!rows.length || width < 1 || height < 1) return [];
   const peak = Math.max(1, ...rows.map((n) => n.bytes));
-  const gap = 0.036;
+  const gap = 0.065;
   const radii = rows.map(
     (n) => Math.max(0.17, Math.sqrt(n.bytes / peak)) + gap,
   );
@@ -198,10 +198,13 @@ export function pack(rows: Row[], width: number, height: number): Circle[] {
     );
     if (factor > scale + 0.0001) {
       scale = factor;
+      // Each circle owns a separate, unpainted rim. Reserve at least six
+      // physical CSS pixels per side, even in a dense or narrow layout.
+      const inset = Math.max(6, gap * scale);
       best = placed.map((c) => ({
         x: width / 2 + (c.x - (b.x0 + b.x1) / 2) * scale,
         y: height / 2 + (c.y - (b.y0 + b.y1) / 2) * scale,
-        r: (c.r - gap) * scale,
+        r: Math.max(0, c.r * scale - inset),
       }));
     }
   }

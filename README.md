@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.6.0"><img alt="Предварительная версия 0.6.0" src="https://img.shields.io/badge/preview-v0.6.0-0067c0?style=flat-square"></a>
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.6.1"><img alt="Предварительная версия 0.6.1" src="https://img.shields.io/badge/preview-v0.6.1-0067c0?style=flat-square"></a>
   <img alt="Windows 10 и 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-227ce6?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-core-d26c43?style=flat-square&amp;logo=rust">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-218e9b?style=flat-square&amp;logo=tauri">
@@ -15,8 +15,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.6.0/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.6.0/CleanMyWindows-x64.exe">Запустить без установки</a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.6.1/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.6.1/CleanMyWindows-x64.exe">Запустить без установки</a> &nbsp; · &nbsp;
   <a href="#gallery">Галерея</a> &nbsp; · &nbsp;
   <a href="#build">Сборка</a>
 </p>
@@ -35,14 +35,18 @@
 
 ![Переходы по пузырькам от корня тома к вложенным папкам](docs/images/map.webp)
 
-- Наведите мышь на круг или строку. Подсветка связывает два представления, а подсказка на карте показывает размер и долю папки.
-- Нажмите на папку, чтобы войти. На уровень выше можно вернуться кнопкой со стрелкой, клавишей Backspace или двойным щелчком по пустому месту. Стрелки влево и вправо ведут по истории переходов.
+- Наведите мышь на круг или строку. Круг и строка подсветятся одновременно. У маленьких кругов остаётся только иконка. На панели под картой видны название, размер и доля объекта.
+- Нажмите на папку, чтобы приблизить её и перейти внутрь. На уровень выше можно вернуться кнопкой со стрелкой, клавишей Backspace или двойным щелчком по пустому месту. Стрелки влево и вправо ведут по истории переходов.
 - В каждой группе показано до 14 отдельных объектов. Выберите **Остальные**, чтобы раскрыть следующую группу, или воспользуйтесь поиском внутри папки.
 - В личных папках можно отметить отдельные файлы и вернуться к списку с тем же выбором. Для удаления требуется подтверждение. Общая карта диска доступна только для просмотра.
 
 | Системный том | Личные папки |
 | :-: | :-: |
 | ![Диск Windows](docs/images/space.png) | ![Мои файлы](docs/images/personal-map-light.png) |
+
+| Плотная раскладка | Подсказка при наведении |
+| :-: | :-: |
+| ![Круги с зазорами](docs/images/dense-map.png) | ![Имя и размер под картой](docs/images/lens-preview-light.png) |
 
 ## Быстродействие
 
@@ -165,7 +169,7 @@ npm run tauri dev
 | `cargo test --manifest-path src-tauri/Cargo.toml --lib` | Файловые тесты во временных каталогах |
 | `npm run tauri build` | Приложение и NSIS в `src-tauri/target/release/bundle/nsis/` |
 
-Для публикации 0.6.0 использован [отдельный сценарий NSIS](packaging/portable.nsi), который упаковывает готовый `CleanMyWindows-x64.exe` из родительской папки. [Шаблон Windows CI](docs/windows.yml.example) хранится в документации и не запускается автоматически.
+Для публикации 0.6.1 использован [отдельный сценарий NSIS](packaging/portable.nsi), который упаковывает готовый `CleanMyWindows-x64.exe` из родительской папки. [Шаблон Windows CI](docs/windows.yml.example) хранится в документации и не запускается автоматически.
 
 ## Карта проекта
 

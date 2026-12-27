@@ -150,26 +150,14 @@ export function Lens({
   const origin = useRef<{ x: number; y: number; reverse: boolean } | undefined>(
     undefined,
   );
-  const [point, setPoint] = useState<{ id: number; x: number; y: number }>();
-  const tooltipTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined,
-  );
-
-  function hideTip() {
-    clearTimeout(tooltipTimer.current);
-    setPoint(undefined);
-  }
-  function enterBubble(row: Row, x: number, y: number) {
+  const plane = useRef<HTMLDivElement>(null);
+  const transition = useRef<Animation | undefined>(undefined);
+  function enterBubble(row: Row) {
     highlight(row.id);
     const line = field.current
       ?.closest(".lens")
       ?.querySelector<HTMLElement>('.driveRow[data-entry="' + row.id + '"]');
     line?.scrollIntoView({ block: "nearest", behavior: "instant" });
-    clearTimeout(tooltipTimer.current);
-    tooltipTimer.current = setTimeout(
-      () => setPoint({ id: row.id, x, y }),
-      380,
-    );
   }
   const popup = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -209,56 +197,76 @@ export function Lens({
     () => () => {
       seq.current++;
       clearTimeout(timer.current);
-      clearTimeout(tooltipTimer.current);
+      transition.current?.cancel();
     },
     [],
   );
+
+  // One common coordinate system for the entire cluster. A similarity
+  // transform preserves all pairwise distances relative to the radii.
+  // Never tween a circle's own x, y or diameter between unrelated layouts.
+  function zoom(
+    from: number,
+    to: number,
+    alpha: number,
+    targetAlpha: number,
+    duration: number,
+  ) {
+    const el = plane.current;
+    if (!el || !motion) return;
+    transition.current?.cancel();
+    const anchor = origin.current;
+    const x = anchor?.x ?? el.clientWidth / 2;
+    const y = anchor?.y ?? el.clientHeight / 2;
+    el.style.transformOrigin = x + "px " + y + "px";
+    const animation = el.animate(
+      [
+        { transform: "scale(" + from + ")", opacity: alpha },
+        { transform: "scale(" + to + ")", opacity: targetAlpha },
+      ],
+      {
+        duration,
+        easing: targetAlpha
+          ? "cubic-bezier(.16,.88,.25,1)"
+          : "cubic-bezier(.45,0,.8,.55)",
+        fill: "both",
+      },
+    );
+    transition.current = animation;
+    return animation;
+  }
   useLayoutEffect(() => {
-    const el = field.current;
-    const from = origin.current;
-    if (!el || !el.clientWidth || !motion) return;
-    const all = el.querySelectorAll<HTMLElement>(".volumeBubble");
-    if (!all.length) return;
+    const reverse = origin.current?.reverse;
+    const anim = zoom(
+      reverse ? 1.32 : origin.current?.x !== undefined ? 0.5 : 0.84,
+      1,
+      0,
+      1,
+      335,
+    );
     origin.current = undefined;
-    all.forEach((b, i) => {
-      const x = Number(b.dataset.x),
-        y = Number(b.dataset.y);
-      const dx = (from?.x ?? el.clientWidth * 0.5) - x,
-        dy = (from?.y ?? el.clientHeight * 0.5) - y;
-      const f = from?.reverse ? -0.22 : from ? 0.84 : 0.19;
-      b.getAnimations().forEach((a) => a.cancel());
-      b.animate(
-        [
-          {
-            transform:
-              "translate(" +
-              dx * f +
-              "px," +
-              dy * f +
-              "px) scale(" +
-              (from?.reverse ? 1.18 : 0.34) +
-              ")",
-            opacity: 0,
-          },
-          { transform: "translate(0,0) scale(1)", opacity: 1 },
-        ],
-        {
-          duration: 415,
-          delay: Math.min(i * 19, 150),
-          easing: "cubic-bezier(.16,.88,.25,1)",
-          fill: "backwards",
-        },
-      );
-    });
+    return () => anim?.cancel();
   }, [page, !!box.width, motion]);
+  async function depart() {
+    if (!motion || !origin.current) return;
+    const anim = zoom(1, origin.current.reverse ? 0.58 : 1.75, 1, 0, 185);
+    if (!anim) return;
+    // Scrubbable animations and backgrounded windows need a bounded wait.
+    await Promise.race([
+      anim.finished.catch(() => {}),
+      new Promise((resolve) => setTimeout(resolve, 200)),
+    ]);
+  }
   async function fetchLevel(next: typeof history, q: string) {
-    hideTip();
     const serial = ++seq.current;
     setLoading(true);
     const dest = next.entries[next.at];
     try {
       const result = await read(dest.id, q, dest.offset);
       if (serial !== seq.current) return;
+      await depart();
+      if (serial !== seq.current) return;
+      transition.current?.cancel();
       setPage(result);
       setHistory(next);
       target.current = next;
@@ -266,6 +274,7 @@ export function Lens({
       pin(undefined);
     } catch (e) {
       if (serial === seq.current) {
+        origin.current = undefined;
         target.current = history;
         notify(e);
       }
@@ -275,6 +284,8 @@ export function Lens({
   }
   function change(value: string) {
     clearTimeout(timer.current);
+    origin.current = undefined;
+    transition.current?.cancel();
     search(value);
     seq.current++;
     const h = target.current;
@@ -291,7 +302,6 @@ export function Lens({
   function go(id: number, fromId?: number, at?: number, rest = false) {
     clearTimeout(timer.current);
     setMenu(undefined);
-    hideTip();
     const start = layout[rows.findIndex((r) => r.id === fromId)];
     const rev =
       at !== undefined
@@ -330,7 +340,6 @@ export function Lens({
   }
   function hit(r: Row) {
     setMenu(undefined);
-    hideTip();
     if (r.id === -1) {
       go(current.id, -1, undefined, true);
       return;
@@ -347,7 +356,6 @@ export function Lens({
     pin(r.id);
   }
   function contextMenu(r: Row, x: number, y: number) {
-    hideTip();
     if (r.id === -1) return;
     setMenu({
       row: r,
@@ -584,94 +592,71 @@ export function Lens({
             className="bubbleField"
             ref={field}
             onDoubleClick={(e) => {
-              if (e.target === field.current) parent();
+              if (e.target === field.current || e.target === plane.current)
+                parent();
             }}
             aria-label="Карта размеров"
           >
-            {layout.map(({ x, y, r: radius }, i) => {
-              const row = rows[i],
-                d = radius * 2;
-              const kind =
-                row.id === -1 ? "rest" : row.folder ? "folder" : "file";
-              const hue =
-                kind === "rest"
-                  ? 215
-                  : kind === "file"
-                    ? 268 + ((i * 19) % 53)
-                    : [209, 251, 181, 227, 283, 192, 241, 172][i % 8];
-              const verbose = d >= 93;
-              return (
-                <button
-                  key={row.id}
-                  className={
-                    "volumeBubble " +
-                    kind +
-                    (picked === row ? " lit" : "") +
-                    (selected(row) ? " marked" : "")
-                  }
-                  data-entry={row.id}
-                  data-x={x}
-                  data-y={y}
-                  aria-label={describe(row)}
-                  aria-pressed={row.file ? !!selected(row) : undefined}
-                  style={
-                    {
-                      left: x - radius,
-                      top: y - radius,
-                      width: d,
-                      height: d,
-                      "--hue": hue,
-                      "--iconSize": Math.min(64, d * 0.29) + "px",
-                      "--nameSize":
-                        Math.max(10, Math.min(16, d * 0.101)) + "px",
-                    } as CSSProperties
-                  }
-                  {...events(row)}
-                  onMouseEnter={() => enterBubble(row, x, y)}
-                  onMouseLeave={() => {
-                    hideTip();
-                    highlight(undefined);
-                  }}
-                  onKeyDown={(e) => {
-                    if (e.key === "Escape") hideTip();
-                  }}
-                >
-                  <span className="bubbleFace">
-                    <Glyph row={row} />
-                    {d >= 62 && <b>{row.name}</b>}
-                    {verbose && <small>{size(row.bytes)}</small>}
-                  </span>
-                </button>
-              );
-            })}
-            {point && picked?.id === point.id && !menu && (
-              <div
-                className="bubbleTip"
-                role="tooltip"
-                style={{
-                  left: Math.max(108, Math.min(box.width - 108, point.x)),
-                  top: point.y > box.height * 0.5 ? point.y - 38 : point.y + 38,
-                  translate:
-                    point.y > box.height * 0.5 ? "-50% -100%" : "-50% 0",
-                }}
-              >
-                <b>{picked.name}</b>
-                <span>
-                  {size(picked.bytes)} · {percent(picked.bytes)}
-                </span>
-                {picked.folder && (
-                  <small>
-                    Файлов: {count(picked.files)}
-                    {picked.skipped
-                      ? " · Пропущено: " + count(picked.skipped)
-                      : ""}
-                  </small>
-                )}
-                {picked.file && selection?.protectedCopy(picked.file) && (
-                  <small>Последняя копия</small>
-                )}
-              </div>
-            )}
+            <div className="lensPlane" ref={plane}>
+              {layout.map(({ x, y, r: radius }, i) => {
+                const row = rows[i],
+                  d = radius * 2;
+                const kind =
+                  row.id === -1 ? "rest" : row.folder ? "folder" : "file";
+                const hue =
+                  kind === "rest"
+                    ? 215
+                    : kind === "file"
+                      ? 268 + ((i * 19) % 53)
+                      : [209, 251, 181, 227, 283, 192, 241, 172][i % 8];
+                const verbose = d >= 116;
+                const showName =
+                  d >= 98 && row.name.length <= Math.floor(d * 0.114);
+                return (
+                  <button
+                    key={row.id}
+                    className={
+                      "volumeBubble " +
+                      kind +
+                      (picked === row ? " lit" : "") +
+                      (selected(row) ? " marked" : "")
+                    }
+                    data-entry={row.id}
+                    data-x={x}
+                    data-y={y}
+                    aria-label={describe(row)}
+                    aria-describedby={
+                      picked === row ? "lens-details" : undefined
+                    }
+                    aria-pressed={row.file ? !!selected(row) : undefined}
+                    style={
+                      {
+                        left: x - radius,
+                        top: y - radius,
+                        width: d,
+                        height: d,
+                        "--hue": hue,
+                        "--iconSize":
+                          Math.min(64, d * (showName ? 0.29 : 0.42)) + "px",
+                        "--nameSize":
+                          Math.max(10, Math.min(16, d * 0.101)) + "px",
+                      } as CSSProperties
+                    }
+                    {...events(row)}
+                    onMouseEnter={() => enterBubble(row)}
+                    onMouseLeave={() => {
+                      highlight(undefined);
+                    }}
+                  >
+                    <span className="bubbleFace">
+                      <Glyph row={row} />
+                      {showName && <b>{row.name}</b>}
+                      {verbose && <small>{size(row.bytes)}</small>}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
             {!rows.length && (
               <div className="empty">
                 <FolderOpen />
@@ -683,13 +668,22 @@ export function Lens({
             {picked ? (
               <>
                 <Glyph row={picked} />
-                <span title={picked.name}>{picked.name}</span>
-                <b>{size(picked.bytes)}</b>
-                <small>
-                  {picked.id === -1
-                    ? count(picked.files) + " объектов"
-                    : percent(picked.bytes)}
-                </small>
+                <div className="lensDetails" role="tooltip" id="lens-details">
+                  <b title={picked.name}>{picked.name}</b>
+                  <small>
+                    {size(picked.bytes)} · {percent(picked.bytes)}
+                    {picked.folder ? " · Файлов: " + count(picked.files) : ""}
+                    {picked.id === -1
+                      ? " · Объектов: " + count(picked.files)
+                      : ""}
+                    {picked.skipped
+                      ? " · Пропущено: " + count(picked.skipped)
+                      : ""}
+                    {picked.file && selection?.protectedCopy(picked.file)
+                      ? " · Последняя копия"
+                      : ""}
+                  </small>
+                </div>
                 {picked.id !== -1 && (
                   <button
                     className="plain"

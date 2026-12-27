@@ -201,7 +201,49 @@ async function run(width, height, theme) {
     await page.locator(".driveRow").first().waitFor();
     await snap("disk");
     const diskBubble = (name) =>
-      page.locator(".volumeBubble").filter({ hasText: name }).first();
+      page.locator('.volumeBubble[aria-label^="' + name + ' ·"]').first();
+    // Measuring only settled layouts missed collisions during the old
+    // per-button animation. Check every rendered frame through navigation.
+    await page.evaluate(() => {
+      const stats = (window.lensFrames = {
+        frames: 0,
+        gap: Infinity,
+        zoomed: 0,
+        run: true,
+      });
+      function sample() {
+        if (!stats.run) return;
+        const plane = document.querySelector(".lensPlane");
+        if (plane) {
+          const rects = [...plane.querySelectorAll(".volumeBubble")].map((b) =>
+            b.getBoundingClientRect(),
+          );
+          if (rects.length > 1) {
+            stats.frames++;
+            const scale = new DOMMatrix(
+              getComputedStyle(plane).transform === "none"
+                ? ""
+                : getComputedStyle(plane).transform,
+            ).a;
+            if (scale > 1.02 || scale < 0.98) stats.zoomed++;
+            for (let i = 0; i < rects.length; i++)
+              for (let j = i + 1; j < rects.length; j++) {
+                const a = rects[i],
+                  b = rects[j];
+                const gap =
+                  Math.hypot(
+                    (a.left + a.right - b.left - b.right) / 2,
+                    (a.top + a.bottom - b.top - b.bottom) / 2,
+                  ) -
+                  (a.width + b.width) / 2;
+                stats.gap = Math.min(stats.gap, gap);
+              }
+          }
+        }
+        requestAnimationFrame(sample);
+      }
+      requestAnimationFrame(sample);
+    });
     const checkMap = async () => {
       await wait(740);
       const metrics = await page.locator(".bubbleField").evaluate((field) => {
@@ -230,6 +272,18 @@ async function run(width, height, theme) {
       assert.ok(metrics, "Bubbles must stay visible and separated");
     };
     await checkMap();
+    const tiny = page.locator(".volumeBubble.file").last();
+    assert.equal(await tiny.locator("b").count(), 0);
+    await tiny.hover();
+    const info = page.getByRole("tooltip");
+    await info.waitFor();
+    assert.ok((await info.innerText()).includes("hiberfil.sys"));
+    const noCover = await info.evaluate(
+      (el) =>
+        el.getBoundingClientRect().top >=
+        document.querySelector(".bubbleField").getBoundingClientRect().bottom,
+    );
+    assert.ok(noCover);
     await diskBubble("Windows").hover();
     await page.getByRole("tooltip").waitFor();
     assert.equal(await page.locator(".driveRow.lit").count(), 1);
@@ -258,10 +312,24 @@ async function run(width, height, theme) {
     await page.locator(".volumeBubble.rest").waitFor();
     await checkMap();
     await page.locator(".volumeBubble.rest").click();
-    await wait(180);
+    await page.locator(".volumeBubble.rest").waitFor({ state: "detached" });
     assert.equal(await page.locator(".driveRow").count(), 10);
     await click("Назад по истории");
     await page.locator(".volumeBubble.rest").waitFor();
+    for (const h of [height + 40, height + 190, 1050, 1440, 900, height]) {
+      await page.setViewportSize({ width, height: h });
+      await wait(96);
+    }
+    await checkMap();
+    const stats = await page.evaluate(() => {
+      window.lensFrames.run = false;
+      return window.lensFrames;
+    });
+    console.log(id, stats);
+    assert.ok(
+      stats.frames > 10 && stats.zoomed > 0 && stats.gap >= 4,
+      "Bubble collision or missing animation " + JSON.stringify(stats),
+    );
     await click("К сводке");
     await page.locator(".module").last().click();
     await page.waitForSelector(".file");
