@@ -49,48 +49,48 @@ export function MonitorArt({ moving }: { moving: boolean }) {
     <svg viewBox="0 0 410 330" className="computer" aria-hidden="true">
       <defs>
         <linearGradient id="neck" x2="0" y2="1">
-          <stop stopColor="#8074b8" />
-          <stop offset=".35" stopColor="#ad9ed9" />
-          <stop offset=".91" stopColor="#eee8ff" />
+          <stop stopColor="#54729e" />
+          <stop offset=".35" stopColor="#99b6d6" />
+          <stop offset=".91" stopColor="#edf6ff" />
           <stop offset="1" stopColor="#fff" />
         </linearGradient>
         <linearGradient id="base">
-          <stop stopColor="#543797" />
+          <stop stopColor="#466799" />
           <stop offset=".046" stopColor="#fff" />
-          <stop offset=".12" stopColor="#c6c1f3" />
-          <stop offset=".73" stopColor="#b5abe7" />
-          <stop offset=".91" stopColor="#ccc5fb" />
+          <stop offset=".12" stopColor="#c3d8ea" />
+          <stop offset=".73" stopColor="#a4bedc" />
+          <stop offset=".91" stopColor="#c3d8ea" />
           <stop offset=".96" stopColor="#fff" />
-          <stop offset="1" stopColor="#66519e" />
+          <stop offset="1" stopColor="#466799" />
         </linearGradient>
         <linearGradient id="side">
-          <stop stopColor="#f545b9" />
-          <stop offset=".1" stopColor="#ff93ee" />
-          <stop offset=".55" stopColor="#fb47d3" />
-          <stop offset=".86" stopColor="#ff7ee0" />
-          <stop offset="1" stopColor="#b016ae" />
+          <stop stopColor="#299af0" />
+          <stop offset=".1" stopColor="#96ebff" />
+          <stop offset=".55" stopColor="#299af0" />
+          <stop offset=".86" stopColor="#96ebff" />
+          <stop offset="1" stopColor="#1235aa" />
         </linearGradient>
         <radialGradient id="case" cx=".59" cy=".03" r="1.05">
-          <stop stopColor="#ffe4ef" />
-          <stop offset=".36" stopColor="#ff92d9" />
-          <stop offset=".68" stopColor="#fe50bc" />
-          <stop offset="1" stopColor="#bd009b" />
+          <stop stopColor="var(--pcHi)" />
+          <stop offset=".36" stopColor="var(--pcMid)" />
+          <stop offset=".68" stopColor="var(--pcLo)" />
+          <stop offset="1" stopColor="var(--pcShade)" />
         </radialGradient>
-        <linearGradient id="pink" x1=".39" x2=".49" y2="1">
-          <stop stopColor="#ffb5de" />
-          <stop offset=".33" stopColor="#fa75c6" />
-          <stop offset=".7" stopColor="#e215aa" />
-          <stop offset="1" stopColor="#ad008a" />
+        <linearGradient id="displayTint" x1=".39" x2=".49" y2="1">
+          <stop stopColor="var(--glass1)" />
+          <stop offset=".33" stopColor="var(--glass2)" />
+          <stop offset=".7" stopColor="var(--glass3)" />
+          <stop offset="1" stopColor="var(--glass4)" />
         </linearGradient>
         <linearGradient id="coat" x1=".1" x2=".9" y2=".25">
-          <stop stopColor="#ffbdec" stopOpacity=".4" />
+          <stop stopColor="#abf5ff" stopOpacity=".4" />
           <stop offset=".75" stopColor="#fff" stopOpacity=".1" />
-          <stop offset="1" stopColor="#ff79dd" stopOpacity=".52" />
+          <stop offset="1" stopColor="#58bbff" stopOpacity=".52" />
         </linearGradient>
         <linearGradient id="ivory" x2=".9" y2=".3">
           <stop stopColor="white" />
-          <stop offset=".65" stopColor="#e4dcff" />
-          <stop offset="1" stopColor="#b5a7e9" />
+          <stop offset=".65" stopColor="#e4f1ff" />
+          <stop offset="1" stopColor="#aac5e1" />
         </linearGradient>
         <filter id="shadow" x="-60%" width="220%" y="-200%" height="500%">
           <feGaussianBlur stdDeviation="7" />
@@ -100,7 +100,7 @@ export function MonitorArt({ moving }: { moving: boolean }) {
             dx="-3"
             dy="10"
             stdDeviation="4"
-            floodColor="#780066"
+            floodColor="#022d84"
             floodOpacity=".42"
           />
         </filter>
@@ -118,7 +118,7 @@ export function MonitorArt({ moving }: { moving: boolean }) {
         rx="119"
         ry="5"
         filter="url(#shadow)"
-        fill="#180025"
+        fill="#001b40"
         opacity=".66"
       />
       <path
@@ -129,27 +129,27 @@ export function MonitorArt({ moving }: { moving: boolean }) {
       <rect x="125" y="301" width="159" height="3" rx="1.5" fill="#fff" />
       <path
         d="M193 258l10-1v11h-10zm13-1 12-1v12h-12zm-13 14h10v11l-10-1zm13 0h12v12l-12-1z"
-        fill="#655598"
+        fill="#0768c8"
         opacity=".35"
       />
       <use href="#glass" fill="url(#side)" transform="translate(0 8)" />
       <use
         href="#glass"
         fill="url(#case)"
-        stroke="#ffb8ed"
+        stroke="#b7f4ff"
         strokeOpacity=".53"
         strokeWidth="1.6"
       />
       <path
         d="M89 60Q90 57 99 57L331 53Q338 53 340 61L369 194Q205 228 45 196Z"
-        fill="url(#pink)"
+        fill="url(#displayTint)"
       />
       <g clipPath="url(#screen)">
         <path ref={sheen} fill="url(#coat)" />
       </g>
       <g transform="translate(205 32)" filter="url(#under)">
         <g ref={blade}>
-          <rect x="-7" y="-50" width="15" height="146" rx="7" fill="#81508f" />
+          <rect x="-7" y="-50" width="15" height="146" rx="7" fill="#44679c" />
           <rect
             x="-10"
             y="-57"
@@ -157,7 +157,7 @@ export function MonitorArt({ moving }: { moving: boolean }) {
             height="150"
             rx="10"
             fill="url(#ivory)"
-            stroke="#ffe2ff"
+            stroke="#b7f4ff"
             strokeOpacity=".47"
           />
           <rect
@@ -166,7 +166,7 @@ export function MonitorArt({ moving }: { moving: boolean }) {
             width="4"
             height="59"
             rx="2"
-            fill="#7460a2"
+            fill="#44679c"
             opacity=".7"
           />
         </g>
@@ -174,7 +174,7 @@ export function MonitorArt({ moving }: { moving: boolean }) {
           <path
             d="M-5 5Q92 -2 179 6"
             fill="none"
-            stroke="#b475c9"
+            stroke="#89a7cb"
             strokeWidth="16"
             strokeLinecap="round"
           />
@@ -191,11 +191,11 @@ export function MonitorArt({ moving }: { moving: boolean }) {
             stroke="#fff"
             strokeWidth="2"
           />
-          <circle r="10" cx="179" fill="#78619a" />
+          <circle r="10" cx="179" fill="#44679c" />
           <circle r="10" cx="178" cy="-4" fill="url(#ivory)" />
         </g>
-        <ellipse cy="3" rx="11" ry="8" fill="#8160a8" />
-        <ellipse cy="-3" rx="10" ry="7" fill="#ffefff" />
+        <ellipse cy="3" rx="11" ry="8" fill="#44679c" />
+        <ellipse cy="-3" rx="10" ry="7" fill="#effcff" />
       </g>
     </svg>
   );
@@ -360,14 +360,20 @@ export function RailIcon({ name }: { name: string }) {
     <svg viewBox="0 0 30 30" aria-hidden>
       <defs>
         <linearGradient id={id} x2=".12" y2="1">
-          <stop stopColor={smart ? "#ffbbe9" : "#fffaff"} />
-          <stop offset=".6" stopColor={smart ? "#ff86d9" : "#d6b7f5"} />
-          <stop offset="1" stopColor={smart ? "#e961c8" : "#a485ce"} />
+          <stop stopColor={smart ? "var(--smartHi)" : "var(--iconTop)"} />
+          <stop
+            offset=".6"
+            stopColor={smart ? "var(--smartMid)" : "var(--iconMid)"}
+          />
+          <stop
+            offset="1"
+            stopColor={smart ? "var(--smartLo)" : "var(--iconBase)"}
+          />
         </linearGradient>
       </defs>
       <path
         d={rail[name]}
-        fill="#754399"
+        fill="var(--iconDepth)"
         transform="translate(0 1.5)"
         fillRule="evenodd"
       />
@@ -375,7 +381,7 @@ export function RailIcon({ name }: { name: string }) {
       {smart && (
         <path
           d="M14 4L23 10M20 6L25 16"
-          stroke="#812582"
+          stroke="var(--smartLine)"
           strokeWidth="1.8"
           strokeLinecap="round"
         />

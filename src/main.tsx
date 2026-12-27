@@ -58,6 +58,7 @@ import {
   type Outcome,
 } from "./api";
 import { MonitorArt, Gem, paint, RailIcon } from "./Scene";
+import { useTheme, themes } from "./theme";
 import "./style.css";
 
 const pages: Record<string, [string, LucideIcon, string]> = {
@@ -176,6 +177,7 @@ function Count({ value, motion }: { value: string; motion: boolean }) {
   return <span ref={ref}>{value}</span>;
 }
 function App() {
+  const theme = useTheme();
   const [favs, setFavs] = useState<string[]>(() =>
     read("favorites", ["dns", "startup", "recycle"]),
   );
@@ -1151,6 +1153,22 @@ function App() {
         {title("Параметры проверки и интерфейса")}
         <div className="scroll">
           {line(
+            Monitor,
+            "Тема оформления",
+            "Для автоматического переключения выберите «Как в Windows»",
+            <select
+              aria-label="Тема оформления"
+              value={theme.preference}
+              onChange={(e) => theme.choose(e.target.value)}
+            >
+              {Object.entries(themes).map(([id, label]) => (
+                <option key={id} value={id}>
+                  {label}
+                </option>
+              ))}
+            </select>,
+          )}
+          {line(
             Clock3,
             "Возраст временных файлов",
             "Для кэша браузеров, отчётов и временных данных",
@@ -1206,7 +1224,7 @@ function App() {
             </button>,
           )}
           <h3>О программе</h3>
-          <p>CleanMyWindows 0.2.0 · Rust + Tauri</p>
+          <p>CleanMyWindows 0.3.0 · Rust + Tauri</p>
           <p>
             Проверяем до 100 000 файлов в личных папках, кэше и временных
             данных. Большие файлы занимают от 100 МБ, давние не менялись более

@@ -1,15 +1,15 @@
 ---
 name: CleanMyWindows
-description: A Windows utility with a pink monitor, a folding navigation rail and five interactive scan results.
+description: A Windows utility with a blue monitor, a folding navigation rail and five interactive scan results.
 colors:
-  primary: "#bd1cc6"
-  link: "#f4beff"
-  focus: "#ffcdfa"
-  danger: "#ad334f"
-  indigo: "#07003c"
-  pearl: "#e1caff"
-  text: "#f8f9ff"
-  muted: "#dfd1f6"
+  primary: "#0067c0"
+  link: "#7ddafd"
+  focus: "#21a7ff"
+  danger: "#b2233a"
+  navy: "#07142b"
+  pearl: "#add9ff"
+  text: "#f8fbff"
+  muted: "#bad2ed"
 typography:
   headline: {fontSize: "29px", fontWeight: 500, letterSpacing: "-0.025em"}
   title: {fontSize: "18px", fontWeight: 600}
@@ -43,9 +43,9 @@ components:
 
 ## Overview
 
-**Creative North Star: "Purple Glass"**
+**Windows Blue**
 
-Violet light extends across the window. Pearl icons mark the tools in the rail, while a pink monitor and a circular control draw attention to the scan.
+Violet light extends across the window. Pearl icons mark the tools in the rail, while a blue monitor and a circular control draw attention to the scan.
 
 When the rail folds, five tinted panels take its place in the visual hierarchy. The results lead to compact lists with aligned sizes and full paths available for review.
 
@@ -57,13 +57,13 @@ When the rail folds, five tinted panels take its place in the visual hierarchy. 
 ## Colors
 
 ### Primary
-Magenta identifies actions. Pale pink marks keyboard focus, and light lilac identifies links.
+Blue identifies actions. A cyan outline marks keyboard focus. Links are pale blue on dark surfaces and deep blue on light surfaces.
 
 ### Secondary
 Green denotes cleanup, rose privacy, orange performance, blue applications and turquoise personal files. Red marks permanent deletion.
 
 ### Neutral
-The background fades from violet to deep indigo. Use near-white for names, lavender for paths and pearl for navigation glyphs.
+Dark mode combines a navy background, pale blue paths and pearl navigation icons. Light mode uses an ice-blue background, navy text and translucent white surfaces. The palette is defined by the root CSS variables in src/style.css. The theme preference is managed by src/theme.ts.
 
 ## Typography
 
@@ -91,7 +91,7 @@ The circular control keeps the same silhouette for scanning, stopping and review
 - **Navigation** highlights the selected tool with translucent glass. A bright dot remains when labels fade away.
 - **Scanning** moves the wiper and reflection together. Each result enters 65ms after its neighbor. Active checks show a moving highlight, and completed checks expose an overview action.
 - **Search and filters** share rounded corners. Tint the active filter and retain the search icon.
-- **File selection** pairs a white checkmark on violet with a tinted row.
+- **File selection** pairs a white checkmark on blue with a tinted row.
 
 ## Do's and Don'ts
 

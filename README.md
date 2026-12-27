@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.2.0"><img alt="Предварительная версия 0.2.0" src="https://img.shields.io/badge/preview-v0.2.0-825ae7?style=flat-square"></a>
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.3.0"><img alt="Предварительная версия 0.3.0" src="https://img.shields.io/badge/preview-v0.3.0-0067c0?style=flat-square"></a>
   <img alt="Windows 10 и 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-227ce6?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-core-d26c43?style=flat-square&amp;logo=rust">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-218e9b?style=flat-square&amp;logo=tauri">
@@ -15,8 +15,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.2.0/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.2.0/CleanMyWindows-x64.exe">Запустить без установки</a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.3.0/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.3.0/CleanMyWindows-x64.exe">Запустить без установки</a> &nbsp; · &nbsp;
   <a href="#gallery">Галерея</a> &nbsp; · &nbsp;
   <a href="#build">Сборка</a>
 </p>
@@ -29,6 +29,16 @@
 > [!IMPORTANT]
 > **Предварительная сборка для Windows x64.** Файлы не подписаны. Сборка прошла кросс-компиляцию на macOS. Запуск на Windows и установка пока не проверены. Перед первым использованием попробуйте перемещение и восстановление на копии файла. Для запуска нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 
+## Светлая и тёмная темы
+
+В версии **0.3.0** оформление по умолчанию меняется вместе с Windows. В разделе **Настройки → Тема оформления** можно выбрать **Светлая** или **Тёмная**. Выбор сохраняется на этом компьютере. Чтобы вернуть автоматическое переключение, выберите **Как в Windows**.
+
+| Тёмная | Светлая |
+| :-: | :-: |
+| ![Тёмная тема](docs/images/home.png) | ![Светлая тема](docs/images/home-light.png) |
+| ![Сводка на тёмном фоне](docs/images/care.png) | ![Сводка на светлом фоне](docs/images/care-light.png) |
+| ![Настройки на тёмном фоне](docs/images/settings.png) | ![Настройки на светлом фоне](docs/images/settings-light.png) |
+
 ## Первая проверка
 
 1. Нажмите **Сканировать**. Программа проверит временные данные, кэш браузеров и личные папки. В любой момент проверку можно остановить.
@@ -39,9 +49,7 @@
 <a id="gallery"></a>
 ## Внутри приложения
 
-![Пять разделов умной проверки](docs/images/care.png)
-
-В версии **0.2.0** окно меняется по ходу проверки. Боковое меню сворачивается до значков, а на карточках появляются результаты каждого раздела. Кнопка **К сводке** возвращает к ним без повторного сканирования. Движение щётки, переходы и анимацию чисел можно отключить в настройках.
+Во время проверки боковое меню сворачивается до значков, а на карточках появляются результаты каждого раздела. Кнопка **К сводке** возвращает к ним без повторного сканирования. Движение щётки, переходы и анимацию чисел можно отключить в настройках.
 
 <details>
 <summary><b>Стартовые экраны отдельных модулей</b></summary>
@@ -114,7 +122,7 @@ npm run tauri dev
 | `cargo test --manifest-path src-tauri/Cargo.toml --lib` | Файловые тесты во временных каталогах |
 | `npm run tauri build` | Приложение и NSIS в `src-tauri/target/release/bundle/nsis/` |
 
-Для публикации 0.2.0 использован [отдельный сценарий NSIS](packaging/portable.nsi), который упаковывает готовый `CleanMyWindows-x64.exe` из родительской папки. [Шаблон Windows CI](docs/windows.yml.example) хранится в документации и не запускается автоматически.
+Для публикации 0.3.0 использован [отдельный сценарий NSIS](packaging/portable.nsi), который упаковывает готовый `CleanMyWindows-x64.exe` из родительской папки. [Шаблон Windows CI](docs/windows.yml.example) хранится в документации и не запускается автоматически.
 
 ## Карта проекта
 
