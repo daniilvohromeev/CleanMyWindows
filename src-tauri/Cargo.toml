@@ -1,0 +1,25 @@
+[package]
+name = "cleanmywindows"
+version = "0.1.0"
+edition = "2021"
+build = "build.rs"
+
+[build-dependencies]
+tauri-build = "2.8"
+
+[dependencies]
+tauri = "2.13"
+serde = {version = "1", features = ["derive"]}
+serde_json = "1"
+dirs = "7"
+sha2 = "0.11"
+walkdir = "2"
+
+[dev-dependencies]
+tempfile = "3"
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]
+
+[profile.release]
+strip = true

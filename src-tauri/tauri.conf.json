@@ -1,0 +1,39 @@
+{
+  "productName": "CleanMyWindows",
+  "version": "0.1.0",
+  "identifier": "app.cleanmywindows.desktop",
+  "build": {
+    "frontendDist": "../dist",
+    "devUrl": "http://127.0.0.1:1420",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "CleanMyWindows",
+        "width": 1160,
+        "height": 760,
+        "minWidth": 920,
+        "minHeight": 640,
+        "center": true,
+        "decorations": false,
+        "backgroundColor": "#141732"
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; connect-src ipc: http://ipc.localhost; img-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/icon.png", "icons/icon.ico"],
+    "windows": {
+      "nsis": {
+        "languages": ["Russian", "English"],
+        "installMode": "currentUser"
+      }
+    }
+  }
+}
