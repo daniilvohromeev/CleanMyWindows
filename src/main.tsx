@@ -1,3 +1,4 @@
+import { CloudSources, accountName, type CloudAccount } from "./CloudSources";
 import { Upkeep } from "./Upkeep";
 import { LaunchItems } from "./LaunchItems";
 import {
@@ -61,6 +62,7 @@ import {
   type Comparison,
   clearLimits,
   allowedBy,
+  typeOf,
   FileFilters,
   InspectButton,
 } from "./Media";
@@ -125,6 +127,9 @@ import {
   Copy,
   File,
   FileVideo,
+  FileArchive,
+  FileImage,
+  Music,
   Clock3,
   Monitor,
   Layers,
@@ -265,12 +270,12 @@ function labels() {
   const details: Record<string, [string, [Glyph, string][]]> = {
     cloud: [
       tr(
-        "Найдите локальные копии файлов OneDrive. Закреплённые файлы останутся на компьютере.",
+        "Проверьте папку синхронизации и узнайте, что занимает место на этом ПК.",
       ),
       [
-        [Cloud, tr("OneDrive для Windows")],
+        [Cloud, "OneDrive, Google Drive, Dropbox, iCloud"],
         [HardDrive, tr("Размер локальных копий")],
-        [FolderOpen, tr("Доступ через интернет")],
+        [FolderOpen, tr("Карта облачных папок")],
       ],
     ],
     smart: [
@@ -321,6 +326,7 @@ function App() {
   const [kept, chooseCopy] = useState<Record<number, string>>({});
   const [strategy, setStrategy] = useState("custom");
   const [cloudFilter, setCloudFilter] = useState("local");
+  const [cloudSlice, sliceCloud] = useState("all");
   const [fileSource, setFileSource] = useState<Source>();
 
   const [plan, showPlan] = useState(false);
@@ -528,6 +534,7 @@ function App() {
   function reset() {
     filterProfile("all");
     setCloudFilter("local");
+    sliceCloud("all");
     setLimits(clearLimits);
     viewSelected(false);
     if (inVault) select(new Set());
@@ -553,6 +560,7 @@ function App() {
     }
     reset();
     setPage(k);
+    if (k === "cloud" && report?.sync?.release === false) setCloudFilter("all");
     changePrivacy("cache");
     setInitialSource(undefined);
     setDiagnostic(undefined);
@@ -574,11 +582,16 @@ function App() {
     location: Source | null | undefined = fileSource,
     previous?: number,
     replace = false,
+    cloudId?: string,
   ) {
-    if (!replace && report && draft.dirty) {
+    if (
+      !replace &&
+      report &&
+      (scope === "cloud" ? selected.size > 0 : draft.dirty)
+    ) {
       askScan(() => () => {
         askScan(undefined);
-        void scan(showMap, location, previous, true);
+        void scan(showMap, location, previous, true, cloudId);
       });
       return;
     }
@@ -602,9 +615,16 @@ function App() {
         quick: page === "smart" && (previous ? report?.quick : quick),
         disabled,
         previous,
-        target: page === "files" ? location?.id : null,
+        target:
+          page === "files"
+            ? location?.id
+            : page === "cloud"
+              ? (cloudId ?? report?.sync?.id)
+              : null,
       });
       reset();
+      if (page === "cloud" && result.sync && !result.sync.release)
+        setCloudFilter("all");
       draft.reset();
       chooseCopy({});
       setStrategy("custom");
@@ -689,6 +709,7 @@ function App() {
   }, [personal]);
   const inVault = page === "vault";
   const isCloud = page === "cloud";
+  const cloudReadOnly = isCloud && report?.sync?.release === false;
   const items = inVault
     ? vault
     : page === "smart"
@@ -702,6 +723,7 @@ function App() {
     (!!report && ((scope === "smart" && !isCloud) || scope === page));
   const cloudNames: Record<string, string> = {
     local: tr("На этом ПК"),
+    resident: tr("На ПК, защищён"),
     online: tr("Онлайн"),
     pinned: tr("Закреплено"),
     unknown: tr("Не подтверждено"),
@@ -757,7 +779,13 @@ function App() {
     const visible = items.filter(
       (i) =>
         ((!onlySelected && !limits.selected) || selected.has(i.id)) &&
-        (page !== "files" || allowedBy(i, limits)) &&
+        ((page !== "files" && !isCloud) || allowedBy(i, limits)) &&
+        (!isCloud ||
+          cloudSlice === "all" ||
+          (cloudSlice === "large" && i.size >= 100 * 1024 ** 2) ||
+          (cloudSlice === "old" &&
+            !!i.accessed &&
+            Date.now() - i.accessed >= 180 * 86400000)) &&
         (!isCloud ||
           cloudFilter === "all" ||
           i.cloud?.status === cloudFilter) &&
@@ -780,6 +808,7 @@ function App() {
     locale(),
     onlySelected,
     cloudFilter,
+    cloudSlice,
     profile,
     ascending,
     setupMode,
@@ -790,17 +819,22 @@ function App() {
     onlySelected || limits.selected ? selected : null,
     limits,
   ]);
+  const mapReport = React.useMemo(
+    () => (report && isCloud ? { ...report, files: visible } : report),
+    [report, isCloud, visible],
+  );
   const allPicked = items.filter((i) => selected.has(i.id));
   const picked =
     single && dialog
       ? items.filter((i) => i.id === single)
-      : mapView
+      : mapView && !isCloud
         ? allPicked
         : visible.filter((i) => selected.has(i.id));
   const hiddenCount = allPicked.length - picked.length;
   function seeSelection() {
     setMapView(false);
     setCloudFilter("local");
+    sliceCloud("all");
     filterProfile("all");
     setFilter("all");
     setQuery("");
@@ -884,6 +918,13 @@ function App() {
     setStrategy(mode);
     select(next);
   }
+  const bulkCount =
+    filter === "duplicates" && !onlySelected
+      ? bulk.length -
+        new Set(bulk.filter((i) => i.group).map((i) => i.group)).size
+      : isCloud
+        ? bulk.filter((i) => i.cloud?.status === "local").length
+        : bulk.length;
   const allMarked =
     bulk.some((i) => selected.has(i.id)) &&
     bulk.every((i) => selected.has(i.id) || protectedCopy(i));
@@ -1030,12 +1071,6 @@ function App() {
       </button>
     );
   };
-  const action = (title: string, target: string) => (
-    <button className="link" onClick={() => launch(target)}>
-      {title}
-      <ArrowUpRight size={16} />
-    </button>
-  );
   const search = (ph: string) => (
     <label className="search">
       <Search size={16} />
@@ -1082,6 +1117,9 @@ function App() {
         ["files", "smart", "clean", "privacy", "cloud"].includes(section) && (
           <CoverageButton report={report} />
         )}
+      {section === "cloud" && known && (
+        <CloudSources scan={scanCloud} current={report?.sync} />
+      )}
       {section === "files" &&
         known &&
         filter !== "lost" &&
@@ -1154,6 +1192,8 @@ function App() {
       </div>
     );
   }
+  const scanCloud = (a: CloudAccount) =>
+    void scan(false, null, undefined, false, a.id);
   function intro() {
     const [description, features] = details[page];
     return (
@@ -1233,7 +1273,7 @@ function App() {
                 )}
               </div>
             ) : isCloud ? (
-              action(tr("Открыть OneDrive"), "onedrive")
+              <CloudSources scan={scanCloud} compact />
             ) : page === "privacy" ? (
               <button className="hint" onClick={() => changePrivacy("access")}>
                 {tr("Управление приватностью")}
@@ -1501,15 +1541,27 @@ function App() {
     );
   }
   function fileRow(i: Item) {
-    const I = i.group
-      ? Copy
-      : i.kind === "videos"
-        ? FileVideo
-        : i.kind === "downloads"
-          ? Download
-          : i.kind === "logs"
-            ? FileText
-            : File;
+    const ByExtension = (
+      {
+        image: FileImage,
+        video: FileVideo,
+        archive: FileArchive,
+        audio: Music,
+        doc: FileText,
+        installer: Download,
+      } as Record<string, Glyph>
+    )[typeOf(i)];
+    const I =
+      ByExtension ??
+      (i.group
+        ? Copy
+        : i.kind === "videos"
+          ? FileVideo
+          : i.kind === "downloads"
+            ? Download
+            : i.kind === "logs"
+              ? FileText
+              : File);
     return (
       <div
         className={"line file" + (protectedCopy(i) ? " kept" : "")}
@@ -1518,12 +1570,7 @@ function App() {
         onContextMenu={(e) => fileMenu(e, i)}
         onKeyDown={(e) => {
           if (menuKey(e)) fileMenu(e, i);
-          if (
-            !inVault &&
-            e.key === " " &&
-            e.target === e.currentTarget &&
-            !i.cloud
-          ) {
+          if (!inVault && e.key === " " && e.target === e.currentTarget) {
             e.preventDefault();
             quickLook.open(i);
           }
@@ -1539,13 +1586,15 @@ function App() {
         }
       >
         <label>
-          <input
-            type="checkbox"
-            disabled={busy || protectedCopy(i)}
-            aria-label={i.path}
-            checked={selected.has(i.id)}
-            onChange={(e) => mark([i], e.target.checked)}
-          />
+          {!cloudReadOnly && (
+            <input
+              type="checkbox"
+              disabled={busy || protectedCopy(i)}
+              aria-label={i.path}
+              checked={selected.has(i.id)}
+              onChange={(e) => mark([i], e.target.checked)}
+            />
+          )}
           <I size={20} style={iconTint(i.group ? "#c6a9ff" : "#8accff")} />
           <div className="text">
             <b>{filename(i)}</b>
@@ -1567,7 +1616,9 @@ function App() {
           </small>
         )}
         <b>{size(i.size)}</b>
-        {category(i) === "files" && !inVault && <InspectButton item={i} />}
+        {(category(i) === "files" || isCloud) && !inVault && (
+          <InspectButton item={i} />
+        )}
         {category(i) !== "files" && !inVault && !isCloud && (
           <Explain item={i} />
         )}
@@ -1595,14 +1646,14 @@ function App() {
           <header>
             <Gem name={isCloud ? "cloud" : "files"} />
             <div className="headingText">
-              <h2>{isCloud ? "OneDrive" : tr("Мои файлы")}</h2>
+              <h2>{isCloud ? accountName(report.sync) : tr("Мои файлы")}</h2>
               <p>
                 {isCloud
                   ? tr("Логический размер файлов")
                   : report.limited
                     ? tr("Показаны первые 100 000 записей проверки")
                     : tr("Карта личных папок")}{" "}
-                {size(sum(isCloud ? all : personal))}
+                {size(sum(isCloud ? visible : personal))}
               </p>
             </div>
             <button className="soft" disabled={busy} onClick={() => scan(true)}>
@@ -1612,9 +1663,13 @@ function App() {
           </header>
           <PersonalLens
             cloud={isCloud}
-            report={report}
+            report={mapReport!}
             selection={{
-              selected,
+              selected: isCloud ? new Set(picked.map((i) => i.id)) : selected,
+              branch:
+                isCloud && !cloudReadOnly
+                  ? (files, on) => mark(files, on)
+                  : undefined,
               toggle: (item) => mark([item], !selected.has(item.id)),
               protectedCopy,
               busy,
@@ -1622,7 +1677,12 @@ function App() {
             notify={notify}
             show={(id) => launch("show", id)}
             motion={motion}
-            clear={() => draft.decide([...selected], false)}
+            clear={() =>
+              draft.decide(
+                isCloud ? picked.map((i) => i.id) : [...selected],
+                false,
+              )
+            }
             remove={() => confirm(isCloud ? "release" : "delete")}
             total={sum(picked)}
           />
@@ -1656,8 +1716,17 @@ function App() {
         (report?.source ? report.source.root + "  " : tr("В личных папках ")) +
         size(sum(items)),
       cloud:
-        tr("Локальные копии OneDrive ") +
-        size(sum(items.filter((i) => i.cloud?.status === "local"))),
+        accountName(report?.sync) +
+        "  " +
+        (report?.sync?.release === false
+          ? tr("Только чтение")
+          : tr("Доступно к освобождению") +
+            " " +
+            size(
+              visible
+                .filter((i) => i.cloud?.status === "local")
+                .reduce((n, i) => n + (i.cloud?.local_bytes ?? i.size), 0),
+            )),
       vault:
         tr("Файлы занимают место до окончательного удаления ") +
         size(sum(items)),
@@ -1743,13 +1812,17 @@ function App() {
             )}
             <div className="tools cloudTools">
               <Select
-                label={tr("Состояние OneDrive")}
+                label={
+                  report?.sync?.provider === "OneDrive"
+                    ? tr("Состояние OneDrive")
+                    : tr("Состояние")
+                }
                 options={Object.fromEntries(
                   Object.entries(cloudNames)
                     .filter(
                       ([k]) =>
-                        k !== "pending" ||
-                        items.some((i) => i.cloud?.status === "pending"),
+                        !["pending", "resident"].includes(k) ||
+                        items.some((i) => i.cloud?.status === k),
                     )
                     .map(([k, v]) => [
                       k,
@@ -1767,20 +1840,54 @@ function App() {
                   viewSelected(false);
                 }}
               />
+              <Select
+                label={tr("Подборка облачных файлов")}
+                value={cloudSlice}
+                change={(k) => {
+                  sliceCloud(k);
+                  setLimit(100);
+                  viewSelected(false);
+                }}
+                options={{
+                  all: tr("Все размеры и даты"),
+                  large: tr("От 100 МБ"),
+                  old: tr("Без доступа 180 дней"),
+                }}
+              />
               <button
                 className="soft"
-                disabled={busy}
+                disabled={busy || !visible.length}
                 onClick={() => setMapView(true)}
               >
                 <CircleDot size={16} />
-                {tr("Карта OneDrive")}
+                {report?.sync?.provider === "OneDrive"
+                  ? tr("Карта OneDrive")
+                  : tr("Карта")}
               </button>
-              {action(tr("Открыть OneDrive"), "onedrive")}
+              {report?.sync && (
+                <button
+                  className="link"
+                  onClick={() =>
+                    call("cloud_folder", { id: report?.sync?.id }).catch(notify)
+                  }
+                >
+                  {tr("Открыть папку")}
+                  <ArrowUpRight size={16} />
+                </button>
+              )}
             </div>
             <small>
-              {tr(
-                "Освободить можно только синхронизированные локальные копии. Закреплённые файлы и неподтверждённые статусы защищены.",
-              )}
+              {cloudSlice === "old"
+                ? tr(
+                    "Метка доступа Windows приблизительна. Файлы без даты не попадут в выборку по давности.",
+                  )
+                : report?.sync?.release === false
+                  ? tr(
+                      "Доступен просмотр имён и размеров. Статус синхронизации не позволяет освободить копии на этом ПК.",
+                    )
+                  : tr(
+                      "Освободить можно только синхронизированные локальные копии. Закреплённые файлы и неподтверждённые статусы защищены.",
+                    )}
             </small>
           </>
         )}
@@ -1894,32 +2001,43 @@ function App() {
             {" "}
             {items.length > 0 && (
               <div className="tools">
-                <label>
-                  <input
-                    type="checkbox"
-                    ref={(el) => {
-                      if (el) el.indeterminate = partial;
-                    }}
-                    disabled={busy || !bulk.length || bulk.every(protectedCopy)}
-                    checked={allMarked}
-                    onChange={() => mark(bulk, !allMarked)}
-                  />{" "}
-                  {onlySelected
-                    ? tr("Все выбранные")
-                    : bulk !== visible
-                      ? tr("Только кэш и очистка")
-                      : filter === "duplicates"
-                        ? tr("Лишние копии")
-                        : filter === "all"
-                          ? tr("Все")
-                          : names[filter]}{" "}
-                  <span className="quantity">{bulk.length}</span>
-                </label>
+                {cloudReadOnly ? (
+                  <b>
+                    {tr("Файлы")}{" "}
+                    <span className="quantity">{visible.length}</span>
+                  </b>
+                ) : (
+                  <label>
+                    <input
+                      type="checkbox"
+                      ref={(el) => {
+                        if (el) el.indeterminate = partial;
+                      }}
+                      disabled={
+                        busy || !bulk.length || bulk.every(protectedCopy)
+                      }
+                      checked={allMarked}
+                      onChange={() => mark(bulk, !allMarked)}
+                    />{" "}
+                    {onlySelected
+                      ? tr("Все выбранные")
+                      : isCloud
+                        ? tr("Локальные копии")
+                        : bulk !== visible
+                          ? tr("Только кэш и очистка")
+                          : filter === "duplicates"
+                            ? tr("Лишние копии")
+                            : filter === "all"
+                              ? tr("Все")
+                              : names[filter]}{" "}
+                    <span className="quantity">{bulkCount}</span>
+                  </label>
+                )}
                 {search(tr("Поиск по пути"))}
-                {page === "files" && (
+                {(page === "files" || isCloud) && (
                   <FileFilters
                     value={limits}
-                    tab={filter}
+                    tab={isCloud ? "cloud" : filter}
                     onChange={(v) => {
                       viewSelected(false);
                       setLimits(v);
@@ -2123,7 +2241,7 @@ function App() {
                 </>
               )}
             </ScrollBox>
-            {items.length > 0 && (
+            {!cloudReadOnly && items.length > 0 && (
               <footer>
                 <div className="scopeCount">
                   <b>
@@ -2145,7 +2263,7 @@ function App() {
                       {tr("К списку")}
                     </button>
                   ) : (
-                    allPicked.length > 0 && (
+                    hiddenCount > 0 && (
                       <button className="link" onClick={seeSelection}>
                         {tr("Все выбранные")}{" "}
                         <span className="quantity">{allPicked.length}</span>

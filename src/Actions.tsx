@@ -15,6 +15,7 @@ import {
   File,
   Info,
   ShieldPlus,
+  Cloud,
   TrashRed,
 } from "./Glyphs";
 import { tr } from "./i18n";
@@ -199,9 +200,7 @@ export function fileActions(
       run: mark,
       disabled: protectedItem && !selected,
     },
-    ...(item.cloud
-      ? []
-      : [{ title: tr("Быстрый просмотр"), icon: <Eye />, run: look }]),
+    { title: tr("Быстрый просмотр"), icon: <Eye />, run: look },
     { title: tr("Сведения"), icon: <Info />, run: properties },
     { title: tr("В Проводнике"), icon: <ExternalLink />, run: reveal },
     {
@@ -218,7 +217,7 @@ export function fileActions(
   ];
   rows.push({
     title: category(item) === "cloud" ? tr("Только в облаке") : tr("Удалить… "),
-    icon: <TrashRed />,
+    icon: item.cloud ? <Cloud /> : <TrashRed />,
     danger: !item.cloud,
     disabled: protectedItem,
     run: review,

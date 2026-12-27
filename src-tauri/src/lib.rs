@@ -74,6 +74,7 @@ pub struct Item {
 }
 #[derive(Default, Serialize)]
 pub struct Report {
+    pub sync: Option<cloud::accounts::Account>,
     pub recycle: Option<u64>,
     pub attachments: Option<u64>,
     pub partial_mail: bool,

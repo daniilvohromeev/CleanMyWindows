@@ -99,12 +99,32 @@ function Viewer({ view, close }: { view: View; close: () => void }) {
   useEffect(() => {
     let current = true;
     if ("cloud" in item && item.cloud) {
-      setData({
-        ...(item as Item),
+      const file = item as Item;
+      const base = {
+        ...file,
         truncated: false,
         message: tr("Содержимое облачного файла не загружалось"),
-      });
-      return;
+      };
+      setData(base);
+      if (
+        !properties &&
+        file.cloud?.status === "local" &&
+        typeOf(file) === "image"
+      ) {
+        void call<string | null>("cloud_preview", { id: item.id })
+          .then((image) => {
+            if (current && image)
+              setData({
+                ...base,
+                image,
+                message: tr("Сохранённая миниатюра Windows"),
+              });
+          })
+          .catch(() => {});
+      }
+      return () => {
+        current = false;
+      };
     }
     const timer = setTimeout(
       () =>
@@ -128,7 +148,7 @@ function Viewer({ view, close }: { view: View; close: () => void }) {
       current = false;
       clearTimeout(timer);
     };
-  }, [item]);
+  }, [item, properties]);
   useEffect(() => {
     function key(e: KeyboardEvent) {
       if (e.defaultPrevented || e.target instanceof HTMLMediaElement) return;
@@ -957,17 +977,19 @@ export function FileFilters({
             ))}
           </div>
           <div className="line filterPresentation">
-            <Select
-              label={tr("Группировка")}
-              value={editing.group}
-              options={{
-                folder: tr("По папке"),
-                volume: tr("Диапазоны размера"),
-                age: tr("По давности"),
-                origin: tr("По источнику"),
-              }}
-              change={(v) => edit({ ...editing, group: v as Grouping })}
-            />
+            {tab !== "cloud" && (
+              <Select
+                label={tr("Группировка")}
+                value={editing.group}
+                options={{
+                  folder: tr("По папке"),
+                  volume: tr("Диапазоны размера"),
+                  age: tr("По давности"),
+                  origin: tr("По источнику"),
+                }}
+                change={(v) => edit({ ...editing, group: v as Grouping })}
+              />
+            )}
             <Select
               label={tr("Вид даты")}
               value={editing.clock}

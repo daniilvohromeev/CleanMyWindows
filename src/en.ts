@@ -1678,4 +1678,42 @@ export const en: Record<string, string> = {
   "Проверить файлы и программы": "Review files and apps",
   "Записи без файла запуска": "Entries missing a launch file",
   "Открыть в Windows": "Open in Windows",
+  "Проверьте папку синхронизации и узнайте, что занимает место на этом ПК.":
+    "Review a synced folder to see what takes up space on this PC.",
+  "Облачная папка недоступна. Проверьте клиент и выберите источник заново.":
+    "The cloud folder is unavailable. Check the client and select a source again.",
+  "Защищённые файлы пропущены": "Protected files skipped",
+  "Выбрать файлы папки": "Select folder contents",
+  "Карта облачных папок": "Cloud folder map",
+  "На ПК, защищён": "Local, protected",
+  "Доступно к освобождению": "Can free up",
+  "Подборка облачных файлов": "Cloud collection",
+  "Все размеры и даты": "All sizes and dates",
+  "Без доступа 180 дней": "No access for 180 days",
+  "Доступен просмотр имён и размеров. Статус синхронизации не позволяет освободить копии на этом ПК.":
+    "File names and sizes are available. Sync status does not allow freeing local copies.",
+  "Локальные копии": "Local copies",
+  "Папки на этом ПК": "Folders on this PC",
+  Личный: "Personal",
+  Рабочий: "Work",
+  "Потоковый режим": "Streamed",
+  Зеркало: "Mirrored",
+  "Выбрать облачную папку": "Choose a cloud folder",
+  "Облачные папки": "Cloud folders",
+  "Сменить папку": "Switch folder",
+  "Выберите папку для проверки. Приложение прочитает имена и сведения о файлах. Оригиналы останутся в облаке.":
+    "Select a folder to scan its file names and metadata. Originals stay in the cloud.",
+  "Клиент не запущен": "Client is not running",
+  "Можно освободить место": "Can free up space",
+  "Windows не сообщила о папках синхронизации.":
+    "Windows reported no sync folders.",
+  "Указать папку вручную": "Choose a folder manually",
+  "Нужная папка может быть на виртуальном диске. Выберите её в Проводнике. В этом режиме доступны только список и карта до закрытия приложения.":
+    "The folder may be on a virtual drive. Select it in File Explorer. Manual folders are read-only and available in the list and map for this session.",
+  "Тип синхронизации": "Sync type",
+  "Google Drive с потоковым доступом": "Google Drive streaming",
+  "Копия Google Drive": "Google Drive mirror",
+  "Сохранённая миниатюра Windows": "Cached Windows thumbnail",
+  "Нажмите на файл, чтобы посмотреть сведения.":
+    "Select a file to view its details.",
 };

@@ -35,6 +35,7 @@ struct Store {
     files: Mutex<Vec<Item>>,
     roots: Mutex<Vec<Root>>,
     receipts: Mutex<cloud::receipt::Receipts>,
+    cloud_roots: Mutex<Vec<cloud::accounts::Account>>,
     series: Mutex<Vec<Vec<media::Image>>>,
     scanned_cleanup: AtomicBool,
     stop: AtomicBool,
@@ -338,9 +339,19 @@ async fn analyze(
         let limit = batch_limit(previous, current.len());
         let mut allowed = state.roots.try_lock().map_err(|_| busy())?;
         if scope == "cloud" {
-            let result = cloud::list(&state.stop, &rules.for_scope("cloud"), limit, |n, kind| {
-                let _ = app.emit("progress", (n, kind));
-            })?;
+            let selected = cloud::accounts::resolve(
+                target.as_deref(),
+                &state.cloud_roots.try_lock().map_err(|_| busy())?[..],
+            )?;
+            let result = cloud::list(
+                selected,
+                &state.stop,
+                &rules.for_scope("cloud"),
+                limit,
+                |n, kind| {
+                    let _ = app.emit("progress", (n, kind));
+                },
+            )?;
             allowed.clear();
             *state.scope.try_lock().map_err(|_| busy())? = None;
             state.scanned_cleanup.store(false, Ordering::Relaxed);
@@ -748,6 +759,76 @@ async fn review_disk_selection(
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
+async fn cloud_sources(app: tauri::AppHandle) -> Result<Vec<cloud::accounts::Account>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut list = cloud::accounts::list();
+        list.extend_from_slice(
+            &app.state::<Store>()
+                .cloud_roots
+                .try_lock()
+                .map_err(|_| busy())?[..],
+        );
+        Ok(list)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn cloud_pick(
+    app: tauri::AppHandle,
+    mode: String,
+) -> Result<Option<cloud::accounts::Account>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let chosen = cloud::accounts::pick(&mode)?;
+        if let Some(selected) = &chosen {
+            let state = app.state::<Store>();
+            let mut list = state.cloud_roots.try_lock().map_err(|_| busy())?;
+            list.retain(|a| a.id != selected.id);
+            list.push(selected.clone());
+        }
+        Ok(chosen)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn cloud_folder(app: tauri::AppHandle, id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let source = cloud::accounts::resolve(
+            Some(&id),
+            &app.state::<Store>()
+                .cloud_roots
+                .try_lock()
+                .map_err(|_| busy())?[..],
+        )?;
+        win("explorer.exe")
+            .arg(source.root)
+            .spawn()
+            .map_err(|_| "Не удалось открыть папку")?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn cloud_preview(app: tauri::AppHandle, id: String) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let item = state
+            .files
+            .try_lock()
+            .map_err(|_| busy())?
+            .iter()
+            .find(|f| f.id == id && f.kind == "cloud")
+            .cloned()
+            .ok_or("Предпросмотр недоступен")?;
+        let rules = state.exclusions()?.for_scope("cloud");
+        Ok(cloud::receipt::local_preview(&item, &rules))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
 async fn preview_file(
     app: tauri::AppHandle,
     id: String,
@@ -1117,6 +1198,10 @@ fn main() {
             applications::app_plugins,
             applications::update_status,
             analyze,
+            cloud_sources,
+            cloud_pick,
+            cloud_preview,
+            cloud_folder,
             cloud_receipts,
             system_locale,
             exclusion_list,

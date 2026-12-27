@@ -42,6 +42,19 @@ pub struct Preview {
     pub message: Option<&'static str>,
 }
 
+pub(crate) fn cached_picture(path: &Path) -> Option<String> {
+    if !raster(path) {
+        return None;
+    }
+    #[cfg(windows)]
+    {
+        windows::cached_picture(path)
+    }
+    #[cfg(not(windows))]
+    {
+        None
+    }
+}
 fn extension(path: &Path) -> String {
     path.extension()
         .and_then(|v| v.to_str())

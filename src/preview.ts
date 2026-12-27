@@ -102,12 +102,58 @@ const list: [string, string, number, number?][] = [
   ["downloads", "Downloads/Макет.psd", 289, 2],
   ["desktop", "Desktop/Макет.psd", 289, 2],
 ];
+const demoCloud = [
+  {
+    id: "personal",
+    name: "OneDrive",
+    kind: "personal",
+    root: "C:\\Users\\Alex\\OneDrive",
+    provider: "OneDrive",
+    available: true,
+    active: true,
+    release: true,
+    manual: false,
+  },
+  {
+    id: "work",
+    name: "OneDrive Studio",
+    kind: "business",
+    root: "D:\\OneDrive Studio",
+    provider: "OneDrive",
+    available: true,
+    active: true,
+    release: true,
+    manual: false,
+  },
+  {
+    id: "drop",
+    name: "Dropbox",
+    kind: "business",
+    root: "D:\\Dropbox",
+    provider: "Dropbox",
+    available: true,
+    active: true,
+    release: false,
+    manual: false,
+  },
+  {
+    id: "apple",
+    name: "iCloud Drive",
+    kind: "registered",
+    root: "C:\\Users\\Alex\\iCloudDrive",
+    provider: "iCloud Drive",
+    available: true,
+    active: true,
+    release: false,
+    manual: false,
+  },
+];
 let files: Item[] = list.map(([kind, path, n, g], i) => ({
   id: String(i),
   created:
     Date.now() -
     (kind === "downloads" && path.endsWith(".zip") ? 10 : 230) * 86400000,
-  accessed: Date.now() - i * 86400000,
+  accessed: Date.now() - (kind === "cloud" && i === 1 ? 260 : i) * 86400000,
   origin:
     kind === "downloads" && path.endsWith("msi")
       ? "Microsoft Edge"
@@ -125,7 +171,10 @@ let files: Item[] = list.map(([kind, path, n, g], i) => ({
   cloud:
     kind === "cloud"
       ? {
-          root: "C:\\Users\\Alex\\OneDrive",
+          root: demoCloud[0].root,
+          account: "personal",
+          provider: "OneDrive",
+          local_bytes: i < 3 ? n * mb : 0,
           status: ["local", "local", "local", "pinned", "online", "unknown"][i],
         }
       : undefined,
@@ -1518,6 +1567,30 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     stopped = true;
     return;
   }
+  if (cmd === "cloud_sources") return demoCloud;
+  if (cmd === "cloud_folder") return;
+  if (cmd === "cloud_preview")
+    return files.find(
+      (i) =>
+        i.id === data.id &&
+        i.cloud?.status === "local" &&
+        i.path.endsWith("tiff"),
+    )
+      ? sampleImage(1, false)
+      : null;
+  if (cmd === "cloud_pick") {
+    const selected = {
+      ...demoCloud[2],
+      provider: "Google Drive",
+      kind: String(data.mode),
+      id: "manual",
+      name: "Projects",
+      root: "G:\\Projects",
+      manual: true,
+    };
+    demoCloud[4] = selected;
+    return selected;
+  }
   if (cmd === "stored") return files.filter((i) => i.staged);
   if (cmd === "analyze") {
     stopped = false;
@@ -1536,6 +1609,48 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
           ],
         }),
       );
+    }
+    if (data.scope === "cloud") {
+      const sync = demoCloud.find((a) => a.id === data.target) ?? demoCloud[0];
+      const picks = files
+        .filter((i) => i.kind === "cloud")
+        .map((i) =>
+          sync.id === "personal"
+            ? i
+            : {
+                ...i,
+                id: sync.id + "-" + i.id,
+                path: i.path.replace(demoCloud[0].root, sync.root),
+                cloud: {
+                  ...i.cloud,
+                  account: sync.id,
+                  provider: sync.provider,
+                  root: sync.root,
+                  status: sync.manual
+                    ? "unknown"
+                    : !sync.release && i.cloud?.status === "local"
+                      ? "resident"
+                      : i.cloud?.status,
+                },
+              },
+        );
+      return {
+        sync,
+        files: picks,
+        skipped: 0,
+        checked: picks.length,
+        coverage: [
+          {
+            path: sync.root,
+            status: "complete",
+            kind: "cloud",
+            checked: picks.length,
+            skipped: 0,
+            excluded: 0,
+            candidates: picks.length,
+          },
+        ],
+      };
     }
     if (data.target) {
       const source = sources.find((s) => s.id === data.target) ?? sources[0];

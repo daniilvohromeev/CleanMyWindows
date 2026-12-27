@@ -770,3 +770,44 @@ nav .nav {
 .sourceList .sourceOption input {
   margin: 0;
 }
+.sheetContent button.cloudSource {
+  width: 100%;
+  text-align: left;
+  font-size: 14px;
+}
+.sheetContent button.cloudSource .text {
+  min-width: 0;
+  align-items: stretch;
+}
+.sheetContent button.cloudSource small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  direction: ltr;
+}
+.sheetContent button.cloudSource > small {
+  max-width: 35%;
+  text-align: right;
+}
+.sheetContent .cloudSource > svg {
+  flex: none;
+}
+.cloudManual .choice {
+  min-width: 240px;
+}
+.cloudPick {
+  flex: none;
+}
+.cloudTools button.link {
+  align-self: center;
+}
+@media (max-width: 1050px) {
+  .cloudTools {
+    gap: 9px;
+  }
+  .panel .cloudTools .choice {
+    min-width: 174px;
+  }
+  .cloudTools .link {
+    margin-left: auto;
+  }
+}

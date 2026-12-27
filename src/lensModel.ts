@@ -53,7 +53,12 @@ export function personalTree(report: Report, cloud = false) {
     if (!file) dirs.set(id, []);
     return id;
   }
-  add(cloud ? "OneDrive" : tr("Мои файлы"), -1);
+  add(
+    cloud
+      ? report.sync?.name || report.sync?.provider || tr("Облако")
+      : tr("Мои файлы"),
+    -1,
+  );
   for (const file of report.files) {
     if (category(file) !== (cloud ? "cloud" : "files")) continue;
     const base = file.cloud?.root ?? report.folders?.[file.kind];
@@ -70,7 +75,9 @@ export function personalTree(report: Report, cloud = false) {
       : file.kind === "location"
         ? base
         : kinds[file.kind];
-    for (const name of [folderLabel || file.kind, ...parts]) {
+    for (const name of cloud && report.sync
+      ? parts
+      : [folderLabel || file.kind, ...parts]) {
       const key = parent + ":" + name;
       let child = byName.get(key);
       if (child === undefined) {
@@ -110,6 +117,20 @@ export function personalTree(report: Report, cloud = false) {
   }
   return {
     root: page(0, "", 0),
+    branch(id: number, query: string) {
+      const q = query.toLowerCase().trim();
+      const stack = (dirs.get(id) ?? []).filter((n) =>
+        nodes[n].name.toLowerCase().includes(q),
+      );
+      const files: Item[] = [];
+      while (stack.length) {
+        const index = stack.pop()!;
+        const r = nodes[index];
+        if (r.file) files.push(r.file);
+        else for (const child of dirs.get(index) ?? []) stack.push(child);
+      }
+      return files;
+    },
     read: async (id: number, q: string, offset: number) => page(id, q, offset),
   };
 }

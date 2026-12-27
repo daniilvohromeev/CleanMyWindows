@@ -9,7 +9,13 @@ export type Item = {
   origin?: string;
   locked?: boolean;
   profile?: string;
-  cloud?: { root: string; status: string };
+  cloud?: {
+    root: string;
+    status: string;
+    account: string;
+    provider: string;
+    local_bytes?: number;
+  };
   id: string;
   path: string;
   kind: string;
@@ -49,6 +55,7 @@ export type Coverage = {
   candidates?: number;
 };
 export type Report = {
+  sync?: import("./CloudSources").CloudAccount;
   quick?: boolean;
   recycle?: number | null;
   attachments?: number | null;

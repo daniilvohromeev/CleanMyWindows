@@ -69,6 +69,8 @@ type Props = {
     protectedCopy: (item: Item) => boolean;
     busy: boolean;
     cloud?: boolean;
+    branch?: (files: Item[], value: boolean) => void;
+    children?: (id: number, query: string) => Item[];
   };
 };
 const limit = 14;
@@ -240,7 +242,29 @@ export function Lens({
     }
     setMarks(map);
   }
+  function cloudBranch(id: number, search: string) {
+    if (!selection?.branch || !selection.children || selection.busy || loading)
+      return;
+    setMenu(undefined);
+    const files = selection.children(id, search);
+    const eligible = files.filter((f) => !selection.protectedCopy(f));
+    if (eligible.length)
+      selection.branch(
+        eligible,
+        !eligible.every((f) => selection.selected.has(f.id)),
+      );
+    if (files.length !== eligible.length)
+      notify(
+        tr("Защищённые файлы пропущены") +
+          "  " +
+          (files.length - eligible.length),
+      );
+  }
   async function selectLevel() {
+    if (selection?.branch && pos.query === query) {
+      cloudBranch(current.id, query);
+      return;
+    }
     if (!onDeleted || loading || inherited || selecting || pos.query !== query)
       return;
     const serial = seq.current;
@@ -297,7 +321,7 @@ export function Lens({
     }
   }
   function quick(r: Row) {
-    if (r.id < 0 || r.folder || r.cloud || r.file?.kind === "cloud") return;
+    if (r.id < 0 || r.folder || r.cloud) return;
     setMenu(undefined);
     preview(r.file || { token: root.token, id: String(r.id), path: path(r) });
   }
@@ -306,7 +330,7 @@ export function Lens({
   const total = page.matched_bytes - pos.omitted;
   const context = selection
     ? selection.cloud
-      ? "OneDrive"
+      ? root.current.name
       : tr("Личные папки")
     : sys?.disk?.slice(0, 2) || page.trail[0].name;
   const used = sys?.total && !selection ? sys.total - sys.free : total;
@@ -475,6 +499,10 @@ export function Lens({
       return;
     }
     if (r.file && selection) {
+      if (selection.cloud && !selection.branch) {
+        quick(r);
+        return;
+      }
       if (selection.protectedCopy(r.file))
         notify(
           selection.cloud
@@ -614,7 +642,11 @@ export function Lens({
           (e.target as HTMLElement).closest("dialog")
         )
           return;
-        if (e.ctrlKey && e.key.toLowerCase() === "a" && onDeleted) {
+        if (
+          e.ctrlKey &&
+          e.key.toLowerCase() === "a" &&
+          (onDeleted || selection?.branch)
+        ) {
           e.preventDefault();
           void selectLevel();
           return;
@@ -639,14 +671,16 @@ export function Lens({
     >
       <div className="lensSplit">
         <div className="lensSide">
-          <DiskUsage
-            root={root}
-            title={context}
-            marks={marks}
-            capacity={capacity}
-            used={used}
-            enabled={!selection}
-          />
+          {!selection?.cloud && (
+            <DiskUsage
+              root={root}
+              title={context}
+              marks={marks}
+              capacity={capacity}
+              used={used}
+              enabled={!selection}
+            />
+          )}
           <div className="lensList">
             <div className="lensHeading">
               <Glyph row={current} />
@@ -658,7 +692,7 @@ export function Lens({
                   {count(current.files)}
                 </small>
               </span>
-              {onDeleted && (
+              {(onDeleted || selection?.branch) && (
                 <button
                   className="soft iconKey selectLevel"
                   disabled={
@@ -743,7 +777,7 @@ export function Lens({
                       <Check size={15} />
                     ) : r.folder || r.id === -1 ? (
                       <ChevronRight size={14} />
-                    ) : r.file ? (
+                    ) : r.file && !(selection?.cloud && !selection.branch) ? (
                       <span className="selectionWell" />
                     ) : (
                       <span />
@@ -971,6 +1005,7 @@ export function Lens({
                           {
                             pinned: tr("Закреплено"),
                             local: tr("На этом ПК"),
+                            resident: tr("На ПК, защищён"),
                             online: tr("Онлайн"),
                             unknown: tr("Не подтверждено"),
                             pending: tr("Синхронизация"),
@@ -998,11 +1033,13 @@ export function Lens({
               <small>
                 {loading
                   ? tr("Открываем…")
-                  : selection
-                    ? tr(
-                        "Папка открывается по щелчку, файл отмечается для проверки.",
-                      )
-                    : tr("Нажмите на папку, чтобы увидеть её содержимое.")}
+                  : selection?.cloud && !selection.branch
+                    ? tr("Нажмите на файл, чтобы посмотреть сведения.")
+                    : selection
+                      ? tr(
+                          "Папка открывается по щелчку, файл отмечается для проверки.",
+                        )
+                      : tr("Нажмите на папку, чтобы увидеть её содержимое.")}
               </small>
             )}
           </div>
@@ -1071,14 +1108,18 @@ export function Lens({
                 {tr("Открыть облако")}
               </button>
             )}
-            {!menu.row.cloud &&
-              !menu.row.folder &&
-              menu.row.file?.kind !== "cloud" && (
-                <button onClick={() => quick(menu.row)}>
-                  <Eye size={16} />
-                  {tr("Быстрый просмотр")}
-                </button>
-              )}
+            {selection?.branch && menu.row.folder && (
+              <button onClick={() => cloudBranch(menu.row.id, "")}>
+                <ListChecks size={17} />
+                {tr("Выбрать файлы папки")}
+              </button>
+            )}
+            {!menu.row.cloud && !menu.row.folder && (
+              <button onClick={() => quick(menu.row)}>
+                <Eye size={16} />
+                {tr("Быстрый просмотр")}
+              </button>
+            )}
             {menu.row.folder && (
               <button onClick={() => hit(menu.row)}>
                 <FolderGlyph size={18} />
@@ -1225,31 +1266,37 @@ export function PersonalLens({
       read={tree.read}
       motion={motion}
       notify={notify}
-      selection={{ ...selection, cloud }}
+      selection={{
+        ...selection,
+        cloud,
+        children: cloud ? tree.branch : undefined,
+      }}
       reveal={(row) => row.file && show(row.file.id)}
       footer={
-        <footer>
-          <div>
-            <b>
-              {tr("Выбрано ")}
-              {selection.selected.size}{" "}
-              <span className="readout">{size(total)}</span>
-            </b>
-            {selection.selected.size > 0 && (
-              <button className="link" onClick={clear}>
-                {tr("Снять выбор")}
-              </button>
-            )}
-          </div>
-          <button
-            className={cloud ? "soft accent" : "soft danger"}
-            disabled={!selection.selected.size || selection.busy}
-            onClick={remove}
-          >
-            {cloud ? <FolderGlyph open size={16} /> : <TrashRed size={16} />}
-            {cloud ? tr("Только в облаке") : tr("Удалить")}
-          </button>
-        </footer>
+        cloud && report.sync?.release === false ? null : (
+          <footer>
+            <div>
+              <b>
+                {tr("Выбрано ")}
+                {selection.selected.size}{" "}
+                <span className="readout">{size(total)}</span>
+              </b>
+              {selection.selected.size > 0 && (
+                <button className="link" onClick={clear}>
+                  {tr("Снять выбор")}
+                </button>
+              )}
+            </div>
+            <button
+              className={cloud ? "soft accent" : "soft danger"}
+              disabled={!selection.selected.size || selection.busy}
+              onClick={remove}
+            >
+              {cloud ? <FolderGlyph open size={16} /> : <TrashRed size={16} />}
+              {cloud ? tr("Только в облаке") : tr("Удалить")}
+            </button>
+          </footer>
+        )
       }
     />
   );

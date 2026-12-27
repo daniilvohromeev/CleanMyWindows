@@ -93,6 +93,35 @@ fn sample(path: &Path) -> Option<Sample> {
 fn sample(_: &Path) -> Option<Sample> {
     None
 }
+pub(super) fn resident(path: &Path) -> Option<u64> {
+    sample(path)
+        .filter(|s| s.synced && !s.online)
+        .map(|s| s.bytes)
+}
+pub fn local_preview(i: &Item, rules: &Rules) -> Option<String> {
+    let c = i.cloud.as_ref()?;
+    if c.status != "local"
+        || c.provider != "OneDrive"
+        || !unchanged(i, rules)
+        || !super::accounts::list()
+            .iter()
+            .any(|a| a.id == c.account && a.root == c.root && a.release)
+    {
+        return None;
+    }
+    let before = sample(&i.path)?;
+    if !before.synced
+        || before.online
+        || before.pinned
+        || before.bytes == 0
+        || attrs(&i.path).is_none_or(|a| status(a) != "local")
+    {
+        return None;
+    }
+    let thumb = crate::media::cached_picture(&i.path)?;
+    let after = sample(&i.path)?;
+    (before.id == after.id && after.synced && !after.online && unchanged(i, rules)).then_some(thumb)
+}
 fn request(path: &Path) -> bool {
     #[cfg(windows)]
     {
@@ -138,7 +167,7 @@ pub struct Receipts {
 }
 impl Receipts {
     pub fn release(&mut self, files: &mut [Item], ids: &HashSet<String>, rules: &Rules) -> Outcome {
-        let roots = super::roots();
+        let roots = super::accounts::list();
         let mut result = Outcome::default();
         for i in files.iter_mut().filter(|i| ids.contains(&i.id)) {
             let issue = || {
@@ -146,10 +175,13 @@ impl Receipts {
                     return Err("protected");
                 }
                 if i.kind != "cloud"
-                    || !i
-                        .cloud
-                        .as_ref()
-                        .is_some_and(|c| c.status == "local" && roots.contains(&c.root))
+                    || !i.cloud.as_ref().is_some_and(|c| {
+                        c.status == "local"
+                            && c.provider == "OneDrive"
+                            && roots
+                                .iter()
+                                .any(|a| a.id == c.account && a.root == c.root && a.release)
+                    })
                     || !unchanged(i, rules)
                     || attrs(&i.path).is_none_or(|a| status(a) != "local")
                 {

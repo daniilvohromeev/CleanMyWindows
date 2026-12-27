@@ -458,11 +458,77 @@ async function media({ page, click, button, nav, sheet, snap, choice }) {
   assert.equal(await row("Games").count(), 1);
 }
 
+async function cloudSources({ page, nav, click, button, snap, sheet, choice }) {
+  await nav("Облако");
+  await click("Выбрать облачную папку");
+  await sheet.locator(".cloudSource").first().waitFor();
+  await snap("cloud-accounts");
+  await sheet
+    .locator(".cloudSource")
+    .filter({ hasText: "OneDrive Рабочий" })
+    .click();
+  const files = page.locator(".line.file:has(.cloudStatus)");
+  await files.first().waitFor();
+  assert.equal(await files.count(), 3);
+  assert.match(await files.first().innerText(), /OneDrive Studio/);
+  await click("Карта OneDrive");
+  await page.locator(".driveRow").filter({ hasText: "Documents" }).waitFor();
+  assert.match(await page.locator(".lensHeading").innerText(), /Файлов 3/);
+  await snap("cloud-map-local");
+  await click("К списку");
+  await choice("Подборка облачных файлов", "Без доступа 180 дней");
+  assert.equal(await files.count(), 1);
+  assert.match(await files.first().innerText(), /Проект/);
+  await click("Карта OneDrive");
+  assert.match(await page.locator(".lensHeading").innerText(), /Файлов 1/);
+  await click("К списку");
+  await choice("Подборка облачных файлов", "Все размеры и даты");
+  await choice("Состояние OneDrive", "Все файлы 6");
+  await click("Карта OneDrive");
+  await page
+    .locator(".driveRow")
+    .filter({ hasText: "Documents" })
+    .click({ button: "right" });
+  await click("Выбрать файлы папки");
+  await page
+    .locator(".toast")
+    .filter({ hasText: /пропущены.*1/i })
+    .waitFor();
+  assert.match(await page.locator(".lens footer").innerText(), /Выбрано 1/);
+  await click("Снять выбор");
+  await click("Выбрать всё на уровне");
+  assert.match(await page.locator(".lens footer").innerText(), /Выбрано 3/);
+  await click("Снять выбор");
+  await click("К списку");
+  await click("Выбрать облачную папку");
+  await sheet.locator(".cloudSource").filter({ hasText: "Dropbox" }).click();
+  await files.filter({ hasText: "Dropbox" }).first().waitFor();
+  assert.equal(await files.locator("input:enabled").count(), 0);
+  assert.equal(await button("Только в облаке").count(), 0);
+  await snap("cloud-readonly");
+  await click("Выбрать облачную папку");
+  await click("Указать папку вручную");
+  await click("Выбрать папку");
+  await files.filter({ hasText: "Projects" }).first().waitFor();
+  assert.match(await files.first().innerText(), /Projects/);
+  assert.equal(await files.locator("input:enabled").count(), 0);
+}
 async function onedrive({ page, nav, click, button, choice, snap }) {
   await nav("Облако");
   await click("Сканировать");
   await page.locator(".file").first().waitFor();
   assert.equal(await page.locator(".file").count(), 3);
+  await page
+    .locator(".line.file")
+    .filter({ hasText: "Панорама" })
+    .getByRole("button", { name: /Быстрый просмотр/ })
+    .click();
+  await page.locator("dialog[open] img").first().waitFor();
+  await snap("cloud-thumbnail");
+  await page
+    .locator("dialog[open]")
+    .getByRole("button", { name: "Закрыть", exact: true })
+    .click();
   await choice("Состояние OneDrive", "Все файлы 6");
   assert.equal(await page.locator(".file input:disabled").count(), 3);
   await snap("onedrive-status");
@@ -487,7 +553,7 @@ async function onedrive({ page, nav, click, button, choice, snap }) {
   assert.equal(await page.locator(".file input:checked").count(), 3);
   await click("Снять выбор");
   await click("Карта OneDrive");
-  await page.locator(".driveRow").filter({ hasText: "OneDrive" }).click();
+
   await page.locator(".driveRow").filter({ hasText: "Documents" }).click();
   await page.locator(".driveRow").filter({ hasText: "Presentation" }).click();
   assert.ok(await button("Только в облаке").isDisabled());
@@ -1304,6 +1370,7 @@ async function international({ page, nav, click, snap, choice }) {
 }
 
 const scenarios = [
+  cloudSources,
   upkeep,
   launchItems,
   widget,

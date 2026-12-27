@@ -116,6 +116,28 @@ pub(super) fn pdf(bytes: &[u8], thumb: bool, p: &mut Preview) -> Option<()> {
     p.image = safe_image(out.GetInputStreamAt(0).ok()?, out.Size().ok()?);
     Some(())
 }
+// Avoid extraction handlers that could fetch an online original. The
+// caller separately verifies a fully resident placeholder and the account.
+pub(super) fn cached_picture(path: &Path) -> Option<String> {
+    let _apt = Apartment::begin()?;
+    let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path.as_os_str()))
+        .ok()?
+        .join()
+        .ok()?;
+    let img = file
+        .GetThumbnailAsync(
+            ThumbnailMode::PicturesView,
+            768,
+            ThumbnailOptions::ReturnOnlyIfCached,
+        )
+        .ok()?
+        .join()
+        .ok()?;
+    if img.Type().ok()? != ThumbnailType::Image {
+        return None;
+    }
+    safe_image(img.GetInputStreamAt(0).ok()?, img.Size().ok()?)
+}
 pub(super) fn properties(path: &Path, kind: &str, thumb: bool, p: &mut Preview) -> Option<()> {
     let _apt = Apartment::begin()?;
     let file = StorageFile::GetFileFromPathAsync(&HSTRING::from(path.as_os_str()))

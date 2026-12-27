@@ -1,5 +1,6 @@
 // OneDrive Files On-Demand. Read attributes only. A release request never calls
 // remove_file and never accepts a path from the webview.
+pub mod accounts;
 pub mod receipt;
 use crate::{now, protection::Rules, stamp, Coverage, Item, Report};
 use std::{
@@ -12,6 +13,9 @@ use std::{
 pub struct CloudInfo {
     pub root: PathBuf,
     pub status: String,
+    pub account: String,
+    pub provider: String,
+    pub local_bytes: Option<u64>,
 }
 
 #[derive(Clone, Copy)]
@@ -86,33 +90,6 @@ fn attrs(_: &Path) -> Option<Attr> {
 pub(crate) fn placeholder(p: &Path) -> bool {
     attrs(p).is_some_and(|a| a.cloud)
 }
-pub fn roots() -> Vec<PathBuf> {
-    let mut seen = HashSet::new();
-    let mut dirs: Vec<_> = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"]
-        .into_iter()
-        .filter_map(std::env::var_os)
-        .map(PathBuf::from)
-        .collect();
-    #[cfg(windows)]
-    {
-        if let Ok(accounts) = winreg::HKCU.open_subkey(r"Software\Microsoft\OneDrive\Accounts") {
-            for name in accounts.enum_keys().flatten() {
-                if let Ok(folder) = accounts
-                    .open_subkey(&name)
-                    .and_then(|k| k.get_value::<String, _>("UserFolder"))
-                {
-                    dirs.push(PathBuf::from(folder))
-                }
-            }
-        }
-    }
-    dirs.retain(|p| {
-        crate::protection::local_path(p)
-            && p.parent().is_some()
-            && seen.insert(p.to_string_lossy().to_lowercase())
-    });
-    dirs
-}
 fn directory(p: &Path) -> bool {
     attrs(p).is_some_and(|a| a.flags & 0x10 != 0 && (a.flags & 0x400 == 0 || a.cloud))
 }
@@ -132,33 +109,27 @@ fn status(a: Attr) -> &'static str {
     "local"
 }
 pub fn list(
+    account: accounts::Account,
     stop: &AtomicBool,
     rules: &Rules,
     limit: usize,
     event: impl Fn(usize, &str),
 ) -> Result<Report, String> {
-    let roots = roots();
-    if roots.is_empty() {
-        return Err("Папка OneDrive не найдена. Подключите OneDrive в Windows.".into());
-    }
     let mut out = Report {
+        sync: Some(account.clone()),
         limit,
         ..Default::default()
     };
     let epoch = now();
     let mut seen = HashSet::new();
-    for root in roots {
+    {
+        let root = account.root.clone();
         let mut row = Coverage {
             kind: "cloud".into(),
             path: root.clone(),
             status: "complete",
             ..Default::default()
         };
-        if out.limited {
-            row.status = "limit";
-            out.coverage.push(row);
-            continue;
-        }
         let mut dirs = vec![root.clone()];
         'walk: while let Some(dir) = dirs.pop() {
             if stop.load(Ordering::Relaxed) {
@@ -239,6 +210,23 @@ pub fn list(
                     break 'walk;
                 }
                 row.candidates += 1;
+                let label = status(attr);
+                let resident = if account.manual || !attr.cloud || label == "online" {
+                    None
+                } else {
+                    receipt::resident(&p)
+                };
+                let label = if label == "local" {
+                    if resident.is_none_or(|v| v == 0) {
+                        "unknown"
+                    } else if account.release {
+                        "local"
+                    } else {
+                        "resident"
+                    }
+                } else {
+                    label
+                };
                 out.files.push(Item {
                     created: crate::timestamp(meta.created()),
                     accessed: crate::timestamp(meta.accessed()),
@@ -248,7 +236,10 @@ pub fn list(
                     profile: None,
                     cloud: Some(CloudInfo {
                         root: root.clone(),
-                        status: status(attr).into(),
+                        status: label.into(),
+                        account: account.id.clone(),
+                        provider: account.provider.to_owned(),
+                        local_bytes: resident,
                     }),
                     id: format!("{epoch}-{}", out.checked),
                     path: p,
