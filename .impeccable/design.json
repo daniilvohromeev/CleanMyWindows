@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-27T11:18:21.406668+00:00",
+  "title": "Design System: CleanMyWindows",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Primary",
+        "tonalRamp": [
+          "oklch(15% 0.0479 213.1)",
+          "oklch(26% 0.0770 213.1)",
+          "oklch(38% 0.0982 213.1)",
+          "oklch(49% 0.1056 213.1)",
+          "oklch(61% 0.0994 213.1)",
+          "oklch(72% 0.0814 213.1)",
+          "oklch(84% 0.0509 213.1)",
+          "oklch(95% 0.0165 213.1)"
+        ]
+      },
+      "ice": {
+        "role": "primary",
+        "displayName": "Ice",
+        "tonalRamp": [
+          "oklch(15% 0.0462 224.3)",
+          "oklch(26% 0.0742 224.3)",
+          "oklch(38% 0.0946 224.3)",
+          "oklch(49% 0.1017 224.3)",
+          "oklch(61% 0.0957 224.3)",
+          "oklch(72% 0.0784 224.3)",
+          "oklch(84% 0.0490 224.3)",
+          "oklch(95% 0.0159 224.3)"
+        ]
+      },
+      "focus": {
+        "role": "primary",
+        "displayName": "Focus",
+        "tonalRamp": [
+          "oklch(15% 0.0534 207.5)",
+          "oklch(26% 0.0857 207.5)",
+          "oklch(38% 0.1093 207.5)",
+          "oklch(49% 0.1175 207.5)",
+          "oklch(61% 0.1106 207.5)",
+          "oklch(72% 0.0906 207.5)",
+          "oklch(84% 0.0566 207.5)",
+          "oklch(95% 0.0184 207.5)"
+        ]
+      },
+      "danger": {
+        "role": "secondary",
+        "displayName": "Danger",
+        "tonalRamp": [
+          "oklch(15% 0.0717 11.3)",
+          "oklch(26% 0.1152 11.3)",
+          "oklch(38% 0.1469 11.3)",
+          "oklch(49% 0.1579 11.3)",
+          "oklch(61% 0.1486 11.3)",
+          "oklch(72% 0.1217 11.3)",
+          "oklch(84% 0.0761 11.3)",
+          "oklch(95% 0.0247 11.3)"
+        ]
+      },
+      "indigo": {
+        "role": "neutral",
+        "displayName": "Indigo",
+        "tonalRamp": [
+          "oklch(15% 0.0218 275.8)",
+          "oklch(26% 0.0350 275.8)",
+          "oklch(38% 0.0446 275.8)",
+          "oklch(49% 0.0479 275.8)",
+          "oklch(61% 0.0451 275.8)",
+          "oklch(72% 0.0370 275.8)",
+          "oklch(84% 0.0231 275.8)",
+          "oklch(95% 0.0075 275.8)"
+        ]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "tonalRamp": [
+          "oklch(15% 0.0251 252.3)",
+          "oklch(26% 0.0403 252.3)",
+          "oklch(38% 0.0513 252.3)",
+          "oklch(49% 0.0552 252.3)",
+          "oklch(61% 0.0520 252.3)",
+          "oklch(72% 0.0425 252.3)",
+          "oklch(84% 0.0266 252.3)",
+          "oklch(95% 0.0086 252.3)"
+        ]
+      },
+      "text": {
+        "role": "neutral",
+        "displayName": "Text",
+        "tonalRamp": [
+          "oklch(15% 0.0036 278.7)",
+          "oklch(26% 0.0059 278.7)",
+          "oklch(38% 0.0075 278.7)",
+          "oklch(49% 0.0080 278.7)",
+          "oklch(61% 0.0076 278.7)",
+          "oklch(72% 0.0062 278.7)",
+          "oklch(84% 0.0039 278.7)",
+          "oklch(95% 0.0013 278.7)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Muted",
+        "tonalRamp": [
+          "oklch(15% 0.0190 273.3)",
+          "oklch(26% 0.0305 273.3)",
+          "oklch(38% 0.0389 273.3)",
+          "oklch(49% 0.0418 273.3)",
+          "oklch(61% 0.0394 273.3)",
+          "oklch(72% 0.0323 273.3)",
+          "oklch(84% 0.0202 273.3)",
+          "oklch(95% 0.0065 273.3)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Page names"
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Groups"
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Descriptions"
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Links"
+      }
+    },
+    "shadows": [
+      {
+        "name": "scan",
+        "value": "0 9px 35px #31dcff42, inset 0 2px 2px #ffffff73",
+        "purpose": "Scan action"
+      },
+      {
+        "name": "dialog",
+        "value": "0 22px 65px #03061a80",
+        "purpose": "Confirmation"
+      }
+    ],
+    "motion": [
+      {
+        "name": "arrive",
+        "value": "0.4s ease-out",
+        "purpose": "Panel entry"
+      },
+      {
+        "name": "sweep",
+        "value": "1.65s ease-in-out alternate infinite",
+        "purpose": "Scan beam"
+      },
+      {
+        "name": "orbit",
+        "value": "3.2s linear infinite",
+        "purpose": "Active scan"
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "max-width",
+        "value": "1020px"
+      },
+      {
+        "name": "rail-max-height",
+        "value": "710px"
+      },
+      {
+        "name": "panel-max-height",
+        "value": "700px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Scan",
+      "kind": "button",
+      "refersTo": "scan",
+      "description": "Start scanning",
+      "html": "<button class=\"ds-scan\">Сканировать</button>",
+      "css": ".ds-scan{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;background:linear-gradient(110deg,#70f5e1,#67dcff);border-radius:50px;padding:0 39px;height:clamp(54px,7.6vh,68px);font-size:18px;font-weight:650;color:#0b2850;box-shadow:0 9px 35px #31dcff42,inset 0 2px 2px #ffffff73}.ds-scan:hover{filter:brightness(1.13);transform:translateY(-2px)}.ds-scan:focus-within{outline:2px solid #68ecfe;outline-offset:2px}.ds-scan:active{transform:scale(.975)}"
+    },
+    {
+      "name": "Action",
+      "kind": "button",
+      "refersTo": "action",
+      "description": "Move selected files",
+      "html": "<button class=\"ds-action\">В хранилище</button>",
+      "css": ".ds-action{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;color:#102740;background:#75e3fa}.ds-action:hover{filter:brightness(1.13);}.ds-action:focus-within{outline:2px solid #68ecfe;outline-offset:2px}.ds-action:active{transform:scale(.975)}"
+    },
+    {
+      "name": "Secondary",
+      "kind": "button",
+      "refersTo": "secondary",
+      "description": "Cancel a change",
+      "html": "<button class=\"ds-secondary\">Отмена</button>",
+      "css": ".ds-secondary{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;background:#ffffff10;border:1px solid #e6eaff14}.ds-secondary:hover{filter:brightness(1.13);}.ds-secondary:focus-within{outline:2px solid #68ecfe;outline-offset:2px}.ds-secondary:active{transform:scale(.975)}"
+    },
+    {
+      "name": "Danger",
+      "kind": "button",
+      "refersTo": "danger",
+      "description": "Permanent deletion",
+      "html": "<button class=\"ds-danger\">Удалить навсегда</button>",
+      "css": ".ds-danger{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;color:white;background:#ad334f}.ds-danger:hover{filter:brightness(1.13);}.ds-danger:focus-within{outline:2px solid #68ecfe;outline-offset:2px}.ds-danger:active{transform:scale(.975)}"
+    },
+    {
+      "name": "Link",
+      "kind": "button",
+      "refersTo": "link",
+      "description": "Open tool",
+      "html": "<button class=\"ds-link\">Открыть</button>",
+      "css": ".ds-link{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;color:var(--ice,#7edcff);font-weight:500;background:none;padding:0}.ds-link:hover{filter:brightness(1.13);}.ds-link:focus-within{outline:2px solid #68ecfe;outline-offset:2px}.ds-link:active{transform:scale(.975)}"
+    },
+    {
+      "name": "Navigation",
+      "kind": "nav",
+      "refersTo": "navigation",
+      "description": "Selected module",
+      "html": "<button class=\"ds-navigation\">Умная проверка</button>",
+      "css": ".ds-navigation{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;color:white;background:linear-gradient(110deg,#3b79ed,#665cf3);padding:0 13px;height:clamp(42px,6.35vh,54px);border-radius:12px;font-size:15px;font-weight:500}.ds-navigation:hover{filter:brightness(1.13);}.ds-navigation:focus-within{outline:2px solid #68ecfe;outline-offset:2px}.ds-navigation:active{transform:scale(.975)}"
+    },
+    {
+      "name": "Search",
+      "kind": "input",
+      "refersTo": "search",
+      "description": "Filter results",
+      "html": "<label class=\"ds-search\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.34-4.34\"/></svg><input placeholder=\"Поиск по пути\"></label>",
+      "css": ".ds-search{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;background:#ffffff10;border:1px solid #e6eaff14;padding:9px 12px}.ds-search:hover{filter:brightness(1.13);}.ds-search:focus-within{outline:2px solid #68ecfe;outline-offset:2px}.ds-search:active{transform:scale(.975)}.ds-search input{font:inherit;background:none;border:0;color:inherit;outline:none}.ds-search input::placeholder{color:#b4bbd6}"
+    },
+    {
+      "name": "Filter",
+      "kind": "chip",
+      "refersTo": "filter",
+      "description": "Selected filter",
+      "html": "<button class=\"ds-filter\">Дубликаты</button>",
+      "css": ".ds-filter{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;background:#8294ff40;color:white;padding:9px 13px}.ds-filter:hover{filter:brightness(1.13);}.ds-filter:focus-within{outline:2px solid #68ecfe;outline-offset:2px}.ds-filter:active{transform:scale(.975)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "Midnight Indigo",
+    "overview": "Cool light draws attention to the current action. Each module has a distinct color and icon in the navigation rail.\n\nThe scan view gives the illustration room to move. Review screens use that space for file names, paths and aligned sizes.",
+    "keyCharacteristics": [
+      "Blue and violet ribbons behind the laptop",
+      "Compact rows with muted metadata",
+      "Explicit selection and confirmation"
+    ],
+    "rules": [
+      {
+        "name": "The Alignment Rule",
+        "body": "Set tabular numerals and right-align file sizes in a fixed column (80px).",
+        "section": "typography"
+      }
+    ],
+    "dos": [
+      "Do keep the file name above its path.",
+      "Do show the selected count and size before confirmation."
+    ],
+    "donts": [
+      "Don't cover the scan action with notifications.",
+      "Don't use animation as the only indication of progress."
+    ]
+  }
+}

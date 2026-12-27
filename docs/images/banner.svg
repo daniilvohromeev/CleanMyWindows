@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 274" width="1200" height="274">
+<title>CleanMyWindows</title>
+<defs>
+<linearGradient id="sky" x2="1" y2=".45"><stop stop-color="#132f60"/><stop offset=".45" stop-color="#1b245c"/><stop offset="1" stop-color="#422779"/></linearGradient>
+<linearGradient id="aurora"><stop stop-color="#1be9ff"/><stop offset=".4" stop-color="#448aff" stop-opacity=".05"/><stop offset=".6" stop-color="#7965fe" stop-opacity=".1"/><stop offset="1" stop-color="#f395ff"/></linearGradient>
+<linearGradient id="spark" x2=".8" y2="1"><stop stop-color="#84fff4"/><stop offset=".45" stop-color="#289aff"/><stop offset="1" stop-color="#6838eb"/></linearGradient>
+<filter id="fog" x="-60%" y="-70%" width="220%" height="240%"><feGaussianBlur stdDeviation="30"/></filter>
+<clipPath id="frame"><rect width="1200" height="274" rx="28"/></clipPath>
+<path id="wave" d="M-50 26Q143 60 196 186T580 155T990 130T1260 224"/>
+<path id="star" d="M0 -16Q2 -2 16 0Q2 2 0 16Q-2 2 -16 0Q-2 -2 0 -16" fill="white"/>
+</defs>
+<g clip-path="url(#frame)">
+<rect width="1200" height="274" fill="url(#sky)"/>
+<g fill="none" stroke="url(#aurora)">
+<use href="#wave" stroke-width="52" filter="url(#fog)" opacity=".8"/>
+<use href="#wave" stroke-width="2" opacity=".8"/>
+<use href="#wave" transform="translate(0 28)" stroke-width="52" opacity=".12"/>
+<use href="#wave" transform="translate(0 272) scale(1 -1)" stroke-width="2" opacity=".4"/>
+<use href="#wave" transform="translate(0 272) scale(1 -1)" stroke-width="54" opacity=".08"/>
+</g>
+<g opacity=".95"><use href="#star" transform="translate(153 92) scale(.8)"/><use href="#star" transform="translate(1012 188)"/><use href="#star" transform="translate(1031 163) scale(.5)"/><use href="#star" transform="translate(269 218) scale(.4)"/><use href="#star" transform="translate(905 50) scale(.45)"/></g>
+<g transform="translate(267 68)">
+<rect x="2" y="2" width="96" height="96" rx="26" fill="url(#spark)"/>
+<path fill="#9750ff" opacity=".7" d="M3 73C31 51 73 83 98 32V71Q98 98 71 98H29Q6 98 3 73"/>
+<use href="#star" transform="translate(45 54) scale(2)"/><use href="#star" transform="translate(73 27) scale(.91)"/>
+</g>
+<g font-family="Segoe UI,Arial,sans-serif" fill="#fff">
+<text x="390" y="138" font-weight="700" font-size="68" letter-spacing="-2.5">CleanMyWindows</text>
+<text x="600" y="210" font-size="24" fill="#ccdeff" text-anchor="middle">Очистка диска и управление файлами в Windows</text>
+</g></g></svg>
