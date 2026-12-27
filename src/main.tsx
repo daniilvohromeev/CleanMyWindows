@@ -378,6 +378,7 @@ function App() {
   const [period, choosePeriod] = useState("all");
   const [widget, previewWidget] = useState(false);
   const [mode, setMode] = useState<Mode>("overview");
+  const [processId, focusProcess] = useState("");
   function manage(tab: Mode) {
     go("speed");
     setMode(tab);
@@ -455,7 +456,10 @@ function App() {
       return;
     }
     if (target === "health" || target === "startup") manage(target);
-    else if (target === "tasks") manage("task");
+    else if (target.startsWith("process/")) {
+      manage("task");
+      focusProcess(target.slice(8));
+    } else if (target === "tasks") manage("task");
     else if (target === "leftovers") shortcutAction("lost");
     else if (["settings", "space", "clean", "smart"].includes(target))
       go(target);
@@ -571,6 +575,7 @@ function App() {
     }
     reset();
     setPage(k);
+    focusProcess("");
     connect(false);
     if (k === "cloud" && report?.sync?.release === false) setCloudFilter("all");
     changePrivacy("cache");
@@ -2439,7 +2444,15 @@ function App() {
       return (
         <>
           {title(tr("Использование памяти и процессора"))}
-          <Performance open={setMode} notify={notify} />
+          <Performance
+            id={processId}
+            clear={() => focusProcess("")}
+            open={(m) => {
+              focusProcess("");
+              setMode(m);
+            }}
+            notify={notify}
+          />
         </>
       );
     return (

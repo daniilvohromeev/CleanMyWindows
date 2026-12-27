@@ -373,3 +373,99 @@ dialog.widgetPreview[open] {
     transition: none;
   }
 }
+.loadSeries {
+  color: inherit;
+  text-align: left;
+  border-radius: 10px;
+}
+button.loadSeries:hover,
+.line.metricLink:hover,
+.line.consumer:hover,
+.processGroup summary:hover,
+.widgetPower:hover {
+  background: var(--hover);
+}
+.widgetPower,
+.metricLink,
+.consumer,
+.processGroup summary.line {
+  width: 100%;
+  font-size: 14px;
+  text-align: left;
+  justify-content: flex-start;
+}
+.widgetPower {
+  display: flex;
+  flex: 1;
+}
+.widgetPower .powerLine {
+  flex: 1;
+}
+.widgetDetail {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-inline: 4px;
+}
+.readings .line .text small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  direction: ltr;
+}
+.readings .line.metric {
+  justify-content: space-between;
+}
+.metricLink .text,
+.readings .line .text,
+.processGroup summary.line .text {
+  min-width: 0;
+  align-items: stretch;
+}
+.readings .line > b,
+.processGroup summary > b {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+.readings p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.55;
+}
+.miniReadings .line {
+  font-size: 13px;
+  gap: 8px;
+  min-height: 44px;
+  padding: 8px 3px;
+}
+.miniReadings h3 {
+  margin-block: 18px 9px;
+  font-size: 15px;
+}
+.miniReadings p {
+  font-size: 13px;
+  line-height: 1.42;
+}
+.miniReadings .metric > b {
+  max-width: 48%;
+  white-space: normal;
+  text-align: right;
+}
+.processGroup summary.line {
+  display: flex;
+  cursor: pointer;
+  list-style: none;
+}
+.processGroup summary::-webkit-details-marker {
+  display: none;
+}
+.processGroup[open] summary svg {
+  transform: rotate(90deg);
+}
+.processGroup .consumer {
+  padding-inline-start: 24px;
+}
+.manualSpeed .reviewConsent {
+  gap: 10px;
+  padding-block: 12px;
+}

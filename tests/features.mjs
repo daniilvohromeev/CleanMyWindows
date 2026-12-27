@@ -1446,6 +1446,48 @@ async function launchItems({ page, nav, click, snap, choice, sheet }) {
     2,
   );
 }
+async function readings({ nav, page, click, snap, sheet }) {
+  await nav("Быстродействие");
+  await click("Состояние ПК");
+  await page.locator(".driveCapacity").first().waitFor();
+  await page.locator(".loadSeries.cpu").click();
+  await sheet.locator(".consumer").first().waitFor();
+  assert.match(await sheet.innerText(), /Ядро Windows/);
+  await snap("cpu-detail");
+  await click("Готово");
+  await page.locator(".loadSeries.ram").click();
+  await sheet.locator(".processGroup summary").first().click();
+  await snap("memory-detail");
+  await sheet.locator(".processGroup .consumer").last().click();
+  await page
+    .locator(".taskRow")
+    .filter({ hasText: "8854" })
+    .waitFor({ state: "detached" });
+  await page.getByText("Этот процесс уже завершён").waitFor();
+  assert.equal(await page.locator(".taskRow").count(), 0);
+  await click("Все процессы");
+  await page.locator(".taskRow").first().waitFor();
+  await click("Состояние ПК");
+  await page.locator(".metricLink").first().click();
+  await sheet.locator(".manualSpeed").waitFor();
+  assert.ok(await sheet.locator(".manualSpeed .accent").isDisabled());
+  await snap("speed-consent");
+  await sheet.locator("input").check();
+  await click("Начать измерение");
+  await sheet.locator(".transferResult").waitFor();
+  assert.match(await sheet.innerText(), /24 мс/);
+  await sheet.locator(".transferResult").scrollIntoViewIfNeeded();
+  await snap("speed-result");
+  await click("Готово");
+  await page.locator(".metricLink").last().click();
+  await sheet.locator(".consumer").first().waitFor();
+  await snap("energy-load");
+  await click("Готово");
+  await page.locator(".loadSeries.cpu").click();
+  await sheet.locator(".consumer").filter({ hasText: "Figma.exe" }).click();
+  await page.locator(".taskRow").filter({ hasText: "Figma.exe" }).waitFor();
+  assert.equal(await page.locator(".taskRow").count(), 1);
+}
 async function health({ nav, page, click, snap, choice }) {
   await nav("Быстродействие");
   await click("Состояние ПК");
@@ -1554,6 +1596,20 @@ async function widget({ page, snap, width }) {
   await page.goto(url + "/?tray");
   await page.locator(".trayWidget .driveCapacity").waitFor();
   await snap("tray-widget");
+  await page.locator(".loadSeries.ram").click();
+  await page.locator(".widgetDetail .processGroup summary").first().click();
+  await page.locator(".widgetDetail .consumer").first().waitFor();
+  assert.ok(
+    !(
+      await page.locator(".widgetDetail .consumer").first().innerText()
+    ).includes("Code.exe"),
+  );
+  await snap("tray-memory-detail");
+  await page.keyboard.press("Escape");
+  await page.locator(".loadSeries.cpu").click();
+  await page.locator(".widgetDetail .consumer").first().waitFor();
+  await snap("tray-cpu-detail");
+  await page.keyboard.press("Escape");
   await page.locator(".trayWidget .accent").click();
   await page.getByText("Review files").waitFor();
   await snap("tray-widget-result");
@@ -1585,6 +1641,7 @@ async function international({ page, nav, click, snap, choice }) {
 }
 
 const scenarios = [
+  readings,
   mailbox,
   mailEnglish,
   onlineDrive,

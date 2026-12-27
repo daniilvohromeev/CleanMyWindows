@@ -1,6 +1,8 @@
 import { useEffect, useId, useState, useRef } from "react";
+import { Readings, readingTitle, ReadingSheet, type Reading } from "./Readings";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
+  ArrowLeft,
   ArrowDown,
   ArrowUp,
   BatteryCharging,
@@ -43,9 +45,9 @@ import type { Source } from "./Storage";
 import "./monitor.css";
 
 type Route = (page: string) => void;
-type Reading = number | null | undefined;
+type Point = number | null | undefined;
 
-function Trace({ values }: { values: Reading[] }) {
+function Trace({ values }: { values: Point[] }) {
   const id = "trace" + useId().replace(/:/g, "");
   let run = false;
   let d = "";
@@ -93,8 +95,10 @@ function Trace({ values }: { values: Reading[] }) {
 function Usage({
   values,
   compact = false,
+  inspect,
 }: {
   values: Sample[];
+  inspect: (key: Reading) => void;
   compact?: boolean;
 }) {
   const data = values.at(-1);
@@ -122,7 +126,14 @@ function Usage({
                 ? tr("Самый загруженный блок")
                 : tr("Сейчас");
         return (
-          <div className={"loadSeries " + id} key={id} title={hint}>
+          <button
+            type="button"
+            className={"loadSeries " + id}
+            key={id}
+            title={hint}
+            aria-label={label}
+            onClick={() => inspect(id)}
+          >
             <div>
               <Icon size={16} />
               {label}
@@ -150,7 +161,7 @@ function Usage({
               </>
             )}
             {!compact && <small>{hint}</small>}
-          </div>
+          </button>
         );
       })}
     </div>
@@ -244,6 +255,7 @@ export function TrayWidget({
   useLanguage();
   useTheme();
   const opts = readOptions();
+  const [detail, inspect] = useState<Reading>();
   const { values, sample, issue, drives } = useSamples();
   const [scan, result] = useState<{
     bytes: number;
@@ -298,12 +310,16 @@ export function TrayWidget({
     function key(e: KeyboardEvent) {
       if (e.key === "Escape") {
         e.preventDefault();
+        if (detail) {
+          inspect(undefined);
+          return;
+        }
         close();
       }
     }
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, []);
+  }, [detail]);
   return (
     <div
       className={
@@ -312,10 +328,20 @@ export function TrayWidget({
       }
     >
       <div className="widgetTop">
-        <span className="badge">
-          <RailIcon name="smart" />
-        </span>
-        <strong>CleanMyWindows</strong>
+        {detail ? (
+          <button
+            className="plain"
+            aria-label={tr("Назад")}
+            onClick={() => inspect(undefined)}
+          >
+            <ArrowLeft size={17} />
+          </button>
+        ) : (
+          <span className="badge">
+            <RailIcon name="smart" />
+          </span>
+        )}
+        <strong>{detail ? readingTitle(detail) : "CleanMyWindows"}</strong>
         <button
           className="plain"
           aria-label={tr("Настройки")}
@@ -327,50 +353,67 @@ export function TrayWidget({
           <X size={18} />
         </button>
       </div>
-      <div className="widgetBody">
-        <Usage compact values={values} />
-        {disk ? (
-          <Capacity d={disk} opts={opts} open={() => open("space")} />
-        ) : (
-          <p>
-            {drives ? tr("Нет доступных дисков") : tr("Получаем сведения…")}
-          </p>
-        )}
-        <div className="widgetLine">
-          <Network size={17} />
-          <span>{tr("Сеть")}</span>
-          <Speed sample={sample} />
+      {detail ? (
+        <div className="widgetDetail" key={detail}>
+          <Readings compact kind={detail} sample={sample} open={open} />
+          {detail === "network" && (
+            <button className="soft" onClick={() => open("health")}>
+              {tr("Состояние компьютера")}
+            </button>
+          )}
         </div>
-        <PowerLine sample={sample} />
-        <button className="widgetLine" onClick={() => open("tasks")}>
-          <Activity size={17} />
-          {tr("Диспетчер задач")}
-          <ChevronRight size={16} />
-        </button>
-        <button className="widgetLine" onClick={() => open("health")}>
-          <Thermometer size={17} />
-          {tr("Состояние компьютера")}
-          <ChevronRight size={16} />
-        </button>
-        {(error || issue) && <small role="alert">{error || issue}</small>}
-      </div>
-      <div className="widgetBottom">
-        <small role="status">
-          {scan
-            ? size(scan.bytes) +
-              " " +
-              tr("Файлов ") +
-              scan.count +
-              (scan.partial ? tr(" Частично") : "")
-            : loading
-              ? tr("Проверяем временные файлы…")
-              : tr("Временные файлы и кэш")}
-        </small>
-        <button className="soft accent" disabled={loading} onClick={quick}>
-          <ScanSearch size={18} />
-          {scan ? tr("Посмотреть файлы") : tr("Быстрая проверка")}
-        </button>
-      </div>
+      ) : (
+        <>
+          <div className="widgetBody">
+            <Usage compact values={values} inspect={inspect} />
+            {disk ? (
+              <Capacity d={disk} opts={opts} open={() => open("space")} />
+            ) : (
+              <p>
+                {drives ? tr("Нет доступных дисков") : tr("Получаем сведения…")}
+              </p>
+            )}
+            <button className="widgetLine" onClick={() => inspect("network")}>
+              <Network size={17} />
+              <span>{tr("Сеть")}</span>
+              <Speed sample={sample} />
+            </button>
+            {sample?.battery && (
+              <button className="widgetPower" onClick={() => inspect("power")}>
+                <PowerLine sample={sample} />
+              </button>
+            )}
+            <button className="widgetLine" onClick={() => open("tasks")}>
+              <Activity size={17} />
+              {tr("Диспетчер задач")}
+              <ChevronRight size={16} />
+            </button>
+            <button className="widgetLine" onClick={() => open("health")}>
+              <Thermometer size={17} />
+              {tr("Состояние компьютера")}
+              <ChevronRight size={16} />
+            </button>
+            {(error || issue) && <small role="alert">{error || issue}</small>}
+          </div>
+          <div className="widgetBottom">
+            <small role="status">
+              {scan
+                ? size(scan.bytes) +
+                  " " +
+                  tr("Файлов ") +
+                  scan.count +
+                  (scan.partial ? tr(" Частично") : "")
+                : loading
+                  ? tr("Проверяем временные файлы…")
+                  : tr("Временные файлы и кэш")}
+            </small>
+            <button className="soft accent" disabled={loading} onClick={quick}>
+              <ScanSearch size={18} />
+              {scan ? tr("Посмотреть файлы") : tr("Быстрая проверка")}
+            </button>
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -500,6 +543,7 @@ export function Health({
 }) {
   const { values, sample, issue, drives } = useSamples();
   const [details, show] = useState<Hardware>();
+  const [readingKind, inspect] = useState<Reading>();
   const [reading, lock] = useState(false);
   const [failed, warn] = useState("");
   const ram = memory(sample);
@@ -544,25 +588,35 @@ export function Health({
           <small>{tr("Время работы ") + elapsed(sample.uptime)}</small>
         )}
       </div>
-      <Usage values={values} />
+      <Usage values={values} inspect={inspect} />
+      {readingKind && (
+        <ReadingSheet
+          kind={readingKind}
+          sample={sample}
+          open={manage}
+          close={() => inspect(undefined)}
+        />
+      )}
       <ScrollBox label={tr("Показатели компьютера")}>
         {issue && (
           <div className="line warn" role="alert">
             {issue}
           </div>
         )}
-        <div className="line">
+        <button className="line metricLink" onClick={() => inspect("network")}>
           <Network size={20} />
           <span className="text">
             <b>{tr("Сеть")}</b>
             <small>{tr("Приём и передача за секунду")}</small>
           </span>
           <Speed sample={sample} />
-        </div>
+          <ChevronRight size={16} />
+        </button>
         {sample?.battery && (
-          <div className="line">
+          <button className="line metricLink" onClick={() => inspect("power")}>
             <PowerLine sample={sample} />
-          </div>
+            <ChevronRight size={16} />
+          </button>
         )}
         {drives?.map((d) => (
           <Capacity key={d.id} d={d} opts={opts} open={() => disk(d)} />

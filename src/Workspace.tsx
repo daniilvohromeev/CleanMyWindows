@@ -795,7 +795,13 @@ export function PerformanceTabs({
 export function Performance({
   open,
   notify,
-}: Pick<Common, "notify"> & { open: (m: Mode) => void }) {
+  id,
+  clear,
+}: Pick<Common, "notify"> & {
+  id: string;
+  clear: () => void;
+  open: (m: Mode) => void;
+}) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [query, search] = useState(""),
     [sort, order] = useState("ram");
@@ -832,7 +838,9 @@ export function Performance({
   const found = (text: string) =>
     text.toLowerCase().includes(query.trim().toLowerCase());
   const matching = tasks
-    .filter((t) => found(t.name + " " + t.pid + " " + t.path))
+    .filter(
+      (t) => (!id || t.id === id) && found(t.name + " " + t.pid + " " + t.path),
+    )
     .sort((a, b) =>
       sort === "name"
         ? a.name.localeCompare(b.name)
@@ -864,7 +872,13 @@ export function Performance({
         <b>
           {tr("Процессы")} <span className="quantity">{matching.length}</span>
         </b>
-        <Find query={query} change={search} hint={tr("Имя или PID")} />
+        {id ? (
+          <button className="link" onClick={clear}>
+            {tr("Все процессы")}
+          </button>
+        ) : (
+          <Find query={query} change={search} hint={tr("Имя или PID")} />
+        )}
         <Select
           label={tr("Сортировка")}
           value={sort}
@@ -889,7 +903,9 @@ export function Performance({
           <div className="empty">{tr("Читаем данные Windows…")}</div>
         )}
         {ready && !matching.length && (
-          <div className="empty">{tr("Нет записей")}</div>
+          <div className="empty">
+            {id ? tr("Этот процесс уже завершён") : tr("Нет записей")}
+          </div>
         )}
         {matching.map((t) => (
           <div key={t.id} className="line taskRow">

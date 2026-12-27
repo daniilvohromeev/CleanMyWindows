@@ -9,6 +9,7 @@ pub struct Task {
     pub size: Option<u64>,
     pub cpu: Option<f64>,
     pub closable: bool,
+    pub hung: bool,
     #[serde(skip)]
     ticks: Option<u64>,
 }
@@ -22,7 +23,7 @@ impl Monitor {
         if let Some((then, old)) = &self.last {
             for task in &mut list {
                 if let (Some(t), Some(p)) = (task.ticks, old.get(&task.id)) {
-                    if total > *then && t >= *p {
+                    if *then > 0 && total > *then && t >= *p {
                         task.cpu = Some((100. * (t - p) as f64 / (total - then) as f64).min(100.))
                     }
                 }
@@ -210,17 +211,23 @@ mod native {
                     .unwrap_or(e.szExeFile.len());
                 let pid = e.th32ProcessID;
                 if pid != 0 {
-                    tasks.push(describe(
+                    let mut row = describe(
                         pid,
                         String::from_utf16_lossy(&e.szExeFile[..n]),
                         open.contains_key(&pid),
-                    ))
+                    );
+                    row.hung = row.closable
+                        && open.get(&pid).is_some_and(|windows| {
+                            windows.iter().any(|&h| IsHungAppWindow(h) != 0)
+                        });
+                    tasks.push(row)
                 }
                 ok = Process32NextW(snap.0, &mut e)
             }
-            let (mut k, mut u) = (zeroed(), zeroed());
-            GetSystemTimes(null_mut(), &mut k, &mut u);
-            Ok((ticks(k) + ticks(u), tasks))
+            let total = crate::monitor::counters::times()
+                .map(|t| t.kernel.saturating_add(t.user))
+                .unwrap_or_default();
+            Ok((total, tasks))
         }
     }
     pub fn close(id: &str) -> Result<(), String> {

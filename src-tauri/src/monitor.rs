@@ -1,5 +1,8 @@
 // On-demand samples. No webhook, network requests or packet data. Network
 // throughput is derived from Windows interface counters, one delta at a time.
+pub mod consumers;
+pub mod counters;
+pub mod speed;
 use serde::{Deserialize, Serialize};
 use std::collections::{HashMap, HashSet};
 #[derive(Clone, Serialize, Default)]
@@ -11,6 +14,11 @@ pub struct Power {
 }
 #[derive(Clone, Serialize, Default)]
 pub struct Sample {
+    pub utilization: Option<counters::Utilization>,
+    pub details: Option<counters::Memory>,
+    pub pressure: Option<&'static str>,
+    pub links: Option<Vec<Interface>>,
+    pub vpn: Option<bool>,
     pub cpu: Option<f64>,
     pub gpu: Option<f64>,
     pub total: Option<u64>,
@@ -25,7 +33,9 @@ pub struct Sample {
 #[derive(Default)]
 #[cfg_attr(not(windows), allow(dead_code))]
 pub struct Sampler {
-    cpu: Option<(u64, u64)>,
+    cpu: Option<counters::Times>,
+    interfaces: HashMap<u64, u64>,
+    vpn: Option<(u64, Option<bool>)>,
     network: Option<(u64, Octets)>,
     last: Option<Sample>,
     #[cfg(windows)]
@@ -33,16 +43,18 @@ pub struct Sampler {
     #[cfg(windows)]
     attempted: bool,
 }
-#[cfg(any(windows, test))]
-fn cpu_delta(previous: (u64, u64), current: (u64, u64)) -> Option<f64> {
-    let idle = current.0.checked_sub(previous.0)?;
-    let total = current.1.checked_sub(previous.1)?;
-    if total == 0 || idle > total {
-        return None;
-    }
-    Some((total - idle) as f64 * 100.0 / total as f64)
+#[derive(Clone, Serialize, Default)]
+pub struct Interface {
+    #[serde(skip)]
+    pub id: u64,
+    pub name: String,
+    pub kind: &'static str,
+    pub speed: Option<u64>,
+    pub route: bool,
+    pub observed: u64,
+    pub measured: bool,
 }
-type Octets = HashMap<u32, (u64, u64)>;
+type Octets = HashMap<u64, (u64, u64)>;
 #[cfg(any(windows, test))]
 fn speeds(before: &Octets, after: &Octets, elapsed: u64) -> Option<(u64, u64)> {
     if !(300..=120_000).contains(&elapsed) {
@@ -103,10 +115,25 @@ impl Sampler {
             timestamp: now,
             ..Default::default()
         };
-        if let Some(cpu) = platform::cpu() {
-            sample.cpu = self.cpu.replace(cpu).and_then(|old| cpu_delta(old, cpu));
+        if let Some(cpu) = counters::times() {
+            sample.utilization = self.cpu.replace(cpu).and_then(|old| cpu.delta(old));
+            sample.cpu = sample.utilization.map(|v| 100.0 - v.idle);
         }
-        if let Some(net) = platform::network() {
+        sample.details = counters::memory();
+        if self
+            .vpn
+            .is_none_or(|(t, _)| now.saturating_sub(t) >= 15_000)
+        {
+            self.vpn = Some((now, platform::vpn()))
+        }
+        sample.vpn = self.vpn.and_then(|(_, v)| v);
+        if let Some((net, mut links)) = platform::network() {
+            self.interfaces
+                .retain(|id, _| links.iter().any(|l| &l.id == id));
+            for link in &mut links {
+                link.observed = *self.interfaces.entry(link.id).or_insert(now)
+            }
+            sample.links = Some(links);
             if let Some((last, prev)) = &self.network {
                 if let Some((rx, tx)) = speeds(prev, &net, now.saturating_sub(*last)) {
                     sample.rx = Some(rx);
@@ -140,9 +167,11 @@ mod platform {
         ptr::{null, null_mut},
     };
     use windows_sys::Win32::{
-        Foundation::FILETIME,
-        NetworkManagement::{IpHelper::*, Ndis::IfOperStatusUp},
-        System::{Performance::*, Power::*, SystemInformation::*, Threading::GetSystemTimes},
+        NetworkManagement::{
+            IpHelper::*,
+            Ndis::{IfOperStatusUp, MediaConnectStateDisconnected},
+        },
+        System::{Performance::*, Power::*, SystemInformation::*},
     };
     pub fn system(s: &mut Sample) {
         unsafe {
@@ -167,36 +196,116 @@ mod platform {
             s.uptime = Some(GetTickCount64() / 1000)
         }
     }
-    pub fn cpu() -> Option<(u64, u64)> {
-        let t = |v: FILETIME| ((v.dwHighDateTime as u64) << 32) | v.dwLowDateTime as u64;
+    pub fn vpn() -> Option<bool> {
+        use windows_sys::Win32::NetworkManagement::Rras::*;
+        let mut buf = vec![RASCONNW::default(); 8];
+        let single = size_of::<RASCONNW>() as u32;
+        buf[0].dwSize = single;
+        let mut size = single * buf.len() as u32;
+        let mut total = 0;
         unsafe {
-            let (mut idle, mut kernel, mut user) = (zeroed(), zeroed(), zeroed());
-            if GetSystemTimes(&mut idle, &mut kernel, &mut user) == 0 {
+            let mut code = RasEnumConnectionsW(buf.as_mut_ptr(), &mut size, &mut total);
+            if code == 603 && size > 0 && size <= single * 512 {
+                buf.resize(size.div_ceil(single) as usize, RASCONNW::default());
+                buf[0].dwSize = single;
+                code = RasEnumConnectionsW(buf.as_mut_ptr(), &mut size, &mut total);
+            }
+            if code != 0 || total as usize > buf.len() {
                 return None;
             }
-            Some((t(idle), t(kernel) + t(user)))
+            for row in buf.iter().take(total as usize) {
+                let typ = row.szDeviceType;
+                let end = typ.iter().position(|n| *n == 0).unwrap_or(typ.len());
+                if !String::from_utf16_lossy(&typ[..end]).eq_ignore_ascii_case("vpn") {
+                    continue;
+                }
+                let mut state = RASCONNSTATUSW {
+                    dwSize: size_of::<RASCONNSTATUSW>() as u32,
+                    ..Default::default()
+                };
+                if RasGetConnectStatusW(row.hrasconn, &mut state) != 0 {
+                    return None;
+                }
+                if state.rasconnstate == RASCS_Connected {
+                    return Some(true);
+                }
+            }
         }
+        Some(false)
     }
-    pub fn network() -> Option<Octets> {
+    pub fn network() -> Option<(Octets, Vec<Interface>)> {
         unsafe {
             let mut ptr = null_mut();
             if GetIfTable2(&mut ptr) != 0 || ptr.is_null() {
                 return None;
             }
             let mut data = HashMap::new();
+            let mut links = vec![];
+            let mut routes = HashSet::new();
+            let mut table = null_mut();
+            if GetIpForwardTable2(0, &mut table) == 0 && !table.is_null() {
+                for row in std::slice::from_raw_parts(
+                    (*table).Table.as_ptr(),
+                    (*table).NumEntries as usize,
+                ) {
+                    if row.DestinationPrefix.PrefixLength == 0
+                        && !row.Loopback
+                        && row.ValidLifetime > 0
+                    {
+                        routes.insert(row.InterfaceLuid.Value);
+                    }
+                }
+                FreeMibTable(table.cast());
+            }
             for entry in
                 std::slice::from_raw_parts((*ptr).Table.as_ptr(), (*ptr).NumEntries as usize)
             {
                 if entry.OperStatus != IfOperStatusUp
-                    || matches!(entry.Type, IF_TYPE_SOFTWARE_LOOPBACK | IF_TYPE_TUNNEL)
-                    || entry.InterfaceAndOperStatusFlags._bitfield & 1 == 0
+                    || entry.Type == IF_TYPE_SOFTWARE_LOOPBACK
+                    || entry.MediaConnectState == MediaConnectStateDisconnected
                 {
                     continue;
                 }
-                data.insert(entry.InterfaceIndex, (entry.InOctets, entry.OutOctets));
+                let id = entry.InterfaceLuid.Value;
+                let measured = entry.InterfaceAndOperStatusFlags._bitfield & 1 != 0
+                    && !matches!(entry.Type, IF_TYPE_TUNNEL | IF_TYPE_PPP);
+                if measured {
+                    data.insert(id, (entry.InOctets, entry.OutOctets));
+                }
+                if !measured
+                    && !routes.contains(&id)
+                    && !matches!(entry.Type, IF_TYPE_TUNNEL | IF_TYPE_PPP)
+                {
+                    continue;
+                }
+                let name = String::from_utf16_lossy(
+                    &entry.Alias[..entry
+                        .Alias
+                        .iter()
+                        .position(|v| *v == 0)
+                        .unwrap_or(entry.Alias.len())],
+                );
+                let kind = match entry.Type {
+                    IF_TYPE_IEEE80211 => "wifi",
+                    IF_TYPE_ETHERNET_CSMACD if measured => "ethernet",
+                    IF_TYPE_TUNNEL | IF_TYPE_PPP => "tunnel",
+                    IF_TYPE_WWANPP | IF_TYPE_WWANPP2 => "cell",
+                    _ => "other",
+                };
+                links.push(Interface {
+                    id,
+                    name,
+                    kind,
+                    observed: 0,
+                    measured,
+                    route: routes.contains(&id),
+                    speed: (entry.ReceiveLinkSpeed > 0 && entry.ReceiveLinkSpeed != u64::MAX)
+                        .then_some(entry.ReceiveLinkSpeed),
+                });
             }
             FreeMibTable(ptr.cast());
-            Some(data)
+            links.sort_by_key(|l| (!l.route, !l.measured));
+            Some((data, links))
         }
     }
     // Handles are owned by one sampler and only used while holding its mutex.
@@ -494,8 +603,18 @@ mod tests {
     }
     #[test]
     fn network_reset_cpu_deltas_and_gpu_engines() {
-        assert_eq!(cpu_delta((50, 500), (100, 700)), Some(75.0));
-        assert_eq!(cpu_delta((90, 0), (1, 3)), None);
+        let t = counters::Times {
+            idle: 100,
+            user: 125,
+            kernel: 575,
+        }
+        .delta(counters::Times {
+            idle: 50,
+            user: 0,
+            kernel: 500,
+        })
+        .unwrap();
+        assert_eq!(100.0 - t.idle, 75.0);
         let before = HashMap::from([(1, (500, 400)), (2, (60, 120))]);
         let after = HashMap::from([(1, (2500, 1400)), (2, (5, 10)), (3, (10000, 400))]);
         assert_eq!(speeds(&before, &after, 2000), Some((1000, 500)));

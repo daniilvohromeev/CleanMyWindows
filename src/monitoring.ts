@@ -176,6 +176,29 @@ export function useMonitor(
 }
 export type MonitorController = ReturnType<typeof useMonitor>;
 export type Sample = {
+  utilization?: { user: number; kernel: number; idle: number } | null;
+  pressure?: "normal" | "watch" | "high" | null;
+  details?: {
+    committed: number;
+    limit: number;
+    peak: number;
+    system_cache: number;
+    paged_pool: number;
+    nonpaged_pool: number;
+    pagefiles?: { count: number; used: number; total: number } | null;
+  } | null;
+  vpn?: boolean | null;
+  links?:
+    | {
+        name: string;
+        kind: string;
+        route: boolean;
+        speed?: number | null;
+        measured: boolean;
+        observed: number;
+      }[]
+    | null;
+
   cpu?: number | null;
   gpu?: number | null;
   total?: number | null;

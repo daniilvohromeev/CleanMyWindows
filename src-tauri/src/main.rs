@@ -1129,6 +1129,7 @@ fn restricted(
                     | "monitor_open"
                     | "monitor_sample"
                     | "monitor_quick"
+                    | "monitor_consumers"
                     | "storage_sources"
             )
         {
@@ -1178,6 +1179,9 @@ fn main() {
             tray::monitor_configure,
             tray::monitor_sample,
             tray::monitor_quick,
+            tray::monitor_consumers,
+            tray::network_test,
+            tray::network_stop,
             tray::monitor_open,
             tray::monitor_quit,
             diagnostics::save_report,

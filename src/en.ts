@@ -1934,4 +1934,66 @@ export const en: Record<string, string> = {
   "Управлять аккаунтами": "Manage accounts",
   письмо: "message",
   письма: "messages",
+  "Не удалось завершить тест скорости": "Could not finish the speed test",
+  "Измерение остановлено": "Measurement stopped",
+  "Измерение уже выполняется": "A measurement is already in progress",
+  "Мбит/с": "Mbps",
+  мс: "ms",
+  Энергопотребление: "Energy impact",
+  "Показать в диспетчере задач приложения": "Show in the app’s task manager",
+  "Не отвечает": "Not responding",
+  "Больше всего памяти": "Top memory users",
+  "Устойчивая нагрузка": "Sustained load",
+  "Активные процессы": "Active processes",
+  "Ждём несколько замеров. Одного всплеска недостаточно.":
+    "Waiting for multiple samples. A single spike is not enough.",
+  "Рабочие наборы процессов могут включать общие страницы. Сумма не равна занятой памяти ПК.":
+    "Working sets may include shared pages. Their sum differs from physical memory usage.",
+  "Показана типичная доля CPU за последние замеры. Это косвенная оценка нагрузки без учёта дисплея и видеокарты. Ватты не измеряются.":
+    "The median CPU share over recent samples is a proxy for load. It excludes display and GPU use and does not measure watts.",
+  "Доля CPU по времени процессов на всех ядрах. Выберите строку, чтобы проверить процесс.":
+    "CPU share is based on process time across all cores. Select a row to inspect the process.",
+  "Проверка скорости": "Speed test",
+  "Тест обращается к speed.cloudflare.com. Примерно 10 МБ трафика плюс служебные данные. Сервис увидит ваш IP-адрес. Содержимое файлов не отправляется.":
+    "This test contacts speed.cloudflare.com and uses about 10 MB plus protocol overhead. The service will see your IP address. No file contents are sent.",
+  "Разрешить один сетевой тест": "Allow one network test",
+  "Повторить измерение": "Measure again",
+  "Начать измерение": "Start test",
+  "Отклик HTTPS": "HTTPS response",
+  "Скорость рассчитана по времени передачи тестовых данных. Отклик измерен отдельно по трём коротким запросам. Результат относится к этому серверу и текущей сети.":
+    "Rates use the timed transfers. Latency is measured separately using three short requests. Results apply to this server and network.",
+  Туннель: "Tunnel",
+  "Мобильная сеть": "Mobile data",
+  "Тип неизвестен": "Unknown type",
+  "Windows не передала список подключений.":
+    "Windows did not report connections.",
+  "Нет активных подключений": "No active connections",
+  "Основной маршрут": "Default route",
+  "Без повторного учёта трафика": "Excluded from traffic totals",
+  "Наблюдается с": "Observed since",
+  "VPN Windows": "Windows VPN",
+  "Не обнаружен": "Not detected",
+  "Фоновые значения показывают трафик физических адаптеров. Windows сообщает только о своих VPN-подключениях. Нулевой трафик возможен при работающем соединении.":
+    "Background rates use physical adapters. Only Windows-managed VPN connections are reported. An active link can have no traffic.",
+  "Ядро Windows": "Windows kernel",
+  Простой: "Idle",
+  "Используем доступные счётчики движков GPU в Windows. Если драйвер не предоставляет данные, значение остаётся неизвестным.":
+    "Windows GPU engine counters provide this reading. It remains unavailable if the driver exposes no data.",
+  "Нагрузка на память": "Memory pressure",
+  Высокая: "High",
+  Повышена: "Elevated",
+  "Учитываются доступная RAM и близость к лимиту выделения.":
+    "Based on available RAM and headroom below the commit limit.",
+  Доступно: "Available",
+  "Счётчики Windows": "Windows counters",
+  Выделено: "Committed",
+  "Пик выделения": "Peak commit",
+  "Системный кэш": "System cache",
+  "Выгружаемый пул": "Paged pool",
+  "Невыгружаемый пул": "Nonpaged pool",
+  "Файл подкачки": "Paging file",
+  "Не настроен": "Not configured",
+  "Эти счётчики пересекаются. Выделение включает виртуальную память, обеспеченную RAM или подкачкой. Размер сжатой памяти этим способом не измеряется.":
+    "These counters overlap. Commit includes virtual memory backed by RAM or a paging file. Compressed memory is not measured by this method.",
+  "Этот процесс уже завершён": "This process has ended",
 };

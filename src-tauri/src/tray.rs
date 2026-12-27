@@ -27,6 +27,8 @@ const PREFS: &str = "Не удалось применить настройки �
 pub struct Runtime {
     settings: Mutex<Preferences>,
     sampler: Mutex<Sampler>,
+    consumers: Mutex<cleanmywindows::monitor::consumers::Consumers>,
+    speed: cleanmywindows::monitor::speed::Test,
     alerts: Mutex<Alerts>,
     worker: Mutex<Option<Worker>>,
     changing: Mutex<()>,
@@ -50,10 +52,29 @@ impl Runtime {
     fn options(&self) -> Preferences {
         self.settings.lock().map(|p| p.clone()).unwrap_or_default()
     }
+    fn processes(&self) -> Result<Vec<cleanmywindows::monitor::consumers::Process>, String> {
+        self.consumers.lock().map_err(|_| busy())?.read()
+    }
     fn sample(&self) -> Result<Sample, String> {
         self.sampler
             .lock()
-            .map(|mut sampler| sampler.read())
+            .map(|mut sampler| {
+                let mut sample = sampler.read();
+                let limit = self.options().memory_percent;
+                sample.pressure =
+                    sample
+                        .total
+                        .zip(sample.available)
+                        .and_then(|(total, available)| {
+                            cleanmywindows::monitor::counters::pressure(
+                                total,
+                                available,
+                                sample.details.as_ref(),
+                                if limit == 0 { 90 } else { limit },
+                            )
+                        });
+                sample
+            })
             .map_err(|_| busy())
     }
 }
@@ -391,7 +412,34 @@ pub async fn monitor_sample(app: AppHandle) -> Result<Sample, String> {
         .map_err(|e| e.to_string())?
 }
 #[tauri::command]
+pub async fn monitor_consumers(
+    app: AppHandle,
+) -> Result<Vec<cleanmywindows::monitor::consumers::Process>, String> {
+    tauri::async_runtime::spawn_blocking(move || app.state::<Runtime>().processes())
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn network_test(
+    app: AppHandle,
+    job: String,
+) -> Result<cleanmywindows::monitor::speed::Measurement, String> {
+    app.state::<Runtime>().speed.run(job).await
+}
+#[tauri::command]
+pub fn network_stop(app: AppHandle, job: String) {
+    app.state::<Runtime>().speed.stop(&job)
+}
+#[tauri::command]
 pub fn monitor_open(app: AppHandle, target: String) -> Result<(), String> {
+    if let Some(id) = target.strip_prefix("process/") {
+        let (pid, start) = id.split_once(':').ok_or(PREFS)?;
+        if pid.parse::<u32>().is_err() || start.parse::<u64>().is_err() {
+            return Err(PREFS.into());
+        }
+        restore(&app, &target);
+        return Ok(());
+    }
     if !matches!(
         target.as_str(),
         "health" | "smart" | "clean" | "space" | "settings" | "tasks" | "leftovers"

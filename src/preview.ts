@@ -1085,10 +1085,56 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     await new Promise((resolve) => setTimeout(resolve, 300));
     return { bytes: 1260 * mb, count: 278, partial: false };
   }
+  if (cmd === "monitor_consumers")
+    return [
+      ...processes,
+      { ...processes[0], pid: 8854, id: "demo-extra", size: 260 * mb },
+    ].map((t, i) => ({
+      ...t,
+      sustained: t.cpu * 0.8,
+      group: t.path,
+      hung: i === 2,
+    }));
+  if (cmd === "network_stop") return;
+  if (cmd === "network_test") {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return {
+      download: 104.8,
+      upload: 44.2,
+      latency: 24,
+      timestamp: Date.now(),
+    };
+  }
   if (cmd === "monitor_sample") {
     const i = reading++;
     return {
       cpu: [24, 36, 21, 29, 18, 33][i % 6],
+      utilization: {
+        user: [18, 30, 15, 23, 12, 27][i % 6],
+        kernel: 6,
+        idle: 100 - [24, 36, 21, 29, 18, 33][i % 6],
+      },
+      details: {
+        committed: 12129 * mb,
+        limit: 21400 * mb,
+        peak: 14236 * mb,
+        system_cache: 3100 * mb,
+        paged_pool: 812 * mb,
+        nonpaged_pool: 465 * mb,
+        pagefiles: { count: 1, total: 4096 * mb, used: 280 * mb },
+      },
+      pressure: "normal",
+      vpn: false,
+      links: [
+        {
+          name: "Wi-Fi",
+          kind: "wifi",
+          speed: 800000000,
+          route: true,
+          observed: Date.now() - 6200000,
+          measured: true,
+        },
+      ],
       gpu: [14, 21, 17, 26, 12][i % 5],
       total: 16 * 1024 * mb,
       available: (6100 + (i % 6) * 70) * mb,
