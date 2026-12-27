@@ -1,4 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod applications;
 mod diagnostics;
 mod tray;
 mod updates;
@@ -24,6 +25,7 @@ struct LeftoverScan {
 struct Store {
     hardware: Mutex<()>,
     background: Mutex<()>,
+    measurements: Mutex<software::Measurements>,
     products: Mutex<()>,
     files: Mutex<Vec<Item>>,
     roots: Mutex<Vec<Root>>,
@@ -66,7 +68,7 @@ fn exclusion_add(
     session: bool,
     scope: Option<String>,
     paths: Option<Vec<PathBuf>>,
-    package: Option<String>,
+    package: Option<winget::Ignore>,
 ) -> Result<Vec<protection::Rule>, String> {
     let scope = scope.as_deref().unwrap_or_default();
     let new = match (path, product, paths, package) {
@@ -81,14 +83,19 @@ fn exclusion_add(
             .ok_or("Программа не найдена")?
             .exclusion(session)
             .scoped(scope)?],
-        (None, None, None, Some(id)) if scope == "updates" => {
+        (None, None, None, Some(package)) if scope == "updates" => {
             let list = state.packages.try_lock().map_err(|_| busy())?;
             let p = list
                 .packages
                 .iter()
-                .find(|p| p.id == id)
+                .find(|p| {
+                    p.id == package.id && package.version.as_ref().is_none_or(|v| v == &p.available)
+                })
                 .ok_or("Обновите список")?;
-            vec![protection::Rule::app(&p.id, &p.name, vec![], session).scoped("updates")?]
+            let mut item =
+                protection::Rule::app(&p.id, &p.name, vec![], session).scoped("updates")?;
+            item.version = package.version;
+            vec![item]
         }
         _ => return Err("Обновите список исключений".into()),
     };
@@ -939,6 +946,14 @@ fn main() {
             diagnostics::hardware_info,
             diagnostics::background_items,
             diagnostics::clear_observed,
+            applications::registered_apps,
+            applications::app_observe,
+            applications::app_measure,
+            applications::app_measure_start,
+            applications::app_open,
+            applications::package_remove,
+            applications::app_plugins,
+            applications::update_status,
             analyze,
             cloud_receipts,
             system_locale,
@@ -952,6 +967,8 @@ fn main() {
             storage_sources,
             app_catalog,
             package_list,
+            applications::package_details,
+            applications::package_alerts,
             model_list,
             model_remove,
             bin_list,

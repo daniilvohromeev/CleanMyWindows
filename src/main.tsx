@@ -19,7 +19,7 @@ import { HistoryPrefs } from "./Growth";
 import { FolderGlyph, StoragePaint } from "./StorageArt";
 import { CarePlan, Explain, scopeLabel } from "./Care";
 import { candidates, usePlanDraft } from "./plan";
-import { usePackages, PackageScreen } from "./Packages";
+import { usePackages, PackageScreen, usePackageAlerts } from "./Packages";
 import { ResourceScreen, type Diagnostic } from "./Resources";
 import { groupFor } from "./api";
 import {
@@ -128,11 +128,14 @@ import {
   type Info,
   type Item,
   type Report,
+  type RemovalResult,
   type Outcome,
 } from "./api";
 import { MonitorArt, Gem, paint, RailIcon } from "./Scene";
 import { useTheme, themes } from "./theme";
 import { Select, ScrollBox } from "./Controls";
+import { Applications, Components, UsageSettings } from "./Software";
+import { useObservations } from "./appCenter";
 import { Uninstall } from "./Uninstall";
 import { type Product } from "./api";
 import { PersonalLens } from "./Lens";
@@ -329,6 +332,8 @@ function App() {
     setMode(tab);
   }
   const clearProgress = () => setProgress([0, ""]);
+  const [owner, setOwner] = useState("");
+  const [revision, invalidate] = useState(0);
   const [uninstall, setUninstall] = useState<Product>();
   const [favs, setFavs] = useState<string[]>(() =>
     read("favorites", ["dns", "startup", "task"]),
@@ -358,6 +363,7 @@ function App() {
     [motion, setMotion] = useState(() =>
       read("motion", !matchMedia("(prefers-reduced-motion: reduce)").matches),
     );
+  const usage = useObservations(sys?.apps);
   const activity = useActivity();
   const measurements = useMeasurements();
   const { log, record } = activity;
@@ -371,6 +377,11 @@ function App() {
   const updates = useUpdates(notify);
   const guard = useProtectionManager(notify);
   const packages = usePackages(guard.rules);
+  const packageAlerts = usePackageAlerts(guard.rules, (n) => {
+    const message = tr("Новые версии программ") + " · " + n;
+    notify(message);
+    record(tr("Обновления WinGet"), message);
+  });
   const monitor = useMonitor(last?.t ?? 0, route, notify);
   function route(target: string) {
     previewWidget(false);
@@ -499,6 +510,7 @@ function App() {
     setDiagnostic(undefined);
     shortcut("");
     setAppTab("installed");
+    setOwner("");
     setMapView(false);
     setMode("overview");
     setHome(k === "smart");
@@ -1587,6 +1599,7 @@ function App() {
           />
         ) : filter === "lost" ? (
           <Remnants
+            owner={owner}
             progress={progress}
             clearProgress={clearProgress}
             lock={setBusy}
@@ -1868,6 +1881,29 @@ function App() {
       </>
     );
   }
+  function appRemoved(uninstall: Product, result: RemovalResult) {
+    setSys((current) =>
+      current
+        ? {
+            ...current,
+            apps: current.apps.filter((a) => a.id !== uninstall.id),
+          }
+        : current,
+    );
+    setDisk(undefined);
+    setReport(undefined);
+    record(
+      tr("Удаление программы"),
+      uninstall.name + tr(" · Дополнительно удалено: ") + result.removed,
+      0,
+      0,
+      result.lines?.map((l) => ({
+        kind: "removal",
+        status: l.status,
+        bytes: l.size,
+      })),
+    );
+  }
   function system() {
     if (page === "speed" && (mode === "health" || mode === "background"))
       return (
@@ -1911,21 +1947,15 @@ function App() {
           />
         </>
       );
-    const apps = (sys?.apps || [])
-      .filter((a) =>
-        (a.name + " " + a.publisher)
-          .toLowerCase()
-          .includes(query.toLowerCase()),
-      )
-      .sort((a, b) =>
-        sort === "name" ? a.name.localeCompare(b.name) : b.size - a.size,
-      );
     return (
       <>
         {title(
           [sys?.hostName, sys?.os].filter(Boolean).join(" · ") ||
             tr("Сведения Windows"),
-          info,
+          () => {
+            void info();
+            invalidate((n) => n + 1);
+          },
         )}
         {page === "apps" && (
           <div className="tabs appTabs">
@@ -1948,6 +1978,13 @@ function App() {
             >
               {tr("Обновления WinGet")}
             </button>
+            <button
+              disabled={busy}
+              className={appTab === "components" ? "on" : ""}
+              onClick={() => setAppTab("components")}
+            >
+              {tr("Компоненты")}
+            </button>
           </div>
         )}
         {page === "speed" && <PerformanceTabs mode="overview" open={setMode} />}
@@ -1962,6 +1999,21 @@ function App() {
           />
         ) : page === "apps" && appTab === "libraries" ? (
           <Libraries apps={sys?.apps ?? []} review={setUninstall} />
+        ) : page === "apps" && appTab === "components" ? (
+          <Components launch={launch} />
+        ) : page === "apps" ? (
+          <Applications
+            apps={sys?.apps ?? []}
+            usage={usage}
+            revision={revision}
+            settings={() => go("settings")}
+            showLost={(owner) => {
+              go("files");
+              setFilter("lost");
+              setOwner(owner);
+            }}
+            complete={appRemoved}
+          />
         ) : !sys ? (
           <div className="empty">
             {refresh
@@ -2021,67 +2073,7 @@ function App() {
               ))}
             </ScrollBox>
           </>
-        ) : (
-          <>
-            <div className="summary">
-              {action(tr("Параметры Windows"), "apps")}
-              {action("Microsoft Store", "updates")}
-              {action(tr("Обновления Windows"), "windows")}
-            </div>
-            <div className="tools">
-              <b>
-                {tr("Программы (")}
-                {apps.length})
-              </b>
-              {search(tr("Поиск программ"))}
-              <Select
-                label={tr("Сортировка")}
-                value={sort}
-                change={setSort}
-                options={{ size: tr("По размеру"), name: tr("По имени") }}
-              />
-            </div>
-            <ScrollBox label={names[page]}>
-              {apps.map((a, i) => (
-                <div className="line appRow" key={a.id}>
-                  <Boxes size={22} style={iconTint(colors[i % 6])} />
-                  <div className="text">
-                    <b title={a.name}>{a.name}</b>
-                    <small>
-                      {[a.publisher, a.version].filter(Boolean).join(" · ")}
-                    </small>
-                  </div>
-                  <b>{a.size ? size(a.size) : "—"}</b>
-                  {guard.rules.some(
-                    (r) =>
-                      (!r.scope || r.scope === "apps") && r.product === a.id,
-                  ) ? (
-                    <ShieldCheck size={19} />
-                  ) : (
-                    <Protect product={a.id} label={a.name} />
-                  )}
-                  <button
-                    disabled={guard.rules.some((r) => r.product === a.id)}
-                    className="soft inspectApp"
-                    aria-label={tr("Удалить ") + a.name}
-                    onClick={() => setUninstall(a)}
-                  >
-                    <Trash2 size={16} />
-                    {tr("Удалить")}
-                  </button>
-                </div>
-              ))}
-              {!apps.length && (
-                <div className="empty">{tr("Программы не найдены")}</div>
-              )}
-            </ScrollBox>
-            <small>
-              {tr(
-                "Перед удалением проверьте файлы, ключи реестра и остальные связи программы.",
-              )}
-            </small>
-          </>
-        )}
+        ) : null}
       </>
     );
   }
@@ -2634,6 +2626,8 @@ function App() {
             showWidget={() => previewWidget(true)}
           />
           {guard.settings}
+          <UsageSettings usage={usage} />
+          {packageAlerts}
           <Diagnostics log={log} meter={measurements} />
           {updates.rows}
           <h3>{tr("О программе")}</h3>
@@ -3010,33 +3004,7 @@ function App() {
                   setUninstall(undefined);
                   info();
                 }}
-                complete={(result) => {
-                  setSys((current) =>
-                    current
-                      ? {
-                          ...current,
-                          apps: current.apps.filter(
-                            (a) => a.id !== uninstall.id,
-                          ),
-                        }
-                      : current,
-                  );
-                  setDisk(undefined);
-                  setReport(undefined);
-                  record(
-                    tr("Удаление программы"),
-                    uninstall.name +
-                      tr(" · Дополнительно удалено: ") +
-                      result.removed,
-                    0,
-                    0,
-                    result.lines?.map((l) => ({
-                      kind: "removal",
-                      status: l.status,
-                      bytes: l.size,
-                    })),
-                  );
-                }}
+                complete={(result) => appRemoved(uninstall, result)}
               />
             )}
             <dialog ref={modal} onCancel={() => confirm("")}>

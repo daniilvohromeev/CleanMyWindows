@@ -91,6 +91,12 @@ pub struct Application {
     pub version: String,
     pub publisher: String,
     pub state: String,
+    pub block: String,
+    pub issue: String,
+    #[serde(skip_serializing)]
+    pub full_name: String,
+    pub launchable: bool,
+    pub estimate: u64,
 }
 #[derive(Serialize, Default)]
 pub struct Catalog {
@@ -287,7 +293,22 @@ impl Catalog {
         if self.seen.contains_key(&key) {
             return;
         }
-        if app.product.is_none() && !path.is_empty() && app.source != "MSIX" {
+        // Merge multiple observations of a single installation. Identical
+        // titles alone never establish an identity or grant an action.
+        if app.state == "package"
+            && !path.is_empty()
+            && self.seen.get(&path).is_some_and(|i| {
+                let prev = &self.apps[*i];
+                prev.product.is_some()
+                    && self::key(&app.name) == self::key(&prev.name)
+                    && !app.publisher.trim().is_empty()
+                    && self::key(&app.publisher) == self::key(&prev.publisher)
+            })
+        {
+            self.seen.insert(key, *self.seen.get(&path).unwrap());
+            return;
+        }
+        if app.product.is_none() && !path.is_empty() && app.state != "package" {
             if let Some(i) = self.seen.get(&path) {
                 let existing = &mut self.apps[*i];
                 if existing.source == "Win32" || existing.state == "folder" {
@@ -474,7 +495,7 @@ impl Catalog {
     }
 }
 impl Product {
-    fn catalog_item(&self) -> Application {
+    pub fn catalog_item(&self) -> Application {
         let location = self.registered_folder();
         let source = classify(&format!(
             "{} {} {}",
@@ -490,6 +511,9 @@ impl Product {
             path: location,
             source: source.into(),
             state: "registered".into(),
+            estimate: self.size,
+            block: self.block.clone(),
+            launchable: self.launch_target().is_some(),
             ..Default::default()
         }
     }
@@ -520,7 +544,7 @@ fn steam_locations() -> Vec<PathBuf> {
 }
 
 #[cfg(windows)]
-fn packages() -> Option<Vec<Application>> {
+pub(crate) fn packages() -> Option<Vec<Application>> {
     use std::os::windows::process::CommandExt;
     let root = PathBuf::from(std::env::var_os("SystemRoot")?);
     let output =
@@ -540,7 +564,7 @@ fn packages() -> Option<Vec<Application>> {
     serde_json::from_slice(&output.stdout).ok()
 }
 #[cfg(not(windows))]
-fn packages() -> Option<Vec<Application>> {
+pub(crate) fn packages() -> Option<Vec<Application>> {
     Some(vec![])
 }
 
@@ -653,6 +677,32 @@ mod tests {
         cat.epic(&root);
         assert_eq!(cat.owner("Racing Title").unwrap().source, "Epic Games");
         assert!(cat.offline.is_empty());
+    }
+    #[test]
+    fn merge_only_strong_installation_identities() {
+        let mut c = Catalog::default();
+        let app = Application {
+            name: "Editor".into(),
+            path: "Apps/Editor".into(),
+            product: Some("one".into()),
+            publisher: "Example".into(),
+            source: "Win32".into(),
+            ..Default::default()
+        };
+        c.add(app.clone());
+        let mut store = Application {
+            product: None,
+            state: "package".into(),
+            source: "MSIX".into(),
+            native_id: "p".into(),
+            ..app
+        };
+        c.add(store.clone());
+        assert_eq!(c.apps.len(), 1);
+        store.path = "Other/Editor".into();
+        store.native_id = "other".into();
+        c.add(store);
+        assert_eq!(c.apps.len(), 2)
     }
     #[test]
     fn discover_portable_folders_and_launcher_hints() {

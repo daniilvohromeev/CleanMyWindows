@@ -576,6 +576,7 @@ import type { Rule } from "./Safety";
 let previewRules: Rule[] = JSON.parse(
   localStorage.getItem("cmw.demoRules") || "[]",
 );
+let failedUpgrade = false;
 let demoPackages = [
   {
     id: "Example.Editor",
@@ -592,6 +593,14 @@ let demoPackages = [
     source: "winget",
   },
 ];
+if (new URLSearchParams(location.search).has("upgradeError"))
+  demoPackages.push({
+    id: "Third.Example",
+    name: "Third App",
+    installed: "10",
+    available: "11",
+    source: "winget",
+  });
 let demoModels = [
   { name: "sample-chat:7b", size: 4770 * mb, digest: "abc", active: true },
   { name: "sample-code:3b", size: 1920 * mb, digest: "xyz", active: false },
@@ -735,9 +744,31 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
 
   if (cmd === "package_list") {
     await new Promise((r) => setTimeout(r, 200));
-    return { token: "demo", packages: [...demoPackages], skipped: 1 };
+    return {
+      token: "demo",
+      packages: [...demoPackages],
+      skipped: 1,
+      manual: [{ label: "Legacy Editor · Example.Legacy", reason: "unknown" }],
+    };
   }
+  if (cmd === "package_alerts") return [...demoPackages];
+  if (cmd === "package_details")
+    return {
+      publisher: "Example",
+      summary: "Example Studio",
+      release: "3.4.1",
+      url: "https://example.com/releases",
+      bytes: null,
+    };
   if (cmd === "upgrade_package") {
+    if (
+      data.id === "Example.Viewer" &&
+      new URLSearchParams(location.search).has("upgradeError") &&
+      !failedUpgrade
+    ) {
+      failedUpgrade = true;
+      throw "Установщик не завершил обновление. Проверьте запросы Windows и повторите поиск.";
+    }
     if (data.token !== "demo" || !demoPackages.some((i) => i.id === data.id))
       throw "Обновление изменилось. Повторите поиск.";
     demoPackages = demoPackages.filter((i) => i.id !== data.id);
@@ -808,7 +839,9 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     else {
       const app =
         apps.find((a) => a.id === data.product) ??
-        demoPackages.find((a) => a.id === data.package);
+        demoPackages.find(
+          (a) => a.id === (data.package as { id?: string } | null)?.id,
+        );
       const paths = (data.paths ?? [data.path]) as string[];
       if (!app && paths.some((p) => !/^[a-z]:[\\/]/i.test(String(p))))
         throw "Выберите существующий локальный файл или папку";
@@ -821,6 +854,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
           product: app?.id ?? null,
           session: !!data.session,
           scope: String(data.scope ?? ""),
+          version: (data.package as { version?: string } | null)?.version,
         })),
       ];
     }
@@ -855,7 +889,71 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
   }
   if (cmd === "storage_sources") return sources.slice(0, 3);
   if (cmd === "pick_folder") return sources[3];
-  if (cmd === "app_catalog") return { ...demoLibrary };
+  if (cmd === "registered_apps")
+    return apps.map((a) => ({
+      ...a,
+      state: "registered",
+      source: "Win32",
+      path: "C:\\Program Files\\" + a.name,
+      launchable: true,
+      product: a.id,
+      estimate: a.size,
+    }));
+  if (cmd === "app_measure_start") return "demo";
+  if (cmd === "app_measure")
+    return apps
+      .filter((p) => (data.ids as string[]).includes(p.id))
+      .map((a, i) => ({
+        id: a.id,
+        installed: Math.round(a.size * 0.92),
+        cache: 5 * mb,
+        data: 16 * mb,
+        inspected: 3,
+        skipped: i === 2 ? 1 : 0,
+        files: 25,
+        shared: 0,
+      }));
+  if (cmd === "app_plugins")
+    return [
+      {
+        name: "Studio Reverb",
+        vendor: "Example",
+        path: "C:\\Program Files\\Common Files\\VST3\\Studio Reverb.vst3",
+        version: "2.4",
+        owners: [],
+      },
+    ];
+  if (cmd === "update_status")
+    return {
+      available: 1,
+      updates: [{ title: "Windows 11", downloaded: false, bytes: 480 * mb }],
+    };
+  if (cmd === "app_observe") return apps.slice(0, 2).map((p) => p.id);
+  if (cmd === "app_open")
+    throw "Системные действия доступны в приложении Windows";
+  if (cmd === "app_catalog")
+    return {
+      ...demoLibrary,
+      apps: demoLibrary.apps
+        .filter((p) => !p.product || apps.some((a) => a.id === p.product))
+        .map((p) => (p.state === "package" ? { ...p, version: "2.0" } : p))
+        .concat([
+          {
+            source: "MSIX",
+            name: "Shared Runtime",
+            state: "package",
+            native_id: "Example.Framework",
+            path: "",
+            block: "framework",
+            version: "1.0",
+          } as never,
+        ]),
+    };
+  if (cmd === "package_remove") {
+    demoLibrary.apps = demoLibrary.apps.filter((p) => p.native_id !== data.id);
+    return;
+  }
+
   if (cmd === "library_change") {
     if (data.add)
       demoLibrary.libraries = [{ id: sources[3].id, root: sources[3].root }];
@@ -1037,6 +1135,18 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       })),
       skipped: 0,
       limited: false,
+      prior: [
+        {
+          source: "registry",
+          app: "Example Studio",
+          path: "HKCU\\Software\\Example Studio",
+        },
+        {
+          source: "ProgramData",
+          app: "Example Studio",
+          path: "C:\\ProgramData\\Example Studio",
+        },
+      ],
       applications: demoLibrary.apps.length,
       drives: demoLibrary.drives,
       issues: [],

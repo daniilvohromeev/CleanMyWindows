@@ -343,7 +343,11 @@ export function DiskSearch({
   );
 }
 
-type Software = {
+export type Software = {
+  block?: string;
+  issue?: string;
+  estimate?: number;
+  launchable?: boolean;
   name: string;
   source: string;
   path: string;

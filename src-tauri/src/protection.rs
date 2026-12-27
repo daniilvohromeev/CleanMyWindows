@@ -24,6 +24,8 @@ pub struct Rule {
     pub session: bool,
     #[serde(default)]
     pub scope: String,
+    #[serde(default)]
+    pub version: Option<String>,
 }
 fn normalized(p: &Path) -> PathBuf {
     let s = p.to_string_lossy();
@@ -104,6 +106,7 @@ impl Rule {
             paths,
             product: None,
             scope: String::new(),
+            version: None,
             session,
         })
     }
@@ -117,6 +120,7 @@ impl Rule {
                 .collect(),
             product: Some(id.into()),
             scope: String::new(),
+            version: None,
             session,
         }
     }
@@ -263,6 +267,7 @@ impl Rules {
             }
             if let Some(old) = entries.iter_mut().find(|r| {
                 r.scope == new.scope
+                    && r.version == new.version
                     && r.product == new.product
                     && r.label.to_lowercase() == new.label.to_lowercase()
             }) {

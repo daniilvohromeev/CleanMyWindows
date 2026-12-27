@@ -9,6 +9,9 @@ use std::{
 };
 use walkdir::WalkDir;
 mod receipt;
+pub(crate) fn file_identity(path: &Path) -> Option<(u64, u64)> {
+    receipt::identity(path)
+}
 
 #[cfg(windows)]
 mod platform;
@@ -42,6 +45,9 @@ pub struct Product {
     pub publisher: String,
     pub version: String,
     pub size: u64,
+    pub block: String,
+    #[serde(skip)]
+    start: PathBuf,
     #[serde(skip)]
     install: PathBuf,
     #[serde(skip)]
@@ -215,7 +221,7 @@ fn names(app: &Product) -> Vec<String> {
 
     names
 }
-fn roots_for(app: &Product) -> Vec<(String, PathBuf)> {
+pub(crate) fn roots_for(app: &Product) -> Vec<(String, PathBuf)> {
     let mut bases = vec![];
     if let Some(local) = dirs::data_local_dir() {
         bases.push(("Установка", local.join("Programs")));
@@ -317,7 +323,7 @@ fn roots_for(app: &Product) -> Vec<(String, PathBuf)> {
     }
     out
 }
-fn shared(path: &Path, app: &Product, others: &[Product]) -> bool {
+pub(crate) fn shared(path: &Path, app: &Product, others: &[Product]) -> bool {
     let p = PathBuf::from(path.to_string_lossy().to_lowercase());
     others.iter().any(|other| {
         let install = PathBuf::from(other.install.to_string_lossy().to_lowercase());
@@ -429,6 +435,9 @@ pub fn prepare(id: &str) -> Result<Plan, String> {
         .find(|p| p.id == id)
         .ok_or("Программа не найдена. Обновите список.")?
         .clone();
+    if !app.block.is_empty() {
+        return Err("Системный компонент защищён".into());
+    }
     let (traces, skipped) = discover(&app, &apps);
     Ok(Plan {
         token: now().to_string(),
@@ -467,6 +476,34 @@ impl Trace {
     }
 }
 impl Product {
+    pub(crate) fn icon_target(&self) -> Option<&Path> {
+        if self.install.as_os_str().is_empty()
+            || self.start.parent() != Some(&self.install)
+            || !crate::protection::local_path(&self.start)
+            || !self
+                .start
+                .extension()
+                .is_some_and(|s| s.eq_ignore_ascii_case("exe"))
+            || !valid(&self.start)
+            || !self.start.is_file()
+        {
+            return None;
+        }
+        Some(&self.start)
+    }
+    pub fn launch_target(&self) -> Option<&Path> {
+        let stem = self.icon_target()?.file_stem()?.to_str()?;
+        let key = |s: &str| {
+            s.chars()
+                .filter(|c| c.is_alphanumeric())
+                .flat_map(char::to_lowercase)
+                .collect::<String>()
+        };
+        if !safe_name(stem) || !names(self).iter().any(|n| key(n) == key(stem)) {
+            return None;
+        }
+        Some(&self.start)
+    }
     pub(crate) fn registered_folder(&self) -> PathBuf {
         if crate::protection::local_path(&self.install) {
             self.install.clone()
@@ -486,6 +523,9 @@ impl Product {
     }
 }
 impl Plan {
+    pub fn paths(&self) -> impl Iterator<Item = &Path> {
+        self.traces.iter().map(|t| t.path.as_path())
+    }
     pub fn check(&self, rules: &crate::protection::Rules) -> Result<(), String> {
         if rules.product(&self.app.id, &self.app.name)
             || (self.app.install.is_absolute() && rules.intersects(&self.app.install))

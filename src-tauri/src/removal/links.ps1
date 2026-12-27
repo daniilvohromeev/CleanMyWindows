@@ -14,7 +14,8 @@ function Test-Target([string]$path) {
 }
 function Add-Link([string]$kind,[string]$name,[string]$exe,[string]$stamp) {
     $record = @{kind=$kind;name=$name;exe=$exe;signature=$stamp}
-    if (!$remove) { $found.Add($record); return }
+    if (!$remove) { if (!($found | Where-Object { $_.kind -eq $kind -and $_.name -eq $name })) { $found.Add($record) }; return }
+    if ($found.Count -gt 0) {return}
     if ($remove.kind -ne $kind -or $remove.name -ne $name -or $remove.exe -ne $exe -or $remove.signature -ne $stamp) { return }
     if ($kind -eq 'shortcut') {
         if (!(Test-Path -LiteralPath $name -PathType Leaf) -or $name -notlike '*.lnk') {return}
@@ -35,8 +36,20 @@ if (!$remove -or $remove.kind -eq 'shortcut') {
     foreach ($place in @('DesktopDirectory','CommonDesktopDirectory','Programs','CommonPrograms','Startup','CommonStartup')) {
         $base = [Environment]::GetFolderPath($place)
         if (!$base -or $base.StartsWith('\\')) {continue}
-        $links = Get-ChildItem -LiteralPath $base -File -Filter '*.lnk' -ErrorAction SilentlyContinue
-        foreach ($link in $links) {
+        $pending = [Collections.Generic.Queue[string]]::new()
+        $pending.Enqueue($base)
+        $count = 0
+        while ($pending.Count -and $count -lt 4000) {
+          $dir = $pending.Dequeue()
+          $count++
+          if ($place -in @('Programs','CommonPrograms')) {
+            foreach ($child in @(Get-ChildItem -LiteralPath $dir -Directory -ErrorAction SilentlyContinue)) {
+              if (!$child -or $child.Attributes -band 0x441400) { continue }
+              if ($pending.Count -lt 4000) { $pending.Enqueue($child.FullName) }
+            }
+          }
+          $links = Get-ChildItem -LiteralPath $dir -File -Filter '*.lnk' -ErrorAction SilentlyContinue
+          foreach ($link in $links) {
             if ($link.Attributes -band 0x441400 -or ($remove -and $link.FullName -ne $remove.name)) {continue}
             try {
                 $exe = $shell.CreateShortcut($link.FullName).TargetPath
@@ -44,6 +57,7 @@ if (!$remove -or $remove.kind -eq 'shortcut') {
                     Add-Link 'shortcut' $link.FullName $exe (Get-FileHash -LiteralPath $link.FullName -Algorithm SHA256).Hash
                 }
             } catch {continue}
+          }
         }
     }
 }

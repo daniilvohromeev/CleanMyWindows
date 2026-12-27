@@ -23,6 +23,7 @@ type Target = {
   path?: string;
   paths?: string[];
   packageId?: string;
+  available?: string;
   product?: string;
   label?: string;
   module?: string;
@@ -47,6 +48,7 @@ export type Rule = {
   product: string | null;
   session: boolean;
   scope?: string;
+  version?: string | null;
 };
 export const canonical = (s: string) =>
   s
@@ -154,6 +156,7 @@ export function useProtectionManager(notify: (s: unknown) => void) {
   const [entry, type] = useState("");
   const [remove, setRemove] = useState<Rule>();
   const [batch, requestReset] = useState<Rule[]>([]);
+  const [currentOnly, one] = useState(true);
   const [scope, setScope] = useState("all");
   const [view, changeView] = useState("every");
   const labels = scopeNames();
@@ -185,6 +188,7 @@ export function useProtectionManager(notify: (s: unknown) => void) {
     setRemove(undefined);
     requestReset([]);
     setScope("all");
+    one(true);
     type("");
     warn("");
   }
@@ -200,7 +204,12 @@ export function useProtectionManager(notify: (s: unknown) => void) {
               path: target?.path || entry.trim() || null,
               product: target?.product ?? null,
               paths: target?.paths ?? null,
-              package: target?.packageId ?? null,
+              package: target?.packageId
+                ? {
+                    id: target.packageId,
+                    version: currentOnly ? target.available : null,
+                  }
+                : null,
               scope: target?.packageId
                 ? "updates"
                 : scope === "all"
@@ -269,7 +278,8 @@ export function useProtectionManager(notify: (s: unknown) => void) {
             <small>
               {r.session ? tr("До выхода из приложения") : tr("Постоянно")}
               {" · " + labels[r.scope || "all"]}
-              {r.scope === "updates" && " · " + r.product}
+              {r.scope === "updates" &&
+                " · " + r.product + " · " + (r.version ?? tr("Все версии"))}
             </small>
           </div>
           <button
@@ -357,6 +367,20 @@ export function useProtectionManager(notify: (s: unknown) => void) {
             "В одном списке может быть до 2048 исключений. Выберите папку или меньше файлов.",
           )}
         </p>
+      )}
+      {target?.packageId && (
+        <div className="line">
+          <span className="text">WinGet · {target.packageId}</span>
+          <Select
+            label={tr("Какие версии скрывать")}
+            value={currentOnly ? "one" : "all"}
+            change={(key) => one(key === "one")}
+            options={{
+              one: tr("Только версия") + " " + target.available,
+              all: tr("Все версии"),
+            }}
+          />
+        </div>
       )}
       {target && !target.packageId && (
         <div className="line">

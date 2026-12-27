@@ -58,7 +58,27 @@ pub fn inventory() -> Result<Vec<Product>, String> {
                 } else {
                     string(&key, "UninstallString")
                 };
+                let icon = string(&key, "DisplayIcon");
+                let location_exe = icon
+                    .rsplit_once(',')
+                    .filter(|(_, n)| n.parse::<i32>().is_ok())
+                    .map_or(icon.as_str(), |(path, _)| path);
+                let block = if key.get_value::<u32, _>("NoRemove").ok() == Some(1)
+                    || eq(&name, "CleanMyWindows")
+                {
+                    "system"
+                } else if name.starts_with("Microsoft Visual C++")
+                    && name.contains("Redistributable")
+                    || name.starts_with("Microsoft Windows Desktop Runtime")
+                    || name.starts_with("Microsoft .NET Runtime")
+                {
+                    "framework"
+                } else {
+                    ""
+                };
                 out.push(Product {
+                    start: location_exe.trim().trim_matches('"').into(),
+                    block: block.into(),
                     id,
                     name,
                     publisher: string(&key, "Publisher"),

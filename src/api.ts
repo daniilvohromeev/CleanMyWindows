@@ -22,6 +22,7 @@ export type Info = {
   available: number;
   cpu: number | null;
   apps: {
+    block?: string;
     id: string;
     name: string;
     publisher: string;

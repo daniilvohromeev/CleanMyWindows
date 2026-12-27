@@ -19,8 +19,19 @@ pub struct Package {
     pub available: String,
     pub source: String,
 }
+#[derive(serde::Deserialize)]
+pub struct Ignore {
+    pub id: String,
+    pub version: Option<String>,
+}
+#[derive(Clone, Serialize, Debug)]
+pub struct Manual {
+    pub label: String,
+    pub reason: &'static str,
+}
 #[derive(Clone, Default, Serialize, Debug)]
 pub struct List {
+    pub manual: Vec<Manual>,
     pub packages: Vec<Package>,
     pub skipped: usize,
     pub token: String,
@@ -103,6 +114,23 @@ fn parse(input: &str, upgrade: bool) -> Result<List, String> {
             }
             result.packages.push(item)
         } else if line.contains('.') || line.contains('…') {
+            if result.manual.len() < 300 && !line.chars().any(|c| c.is_control()) {
+                let reason = if line.contains('…') || line.contains("...") {
+                    "truncated"
+                } else if line.to_ascii_lowercase().contains("unknown")
+                    || line.to_lowercase().contains("неизвест")
+                {
+                    "unknown"
+                } else if line.contains("msstore") {
+                    "source"
+                } else {
+                    "format"
+                };
+                result.manual.push(Manual {
+                    label: line.chars().take(250).collect(),
+                    reason,
+                });
+            }
             result.skipped += 1
         }
         if result.packages.len() > 5000 {
@@ -117,7 +145,7 @@ fn parse(input: &str, upgrade: bool) -> Result<List, String> {
             true
         }
     });
-    if result.packages.is_empty() && result.skipped > 0 {
+    if result.packages.is_empty() && result.skipped > 0 && result.manual.is_empty() {
         return Err(UNREADABLE.into());
     }
     Ok(result)
@@ -221,7 +249,8 @@ fn query(id: Option<&str>, upgrade: bool) -> Result<List, String> {
 fn protected(rules: &Rules, item: &Package) -> bool {
     rules.list().iter().any(|r| {
         r.product.as_ref().is_some_and(|id| {
-            id.eq_ignore_ascii_case(&item.id)
+            (id.eq_ignore_ascii_case(&item.id)
+                && r.version.as_ref().is_none_or(|v| v == &item.available))
                 || (r.scope.is_empty()
                     && r.label.trim().to_lowercase() == item.name.trim().to_lowercase())
         })
@@ -239,7 +268,74 @@ pub fn check(rules: &Rules) -> Result<List, String> {
     });
     Ok(found)
 }
+#[derive(Default, Serialize)]
+pub struct Description {
+    publisher: String,
+    summary: String,
+    release: String,
+    url: String,
+    bytes: Option<u64>,
+}
+fn describe(input: &str) -> Description {
+    let mut result = Description::default();
+    for line in output_lines(input) {
+        if line.chars().any(|c| c.is_control()) {
+            continue;
+        }
+        let Some((field, text)) = line.split_once(':') else {
+            continue;
+        };
+        let text = text.trim();
+        match field.to_lowercase().trim() {
+            "publisher" | "издатель" => result.publisher = text.chars().take(160).collect(),
+            "description" | "описание" => result.summary = text.chars().take(900).collect(),
+            "release notes" | "заметки о выпуске" | "примечания к выпуску" => {
+                result.release = text.chars().take(1500).collect()
+            }
+            "release notes url"
+            | "url-адрес заметок о выпуске"
+            | "url-адрес примечаний к выпуску" => {
+                if let Ok(url) = tauri::Url::parse(text) {
+                    if url.scheme() == "https"
+                        && url.username().is_empty()
+                        && url.password().is_none()
+                        && url.host_str().is_some()
+                        && text.len() < 1024
+                    {
+                        result.url = url.into();
+                    }
+                }
+            }
+            "installer size" | "размер установщика" => {
+                result.bytes = text.strip_suffix(" bytes").unwrap_or(text).parse().ok()
+            }
+            _ => {}
+        }
+    }
+    result
+}
 impl List {
+    pub fn describe(&self, token: &str, id: &str) -> Result<Description, String> {
+        let p = self.approved(token, id)?;
+        let (status, result) = invoke(
+            &[
+                "show",
+                "--id",
+                &p.id,
+                "--exact",
+                "--version",
+                &p.available,
+                "--source",
+                "winget",
+                "--disable-interactivity",
+            ],
+            false,
+        )?;
+        if status != 0 {
+            return Err(FAILED.into());
+        }
+        Ok(describe(&result))
+    }
     fn approved(&self, token: &str, id: &str) -> Result<&Package, String> {
         if token != self.token {
             return Err(CHANGED.into());
@@ -307,6 +403,49 @@ mod tests {
         }
         assert!(r.approved("stale", "Other.App").is_err());
         assert!(r.approved(&r.token, "NotIn.List").is_err());
+    }
+    #[test]
+    fn unverified_packages_are_read_only_and_metadata_has_no_commands() {
+        let list=parse("Name\n-----------------\nExample Ex.Editor Unknown 2.0 winget\nOther Ex.Unknown 3.2 4.5 msstore",true).unwrap();
+        assert_eq!(list.manual.len(), 2);
+        assert!(list.packages.is_empty());
+        assert!(list.approved(&list.token, "Ex.Editor").is_err());
+        let d=describe("Publisher: Example\nRelease Notes URL: file:///tmp/example\nInstaller URL: https://bad.test\nInstaller size: 12 bytes");
+        assert_eq!(d.publisher, "Example");
+        assert!(d.url.is_empty());
+        assert_eq!(d.bytes, Some(12));
+        assert_eq!(
+            describe("Release Notes URL: https://example.com/v2").url,
+            "https://example.com/v2"
+        );
+    }
+    #[test]
+    fn exact_package_ignore_is_scoped_to_one_version() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().canonicalize().unwrap().join("app-conf.json");
+        let mut r = crate::protection::Rule::app("Test.App", "Test", vec![], true)
+            .scoped("updates")
+            .unwrap();
+        r.version = Some("2.0".into());
+        let mut policy = Rules::default();
+        policy.add(&path, r).unwrap();
+        let a = row("Test Test.App 1.0 2.0 winget", true).unwrap();
+        assert!(protected(&policy, &a));
+        assert!(!protected(
+            &policy,
+            &Package {
+                available: "3.0".into(),
+                ..a.clone()
+            }
+        ));
+        assert!(!protected(
+            &policy,
+            &Package {
+                id: "Test.AppTools".into(),
+                ..a
+            }
+        ));
+        assert!(!policy.for_scope("apps").product("Test.App", "Test"));
     }
     #[test]
     fn ambiguous_truncated_or_unknown_is_not_actionable() {

@@ -5,6 +5,7 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::fs;
 use walkdir::WalkDir;
+mod observed;
 mod rules;
 use rules::{candidate, private_dir, shared_dir};
 
@@ -59,6 +60,7 @@ pub fn remember(apps: &[crate::removal::Product]) {
     for app in apps {
         if set.len() < 20000 {
             set.insert(fingerprint(&app.name));
+            observed::observe(app, &mut set);
         }
     }
     if before == set.len() {
@@ -308,6 +310,7 @@ pub struct Found {
     pub offline: Vec<PathBuf>,
     pub issues: Vec<String>,
     pub applications: usize,
+    pub prior: Vec<observed::Prior>,
     pub files: Vec<Remnant>,
     pub excluded: Vec<Exclusion>,
     pub skipped: usize,
@@ -381,6 +384,10 @@ impl Found {
     }
 
     pub fn protect(&mut self, rules: &crate::protection::Rules) {
+        self.prior.retain(|p| {
+            !rules.covers(Path::new(&p.path))
+                && !rules.app_names().any(|name| key(name) == key(&p.app))
+        });
         let mut removed = HashSet::new();
         self.files.retain_mut(|f| {
             if rules.covers(&f.path) || rules.app_names().any(|n| key(n) == key(&f.app)) {
@@ -817,6 +824,7 @@ pub fn scan(
         }
     }
     let mut result = collect_with(&bases, &hints, stop, days, registered)?;
+    observed::inspect(&mut result, &hints);
     result.annotate(catalog, exes);
     Ok(result)
 }

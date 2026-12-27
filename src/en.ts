@@ -1186,4 +1186,123 @@ export const en: Record<string, string> = {
   Подтверждено: "Confirmed",
   Ожидают: "Pending",
   "Без подтверждения": "Unconfirmed",
+  "Операция недоступна для этой установки":
+    "Action unavailable for this installation",
+  "Windows не завершила удаление пакета":
+    "Windows did not complete the package removal",
+  "Фильтр по программе": "App filter",
+  "Общий компонент без отдельного запуска":
+    "Shared component without a standalone launcher",
+  "Общая библиотека": "Shared framework",
+  "Системный компонент защищён": "Protected system component",
+  "Управляется через библиотеку или магазин":
+    "Managed by its launcher or store",
+  "Учитывать использование программ": "Track app usage",
+  "Раз в минуту при открытом приложении. Имена, издатели, версии и дни активности хранятся на этом ПК. Отключение стирает наблюдения.":
+    "Once a minute while the app is open. Names, publishers, versions and active days stay on this PC. Turning this off clears observations.",
+  "Отключить и очистить наблюдения?":
+    "Turn off tracking and clear observations?",
+  "Сведения о запусках и исчезнувших программах будут удалены с этого ПК.":
+    "App usage and missing app records will be erased from this PC.",
+  "Состояние программы": "Application state",
+  "Не замечены 90 дней": "Not seen for 90 days",
+  "Активны от 7 дней": "Active on 7+ days",
+  "Нет истории": "No history",
+  Запущены: "Running",
+  "Есть проблемы": "Issues",
+  Защищённые: "Protected",
+  "По издателю": "By publisher",
+  "По активности": "By activity",
+  "Загружаем библиотеки…": "Loading libraries…",
+  "Измеряем размер…": "Measuring size…",
+  "≈ оценка · ≥ неполный итог": "≈ estimate · ≥ partial total",
+  Изменения: "Changes",
+  "В очередь": "Add to queue",
+  Свойства: "Properties",
+  "Включите учёт использования в настройках":
+    "Enable usage tracking in Settings",
+  "Проверить очередь": "Review queue",
+  "Откройте программу, чтобы проверить источник и размер.":
+    "Open an app’s details to check its source and size.",
+  "Исчезнувших записей установки нет.":
+    "No installation records have disappeared.",
+  "Запись больше не видна в Windows. Это может быть смена версии, перенос или удаление. Откройте проверку остатков перед очисткой.":
+    "The installation record disappeared. This could be an upgrade, move or uninstall. Check for leftovers before cleanup.",
+  Папка: "Folder",
+  Запустить: "Launch",
+  "Удалить пакет": "Remove package",
+  "Windows сообщает о проблеме пакета": "Windows reports a package issue",
+  Общие: "Shared",
+  "Размер указан установщиком. Замер недоступен или ещё идёт.":
+    "Size reported by the installer. Measurement is unavailable or still running.",
+  "Размер неизвестен": "Size unknown",
+  "Последний замеченный запуск": "Last observed running",
+  "Источник наблюдения — процессы Windows, опрошенные во время работы CleanMyWindows.":
+    "Source: Windows processes sampled while CleanMyWindows was running.",
+  "Статус обновления проверяется вручную в Microsoft Store.":
+    "Check for available updates manually in Microsoft Store.",
+  "Проверить остатки": "Check leftovers",
+  "Удалить пакет текущего пользователя вместе с локальными данными? Windows проверит возможность удаления. Другие профили не затрагиваются.":
+    "Remove this user’s package and local data? Windows will check removal eligibility. Other profiles are unaffected.",
+  "Очередь удаления": "Uninstall queue",
+  "Остановить очередь": "Stop queue",
+  "Перейти к проверке": "Review next app",
+  "Для каждой программы откроется отдельное подтверждение. Следующий деинсталлятор запустится только по вашему выбору.":
+    "Review and confirm each app separately. You decide when to start the next uninstaller.",
+  "Измерено без повторов": "Measured without duplicates",
+  "Убрать из очереди": "Remove from queue",
+  "Не удалось прочитать локальный каталог обновлений. Проверьте службу и политики Windows Update.":
+    "The local update catalog is unavailable. Check the Windows Update service and policies.",
+  Компоненты: "Components",
+  "В локальном каталоге": "In the local catalog",
+  "Сведения с этого компьютера, без загрузки и установки":
+    "Local information only, no download or installation",
+  "Доступные обновления": "Available updates",
+  "Уже загружено": "Already downloaded",
+  "Доступно для загрузки": "Available for download",
+  "Показано до 100 обновлений по последним локальным сведениям Windows.":
+    "Showing up to 100 updates from Windows’ latest local data.",
+  "Аудиоплагины VST3": "VST3 audio plug-ins",
+  "Общие компоненты доступны только для просмотра.":
+    "Shared components are read-only.",
+  "Приложения-владельцы": "Related apps",
+  "Подходит для хостов VST3. Фактическое использование в проектах не проверялось.":
+    "For VST3 hosts. Usage in individual projects has not been checked.",
+  "Не удалось сохранить историю приложений": "Could not save app history",
+  "Издатель неизвестен": "Unknown publisher",
+  "Выберите название, чтобы посмотреть источник и размер.":
+    "Select an app name to see its source and size.",
+  "Связи прежних установок": "Previous installation links",
+  "Эти пути встречались при установленной программе. Сейчас её запуск и установка не обнаружены. Это общие данные и ключи реестра, поэтому они доступны только для просмотра.":
+    "These paths were present while the app was installed. No active installation was found. Shared data and registry keys are read-only.",
+  "Прежние установки": "Previous installations",
+  "Новые версии программ": "New app versions",
+  "Все версии": "All versions",
+  "Какие версии скрывать": "Versions to hide",
+  "Только версия": "Only version",
+  "По версии": "By version",
+  "Выбрать обновление": "Select update",
+  "Проверить вручную": "Review manually",
+  "Выбрать видимые": "Select visible",
+  "Обновить выбранные": "Update selected",
+  "Для этих строк нет однозначной версии или поддерживаемого источника. Установку через WinGet мы не предлагаем.":
+    "These entries lack a verified version or supported source. WinGet installation is unavailable.",
+  "Строка обрезана": "Truncated row",
+  "Неизвестная версия": "Unknown version",
+  "Другой источник": "Another source",
+  "Не удалось распознать": "Could not identify",
+  "Описание отсутствует": "No description available",
+  "Описание выпуска": "Release notes",
+  "Не удалось скопировать ссылку": "Could not copy link",
+  Скопировано: "Copied",
+  "Копировать ссылку": "Copy link",
+  "Очередь обновлений": "Update queue",
+  "Остановка после текущей установки": "Stopping after this installation",
+  "Остановить после текущей": "Stop after current",
+  "Повторить оставшиеся": "Retry remaining",
+  "Сохраните работу. Проверим каждую версию перед запуском. Установщики будут открываться по одному.":
+    "Save your work. Each version is checked before starting its installer. Installers run one at a time.",
+  "Уведомлять о версиях программ": "Notify about app updates",
+  "Проверять WinGet раз в сутки, пока CleanMyWindows открыт. Установка только после подтверждения.":
+    "Check WinGet daily while CleanMyWindows is open. Installation requires confirmation.",
 };

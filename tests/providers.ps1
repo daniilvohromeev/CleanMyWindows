@@ -49,9 +49,14 @@ function Get-StartApps {
 }
 function Get-AppxPackage {
   param($PackageTypeFilter)
-  [pscustomobject]@{PackageFamilyName='game_abc';Name='Test';InstallLocation='D:\XboxGames\Test';Version='1.0.0';Publisher='Local';NonRemovable=$false}
-  [pscustomobject]@{PackageFamilyName='protected';Name='Protected';NonRemovable=$true}
-  [pscustomobject]@{PackageFamilyName='lib';Name='Library';IsFramework=$true}
+  [pscustomobject]@{PackageFamilyName='game_abc';PackageFullName='game_1_abc';Name='Test';InstallLocation='D:\XboxGames\Test';Version='1.0.0';Publisher='Local';NonRemovable=$false}
+  [pscustomobject]@{PackageFamilyName='protected';PackageFullName='protected_1';Name='Protected';NonRemovable=$true}
+  [pscustomobject]@{PackageFamilyName='lib';PackageFullName='lib_1';Name='Library';IsFramework=$true}
+}
+$fixtureCalls = [Collections.Generic.List[string]]::new()
+function Remove-AppxPackage {
+  [CmdletBinding()]param([string]$Package)
+  $fixtureCalls.Add($Package)
 }
 $fixtureProvidersUnavailable = $false
 $priorRoot = $env:SystemRoot
@@ -65,7 +70,17 @@ try {
   Assert-CleanMyWindowsFixture ($list.issues.Count -eq 0 -and $list.items.Count -eq 2 -and $json -notmatch 'sensitive') 'local services and tasks omit arguments and Windows entries'
   Assert-CleanMyWindowsFixture ($list.items[0].path -eq 'C:\Fixture Service\Run.exe' -and $list.items[1].path -eq 'D:\Tools\Run.exe') 'quoted and unquoted executable paths'
   $items = @(& (Join-Path $Root 'packages.ps1') | ConvertFrom-Json)
-  Assert-CleanMyWindowsFixture ($items.Count -eq 1 -and $items[0].name -eq 'Тестовая игра' -and $items[0].source -eq 'Xbox') 'MSIX name, game source and protected package filtering'
+  Assert-CleanMyWindowsFixture ($items.Count -eq 3 -and $items[0].name -eq 'Тестовая игра' -and $items[0].source -eq 'Xbox' -and !$items[0].block -and $items[1].block -eq 'system' -and $items[2].block -eq 'framework') 'MSIX name, game source and protected package labels'
+  $env:CMW_PACKAGE_FULL='game_1_abc'
+  & (Join-Path $Root 'package-remove.ps1')
+  Assert-CleanMyWindowsFixture ($fixtureCalls.Count -eq 1 -and $fixtureCalls[0] -eq 'game_1_abc') 'exact simulated package action'
+  foreach ($id in @('lib_1','protected_1','unlisted','*')) {
+    $env:CMW_PACKAGE_FULL=$id
+    $refused=$false
+    try { & (Join-Path $Root 'package-remove.ps1') } catch { $refused=$true }
+    Assert-CleanMyWindowsFixture ($refused -and $fixtureCalls.Count -eq 1 -and $fixtureCalls[0] -eq 'game_1_abc') "blocked $id"
+  }
+  $env:CMW_PACKAGE_FULL=$null
   $fixtureProvidersUnavailable = $true
   $hardware = & (Join-Path $Root 'hardware.ps1') | ConvertFrom-Json
   $list = & (Join-Path $Root 'background.ps1') | ConvertFrom-Json

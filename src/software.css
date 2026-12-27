@@ -1,0 +1,161 @@
+.appFilters,
+.appCaption,
+.appInspect,
+.appPublisher,
+.appFooter,
+.appShield,
+.osInfo summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.appCaption {
+  min-width: 0;
+  gap: 14px;
+}
+.appCaption .link {
+  margin: 0;
+}
+.appCaption > .link:last-child {
+  margin-left: auto;
+}
+.appFilters .search {
+  margin-left: 0;
+  flex: 1;
+}
+.appFilters .search input {
+  flex: 1;
+  min-width: 60px;
+  width: auto;
+}
+.appFilters .choice {
+  max-width: 23%;
+  text-overflow: ellipsis;
+}
+.appInspect {
+  flex: 1;
+  text-align: left;
+  min-width: 0;
+  padding: 4px 0;
+}
+.appInspect > svg,
+.appShield {
+  color: var(--ice);
+}
+.appBytes {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.appInspect > .text {
+  min-width: 0;
+}
+.appPublisher,
+.appFooter,
+.osInfo {
+  justify-content: space-between;
+}
+.appPublisher,
+.osInfo {
+  padding: 10px var(--inset);
+  background: var(--control);
+}
+.appPublisher small {
+  font-variant-numeric: tabular-nums;
+}
+.appInspect:hover b {
+  color: var(--ice);
+}
+.appShield {
+  justify-content: center;
+  flex: none;
+  width: 30px;
+}
+.installSize {
+  margin-block: 14px;
+}
+.installIdentity .gem {
+  width: 44px;
+  height: 44px;
+  margin: 0;
+}
+.osInfo summary {
+  cursor: pointer;
+  list-style: none;
+}
+.osInfo:not([open]) summary svg {
+  transform: rotate(-90deg);
+}
+@media (max-width: 1030px) {
+  .appFilters {
+    gap: 7px;
+  }
+  .appFilters .choice {
+    padding-inline: 10px;
+  }
+  .appCaption {
+    gap: 8px;
+  }
+  .appCaption small {
+    max-width: 33%;
+  }
+}
+.summary.installSize {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 14px;
+}
+.summary.installSize > div {
+  display: grid;
+  align-content: start;
+  gap: 5px;
+  text-align: center;
+  padding: 2px 6px;
+}
+.installSize > div > b {
+  font-variant-numeric: tabular-nums;
+}
+.batchState {
+  max-width: 49%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.55;
+  text-align: right;
+}
+.selectable {
+  user-select: text;
+  overflow-wrap: anywhere;
+}
+.packageActions .link {
+  margin: 0;
+}
+.packageActions > .accent {
+  margin-left: auto;
+}
+.appMonogram,
+.appImage {
+  height: 30px;
+  width: 30px;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 2px #00164330);
+}
+.appMonogram {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 9px;
+  color: #fff;
+  background:
+    radial-gradient(ellipse at 27% -32%, #fff9, transparent 58%),
+    linear-gradient(
+      166deg,
+      hsl(var(--hue) 86% 60%),
+      hsl(var(--hue) 81% 37%) 72%,
+      hsl(var(--hue) 82% 28%)
+    );
+  font-size: 16px;
+  font-weight: 650;
+  line-height: 1;
+  box-shadow:
+    inset 0 1px 1.5px #fff9,
+    inset 0 -2px 1px #02113528;
+}

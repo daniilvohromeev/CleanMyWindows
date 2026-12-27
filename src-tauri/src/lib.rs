@@ -4,6 +4,7 @@ pub mod media;
 pub mod models;
 pub mod monitor;
 pub mod resources;
+pub mod software;
 pub mod volumes;
 pub mod winget;
 use serde::{Deserialize, Serialize};

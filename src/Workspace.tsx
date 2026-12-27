@@ -34,6 +34,7 @@ import { Lens } from "./Lens";
 import type { DiskPage } from "./lensModel";
 export type { DiskPage } from "./lensModel";
 type Found = {
+  prior?: { app: string; path: string; source: string }[];
   applications?: number;
   drives?: string[];
   offline?: string[];
@@ -310,6 +311,7 @@ export function DiskView({
   );
 }
 export function Remnants({
+  owner,
   lock,
   clearProgress,
   progress,
@@ -317,6 +319,7 @@ export function Remnants({
   notify,
   refresh,
 }: Common & {
+  owner?: string;
   lock: (v: boolean) => void;
   progress: Progress;
   clearProgress: () => void;
@@ -353,9 +356,10 @@ export function Remnants({
       notify(e);
     }
   }
+  const [prior, showPrior] = useState(false);
   const [excluded, showExcluded] = useState(false);
   const [selected, select] = useState(new Set<string>());
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(owner ?? "");
   const [waiting, setWaiting] = useState("");
   const [confirm, ask] = useState(false);
   const [limit, setLimit] = useState(80);
@@ -443,6 +447,38 @@ export function Remnants({
   if (waiting) return <Working title={waiting} progress={progress} />;
   return (
     <>
+      {owner && query === owner && (
+        <small>
+          {tr("Фильтр по программе")} · {owner}
+        </small>
+      )}
+      {prior && data && (
+        <Sheet
+          title={tr("Связи прежних установок")}
+          close={() => showPrior(false)}
+          wide
+        >
+          <p>
+            {tr(
+              "Эти пути встречались при установленной программе. Сейчас её запуск и установка не обнаружены. Это общие данные и ключи реестра, поэтому они доступны только для просмотра.",
+            )}
+          </p>
+          {data.prior
+            ?.filter((f) => includes(f.app + " " + f.path))
+            .map((f) => (
+              <div key={f.path} className="line">
+                <LockKeyhole size={17} />
+                <span className="text">
+                  <b>
+                    {f.app} ·{" "}
+                    {f.source === "registry" ? tr("Реестр") : f.source}
+                  </b>
+                  <small>{f.path}</small>
+                </span>
+              </div>
+            ))}
+        </Sheet>
+      )}
       <div className="tools lostTools">
         <Select
           label={tr("Возраст потеряшек")}
@@ -492,6 +528,11 @@ export function Remnants({
       </div>
       {data ? (
         <div className="lostViews">
+          {!!data.prior?.length && (
+            <button onClick={() => showPrior(true)}>
+              {tr("Прежние установки")} · {data.prior.length}
+            </button>
+          )}
           <button
             aria-pressed={!showingExcluded}
             onClick={() => {

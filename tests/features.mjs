@@ -374,6 +374,116 @@ async function onedrive({ page, nav, click, button, choice, snap }) {
   assert.equal(await page.locator(".file input:checked").count(), 1);
 }
 
+async function upgrades({ page, nav, click, choice, sheet, snap }) {
+  await page.goto(url + "/?upgradeError");
+  await nav("Приложения");
+  await click("Обновления WinGet");
+  await click("Проверить");
+  await page.locator(".upgradeRow").last().waitFor();
+  await click("Свойства · Example Editor");
+  await sheet.getByText("3.4.1", { exact: true }).last().waitFor();
+  await snap("package-info");
+  await click("Готово");
+  await click(/Проверить вручную/);
+  assert.match(await sheet.innerText(), /Неизвестная версия/);
+  await click("Готово");
+  await choice("Сортировка", "По версии");
+  await click("Выбрать видимые");
+  await click("Обновить выбранные · 3");
+  await click("Установить · 3");
+  await sheet
+    .getByRole("button", { name: "Повторить оставшиеся · 1" })
+    .waitFor();
+  assert.equal(await sheet.getByText("Версия подтверждена").count(), 2);
+  await snap("queue-failure");
+  await click("Повторить оставшиеся · 1");
+  await sheet.getByText("Версия подтверждена").nth(2).waitFor();
+  assert.equal(await sheet.getByText("Версия подтверждена").count(), 3);
+  await click("Готово");
+  assert.equal(await page.locator(".upgradeRow").count(), 0);
+  await page.goto(url + "/?ignore");
+  await nav("Приложения");
+  await click("Обновления WinGet");
+  await click("Проверить");
+  await click(/Добавить в исключения · Example Editor/);
+  await choice("Какие версии скрывать", "Только версия 3.4.1");
+  await click("Защитить");
+  await page
+    .locator(".upgradeRow")
+    .filter({ hasText: "Example Editor" })
+    .waitFor({ state: "detached" });
+  assert.equal(await page.locator(".upgradeRow").count(), 1);
+  await nav("Настройки");
+  await page
+    .locator(".guardSettings")
+    .getByText(/Example.Editor · 3.4.1/)
+    .waitFor();
+}
+async function catalog({ page, nav, click, snap, choice, button, sheet }) {
+  await nav("Приложения");
+  await button("Свойства · Photos").waitFor();
+  assert.equal(
+    await page.locator(".appRow").filter({ hasText: "Figma" }).count(),
+    1,
+  );
+  assert.ok(await button("Удалить Shared Runtime").isDisabled());
+  await snap("apps-all");
+  await choice("Источник", "Steam");
+  await click("Свойства · Slay the Spire II");
+  await snap("launcher");
+  await sheet.getByRole("button", { name: "Закрыть", exact: true }).click();
+  assert.equal(await page.locator(".appRow").count(), 1);
+  await choice("Источник", "Все источники");
+  await choice("Сортировка", "По издателю");
+  assert.ok((await page.locator(".appPublisher").count()) > 4);
+  await click("Свойства · Figma");
+  assert.match(await sheet.innerText(), /Нет истории/);
+  await snap("app-properties");
+  assert.ok(
+    await sheet
+      .locator(".installSize > div")
+      .evaluateAll(
+        (els) =>
+          els.length === 3 &&
+          els.every(
+            (el) =>
+              el.querySelector("b").getBoundingClientRect().top >=
+              el.querySelector("small").getBoundingClientRect().bottom + 3,
+          ),
+      ),
+  );
+  await sheet.getByRole("button", { name: "Закрыть", exact: true }).click();
+  await choice("Сортировка", "По имени");
+  for (const name of ["Blender", "Discord", "Figma"])
+    await page
+      .getByRole("checkbox", { name: "В очередь · " + name, exact: true })
+      .check();
+  await click("Проверить очередь · 3");
+  await snap("app-queue");
+  await click("Перейти к проверке");
+  await page.locator(".trace").first().waitFor();
+  assert.equal(await sheet.locator("h2").innerText(), "Blender");
+  await click("Продолжить");
+  await click("Удалить программу");
+  await sheet.getByText("Программа удалена", { exact: true }).waitFor();
+  await click("Готово");
+  await click("Перейти к проверке");
+  await page.locator(".trace").first().waitFor();
+  assert.equal(await sheet.locator("h2").innerText(), "Discord");
+  await click("Отмена");
+  await button("Удалить Figma").waitFor();
+  assert.equal(await page.locator("dialog[open]").count(), 0);
+  await click("Удалить Photos");
+  await click("Удалить пакет");
+  await click("Удалить программу");
+  await button("Удалить Photos").waitFor({ state: "detached" });
+  await click("Компоненты");
+  await click("Проверить");
+  await page.getByText(/В локальном каталоге/).waitFor();
+  await snap("app-components");
+  await click(/Studio Reverb/);
+  await snap("vst-details");
+}
 async function operation({ page, nav, click, sheet, snap, choice }) {
   await nav("Настройки");
   await page.getByRole("switch", { name: "Временная диагностика" }).check();
@@ -846,6 +956,8 @@ const scenarios = [
   tray,
   growth,
   surfaces,
+  upgrades,
+  catalog,
   operation,
   traceSelection,
   scope,
