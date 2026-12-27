@@ -6,7 +6,7 @@
 
 ## Подготовка выпуска
 
-1. Согласуйте версию в package.json, package-lock.json, Cargo.toml, Cargo.lock, tauri.conf.json, portable.nsi, разделе «О программе» и ссылках README. Для канала Preview используйте номер выше предыдущего выпуска.
+1. Согласуйте версию в package.json, package-lock.json, Cargo.toml, Cargo.lock, tauri.conf.json, portable.nsi, разделе «О программе» и ссылках README.md и README.en.md. Для канала Preview используйте номер выше предыдущего выпуска.
 2. Соберите Windows x64, поместите переносимый файл в родительский каталог как CleanMyWindows-x64.exe и соберите установщик командой `makensis packaging/portable.nsi`.
 3. Подпишите окончательный установщик ключом, соответствующим открытому ключу в tauri.conf.json. В PowerShell из корня проекта выполните следующие команды.
 

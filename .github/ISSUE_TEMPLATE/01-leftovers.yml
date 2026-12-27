@@ -1,0 +1,45 @@
+name: "Leftovers · Потеряшки"
+description: "Report missed files or an incorrect suggestion. Можно писать по-русски."
+title: "[Leftovers] "
+labels: ["leftovers", "data safety"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This report will be public. Replace your user name with %USERPROFILE% and remove private project names. Do not upload personal files, registry exports or crash dumps.
+        Отчёт будет публичным. Скройте имя пользователя и личные данные. Для проверки ничего удалять не нужно.
+  - type: input
+    id: version
+    attributes:
+      label: "CleanMyWindows and Windows versions · Версии приложения и Windows"
+      placeholder: "0.7.1 Preview · Windows 11 x64"
+    validations:
+      required: true
+  - type: dropdown
+    id: issue
+    attributes:
+      label: "What happened? · Что произошло?"
+      options:
+        - "Expected files are missing · Файлы не нашлись"
+        - "A file should be protected · Файл предложен ошибочно"
+        - "The exclusion reason is unclear · Непонятна причина исключения"
+        - "Other · Другое"
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: "App and anonymized paths · Приложение и обезличенные пути"
+      description: "Include installation source, whether the app is installed and approximate file age."
+      placeholder: |
+        App removed via Steam. Last changed 42 days ago.
+        %LOCALAPPDATA%\ExampleGame\Saved\Logs\session.log
+    validations:
+      required: true
+  - type: textarea
+    id: explanation
+    attributes:
+      label: "Scan result · Что показывает проверка"
+      description: "Include the age filter and any text in Excluded folders. Укажите выбранный срок и текст из «Исключённых папок»."
+    validations:
+      required: true

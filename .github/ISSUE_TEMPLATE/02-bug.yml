@@ -1,0 +1,28 @@
+name: "Bug report · Ошибка"
+description: "Report a reproducible issue on Windows. Можно писать по-русски."
+title: "[Bug] "
+labels: ["bug", "windows"]
+body:
+  - type: markdown
+    attributes:
+      value: "Please remove personal details from paths and screenshots. Скройте личные данные на скриншотах и в путях."
+  - type: input
+    id: environment
+    attributes:
+      label: "Version, Windows build and installation type · Версия, сборка Windows и тип установки"
+      placeholder: "0.7.1 · Windows 11 · Portable"
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: "Steps to reproduce · Как повторить"
+      description: "Use disposable examples. Для проверки используйте тестовые данные."
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: "Expected and actual result · Ожидаемый и фактический результат"
+    validations:
+      required: true

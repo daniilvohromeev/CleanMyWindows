@@ -1,0 +1,32 @@
+# Contributing to CleanMyWindows
+
+English and Russian are both welcome. [Report an issue](https://github.com/daniilvohromeev/CleanMyWindows/issues/new/choose) or open a pull request with a focused change. Use [private reporting](SECURITY.md) for security issues.
+
+## Browser demo
+
+Use Node.js 22.12+ with npm. The browser demo uses in-memory examples in [preview.ts](src/preview.ts), so you can test the interface without changing Windows files.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the URL printed by Vite. Add `?demoUpdate=1` to simulate an available preview update.
+
+## Desktop development
+
+Use Windows x64, the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/), Rust stable with MSVC, the Windows SDK and WebView2. Run `npm run tauri dev` to use the native backend. Native operations affect real files and Windows settings. Use a disposable Windows profile and temporary fixtures.
+
+## Checks
+
+```sh
+npm run build
+npx playwright install chromium
+npm run test:ui
+cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
+cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
+```
+
+For UI work, check both themes, Russian and English, keyboard access and the 960 × 640 minimum window. Keep user filenames and app names unchanged when translating.
+
+For a new cleanup rule, add examples to [the Rust tests](src-tauri/src/remnants/tests.rs). Include a matching file, an installed or active app, protected user content, and a file that changes before deletion. Keep path validation on the Rust side. Never include a real user profile or signing key in a pull request.
