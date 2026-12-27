@@ -240,7 +240,6 @@ footer,
 .buttons,
 .summary,
 .meters,
-.chart,
 .tabs,
 label {
   display: flex;
@@ -301,8 +300,7 @@ select,
   color: var(--text);
   padding: 9px 13px;
 }
-.tabs .on,
-.legend .on {
+.tabs .on {
   background: var(--active);
   color: var(--text);
 }
@@ -444,56 +442,6 @@ footer > div {
   width: 52px;
   height: 52px;
   color: var(--ice);
-}
-.chart {
-  gap: 8%;
-  justify-content: center;
-  margin: 0 0 12px;
-}
-.donut {
-  position: relative;
-  width: min(34%, 31vh);
-}
-.donut svg {
-  display: block;
-  transform: rotate(-90deg);
-}
-.donut circle:not(:first-child) {
-  cursor: pointer;
-  transition: stroke-width 0.2s;
-  animation: draw 0.7s ease-out;
-}
-.donut circle:hover {
-  stroke-width: 34px;
-}
-.donut div {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-content: center;
-  text-align: center;
-  pointer-events: none;
-}
-.donut strong {
-  font-size: clamp(23px, 3.8vh, 34px);
-}
-.legend {
-  width: 48%;
-}
-.legend button {
-  width: 100%;
-  display: flex;
-  padding: clamp(6px, 1.1vh, 12px) 12px;
-  gap: 12px;
-  border-radius: 9px;
-}
-.legend i {
-  width: 11px;
-  height: 11px;
-  border-radius: 4px;
-}
-.legend b {
-  margin-left: auto;
 }
 dialog {
   background: var(--dialog);
@@ -753,7 +701,6 @@ nav,
   font-size: clamp(13px, 1.22vw, 16px);
 }
 .nav:hover,
-.legend button:hover,
 .plain:hover,
 .tabs button:hover {
   background: var(--hover);
@@ -869,7 +816,7 @@ main {
   inset: 0 0 auto;
   z-index: 4;
   height: 39px;
-  padding-left: 13px;
+  padding-left: clamp(18px, 2.2vw, 32px);
 }
 .top button {
   width: 43px;
@@ -877,9 +824,28 @@ main {
   color: var(--tool);
 }
 .top .plain {
+  align-self: flex-start;
   width: auto;
-  padding: 0 9px;
+  height: 30px;
+  margin-top: 10px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1px solid var(--rule);
+  background: var(--control);
   font-size: 13px;
+  white-space: nowrap;
+}
+.top .plain:hover {
+  background: var(--hover);
+}
+.top .plain + small {
+  margin-top: 10px;
+}
+.caption {
+  max-width: 38%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .top button:hover {
   background: #ffffff16;

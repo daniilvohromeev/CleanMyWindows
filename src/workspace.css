@@ -141,103 +141,6 @@
 .analysisProgress .sweep {
   max-width: 260px;
 }
-.driveView {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6%;
-  min-height: 0;
-  flex: none;
-}
-.driveView .donut {
-  width: clamp(158px, 28vh, 285px);
-  max-width: 34%;
-}
-.driveView .donut strong {
-  font-size: clamp(18px, 2.9vh, 30px);
-}
-.driveView .donut small {
-  font-size: 12px;
-}
-.driveLegend {
-  display: grid;
-  flex: 0 1 54%;
-}
-.driveLegend .keyRow {
-  display: grid;
-  grid-template-columns: 10px minmax(0, 1fr) auto 16px;
-  gap: 11px;
-  align-items: center;
-  justify-items: start;
-  padding: clamp(4px, 0.68vh, 10px) 12px;
-  border-radius: 8px;
-  font-size: 14px;
-}
-.keyRow:disabled {
-  opacity: 1;
-}
-.keyRow:not(:disabled):hover,
-.driveRow:hover {
-  background: var(--hover);
-}
-.keyRow i {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-}
-.keyRow span,
-.driveRow span {
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 100%;
-}
-.driveRow {
-  width: 100%;
-  display: grid;
-  grid-template-columns: 20px minmax(0, 1fr) auto 18% 98px 16px;
-  justify-items: start;
-  gap: 12px;
-  min-height: 46px;
-  padding-block: 10px;
-}
-.driveRow .bar {
-  grid-column: 4;
-  width: 100%;
-}
-.driveRow b {
-  justify-self: end;
-}
-.driveRow > svg:first-child {
-  color: var(--ice);
-}
-.pathTools {
-  gap: 7px;
-}
-.crumbs {
-  display: flex;
-  gap: 6px;
-  max-width: 60%;
-  min-width: 0;
-  margin-right: auto;
-}
-.crumbs button {
-  display: block;
-  max-width: 220px;
-  min-width: 0;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-  overflow: hidden;
-  padding: 7px 10px;
-  background: var(--control);
-  border-radius: 8px;
-}
-.crumbs button:last-child {
-  font-weight: 600;
-}
-.crumbs button:first-child {
-  flex-shrink: 0;
-}
 .diskNotice {
   display: flex;
   gap: 12px;
@@ -290,19 +193,8 @@
   white-space: nowrap;
 }
 @media (max-height: 710px) {
-  .driveView .donut {
-    width: 158px;
-  }
-  .driveLegend .keyRow {
-    font-size: 13px;
-    padding-block: 3px;
-  }
   .panel .tabs button {
     padding: 8px 10px;
-  }
-  .driveRow {
-    min-height: 42px;
-    padding-block: 9px;
   }
 }
 .orbWrap::before,

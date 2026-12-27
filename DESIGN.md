@@ -103,3 +103,7 @@ The circular control keeps the same silhouette for scanning, stopping and review
 ## Lists and menus
 
 Paint the full row to both edges of the clipped list. Keep the 20px horizontal inset on the row, reduced to 16px in compact windows. The scrollbar overlays the inset. A single themed combobox handles settings and sorting. The popup lives outside scrolling containers and opens upward when the lower edge is too close.
+
+## Folder map
+
+The left pane pairs a storage bar, search and file list. The right pane uses a responsive circle layout, cooler hues for folders and warmer hues for files, with exact sizes in the list. At a portrait aspect ratio the map sits above the list. A fixed-height status area prevents hover feedback from moving the circles. Back actions have 10px of clearance above and 18–32px on the left.

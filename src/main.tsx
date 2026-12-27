@@ -4,6 +4,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   Sparkles,
+  CircleDot,
   Cloud,
   Lightbulb,
   Camera,
@@ -67,6 +68,7 @@ import { useTheme, themes } from "./theme";
 import { Select, ScrollBox } from "./Controls";
 import { Uninstall } from "./Uninstall";
 import { type Product } from "./api";
+import { PersonalLens } from "./Lens";
 import "./style.css";
 import "./controls.css";
 import {
@@ -201,6 +203,7 @@ function Count({ value, motion }: { value: string; motion: boolean }) {
 }
 function App() {
   const theme = useTheme();
+  const [mapView, setMapView] = useState(false);
   const [disk, setDisk] = useState<DiskPage>();
   const [mode, setMode] = useState<Mode>("overview");
   function manage(tab: Mode) {
@@ -312,13 +315,14 @@ function App() {
     setToast("");
     reset();
     setPage(k);
+    setMapView(false);
     setMode("overview");
     setHome(k === "smart");
     setOverview(false);
     if (k === "vault") loadVault();
     if (["apps", "speed", "assistant"].includes(k)) info();
   }
-  async function scan() {
+  async function scan(showMap = false) {
     reset();
     setScanning(true);
     setProgress([0, ""]);
@@ -328,6 +332,7 @@ function App() {
       const result = await call<Report>("analyze", { days, scope: page });
       setOverview(page === "smart");
       setReport(result);
+      setMapView(showMap);
       setScope(page);
       setHome(false);
       record(
@@ -536,8 +541,22 @@ function App() {
         <h2>{names[page]}</h2>
         <p>{subtitle}</p>
       </div>
+      {page === "files" && known && filter !== "lost" && (
+        <button
+          className="soft"
+          disabled={busy}
+          onClick={() => setMapView(true)}
+        >
+          <CircleDot size={17} />
+          Карта
+        </button>
+      )}
       {refreshFn && (
-        <button className="soft" disabled={refresh || busy} onClick={refreshFn}>
+        <button
+          className="soft"
+          disabled={refresh || busy}
+          onClick={() => refreshFn()}
+        >
           <RefreshCw size={16} className={refresh ? "spin" : ""} />
           {["speed", "apps", "vault", "assistant"].includes(page)
             ? "Обновить"
@@ -620,7 +639,7 @@ function App() {
         </div>
         {scanning
           ? orb("stop", "Стоп", () => call("stop").catch(notify))
-          : orb("start", "Сканировать", scan)}
+          : orb("start", "Сканировать", () => scan())}
         <div className="below">
           {!scanning &&
             (page === "smart" ? (
@@ -643,10 +662,16 @@ function App() {
             ) : page === "privacy" ? (
               action("Настройки приватности", "privacy")
             ) : page === "files" ? (
-              <button className="hint" onClick={() => setFilter("lost")}>
-                Найти потеряшки
-                <ChevronRight size={16} />
-              </button>
+              <div className="fileActions">
+                <button className="hint" onClick={() => scan(true)}>
+                  <CircleDot size={16} />
+                  Карта файлов
+                </button>
+                <button className="hint" onClick={() => setFilter("lost")}>
+                  Найти потеряшки
+                  <ChevronRight size={16} />
+                </button>
+              </div>
             ) : null)}
         </div>
       </div>
@@ -768,6 +793,43 @@ function App() {
     );
   }
   function results() {
+    if (page === "files" && mapView && report)
+      return (
+        <>
+          <header>
+            <Gem name="files" />
+            <div className="headingText">
+              <h2>Мои файлы</h2>
+              <p>
+                {report.limited
+                  ? "Показаны первые 100 000 записей проверки"
+                  : "Карта личных папок"}{" "}
+                · {size(sum(personal))}
+              </p>
+            </div>
+            <button className="soft" disabled={busy} onClick={() => scan(true)}>
+              <RefreshCw size={16} />
+              Проверить снова
+            </button>
+          </header>
+          <PersonalLens
+            report={report}
+            selection={{
+              selected,
+              toggle: (item) => mark([item], !selected.has(item.id)),
+              protectedCopy,
+              busy,
+            }}
+            notify={notify}
+            show={(id) => launch("show", id)}
+            motion={motion}
+            clear={() => select(new Set())}
+            remove={() => confirm("delete")}
+            total={sum(picked)}
+          />
+        </>
+      );
+
     const sub: Record<string, string> = {
       smart:
         "Проверено файлов: " +
@@ -1476,7 +1538,7 @@ function App() {
             </button>,
           )}
           <h3>О программе</h3>
-          <p>CleanMyWindows 0.5.0 · Rust + Tauri</p>
+          <p>CleanMyWindows 0.6.0 · Rust + Tauri</p>
           <p>
             Карта диска охватывает весь системный том. В быстрой проверке
             анализируем до 100 000 файлов в личных папках, кэше и временных
@@ -1495,6 +1557,10 @@ function App() {
   const hasSummary = !scanning && scope === "smart" && !!report;
   const back = () => {
     if (busy) return;
+    if (mapView) {
+      setMapView(false);
+      return;
+    }
     if (page === "speed" && mode !== "overview") {
       setMode("overview");
       return;
@@ -1603,17 +1669,19 @@ function App() {
           {(!hero || (board && !scanning)) && (
             <button className="plain" disabled={busy} onClick={back}>
               <ArrowLeft size={16} />
-              {page === "speed" && mode !== "overview"
-                ? "К обзору"
-                : filter === "lost"
-                  ? "К файлам"
-                  : inVault
-                    ? "К настройкам"
-                    : board
-                      ? "Начать заново"
-                      : hasSummary
-                        ? "К сводке"
-                        : "На главную"}
+              {mapView
+                ? "К списку"
+                : page === "speed" && mode !== "overview"
+                  ? "К обзору"
+                  : filter === "lost"
+                    ? "К файлам"
+                    : inVault
+                      ? "К настройкам"
+                      : board
+                        ? "Начать заново"
+                        : hasSummary
+                          ? "К сводке"
+                          : "На главную"}
             </button>
           )}
           {preview && <small>Деморежим</small>}
@@ -1658,7 +1726,12 @@ function App() {
               notify={notify}
               record={record}
               lock={setBusy}
-              openFiles={() => go("files")}
+              motion={motion}
+              openFiles={() => {
+                go("files");
+                if (report && (scope === "smart" || scope === "files"))
+                  setMapView(true);
+              }}
             />
           ) : page === "assistant" ? (
             assistant()

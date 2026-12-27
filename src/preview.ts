@@ -77,9 +77,9 @@ const list: [string, string, number, number?][] = [
   ["temp", "AppData/Local/Temp/session.tmp", 42],
   ["chrome", "AppData/Local/Google/Chrome/User Data/Default/Cache/data_1", 631],
   ["edge", "AppData/Local/Microsoft/Edge/User Data/Default/Cache/data_2", 245],
-  ["videos", "Videos/Исландия.mp4", 7420],
-  ["downloads", "Downloads/Архив.zip", 2813, 1],
-  ["documents", "Documents/Архив.zip", 2813, 1],
+  ["videos", "Videos/Путешествия/Исландия.mp4", 7420],
+  ["downloads", "Downloads/Архивы/Архив.zip", 2813, 1],
+  ["documents", "Documents/Проекты/Архив.zip", 2813, 1],
   ["pictures", "Pictures/Отпуск.raw", 1856],
   ["downloads", "Downloads/Blender.msi", 409],
   ["music", "Music/Студия.wav", 971],
@@ -217,6 +217,55 @@ for (const [parent, rows] of [
 ] as [DemoNode, Record<string, number>][]) {
   for (const [name, gb] of Object.entries(rows)) {
     const d = add(name, parent);
+    if (name === "Projects") {
+      const labels = [
+        "Видеомонтаж",
+        "Прототипы",
+        "Архив",
+        "Иллюстрации",
+        "Анимации",
+        "Фотографии",
+        "Шрифты",
+        "Дизайн",
+      ];
+      for (let i = 0; i < 24; i++) {
+        const weight = (24 - i) / 300;
+        if (i < labels.length) {
+          const folder = add(labels[i], d);
+          add("Материалы.zip", folder, gb * weight);
+        } else add("Эскиз " + (i + 1) + ".psd", d, gb * weight);
+      }
+      continue;
+    }
+    if (
+      name === "System32" ||
+      name === "AppData" ||
+      name === "Documents" ||
+      name === "Videos"
+    ) {
+      const labels: Record<string, string[]> = {
+        System32: [
+          "DriverStore",
+          "config",
+          "drivers",
+          "wbem",
+          "Tasks",
+          "spool",
+        ],
+        AppData: ["Local", "Roaming", "LocalLow"],
+        Documents: ["Проекты", "Архивы", "Сметы", "Рабочие материалы"],
+        Videos: ["Путешествия", "Записи экрана", "Монтаж", "Клипы"],
+      };
+      const group = labels[name];
+      const weights = [12, 7, 5, 4, 3, 2].slice(0, group.length);
+      for (const [i, label] of group.entries()) {
+        const child = add(label, d);
+        const part = (gb * weights[i]) / weights.reduce((a, b) => a + b, 0);
+        add("Файл 1.dat", child, part * 0.7);
+        add("Файл 2.dat", child, part * 0.3);
+      }
+      continue;
+    }
     add(
       name === "Videos"
         ? "Экспедиция.mp4"
@@ -229,6 +278,8 @@ for (const [parent, rows] of [
     add(name === "Downloads" ? "Архив.zip" : "archive.dat", d, gb * 0.32);
   }
 }
+add("Public", users);
+add("Общие файлы.zip", users.children[1], 1.2);
 add("pagefile.sys", drive, 8);
 add("hiberfil.sys", drive, 6);
 windows.skipped = 3;
@@ -256,7 +307,7 @@ function diskPage(id: number, q: string, offset: number) {
       .replace("\\\\", "\\"),
     current,
     trail,
-    top: current.children.slice(0, 6),
+    matched_bytes: hits.reduce((n, r) => n + r.bytes, 0),
     matches: hits.length,
     rows: hits.slice(offset, offset + 100),
   };
@@ -353,6 +404,16 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
           !i.staged &&
           ((data.scope === "smart" && i.kind !== "cloud") ||
             category(i) === data.scope),
+      ),
+      folders: Object.fromEntries(
+        [
+          "Downloads",
+          "Documents",
+          "Desktop",
+          "Pictures",
+          "Videos",
+          "Music",
+        ].map((key) => [key.toLowerCase(), "C:\\Users\\Alex\\" + key]),
       ),
       checked: 24760,
       limited: false,

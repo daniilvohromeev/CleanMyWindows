@@ -34,7 +34,7 @@ pub struct Page {
     pub path: String,
     pub trail: Vec<Row>,
     pub current: Row,
-    pub top: Vec<Row>,
+    pub matched_bytes: u64,
     pub rows: Vec<Row>,
     pub matches: usize,
 }
@@ -195,21 +195,29 @@ impl Tree {
         let q = query.trim().to_lowercase();
         let mut rows = Vec::new();
         let mut matches = 0;
-        for &j in children.iter() {
-            if !q.is_empty() && !self.nodes[j].name.to_lowercase().contains(&q) {
-                continue;
+        let mut matched_bytes = 0;
+        if q.is_empty() {
+            matches = children.len();
+            matched_bytes = self.nodes[i].bytes;
+            rows.extend(children.iter().skip(offset).take(100).map(|&j| self.row(j)));
+        } else {
+            for &j in children.iter() {
+                if !q.is_empty() && !self.nodes[j].name.to_lowercase().contains(&q) {
+                    continue;
+                }
+                if matches >= offset && rows.len() < 100 {
+                    rows.push(self.row(j))
+                }
+                matched_bytes += self.nodes[j].bytes;
+                matches += 1;
             }
-            if matches >= offset && rows.len() < 100 {
-                rows.push(self.row(j))
-            }
-            matches += 1;
         }
         Ok(Page {
             token: self.token.clone(),
             path: path.display().to_string(),
             trail: self.ancestors(i).into_iter().map(|j| self.row(j)).collect(),
             current: self.row(i),
-            top: children.iter().take(6).map(|&j| self.row(j)).collect(),
+            matched_bytes,
             rows,
             matches,
         })
@@ -245,6 +253,11 @@ mod tests {
         let win = tree.page(&home.token, 0, "WINDOWS", 0).unwrap().rows[0].id;
         let sub = tree.page(&home.token, win, "", 0).unwrap();
         assert_eq!(sub.rows[0].name, "System32");
+        assert_eq!(sub.trail.len(), 2);
+        let deeper = tree.page(&home.token, sub.rows[0].id, ".exe", 0).unwrap();
+        assert_eq!(deeper.trail.len(), 3);
+        assert_eq!(deeper.matched_bytes, 3);
+        assert!(!deeper.rows[0].folder);
         assert!(tree.directory("expired", win).is_err());
         assert!(tree.page(&home.token, usize::MAX, "", 0).is_err());
         assert!(Tree::scan(&root, &AtomicBool::new(true), |_, _| {}).is_err());
@@ -259,7 +272,16 @@ mod tests {
         let t = Tree::scan(&root, &AtomicBool::new(false), |_, _| {}).unwrap();
         let p = t.home();
         assert_eq!((p.matches, p.rows.len(), p.current.bytes), (117, 100, 117));
-        assert_eq!(t.page(&p.token, 0, "", 100).unwrap().rows.len(), 17);
+        let next = t.page(&p.token, 0, "", 100).unwrap();
+        assert_eq!(next.rows.len(), 17);
+        assert_eq!(next.matched_bytes, 117);
+        assert_eq!(t.page(&p.token, 0, "row11", 0).unwrap().matched_bytes, 8);
+        assert_eq!(
+            t.page(&p.token, 0, "no-such-item", 0)
+                .unwrap()
+                .matched_bytes,
+            0
+        );
     }
     #[cfg(unix)]
     #[test]

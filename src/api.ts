@@ -29,6 +29,7 @@ export type Info = {
   hostName: string;
 };
 export type Report = {
+  folders?: Record<string,string>;
   files: Item[];
   skipped: number;
   checked: number;

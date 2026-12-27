@@ -67,6 +67,7 @@ pub struct Item {
 }
 #[derive(Default, Serialize)]
 pub struct Report {
+    pub folders: HashMap<String, PathBuf>,
     pub files: Vec<Item>,
     pub skipped: usize,
     pub limited: bool,
@@ -162,6 +163,9 @@ pub fn scan(
         if !valid(base) || base.parent().is_none() {
             out.skipped += 1;
             continue;
+        }
+        if personal(k) {
+            out.folders.insert(k.clone(), base.clone());
         }
         event(out.checked, k);
         for entry in WalkDir::new(base)

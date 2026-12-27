@@ -1,10 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ChevronRight,
-  ChevronLeft,
-  Folder,
-  FolderOpen,
-  File,
   LockKeyhole,
   Search,
   RefreshCw,
@@ -22,23 +18,9 @@ import { Select, ScrollBox } from "./Controls";
 import { Gem } from "./Scene";
 import "./workspace.css";
 
-type Row = {
-  id: number;
-  name: string;
-  files: number;
-  bytes: number;
-  skipped: number;
-  folder: boolean;
-};
-export type DiskPage = {
-  token: string;
-  path: string;
-  trail: Row[];
-  current: Row;
-  top: Row[];
-  rows: Row[];
-  matches: number;
-};
+import { Lens } from "./Lens";
+import type { DiskPage } from "./lensModel";
+export type { DiskPage } from "./lensModel";
 type Lost = {
   id: string;
   app: string;
@@ -75,15 +57,6 @@ type Common = {
     files?: number,
   ) => void;
 };
-const colors = [
-  "#4cb1ff",
-  "#a38bff",
-  "#39d7bd",
-  "#ffac5c",
-  "#ed83bf",
-  "#f8d26c",
-  "#7992b8",
-];
 const num = (n: number) => n.toLocaleString("ru");
 function Find({
   query,
@@ -170,6 +143,7 @@ export function DiskView({
   record,
   clearProgress,
   openFiles,
+  motion,
 }: Common & {
   sys?: Info;
   snapshot?: DiskPage;
@@ -178,30 +152,19 @@ export function DiskView({
   progress: Progress;
   clearProgress: () => void;
   openFiles: () => void;
+  motion: boolean;
 }) {
   const [page, setPage] = useState(snapshot);
-  const [query, search] = useState("");
-  const [loading, setLoading] = useState(false);
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState("");
-  const seq = useRef(0);
-  const targetFolder = useRef(0);
-  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(
-    undefined,
-  );
   const mounted = useRef(false);
   async function scan() {
-    clearTimeout(searchTimer.current);
-    seq.current++;
-    setLoading(false);
     clearProgress();
     lock(true);
     setScanning(true);
     setError("");
-    search("");
     try {
       const data = await call<DiskPage>("analyze_disk");
-      targetFolder.current = data.current.id;
       setPage(data);
       save(data);
       record(
@@ -220,52 +183,6 @@ export function DiskView({
     if (!mounted.current && !snapshot) void scan();
     mounted.current = true;
   }, []);
-  async function browse(id: number, q = "", append = false) {
-    if (!page) return;
-    const serial = ++seq.current;
-    setLoading(true);
-    try {
-      const data = await call<DiskPage>("disk_page", {
-        token: page.token,
-        id,
-        query: q,
-        offset: append ? page.rows.length : 0,
-      });
-      if (serial !== seq.current) return;
-      targetFolder.current = data.current.id;
-      setPage(append ? { ...data, rows: page.rows.concat(data.rows) } : data);
-    } catch (e) {
-      if (serial === seq.current) {
-        targetFolder.current = page.current.id;
-        notify(e);
-      }
-    } finally {
-      if (serial === seq.current) setLoading(false);
-    }
-  }
-  useEffect(
-    () => () => {
-      clearTimeout(searchTimer.current);
-      seq.current++;
-    },
-    [],
-  );
-  function changeQuery(value: string) {
-    search(value);
-    clearTimeout(searchTimer.current);
-    seq.current++;
-    if (page)
-      searchTimer.current = setTimeout(
-        () => void browse(targetFolder.current, value),
-        160,
-      );
-  }
-  const open = (id: number) => {
-    clearTimeout(searchTimer.current);
-    targetFolder.current = id;
-    search("");
-    void browse(id);
-  };
   const drive = sys?.disk?.slice(0, 2) || "Windows";
   const title = (
     <header>
@@ -298,161 +215,37 @@ export function DiskView({
         )}
       </>
     );
-  const { current, trail, top, rows } = page;
-  const more = rows.length < page.matches;
-  const other = current.bytes - top.reduce((n, r) => n + r.bytes, 0);
-  const chart =
-    other > 0
-      ? [...top, { id: -1, name: "Остальное", bytes: other, folder: false }]
-      : top;
-  let offset = 0;
-  const show = (id: number) =>
-    call("disk_show", { token: page.token, id }).catch(notify);
   return (
     <>
       {title}
-      <div className="driveView">
-        <div className="donut">
-          <svg viewBox="0 0 220 220">
-            <circle
-              r={90}
-              cx={110}
-              cy={110}
-              fill="none"
-              stroke="var(--rule)"
-              strokeWidth={26}
-            />
-            {chart.map((r, j) => {
-              const fraction = current.bytes
-                  ? (100 * r.bytes) / current.bytes
-                  : 0,
-                at = offset;
-              offset += fraction;
-              return fraction > 0 ? (
-                <circle
-                  key={r.id}
-                  r={90}
-                  cx={110}
-                  cy={110}
-                  fill="none"
-                  pathLength={100}
-                  stroke={colors[j]}
-                  strokeWidth={27}
-                  strokeDasharray={Math.max(0.05, fraction - 0.38) + " 100"}
-                  strokeDashoffset={-at}
-                  onClick={() => r.folder && open(r.id)}
-                  style={{ cursor: r.folder ? "pointer" : "default" }}
-                >
-                  <title>
-                    {r.name} · {size(r.bytes)}
-                  </title>
-                </circle>
-              ) : null;
-            })}
-          </svg>
-          <div>
-            <strong>{size(current.bytes)}</strong>
-            <small>{num(current.files)} файлов</small>
-          </div>
-        </div>
-        <div className="driveLegend">
-          {chart.map((r, i) => (
-            <button
-              key={r.id}
-              className="keyRow"
-              disabled={!r.folder}
-              onClick={() => open(r.id)}
-            >
-              <i style={{ background: colors[i] }} />
-              <span>{r.name}</span>
-              <b>{size(r.bytes)}</b>
-              {r.folder && <ChevronRight size={14} />}
+      <Lens
+        key={page.token}
+        root={page}
+        sys={sys}
+        notify={notify}
+        motion={motion}
+        read={(id, query, offset) =>
+          call<DiskPage>("disk_page", { token: page.token, id, query, offset })
+        }
+        reveal={(row) =>
+          call("disk_show", { token: page.token, id: row.id }).catch(notify)
+        }
+        footer={
+          <div className="diskNotice">
+            <small>
+              Карта диска только для просмотра. Для выбора и удаления личных
+              файлов откройте «Мои файлы».
+            </small>
+            <button className="link" onClick={openFiles}>
+              Мои файлы
+              <ChevronRight size={16} />
             </button>
-          ))}
-        </div>
-      </div>
-      <div className="tools pathTools">
-        <button
-          className="plain"
-          aria-label="На уровень выше"
-          disabled={trail.length === 1}
-          onClick={() => open(trail[trail.length - 2].id)}
-        >
-          <ChevronLeft size={19} />
-        </button>
-        <div className="crumbs" title={page.path}>
-          {trail
-            .filter((_, i) => !i || i >= trail.length - 2)
-            .map((part, i) => (
-              <button key={part.id} onClick={() => open(part.id)}>
-                {i === 1 && trail.length > 3 ? "… / " : ""}
-                {part.name}
-              </button>
-            ))}
-        </div>
-        <button
-          className="plain"
-          title="Открыть в Проводнике"
-          aria-label="Открыть в Проводнике"
-          onClick={() => show(current.id)}
-        >
-          <FolderOpen size={18} />
-        </button>
-        <Find query={query} change={changeQuery} hint="Поиск в папке" />
-      </div>
-      <ScrollBox label="Содержимое папки" key={page.path + query}>
-        {rows.map((r) => (
-          <button
-            key={r.id}
-            className="line driveRow"
-            title={r.name}
-            onClick={() => (r.folder ? open(r.id) : show(r.id))}
-          >
-            {r.folder ? <Folder size={19} /> : <File size={19} />}
-            <span>{r.name}</span>
-            {r.skipped > 0 && <small>Пропущено: {num(r.skipped)}</small>}
-            <div className="bar">
-              <i
-                style={{ width: (100 * r.bytes) / (current.bytes || 1) + "%" }}
-              />
-            </div>
-            <b>{size(r.bytes)}</b>
-            {r.folder ? <ChevronRight size={16} /> : <FolderOpen size={16} />}
-          </button>
-        ))}
-        {!rows.length && (
-          <div className="empty">
-            {loading
-              ? "Поиск…"
-              : query
-                ? "Нет совпадений"
-                : "Нет доступных файлов"}
           </div>
-        )}
-        {more && (
-          <button
-            className="soft"
-            disabled={loading}
-            onClick={() => browse(current.id, query, true)}
-          >
-            Ещё · {rows.length} из {num(page.matches)}
-          </button>
-        )}
-      </ScrollBox>
-      <div className="diskNotice">
-        <small>
-          Размер по файлам · Пропущено объектов: {num(current.skipped)}.
-          Системные папки только для просмотра.
-        </small>
-        <button className="link" onClick={openFiles}>
-          Мои файлы
-          <ChevronRight size={16} />
-        </button>
-      </div>
+        }
+      />
     </>
   );
 }
-
 export function Remnants({
   lock,
   clearProgress,

@@ -64,6 +64,18 @@ async function run(width, height, theme) {
   };
   const snap = async (n) => {
     await wait(790);
+    const back = page.locator(".top .plain");
+    if (await back.count()) {
+      const gaps = await back.evaluate((el) => {
+        const b = el.getBoundingClientRect(),
+          nav = el.parentElement.getBoundingClientRect();
+        return [b.left - nav.left, b.top - nav.top, nav.right - b.right];
+      });
+      assert.ok(
+        gaps[0] >= 17 && gaps[1] >= 9 && gaps[2] > 240,
+        id + " back spacing " + gaps,
+      );
+    }
 
     const filteredIcons = await page.evaluate(() =>
       [...document.querySelectorAll("svg,.badge")]
@@ -188,13 +200,68 @@ async function run(width, height, theme) {
     await nav("Анализ диска");
     await page.locator(".driveRow").first().waitFor();
     await snap("disk");
-    await page.locator(".driveRow").filter({ hasText: "Windows" }).click();
+    const diskBubble = (name) =>
+      page.locator(".volumeBubble").filter({ hasText: name }).first();
+    const checkMap = async () => {
+      await wait(740);
+      const metrics = await page.locator(".bubbleField").evaluate((field) => {
+        const area = field.getBoundingClientRect();
+        const boxes = [...field.querySelectorAll(".volumeBubble")].map((b) =>
+          b.getBoundingClientRect(),
+        );
+        return boxes.every(
+          (b, i) =>
+            b.x >= area.x - 1 &&
+            b.right <= area.right + 1 &&
+            b.top >= area.top - 1 &&
+            b.bottom <= area.bottom + 1 &&
+            boxes
+              .slice(i + 1)
+              .every(
+                (t) =>
+                  Math.hypot(
+                    (b.x + b.right - t.x - t.right) / 2,
+                    (b.top + b.bottom - t.top - t.bottom) / 2,
+                  ) >=
+                  (b.width + t.width) / 2 - 0.5,
+              ),
+        );
+      });
+      assert.ok(metrics, "Bubbles must stay visible and separated");
+    };
+    await checkMap();
+    await diskBubble("Windows").hover();
+    await page.getByRole("tooltip").waitFor();
+    assert.equal(await page.locator(".driveRow.lit").count(), 1);
+    await diskBubble("Windows").click();
+    await page.locator(".driveRow").filter({ hasText: "System32" }).waitFor();
+    await checkMap();
+    await diskBubble("System32").click();
+    await page
+      .locator(".driveRow")
+      .filter({ hasText: "DriverStore" })
+      .waitFor();
+    await click("Назад по истории");
+    await click("Вперёд по истории");
+    await page
+      .locator(".driveRow")
+      .filter({ hasText: "DriverStore" })
+      .waitFor();
+    await page.locator(".bubbleField").dblclick({ position: { x: 4, y: 4 } });
     await page.locator(".driveRow").filter({ hasText: "System32" }).waitFor();
     assert.equal(await button("Удалить").count(), 0);
     await click("На уровень выше");
     await page.getByPlaceholder("Поиск в папке").fill("projects");
     await wait(380);
     assert.equal(await page.locator(".driveRow").count(), 1);
+    await page.locator(".driveRow").first().click();
+    await page.locator(".volumeBubble.rest").waitFor();
+    await checkMap();
+    await page.locator(".volumeBubble.rest").click();
+    await wait(180);
+    assert.equal(await page.locator(".driveRow").count(), 10);
+    await click("Назад по истории");
+    await page.locator(".volumeBubble.rest").waitFor();
     await click("К сводке");
     await page.locator(".module").last().click();
     await page.waitForSelector(".file");
@@ -203,6 +270,21 @@ async function run(width, height, theme) {
       .first()
       .click({ position: { x: 4, y: 23 } });
     await snap("duplicates");
+    await click("Карта");
+    await checkMap();
+    await diskBubble("Видео").click();
+    await page.locator(".driveRow").filter({ hasText: "Путешествия" }).click();
+    await page.locator(".volumeBubble.file").first().click();
+    await click("К списку");
+    await click("Все файлы");
+    assert.equal(await page.locator(".file input:checked").count(), 2);
+    await page
+      .locator(".file")
+      .filter({ hasText: "Исландия.mp4" })
+      .locator("input")
+      .uncheck();
+    await click("Дубликаты");
+
     assert.equal(await page.locator(".file input:checked").count(), 1);
     assert.equal(await page.locator(".file input:disabled").count(), 1);
     const edges = await page.evaluate(() => {

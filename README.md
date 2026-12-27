@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.5.0"><img alt="Предварительная версия 0.5.0" src="https://img.shields.io/badge/preview-v0.5.0-0067c0?style=flat-square"></a>
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.6.0"><img alt="Предварительная версия 0.6.0" src="https://img.shields.io/badge/preview-v0.6.0-0067c0?style=flat-square"></a>
   <img alt="Windows 10 и 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-227ce6?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-core-d26c43?style=flat-square&amp;logo=rust">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-218e9b?style=flat-square&amp;logo=tauri">
@@ -15,8 +15,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.5.0/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.5.0/CleanMyWindows-x64.exe">Запустить без установки</a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.6.0/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.6.0/CleanMyWindows-x64.exe">Запустить без установки</a> &nbsp; · &nbsp;
   <a href="#gallery">Галерея</a> &nbsp; · &nbsp;
   <a href="#build">Сборка</a>
 </p>
@@ -29,15 +29,20 @@
 > [!IMPORTANT]
 > **Предварительная сборка для Windows x64.** Файлы не подписаны. Сборка прошла кросс-компиляцию на macOS. Запуск на Windows и установка пока не проверены. **Очистка удаляет выбранные файлы без корзины после подтверждения.** Для первого запуска используйте тестовые данные. Для запуска нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 
-## Карта системного диска
+## Карта папок и файлов
 
-**Анализ диска** начинает отдельный обход от корня тома Windows. Откройте сектор или строку папки, перейдите на уровень выше по цепочке пути или найдите объект по имени в текущей папке. Размеры в диаграмме логические. Пропущенные объекты показаны отдельно. Общая карта работает в режиме просмотра.
+В **Анализе диска** откройте карту системного тома. В **Моих файлах** нажмите **Карта файлов** до сканирования или **Карта** в результатах. Размер круга зависит от объёма данных. Мелкие объекты увеличены до минимального размера, чтобы по ним можно было нажать. Точные значения видны в списке.
 
-| Системный том | Содержимое Windows |
+![Переходы по пузырькам от корня тома к вложенным папкам](docs/images/map.webp)
+
+- Наведите мышь на круг или строку. Подсветка связывает два представления, а подсказка на карте показывает размер и долю папки.
+- Нажмите на папку, чтобы войти. На уровень выше можно вернуться кнопкой со стрелкой, клавишей Backspace или двойным щелчком по пустому месту. Стрелки влево и вправо ведут по истории переходов.
+- В каждой группе показано до 14 отдельных объектов. Выберите **Остальные**, чтобы раскрыть следующую группу, или воспользуйтесь поиском внутри папки.
+- В личных папках можно отметить отдельные файлы и вернуться к списку с тем же выбором. Для удаления требуется подтверждение. Общая карта диска доступна только для просмотра.
+
+| Системный том | Личные папки |
 | :-: | :-: |
-| ![Диск Windows](docs/images/space.png) | ![Переход в папку](docs/images/windows-light.png) |
-
-**Мои файлы → Потеряшки → Начать поиск** ищет старые кэши, журналы и дампы в профиле. У каждой находки есть причина, путь и дата. Проверьте их вручную. Отсутствие приложения в реестре само по себе не доказывает, что файл больше не нужен.
+| ![Диск Windows](docs/images/space.png) | ![Мои файлы](docs/images/personal-map-light.png) |
 
 ## Быстродействие
 
@@ -98,7 +103,7 @@
 <table>
 <tr>
 <td width="50%" valign="top"><a href="docs/images/review.png"><img src="docs/images/review.png" alt="Результаты умной проверки"></a><br><b>Умная проверка</b><br>Сводка и общий список с поиском по пути.</td>
-<td width="50%" valign="top"><a href="docs/images/space.png"><img src="docs/images/space.png" alt="Карта системного тома"></a><br><b>Анализ диска</b><br>Нажмите на сектор, чтобы увидеть файлы папки.</td>
+<td width="50%" valign="top"><a href="docs/images/space.png"><img src="docs/images/space.png" alt="Карта системного тома"></a><br><b>Анализ диска</b><br>Нажмите на пузырёк папки, чтобы увидеть её содержимое.</td>
 </tr>
 <tr>
 <td valign="top"><a href="docs/images/clean.png"><img src="docs/images/clean.png" alt="Очистка"></a><br><b>Очистка</b><br>Temp, дампы сбоев и кэш DirectX с порогом по возрасту.</td>
@@ -160,12 +165,13 @@ npm run tauri dev
 | `cargo test --manifest-path src-tauri/Cargo.toml --lib` | Файловые тесты во временных каталогах |
 | `npm run tauri build` | Приложение и NSIS в `src-tauri/target/release/bundle/nsis/` |
 
-Для публикации 0.5.0 использован [отдельный сценарий NSIS](packaging/portable.nsi), который упаковывает готовый `CleanMyWindows-x64.exe` из родительской папки. [Шаблон Windows CI](docs/windows.yml.example) хранится в документации и не запускается автоматически.
+Для публикации 0.6.0 использован [отдельный сценарий NSIS](packaging/portable.nsi), который упаковывает готовый `CleanMyWindows-x64.exe` из родительской папки. [Шаблон Windows CI](docs/windows.yml.example) хранится в документации и не запускается автоматически.
 
 ## Карта проекта
 
 | Слой | Исходники |
 | --- | --- |
+| Карта папок и переходы | [Lens.tsx](src/Lens.tsx) · [lensModel.ts](src/lensModel.ts) |
 | Карта диска и потеряшки | [disk.rs](src-tauri/src/disk.rs) · [remnants.rs](src-tauri/src/remnants.rs) |
 | Автозагрузка и процессы | [startup.rs](src-tauri/src/startup.rs) · [tasks.rs](src-tauri/src/tasks.rs) |
 | Связи программы | [platform.rs](src-tauri/src/removal/platform.rs) · [links.ps1](src-tauri/src/removal/links.ps1) |
