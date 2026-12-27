@@ -22,8 +22,8 @@
 </p>
 
 <p align="center">
-  <img src="docs/images/tour.gif" width="100%" alt="Анимация щётки, умная проверка, сводка, список файлов и анализ диска">
-  <br><sub>Запись интерфейса с демонстрационными данными · <a href="docs/images/home.png">Статичный снимок</a></sub>
+  <img src="docs/images/tour.webp" width="100%" alt="Анимация щётки, умная проверка, сводка, список файлов и анализ диска">
+  <br><sub>Демонстрационные данные · <a href="docs/images/tour.webp">Открыть в полном размере</a> · <a href="docs/images/tour.gif">GIF</a> · <a href="docs/images/home.png">Статичный снимок</a></sub>
 </p>
 
 > [!IMPORTANT]
