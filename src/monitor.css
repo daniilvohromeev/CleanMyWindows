@@ -614,3 +614,18 @@ button.loadSeries:hover,
   font-size: 12px;
   line-height: 1.55;
 }
+.trayWidget .widgetModes {
+  flex: none;
+  gap: 4px;
+  justify-content: center;
+  flex-wrap: nowrap;
+}
+.trayWidget .widgetModes button {
+  padding: 5px 9px;
+  min-height: 28px;
+  font-size: 13px;
+  border-radius: 8px;
+}
+.widgetBottom:has(.widgetModes) {
+  gap: 6px;
+}

@@ -768,6 +768,7 @@ const demoHistory = new Map<
   number,
   { run: number; time: number; prior?: number }
 >();
+let loginAtSignIn = false;
 let reading = 0;
 function changes() {
   const last = demoHistory.get(demoRoot.id);
@@ -1075,6 +1076,20 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     }
   }
 
+  if (cmd === "monitor_login") {
+    if (typeof data.enabled === "boolean") loginAtSignIn = data.enabled;
+    return {
+      registered: loginAtSignIn,
+      enabled: loginAtSignIn,
+      available: true,
+    };
+  }
+  if (cmd === "hidden_memory") return null;
+  if (
+    cmd === "monitor_configure" &&
+    !(data.prefs as { enabled: boolean }).enabled
+  )
+    loginAtSignIn = false;
   if (cmd === "monitor_configure" || cmd === "clear_observed") return;
   if (cmd === "clear_growth") {
     demoHistory.clear();

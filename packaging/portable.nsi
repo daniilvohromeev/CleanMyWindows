@@ -118,6 +118,12 @@ Section "Uninstall"
   SetErrorLevel 1
   Abort
   finish:
+  ; Remove only optional registrations that still refer to this installation.
+  SetRegView 64
+  ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "CleanMyWindows Monitor"
+  StrCmp $0 '"$INSTDIR\CleanMyWindows.exe" --tray' 0 +2
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "CleanMyWindows Monitor"
+  SetRegView 32
   Delete "$SMPROGRAMS\CleanMyWindows.lnk"
   Delete "$INSTDIR\Uninstall.exe"
   RMDir "$INSTDIR"

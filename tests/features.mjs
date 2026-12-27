@@ -1680,6 +1680,25 @@ async function tray({ page, nav, click, choice, snap }) {
   assert.ok(!(await toggle("Монитор в трее").isChecked()));
   await enable("Монитор в трее");
   await enable("Оставлять в трее при закрытии");
+  await toggle("Запускать монитор при входе").click();
+  await click("Отмена");
+  assert.ok(!(await toggle("Запускать монитор при входе").isChecked()));
+  await toggle("Запускать монитор при входе").click();
+  await page
+    .locator("dialog[open]")
+    .getByRole("button", { name: "Включить", exact: true })
+    .click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[aria-label="Запускать монитор при входе"]')
+        ?.checked,
+  );
+  await toggle("Запускать монитор при входе").click();
+  await page.waitForFunction(
+    () =>
+      !document.querySelector('[aria-label="Запускать монитор при входе"]')
+        .checked,
+  );
   await enable("Уведомления Windows");
   await choice("Порог памяти", "85%");
   await choice("Порог диска", "20 ГБ");
@@ -1741,6 +1760,22 @@ async function growth({ page, nav, click, snap, sheet }) {
   );
 }
 
+async function smartTray({ page, nav, click, snap }) {
+  await nav("Настройки");
+  await page
+    .getByRole("switch", { name: "Монитор в трее", exact: true })
+    .check();
+  await click("Показать виджет");
+  await page
+    .locator(".widgetModes")
+    .getByRole("button", { name: "Умная проверка" })
+    .click();
+  await snap("widget-smart");
+  await page.locator(".widgetBottom .accent").click();
+  await page.locator(".orb.stop").waitFor();
+  await page.locator(".complete .module").last().waitFor();
+  assert.equal(await page.locator(".complete .module").count(), 5);
+}
 async function widget({ page, snap, width }) {
   await page.setViewportSize({ width: 386, height: 530 });
   await page.goto(url + "/?tray");
@@ -1791,6 +1826,7 @@ async function international({ page, nav, click, snap, choice }) {
 }
 
 const scenarios = [
+  smartTray,
   externalDrive,
   devices,
   readings,

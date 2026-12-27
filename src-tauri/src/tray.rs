@@ -36,6 +36,7 @@ pub struct Runtime {
     widget_stop: AtomicBool,
     quick: Mutex<()>,
     exiting: AtomicBool,
+    last_hidden: Mutex<Option<(u64, u64)>>,
 }
 
 struct Worker {
@@ -77,6 +78,39 @@ impl Runtime {
             })
             .map_err(|_| busy())
     }
+}
+pub fn login_icon(app: &AppHandle) -> tauri::Result<()> {
+    let lang = super::system_locale().unwrap_or_default();
+    let options = Preferences {
+        enabled: true,
+        lang: if lang.starts_with("ru") { "ru" } else { "en" }.into(),
+        ..Default::default()
+    };
+    set_icon(app, &options)?;
+    if let Ok(mut stored) = app.state::<Runtime>().settings.lock() {
+        *stored = options
+    }
+    Ok(())
+}
+#[tauri::command]
+pub async fn monitor_login(
+    app: AppHandle,
+    enabled: Option<bool>,
+) -> Result<cleanmywindows::startup::Login, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let rt = app.state::<Runtime>();
+        let _changing = rt.changing.try_lock().map_err(|_| busy())?;
+        if enabled == Some(true) && (!rt.options().enabled || app.tray_by_id(ID).is_none()) {
+            return Err(PREFS.into());
+        }
+        cleanmywindows::startup::login(enabled)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub fn hidden_memory(state: tauri::State<Runtime>) -> Option<(u64, u64)> {
+    state.last_hidden.lock().ok().and_then(|x| *x)
 }
 pub(super) fn restore(app: &AppHandle, route: &str) {
     if let Some(w) = app.get_webview_window("main") {
@@ -182,7 +216,7 @@ pub fn menu_action(app: &AppHandle, event: tauri::menu::MenuEvent) {
         "cmw_open" => restore(app, ""),
         "cmw_disk" => restore(app, "space"),
         "cmw_health" => restore(app, "health"),
-        "cmw_scan" => restore(app, "smart"),
+        "cmw_scan" => restore(app, "scan"),
         "cmw_quit" => restore(app, "quit"),
         _ => {}
     }
@@ -194,7 +228,7 @@ fn menu(app: &AppHandle, english: bool) -> tauri::Result<Menu<tauri::Wry>> {
     let show = row("cmw_open", "Открыть CleanMyWindows", "Open CleanMyWindows")?;
     let health = row("cmw_health", "Состояние компьютера", "PC health")?;
     let disk = row("cmw_disk", "Анализ диска", "Disk Analysis")?;
-    let scan = row("cmw_scan", "Умная проверка", "Smart Scan")?;
+    let scan = row("cmw_scan", "Запустить умную проверку", "Start Smart Scan")?;
     let sep = PredefinedMenuItem::separator(app)?;
     let quit = row("cmw_quit", "Выйти", "Quit")?;
     Menu::with_items(app, &[&show, &health, &disk, &scan, &sep, &quit])
@@ -238,6 +272,26 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
             && window.hide().is_ok()
         {
             api.prevent_close();
+            let app = window.app_handle().clone();
+            tauri::async_runtime::spawn_blocking(move || {
+                std::thread::sleep(Duration::from_secs(8));
+                if app
+                    .get_webview_window("main")
+                    .is_some_and(|w| w.is_visible().ok() == Some(false))
+                {
+                    if let Some(n) = cleanmywindows::tasks::own_memory() {
+                        if let Ok(mut last) = app.state::<Runtime>().last_hidden.lock() {
+                            *last = Some((
+                                n,
+                                std::time::SystemTime::now()
+                                    .duration_since(std::time::UNIX_EPOCH)
+                                    .unwrap_or_default()
+                                    .as_millis() as u64,
+                            ))
+                        }
+                    }
+                }
+            });
         }
     }
     if let WindowEvent::Destroyed = event {
@@ -436,6 +490,9 @@ pub async fn monitor_configure(app: AppHandle, prefs: Preferences) -> Result<(),
         if p.enabled && (!prev.enabled || prev.lang != p.lang || app.tray_by_id(ID).is_none()) {
             set_icon(&app, &p).map_err(|_| UNAVAILABLE)?;
         }
+        if !p.enabled && prev.enabled && cleanmywindows::startup::login(None)?.registered {
+            cleanmywindows::startup::login(Some(false))?;
+        }
         *state.settings.lock().map_err(|_| PREFS)? = p.clone();
         if !p.enabled {
             if prev.enabled {
@@ -501,6 +558,14 @@ pub fn network_stop(app: AppHandle, job: String) {
 }
 #[tauri::command]
 pub fn monitor_open(app: AppHandle, target: String) -> Result<(), String> {
+    if target == "current" {
+        restore(&app, "");
+        return Ok(());
+    }
+    if target == "summary" {
+        restore(&app, "summary");
+        return Ok(());
+    }
     if let Some((kind, id)) = target.split_once('/') {
         if matches!(kind, "volume" | "bins" | "large")
             && id.len() == 64
@@ -535,6 +600,36 @@ pub fn monitor_quit(app: AppHandle) {
     app.exit(0);
 }
 #[tauri::command]
+pub fn monitor_scan(
+    app: AppHandle,
+    window: WebviewWindow,
+    command: String,
+    id: Option<String>,
+) -> Result<cleanmywindows::monitor::scan::Status, String> {
+    let state = app.state::<Store>();
+    if window.label() != WIDGET || !app.state::<Runtime>().options().enabled {
+        return Err(PREFS.into());
+    }
+    match command.as_str() {
+        "status" => (),
+        "start" if !state.scan.status().active => {
+            app.emit_to("main", "tray-action", "scan")
+                .map_err(|_| PREFS)?;
+        }
+        "start" => (),
+        "stop" => {
+            if !state
+                .scan
+                .stop(id.as_deref().unwrap_or_default(), &state.stop)
+            {
+                return Err("Проверка уже завершена".into());
+            }
+        }
+        _ => return Err(PREFS.into()),
+    }
+    Ok(state.scan.status())
+}
+#[tauri::command]
 pub async fn monitor_quick(
     app: AppHandle,
     window: WebviewWindow,
@@ -551,6 +646,7 @@ pub async fn monitor_quick(
             return Err(PREFS.into());
         }
         let state = app.state::<Store>();
+        let _scan = state.files.try_lock().map_err(|_| busy())?;
         let rules = state.exclusions()?.clone();
         let roots = cleanup::sources("clean", false, &Default::default(), &rules).roots;
         let report = scan_with(

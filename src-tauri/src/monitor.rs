@@ -5,6 +5,7 @@ pub mod counters;
 mod events;
 pub mod history;
 pub use events::{Alerts, Notice, Preferences};
+pub mod scan;
 pub mod speed;
 use serde::Serialize;
 use std::collections::HashMap;

@@ -268,6 +268,16 @@ export function TrayWidget({
   const [detail, inspect] = useState<Reading | "disk">(),
     [volume, chooseDisk] = useState("");
   const { values, sample, issue, drives } = useSamples();
+  type SmartRun = {
+    id: string;
+    active: boolean;
+    completed: boolean;
+    checked: number;
+    quick: boolean;
+  };
+  const [shared, refresh] = useState<SmartRun>(),
+    [smart, switchMode] = useState(false),
+    [requested, request] = useState(false);
   const [scan, result] = useState<{
     bytes: number;
     count: number;
@@ -298,6 +308,73 @@ export function TrayWidget({
     try {
       await call("monitor_open", { target });
     } catch (e) {
+      warn(String(e));
+    }
+  }
+  useEffect(() => {
+    if (preview) return;
+    let active = true;
+    let polling = false;
+    async function poll() {
+      if (!active || polling || document.hidden) return;
+      polling = true;
+      try {
+        const r = await call<SmartRun>("monitor_scan", { command: "status" });
+        if (active) {
+          refresh(r);
+          if (r.active) switchMode(true);
+          if (r.active || r.completed) request(false);
+        }
+      } catch (e) {
+        if (active) warn(String(e));
+      } finally {
+        polling = false;
+      }
+    }
+    void poll();
+    const interval = setInterval(poll, 1000);
+    return () => {
+      active = false;
+      clearInterval(interval);
+    };
+  }, []);
+  useEffect(() => {
+    if (!requested) return;
+    const t = setTimeout(() => {
+      request(false);
+      warn(tr("Проверьте главное окно"));
+    }, 10000);
+    return () => clearTimeout(t);
+  }, [requested]);
+  const alert = opts.tips
+    ? sample?.pressure === "high"
+      ? { text: tr("Нехватка памяти"), route: "ram" as const }
+      : disk && spaceStatus(opts, disk)
+        ? { text: tr("Мало места на диске"), route: "disk" as const }
+        : sample?.battery?.ac === false &&
+            sample.battery.percent != null &&
+            sample.battery.percent <= 15
+          ? { text: tr("Мало заряда"), route: "power" as const }
+          : null
+    : null;
+  async function smartAction() {
+    warn("");
+    if (shared?.completed) {
+      void open("summary");
+      return;
+    }
+    if (preview) {
+      void open("scan");
+      return;
+    }
+    if (!shared?.active) request(true);
+    try {
+      await call("monitor_scan", {
+        command: shared?.active ? "stop" : "start",
+        id: shared?.id ?? null,
+      });
+    } catch (e) {
+      request(false);
       warn(String(e));
     }
   }
@@ -418,28 +495,71 @@ export function TrayWidget({
               {tr("Диспетчер задач")}
               <ChevronRight size={16} />
             </button>
-            <button className="widgetLine" onClick={() => open("health")}>
-              <Thermometer size={17} />
-              {tr("Состояние компьютера")}
+            <button
+              className="widgetLine"
+              onClick={() => (alert ? inspect(alert.route) : open("health"))}
+            >
+              {alert ? <AlertTriangle size={17} /> : <Thermometer size={17} />}
+              {alert?.text || tr("Состояние компьютера")}
               <ChevronRight size={16} />
             </button>
             {(error || issue) && <small role="alert">{error || issue}</small>}
           </div>
           <div className="widgetBottom">
-            <small role="status">
-              {scan
-                ? size(scan.bytes) +
-                  " " +
-                  tr("Файлов ") +
-                  scan.count +
-                  (scan.partial ? tr(" Частично") : "")
-                : loading
-                  ? tr("Проверяем временные файлы…")
-                  : tr("Временные файлы и кэш")}
-            </small>
-            <button className="soft accent" disabled={loading} onClick={quick}>
-              <ScanSearch size={18} />
-              {scan ? tr("Посмотреть файлы") : tr("Быстрая проверка")}
+            {smart && (shared?.active || requested) ? (
+              <small role="status">
+                {requested
+                  ? tr("Подготовка")
+                  : tr("Проверено файлов ") +
+                    (shared?.checked ?? 0).toLocaleString(locale())}
+              </small>
+            ) : !smart && (scan || loading) ? (
+              <small role="status">
+                {scan
+                  ? size(scan.bytes) +
+                    "  " +
+                    tr("Файлов ") +
+                    scan.count +
+                    (scan.partial ? tr(" Частично") : "")
+                  : tr("Проверяем временные файлы…")}
+              </small>
+            ) : (
+              <div className="tabs widgetModes">
+                <button
+                  className={!smart ? "on" : ""}
+                  aria-pressed={!smart}
+                  onClick={() => switchMode(false)}
+                >
+                  {tr("Оценка кэша")}
+                </button>
+                <button
+                  className={smart ? "on" : ""}
+                  aria-pressed={smart}
+                  onClick={() => switchMode(true)}
+                >
+                  {tr("Умная проверка")}
+                </button>
+              </div>
+            )}
+            <button
+              className="soft accent"
+              disabled={loading || requested}
+              onClick={smart ? smartAction : quick}
+            >
+              {smart && shared?.active ? (
+                <X size={17} />
+              ) : (
+                <ScanSearch size={18} />
+              )}
+              {smart
+                ? shared?.active
+                  ? tr("Стоп")
+                  : shared?.completed
+                    ? tr("К сводке")
+                    : tr("Сканировать")
+                : scan
+                  ? tr("Посмотреть файлы")
+                  : tr("Быстрая проверка")}
             </button>
           </div>
         </>

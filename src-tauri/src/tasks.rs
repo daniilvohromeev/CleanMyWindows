@@ -4,6 +4,8 @@ use serde::Serialize;
 pub struct Task {
     pub id: String,
     pub pid: u32,
+    #[serde(skip)]
+    parent: u32,
     pub name: String,
     pub path: String,
     pub size: Option<u64>,
@@ -37,6 +39,27 @@ impl Monitor {
         ));
         Ok(list)
     }
+}
+pub fn own_memory() -> Option<u64> {
+    let (_, tasks) = snapshot().ok()?;
+    let me = std::process::id();
+    let mut include = std::collections::HashSet::from([me]);
+    loop {
+        let before = include.len();
+        for t in &tasks {
+            if include.contains(&t.parent) && t.name.eq_ignore_ascii_case("msedgewebview2.exe") {
+                include.insert(t.pid);
+            }
+        }
+        if before == include.len() {
+            break;
+        }
+    }
+    let mut total = 0u64;
+    for t in tasks.iter().filter(|t| include.contains(&t.pid)) {
+        total = total.checked_add(t.size?)?;
+    }
+    (total > 0).then_some(total)
 }
 #[cfg(not(windows))]
 pub fn snapshot() -> Result<(u64, Vec<Task>), String> {
@@ -216,6 +239,7 @@ mod native {
                         String::from_utf16_lossy(&e.szExeFile[..n]),
                         open.contains_key(&pid),
                     );
+                    row.parent = e.th32ParentProcessID;
                     row.hung = row.closable
                         && open.get(&pid).is_some_and(|windows| {
                             windows.iter().any(|&h| IsHungAppWindow(h) != 0)

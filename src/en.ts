@@ -2117,4 +2117,25 @@ export const en: Record<string, string> = {
     "Save changes and close files on this drive. Wait for Windows to confirm before disconnecting it.",
   "Выбранные файлы будут удалены без корзины. Проверьте имена и диск.":
     "These files will be deleted permanently. Check the names and drive.",
+  "Проверка уже завершена": "The scan has already finished",
+  "Проверьте главное окно": "Check the main window",
+  "Нехватка памяти": "Memory pressure",
+  "Мало заряда": "Low battery",
+  "Оценка кэша": "Cache estimate",
+  "Совет в виджете": "Widget tip",
+  "Предлагать одно действие при нехватке памяти, места или заряда":
+    "Suggest one action when memory, disk space or battery is low",
+  "Не удалось изменить запуск монитора при входе":
+    "Could not change monitor startup at sign-in",
+  "Запускать монитор при входе": "Start monitor at sign-in",
+  "Доступно в установленной версии Windows":
+    "Available with the Windows installer",
+  "Запуск монитора отключён в Windows": "Windows disabled this startup entry",
+  "При входе появится значок в трее без главного окна":
+    "Show the tray icon without opening the main window",
+  "Windows добавит в автозагрузку вашего профиля только установленный CleanMyWindows. Монитор можно выключить здесь. После отключения монитора запись удалится.":
+    "Only the installed CleanMyWindows app will be added to your Windows startup entries. Turn it off here. Disabling the tray monitor removes this entry.",
+  "Память при скрытом окне": "Memory with the window hidden",
+  "Рабочие наборы приложения и доступных процессов WebView2":
+    "Working sets of the app and available WebView2 processes",
 };

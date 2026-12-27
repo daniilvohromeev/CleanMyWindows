@@ -46,6 +46,9 @@ mockIPC(
       }
       case "install_update":
         throw window.install;
+      case "monitor_login":
+        return {registered:false,available:false,enabled:false};
+      case "hidden_memory":return null;
       case "monitor_configure":
         if (window.failTray) throw "Не удалось показать значок в трее";
         return;
@@ -83,6 +86,10 @@ mockIPC(
         return { items: [], issues: ["task", "service"] };
       case "monitor_open":
         return;
+      case "monitor_scan":
+        if(args.command==="start")window.activeScan={id:"test-run",active:true,completed:false,checked:42};
+        if(args.command==="stop"&&args.id==="test-run")window.activeScan={id:"test-run",active:false,completed:false,checked:42};
+        return window.activeScan??{id:"",active:false,completed:false,checked:0};
       case "monitor_quick":
         return { count: 0, bytes: 0, partial: true };
       case "task_list":

@@ -145,6 +145,22 @@ async function small() {
   const page = await openWindow(true);
   await page.locator(".trayWidget .driveCapacity").waitFor();
   await assertTray(page);
+  await page.getByRole("button", { name: "Smart Scan", exact: true }).click();
+  await page.getByRole("button", { name: "Scan", exact: true }).click();
+  await page.getByRole("button", { name: "Stop", exact: true }).waitFor();
+  await page.getByText(/42/).waitFor();
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await page.waitForFunction(() =>
+    window.commands.some(
+      (c) =>
+        c.name === "monitor_scan" &&
+        c.args.command === "stop" &&
+        c.args.id === "test-run",
+    ),
+  );
+  await page
+    .getByRole("button", { name: "Cache estimate", exact: true })
+    .click();
   await page.locator(".widgetBottom > button").click();
   await page.getByText(/Partial/).waitFor();
   await page.locator(".widgetBottom > button").click();
@@ -164,6 +180,7 @@ async function small() {
           "monitor_open",
           "storage_sources",
           "monitor_quick",
+          "monitor_scan",
         ].includes(n),
     ),
     [],

@@ -44,6 +44,7 @@ struct Store {
     series: Mutex<Vec<Vec<media::Image>>>,
     scanned_cleanup: AtomicBool,
     stop: AtomicBool,
+    scan: monitor::scan::Shared,
     review: Mutex<Option<removal::Plan>>,
     disk: Mutex<Option<disk::Tree>>,
     lost: Mutex<LeftoverScan>,
@@ -340,6 +341,9 @@ async fn analyze(
         let state = app.state::<Store>();
         let mut current = state.files.try_lock().map_err(|_| busy())?;
         state.stop.store(false, Ordering::Relaxed);
+        let shared = state
+            .scan
+            .start(scope == "smart", quick.unwrap_or_default());
         let rules = state.exclusions()?;
         let limit = batch_limit(previous, current.len());
         let mut allowed = state.roots.try_lock().map_err(|_| busy())?;
@@ -387,6 +391,9 @@ async fn analyze(
             &rules,
             limit,
             |n, kind| {
+                if let Some(run) = &shared {
+                    run.progress(n)
+                }
                 let _ = app.emit("progress", (n, kind));
             },
         )?;
@@ -420,6 +427,9 @@ async fn analyze(
             Ordering::Relaxed,
         );
         *current = report.files.clone();
+        if let Some(run) = shared {
+            run.finish(report.checked)
+        }
         Ok(report)
     })
     .await
@@ -1132,6 +1142,7 @@ fn restricted(
                     | "monitor_open"
                     | "monitor_sample"
                     | "monitor_quick"
+                    | "monitor_scan"
                     | "monitor_consumers"
                     | "monitor_volume"
                     | "storage_sources"
@@ -1155,6 +1166,22 @@ fn main() {
     if browser::native_request() {
         return;
     }
+    let login = std::env::args_os()
+        .skip(1)
+        .eq([std::ffi::OsString::from("--tray")])
+        && startup::login(None).is_ok_and(|s| s.enabled);
+    let mut context = tauri::generate_context!();
+    if login {
+        if let Some(window) = context
+            .config_mut()
+            .app
+            .windows
+            .iter_mut()
+            .find(|w| w.label == "main")
+        {
+            window.visible = false
+        }
+    }
     let builder = tauri::Builder::default();
     #[cfg(windows)]
     let builder = builder
@@ -1171,18 +1198,24 @@ fn main() {
         .on_window_event(tray::window_event)
         .on_tray_icon_event(tray::click)
         .on_menu_event(tray::menu_action)
-        .setup(|app| {
+        .setup(move |app| {
             if let Ok(mut bridge) = app.state::<Store>().browser.try_lock() {
                 let _ = bridge.start();
             }
             let window = app.get_webview_window("main").ok_or("Нет главного окна")?;
             window.set_min_size(Some(tauri::LogicalSize::new(960.0, 640.0)))?;
+            if login && tray::login_icon(app.handle()).is_err() {
+                window.show()?
+            }
             Ok(())
         })
         .invoke_handler(restricted(tauri::generate_handler![
             tray::monitor_configure,
             tray::monitor_sample,
+            tray::monitor_login,
+            tray::hidden_memory,
             tray::monitor_quick,
+            tray::monitor_scan,
             tray::monitor_consumers,
             drives::monitor_volume,
             drives::removable_list,
@@ -1293,6 +1326,6 @@ fn main() {
             uninstall,
             launch
         ]))
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Tauri");
 }

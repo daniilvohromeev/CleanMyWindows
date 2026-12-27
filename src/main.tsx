@@ -378,6 +378,7 @@ function App() {
   const [initialSource, setInitialSource] = useState<Source>();
   const [period, choosePeriod] = useState("all");
   const [widget, previewWidget] = useState(false);
+  const [scanRequest, requestScan] = useState(false);
   const [mode, setMode] = useState<Mode>("overview");
   const [processId, focusProcess] = useState("");
   const [openPower, wantPower] = useState(false);
@@ -451,6 +452,18 @@ function App() {
       document.querySelector("dialog[open]:not(.widgetPreview)")
     ) {
       notify(tr("Дождитесь завершения операции"));
+      if (target === "scan" && !preview)
+        void call("monitor_open", { target: "current" }).catch(notify);
+      return;
+    }
+    if (target === "scan" || target === "summary") {
+      if (target === "scan" && draft.dirty && !preview)
+        void call("monitor_open", { target: "current" }).catch(notify);
+      go("smart");
+      if (target === "summary") {
+        setHome(!(rawReport && scope === "smart"));
+        setOverview(true);
+      } else requestScan(true);
       return;
     }
     if (target === "quit") {
@@ -731,6 +744,11 @@ function App() {
       notify(e);
     }
   }
+  useEffect(() => {
+    if (!scanRequest || page !== "smart" || preferences) return;
+    requestScan(false);
+    if (!scanning && !busy) void scan();
+  }, [scanRequest, page, preferences]);
   const all = report?.files || [];
   const tech = all.filter((i) => category(i) !== "files");
   const personal = React.useMemo(

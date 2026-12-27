@@ -1,5 +1,5 @@
 import { Channels } from "./Notices";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
   Activity,
   Bell,
@@ -12,13 +12,14 @@ import {
   MemoryStick,
   ChevronRight,
   MonitorCog,
+  Play,
   NotebookTabs,
   type Glyph,
 } from "./Glyphs";
 import { Select } from "./Controls";
 import { Sheet } from "./Safety";
 import { tr } from "./i18n";
-import { call, preview, date } from "./api";
+import { call, size, preview, date } from "./api";
 import type { MonitorController, Options } from "./monitoring";
 
 export function MonitorSettings({
@@ -33,6 +34,52 @@ export function MonitorSettings({
   showWidget: () => void;
 }) {
   const { opts, change, pending, error } = monitor;
+  type Login = { registered: boolean; available: boolean; enabled: boolean };
+  const [login, status] = useState<Login>(),
+    [consent, ask] = useState(false),
+    [saving, working] = useState(false),
+    [footprint, measured] = useState<[number, number]>();
+  const loginTitle = tr("Запускать монитор при входе");
+  useEffect(() => {
+    if (!opts.enabled) {
+      status(undefined);
+      return;
+    }
+    let live = true;
+    function inspect() {
+      void call<Login>("monitor_login", { enabled: null })
+        .then((v) => {
+          if (live) status(v);
+        })
+        .catch((e) => {
+          if (live) notify(String(e));
+        });
+      void call<[number, number] | null>("hidden_memory")
+        .then((v) => {
+          if (live && v) measured(v);
+        })
+        .catch(() => {});
+    }
+    inspect();
+    window.addEventListener("focus", inspect);
+    return () => {
+      live = false;
+      window.removeEventListener("focus", inspect);
+    };
+  }, [opts.enabled]);
+  async function register(on: boolean) {
+    working(true);
+    warn("");
+    try {
+      status(await call<Login>("monitor_login", { enabled: on }));
+      ask(false);
+    } catch (e) {
+      if (on) warn(String(e));
+      else notify(String(e));
+    } finally {
+      working(false);
+    }
+  }
   const [channels, configure] = useState(false);
   const [clear, choose] = useState<"growth" | "observed" | "sensors">();
   const [waiting, busy] = useState(false);
@@ -181,6 +228,83 @@ export function MonitorSettings({
             tr("Оставлять в трее при закрытии"),
             tr(
               "Для полного выхода нажмите правой кнопкой на значок и выберите «Выйти»",
+            ),
+          )}
+          {login &&
+            row(
+              Play,
+              loginTitle,
+              !login.available
+                ? tr("Доступно в установленной версии Windows")
+                : login.registered && !login.enabled
+                  ? tr("Запуск монитора отключён в Windows")
+                  : tr("При входе появится значок в трее без главного окна"),
+              <input
+                role="switch"
+                type="checkbox"
+                disabled={saving || pending || !login.available}
+                checked={login.registered}
+                aria-label={loginTitle}
+                onChange={(e) => {
+                  if (e.target.checked) {
+                    warn("");
+                    ask(true);
+                  } else void register(false);
+                }}
+              />,
+            )}
+          {consent && (
+            <Sheet
+              title={loginTitle + "?"}
+              busy={saving}
+              close={() => ask(false)}
+              actions={
+                <>
+                  <button
+                    className="soft"
+                    disabled={saving}
+                    onClick={() => ask(false)}
+                  >
+                    {tr("Отмена")}
+                  </button>
+                  <button
+                    className="soft accent"
+                    disabled={saving}
+                    onClick={() => register(true)}
+                  >
+                    {tr("Включить")}
+                  </button>
+                </>
+              }
+            >
+              <p>
+                {tr(
+                  "Windows добавит в автозагрузку вашего профиля только установленный CleanMyWindows. Монитор можно выключить здесь. После отключения монитора запись удалится.",
+                )}
+              </p>
+              {failed && (
+                <p className="warn" role="alert">
+                  {failed}
+                </p>
+              )}
+            </Sheet>
+          )}
+          {footprint &&
+            opts.minimize &&
+            row(
+              MemoryStick,
+              tr("Память при скрытом окне"),
+              tr("Рабочие наборы приложения и доступных процессов WebView2") +
+                "  " +
+                date(footprint[1]),
+              <b>{size(footprint[0])}</b>,
+            )}
+          {toggle(
+            "tips",
+            Activity,
+            tr("Совет в виджете"),
+            tr(
+              "Предлагать одно действие при нехватке памяти, места или заряда",
             ),
           )}
           {toggle(

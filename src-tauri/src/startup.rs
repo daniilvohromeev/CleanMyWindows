@@ -51,7 +51,17 @@ pub fn change(_: &str, _: &str) -> Result<(), String> {
 #[cfg(windows)]
 pub(crate) use platform::shortcut;
 #[cfg(windows)]
-pub use platform::{change, list};
+pub use platform::{change, list, login};
+#[derive(Serialize, Default)]
+pub struct Login {
+    pub available: bool,
+    pub registered: bool,
+    pub enabled: bool,
+}
+#[cfg(not(windows))]
+pub fn login(_: Option<bool>) -> Result<Login, String> {
+    Ok(Login::default())
+}
 #[cfg(windows)]
 mod platform {
     use super::*;
@@ -64,6 +74,82 @@ mod platform {
     const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
     const RUN32: &str = r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run";
     const APPROVAL: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved";
+    // A single, user-visible switch for the installed tray application.
+    // No executable, arguments, value names or paths are accepted from IPC.
+    const OWN: &str = "CleanMyWindows Monitor";
+    const LOGIN_FAILED: &str = "Не удалось изменить запуск монитора при входе";
+    fn installed(exe: &std::path::Path, local: &std::path::Path) -> Option<String> {
+        let expected = local.join(r"Programs\CleanMyWindows\CleanMyWindows.exe");
+        let text = exe.to_str()?;
+        if !exe.as_os_str().eq_ignore_ascii_case(expected.as_os_str())
+            || text.contains(['"', '\r', '\n'])
+            || text.encode_utf16().count() > 243
+        {
+            return None;
+        }
+        Some(format!(r#""{text}" --tray"#))
+    }
+    pub fn login(change: Option<bool>) -> Result<Login, String> {
+        let exe = std::env::current_exe().map_err(|_| LOGIN_FAILED)?;
+        let base = dirs::data_local_dir().ok_or(LOGIN_FAILED)?;
+        let Some(command) = installed(&exe, &base).filter(|_| crate::valid(&exe)) else {
+            return if change == Some(true) {
+                Err(LOGIN_FAILED.into())
+            } else {
+                Ok(Login::default())
+            };
+        };
+        let open = || -> Result<Option<String>, String> {
+            match HKCU
+                .open_subkey(RUN)
+                .and_then(|k| k.get_value::<String, _>(OWN))
+            {
+                Ok(v) => Ok(Some(v)),
+                Err(e) if e.kind() == ErrorKind::NotFound => Ok(None),
+                Err(_) => Err(LOGIN_FAILED.into()),
+            }
+        };
+        let value = open()?;
+        if value.as_ref().is_some_and(|v| v != &command) {
+            return if change == Some(true) {
+                Err(LOGIN_FAILED.into())
+            } else {
+                Ok(Login::default())
+            };
+        }
+        let allowed = Target::Run(false, RUN, OWN.into(), command.clone()).state() == Some(true);
+        match change {
+            Some(true) if value.is_none() && allowed => {
+                let (k, _) = HKCU.create_subkey(RUN).map_err(|_| LOGIN_FAILED)?;
+                if k.get_raw_value(OWN).is_ok() {
+                    return Err(LOGIN_FAILED.into());
+                }
+                k.set_value(OWN, &command).map_err(|_| LOGIN_FAILED)?;
+            }
+            Some(false) if value.is_some() => {
+                let k = HKCU
+                    .open_subkey_with_flags(RUN, KEY_READ | KEY_SET_VALUE)
+                    .map_err(|_| LOGIN_FAILED)?;
+                if k.get_value::<String, _>(OWN).ok().as_ref() != Some(&command) {
+                    return Err(LOGIN_FAILED.into());
+                }
+                k.delete_value(OWN).map_err(|_| LOGIN_FAILED)?;
+            }
+            _ => (),
+        }
+        let registered = open()?.as_ref() == Some(&command);
+        if change == Some(true) && (!registered || !allowed) {
+            return Err("Запуск монитора отключён в Windows".into());
+        }
+        if change == Some(false) && registered {
+            return Err(LOGIN_FAILED.into());
+        }
+        Ok(Login {
+            registered,
+            available: true,
+            enabled: registered && allowed,
+        })
+    }
     #[derive(Debug)]
     pub(super) enum Target {
         Run(bool, &'static str, String, String),
@@ -435,6 +521,15 @@ mod platform {
     #[cfg(test)]
     mod tests {
         use super::*;
+        #[test]
+        fn only_the_installed_app_can_launch_the_tray() {
+            let base = std::path::Path::new(r"C:\Users\Fixture\AppData\Local");
+            let exe = base.join(r"Programs\CleanMyWindows\CleanMyWindows.exe");
+            let line = installed(&exe, base).unwrap();
+            assert!(line.ends_with(r#".exe" --tray"#));
+            assert!(installed(&base.join("CleanMyWindows.exe"), base).is_none());
+            assert!(installed(&base.join("Programs/Other/Test.exe"), base).is_none());
+        }
         #[test]
         fn program_names_never_show_switches() {
             assert_eq!(
