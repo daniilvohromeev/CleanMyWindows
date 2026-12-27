@@ -97,8 +97,233 @@ let files: Item[] = list.map(([kind, path, n, g], i) => ({
   staged: null,
 }));
 let stopped = false;
+const login = sys.startup.map((name, i) => ({
+  id: String(i),
+  name,
+  source:
+    i === 1 || i === 5
+      ? "Все пользователи · Run"
+      : i === 2
+        ? "Мой профиль · Ярлык"
+        : "Мой профиль · Run",
+  location: "C:\\Program Files\\" + name + "\\" + name + ".exe",
+  enabled: i !== 3,
+  editable: i !== 5 && i !== 1,
+}));
+const processes = [
+  "Code",
+  "msedge",
+  "Photoshop",
+  "Figma",
+  "explorer",
+  "Teams",
+  "Spotify",
+  "OneDrive",
+  "RuntimeBroker",
+  "CleanMyWindows",
+  "svchost",
+  "System",
+].map((n, i) => ({
+  name: n + ".exe",
+  path: "C:\\Program Files\\" + n + "\\" + n + ".exe",
+  id: "demo-" + i,
+  pid: 11824 - i * 766,
+  size: [1890, 1180, 892, 611, 362, 297, 253, 218, 162, 94, 58, 18][i] * mb,
+  cpu: [6.5, 4.2, 0.2, 2.1, 1, 7, 0.3, 1.8, 0.2, 0.4, 0.1, 0][i],
+  closable: [0, 1, 2, 3, 5, 6].includes(i),
+}));
+let lost = [
+  [
+    "SketchShelf",
+    "Roaming/SketchShelf/Cache/index.bin",
+    273,
+    "Раньше программа была в списке установленных",
+  ],
+  [
+    "AtlasNotes",
+    "Local/AtlasNotes/Logs/2025.log",
+    106,
+    "Путь к EXE из App Paths больше не существует",
+  ],
+  [
+    "LightEdit",
+    "Local/CrashDumps/LightEdit.exe.312.dmp",
+    81,
+    "Старый дамп сбоя, соответствующий EXE не найден",
+  ],
+  [
+    "SketchShelf",
+    "Roaming/SketchShelf/GPUCache/data_1",
+    22,
+    "Раньше программа была в списке установленных",
+  ],
+].map(([app, path, n, reason], i) => ({
+  app,
+  path: ("C:/Users/Alex/AppData/" + path).replaceAll("/", "\\"),
+  size: Number(n) * mb,
+  modified: (Date.now() - (i + 3) * 30 * 86400000) * 1e6,
+  id: "lost" + i,
+  reason,
+}));
+type DemoNode = {
+  name: string;
+  id: number;
+  folder: boolean;
+  bytes: number;
+  files: number;
+  skipped: number;
+  parent: number;
+  children: DemoNode[];
+};
+const nodes: DemoNode[] = [];
+function add(name: string, p?: DemoNode, gb = 0): DemoNode {
+  const entry: DemoNode = {
+    name,
+    id: nodes.length,
+    folder: !gb,
+    bytes: Math.floor(gb * 1024 * mb),
+    files: gb ? 1 : 0,
+    skipped: 0,
+    parent: p?.id || 0,
+    children: [],
+  };
+  p?.children.push(entry);
+  nodes.push(entry);
+  return entry;
+}
+const drive = add("C:\\"),
+  users = add("Users", drive),
+  alex = add("Alex", users),
+  programs = add("Program Files", drive),
+  windows = add("Windows", drive);
+for (const [parent, rows] of [
+  [
+    alex,
+    {
+      AppData: 54,
+      Videos: 32,
+      Documents: 16,
+      Downloads: 12,
+      Desktop: 4.3,
+      Pictures: 10,
+    },
+  ],
+  [programs, { Adobe: 26, Blender: 12, Microsoft: 16, Steam: 24 }],
+  [windows, { System32: 21, WinSxS: 12, Installer: 6 }],
+  [
+    drive,
+    { "Program Files (x86)": 24, ProgramData: 19, Games: 13, Projects: 9 },
+  ],
+] as [DemoNode, Record<string, number>][]) {
+  for (const [name, gb] of Object.entries(rows)) {
+    const d = add(name, parent);
+    add(
+      name === "Videos"
+        ? "Экспедиция.mp4"
+        : name === "Documents"
+          ? "Фотокнига.pdf"
+          : "data.bin",
+      d,
+      gb * 0.68,
+    );
+    add(name === "Downloads" ? "Архив.zip" : "archive.dat", d, gb * 0.32);
+  }
+}
+add("pagefile.sys", drive, 8);
+add("hiberfil.sys", drive, 6);
+windows.skipped = 3;
+for (const n of [...nodes].reverse())
+  if (n.folder) {
+    n.children.sort((a, b) => b.bytes - a.bytes);
+    for (const c of n.children) {
+      n.bytes += c.bytes;
+      n.files += c.files;
+      n.skipped += c.skipped;
+    }
+  }
+function diskPage(id: number, q: string, offset: number) {
+  const current = nodes[id],
+    trail = [current];
+  while (trail[0].id) trail.unshift(nodes[trail[0].parent]);
+  const hits = current.children.filter((i) =>
+    i.name.toLowerCase().includes(q.toLowerCase()),
+  );
+  return {
+    token: "demo",
+    path: trail
+      .map((t) => t.name)
+      .join("\\")
+      .replace("\\\\", "\\"),
+    current,
+    trail,
+    top: current.children.slice(0, 6),
+    matches: hits.length,
+    rows: hits.slice(offset, offset + 100),
+  };
+}
+async function scanDemo() {
+  stopped = false;
+  for (let j = 1; j <= 6; j++) {
+    await new Promise((resolve) => setTimeout(resolve, 110));
+    if (stopped) throw "Проверка остановлена";
+    window.dispatchEvent(
+      new CustomEvent("sample", {
+        detail: [
+          j * 45623,
+          "C:\\" +
+            [
+              "Windows",
+              "Users",
+              "ProgramData",
+              "Program Files",
+              "Projects",
+              "Games",
+            ][j - 1],
+        ],
+      }),
+    );
+  }
+}
+
 export async function mock(cmd: string, data: Record<string, unknown>) {
-  if (cmd === "system_info") return { ...sys, apps: [...apps] };
+  if (cmd === "startup_list") return [...login];
+  if (cmd === "startup_change") {
+    const i = login.findIndex((t) => t.id === data.id);
+    if (!login[i]?.editable) throw "Недоступно";
+    if (data.action === "remove") login.splice(i, 1);
+    else login[i].enabled = data.action === "enable";
+    return;
+  }
+  if (cmd === "task_list") return [...processes];
+  if (cmd === "task_close") {
+    const i = processes.findIndex((t) => t.id === data.id);
+    if (!processes[i]?.closable) throw "Недоступно";
+    processes.splice(i, 1);
+    return;
+  }
+  if (cmd === "analyze_disk") {
+    await scanDemo();
+    return diskPage(0, "", 0);
+  }
+  if (cmd === "disk_page")
+    return diskPage(Number(data.id), String(data.query), Number(data.offset));
+  if (cmd === "find_remnants") {
+    await scanDemo();
+    return { files: [...lost], skipped: 0, limited: false };
+  }
+  if (cmd === "delete_remnants") {
+    await scanDemo();
+    const success = data.ids as string[];
+    lost = lost.filter((f) => !success.includes(f.id));
+    return { success, failed: 0 };
+  }
+  if (cmd === "system_info")
+    return {
+      ...sys,
+      apps: [...apps],
+      startup: login.filter((e) => e.enabled).map((e) => e.name),
+      processes: [...processes],
+    };
   if (cmd === "stop") {
     stopped = true;
     return;
@@ -127,7 +352,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         (i) =>
           !i.staged &&
           ((data.scope === "smart" && i.kind !== "cloud") ||
-            category(i) === (data.scope === "space" ? "files" : data.scope)),
+            category(i) === data.scope),
       ),
       checked: 24760,
       limited: false,
@@ -173,6 +398,33 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         28 * mb,
         "Preferences",
         "Local Storage/settings.db",
+      ],
+      [
+        "Путь к приложению",
+        "HKLM/Software/Microsoft/Windows/CurrentVersion/App Paths/" +
+          app.name +
+          ".exe",
+        0,
+        "(по умолчанию)",
+        "Path",
+      ],
+      [
+        "Ярлык",
+        "C:/Users/Alex/Desktop/" + app.name + ".lnk",
+        0,
+        "C:/Program Files/" + app.name + "/" + app.name + ".exe",
+      ],
+      [
+        "Автозагрузка",
+        "HKCU/Software/Microsoft/Windows/CurrentVersion/Run → " + app.name,
+        0,
+        "C:/Program Files/" + app.name + "/" + app.name + ".exe",
+      ],
+      [
+        "Задание планировщика",
+        "/" + app.name + "/Update",
+        0,
+        "C:/Program Files/" + app.name + "/Update.exe",
       ],
       [
         "Реестр пользователя",

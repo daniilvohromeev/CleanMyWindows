@@ -69,6 +69,13 @@ import { Uninstall } from "./Uninstall";
 import { type Product } from "./api";
 import "./style.css";
 import "./controls.css";
+import {
+  DiskView,
+  Remnants,
+  Performance,
+  type DiskPage,
+  type Mode,
+} from "./Workspace";
 
 const pages: Record<string, [string, LucideIcon, string]> = {
   smart: ["Умная проверка", Sparkles, "#4ba7ff"],
@@ -102,6 +109,7 @@ const names: Record<string, string> = {
   large: "Большие",
   old: "Давние",
   installers: "Установщики",
+  lost: "Потеряшки",
   ...Object.fromEntries(Object.entries(pages).map(([k, v]) => [k, v[0]])),
 };
 const msg: Record<string, string> = {
@@ -171,14 +179,6 @@ const details: Record<string, [string, [LucideIcon, string][]]> = {
       [Clock3, "Без изменений более 180 дней"],
     ],
   ],
-  space: [
-    "Посмотрите, какие папки занимают больше всего места.",
-    [
-      [Download, "Загрузки и рабочий стол"],
-      [FolderOpen, "Документы и изображения"],
-      [FileVideo, "Музыка и видео"],
-    ],
-  ],
 };
 function Count({ value, motion }: { value: string; motion: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
@@ -201,9 +201,16 @@ function Count({ value, motion }: { value: string; motion: boolean }) {
 }
 function App() {
   const theme = useTheme();
+  const [disk, setDisk] = useState<DiskPage>();
+  const [mode, setMode] = useState<Mode>("overview");
+  function manage(tab: Mode) {
+    go("speed");
+    setMode(tab);
+  }
+  const clearProgress = () => setProgress([0, ""]);
   const [uninstall, setUninstall] = useState<Product>();
   const [favs, setFavs] = useState<string[]>(() =>
-    read("favorites", ["dns", "startup", "recycle"]),
+    read("favorites", ["dns", "startup", "task"]),
   );
   const [page, setPage] = useState("smart"),
     [report, setReport] = useState<Report>(),
@@ -305,6 +312,7 @@ function App() {
     setToast("");
     reset();
     setPage(k);
+    setMode("overview");
     setHome(k === "smart");
     setOverview(false);
     if (k === "vault") loadVault();
@@ -320,7 +328,7 @@ function App() {
       const result = await call<Report>("analyze", { days, scope: page });
       setOverview(page === "smart");
       setReport(result);
-      setScope(page === "space" ? "files" : page);
+      setScope(page);
       setHome(false);
       record(
         names[page],
@@ -350,19 +358,15 @@ function App() {
   const isCloud = page === "cloud";
   const items = inVault
     ? vault
-    : page === "space"
-      ? personal
-      : page === "smart"
-        ? all.filter(
-            (i) =>
-              category(i) !== "files" || i.group || i.size >= 100 * 1024 ** 2,
-          )
-        : all.filter((i) => category(i) === page);
+    : page === "smart"
+      ? all.filter(
+          (i) =>
+            category(i) !== "files" || i.group || i.size >= 100 * 1024 ** 2,
+        )
+      : all.filter((i) => category(i) === page);
   const known =
     inVault ||
-    (!!report &&
-      ((scope === "smart" && !isCloud) ||
-        scope === (page === "space" ? "files" : page)));
+    (!!report && ((scope === "smart" && !isCloud) || scope === page));
   const old = (i: Item) => now() - i.modified / 1e6 > 180 * 86400000;
   const matches = (i: Item, k: string) =>
     k === "all" ||
@@ -376,7 +380,7 @@ function App() {
       /\.(msi|msix|msixbundle|appx|exe)$/i.test(i.path));
   const tabs =
     page === "files"
-      ? ["all", "duplicates", "large", "old", "downloads", "installers"]
+      ? ["all", "duplicates", "large", "old", "downloads", "installers", "lost"]
       : page === "smart"
         ? ["all", "clean", "privacy", "duplicates", "large"]
         : ["all", ...new Set(items.map((i) => i.kind))];
@@ -433,6 +437,7 @@ function App() {
         action,
       });
       const done = new Set(result.success);
+      if (done.size) setDisk(undefined);
       const detail =
         done.size +
         " из " +
@@ -451,7 +456,7 @@ function App() {
           ? "Только в облаке: "
           : action === "restore"
             ? "Восстановлено: "
-            : "Удалено: ") +
+            : "Удалено без корзины: ") +
           detail +
           (result.failed
             ? " · Пропущено " +
@@ -618,30 +623,31 @@ function App() {
           : orb("start", "Сканировать", scan)}
         <div className="below">
           {!scanning &&
-            (page === "smart"
-              ? last && (
-                  <button
-                    className="hint"
-                    onClick={() => {
-                      if (report && scope === "smart") {
-                        setOverview(true);
-                        setHome(false);
-                      } else go("history");
-                    }}
-                  >
-                    <History size={14} />
-                    Последняя проверка · {date(last.t)}
-                  </button>
-                )
-              : isCloud
-                ? action("Открыть OneDrive", "onedrive")
-                : page === "privacy"
-                  ? action("Настройки приватности", "privacy")
-                  : page === "clean"
-                    ? action("Корзина Windows", "recycle")
-                    : page === "space"
-                      ? action("Память устройства", "storage")
-                      : null)}
+            (page === "smart" ? (
+              last && (
+                <button
+                  className="hint"
+                  onClick={() => {
+                    if (report && scope === "smart") {
+                      setOverview(true);
+                      setHome(false);
+                    } else go("history");
+                  }}
+                >
+                  <History size={14} />
+                  Последняя проверка · {date(last.t)}
+                </button>
+              )
+            ) : isCloud ? (
+              action("Открыть OneDrive", "onedrive")
+            ) : page === "privacy" ? (
+              action("Настройки приватности", "privacy")
+            ) : page === "files" ? (
+              <button className="hint" onClick={() => setFilter("lost")}>
+                Найти потеряшки
+                <ChevronRight size={16} />
+              </button>
+            ) : null)}
         </div>
       </div>
     );
@@ -761,75 +767,6 @@ function App() {
       </div>
     );
   }
-  function space() {
-    const groups = tabs
-      .slice(1)
-      .map((k) => ({ k, n: sum(items.filter((i) => i.kind === k)) }))
-      .sort((a, b) => b.n - a.n);
-    const total = sum(items);
-    let offset = 0;
-    return (
-      <>
-        {title("Размер файлов в личных папках текущего пользователя", scan)}
-        <div className="chart">
-          <div className="donut">
-            <svg viewBox="0 0 220 220">
-              <circle
-                r="90"
-                cx="110"
-                cy="110"
-                stroke="#424468"
-                fill="none"
-                strokeWidth="26"
-              />
-              {groups.map(({ k, n }, j) => {
-                const p = (n / total) * 100,
-                  start = offset;
-                offset += p;
-                return (
-                  <circle
-                    key={k}
-                    r="90"
-                    cx="110"
-                    cy="110"
-                    fill="none"
-                    strokeWidth="27"
-                    stroke={colors[j]}
-                    pathLength="100"
-                    strokeDasharray={Math.max(0.15, p - 0.55) + " 100"}
-                    strokeDashoffset={-start}
-                    onClick={() => setFilter(k)}
-                  >
-                    <title>
-                      {names[k]} · {size(n)}
-                    </title>
-                  </circle>
-                );
-              })}
-            </svg>
-            <div>
-              <strong>{size(total)}</strong>
-              <small>Личные файлы</small>
-            </div>
-          </div>
-          <div className="legend">
-            {groups.map(({ k, n }, i) => (
-              <button
-                key={k}
-                onClick={() => setFilter(filter === k ? "all" : k)}
-                className={filter === k ? "on" : ""}
-              >
-                <i style={{ background: colors[i] }} />
-                {names[k]}
-                <b>{size(n)}</b>
-                <ChevronRight size={16} />
-              </button>
-            ))}
-          </div>
-        </div>
-      </>
-    );
-  }
   function results() {
     const sub: Record<string, string> = {
       smart:
@@ -846,15 +783,21 @@ function App() {
     };
     return (
       <>
-        {page === "space"
-          ? space()
-          : title(sub[page], inVault ? loadVault : scan)}
-        {!inVault && report && (report.limited || report.skipped > 0) && (
-          <p className="warn">
-            {report.limited ? "Достигнут лимит в 100 000 файлов. " : ""}
-            Недоступных объектов: {report.skipped}
-          </p>
+        {title(
+          filter === "lost"
+            ? "Следы программ, которые могли быть удалены"
+            : sub[page],
+          filter === "lost" ? undefined : inVault ? loadVault : scan,
         )}
+        {filter !== "lost" &&
+          !inVault &&
+          report &&
+          (report.limited || report.skipped > 0) && (
+            <p className="warn">
+              {report.limited ? "Достигнут лимит в 100 000 файлов. " : ""}
+              Недоступных объектов: {report.skipped}
+            </p>
+          )}
         {page === "privacy" && (
           <div className="summary">
             {action("Разрешения", "privacy")}
@@ -864,14 +807,24 @@ function App() {
           </div>
         )}
         {isCloud && action("Открыть OneDrive", "onedrive")}
-        {page === "clean" && action("Корзина Windows", "recycle")}
-        {page !== "space" && !isCloud && items.length > 0 && (
+        {page === "clean" && (
+          <small>Выбранные файлы удаляются навсегда после подтверждения.</small>
+        )}
+        {!isCloud && (items.length > 0 || page === "files") && (
           <div className="tabs">
             {tabs.map((k) => (
               <button
                 key={k}
+                disabled={busy}
+                aria-pressed={filter === k}
                 className={filter === k ? "on" : ""}
                 onClick={() => {
+                  if (k === "lost" || filter === "lost") {
+                    reset();
+                    if (k !== "lost" && !known) {
+                      return;
+                    }
+                  }
                   setFilter(k);
                   setLimit(100);
                 }}
@@ -881,160 +834,194 @@ function App() {
             ))}
           </div>
         )}
-        {items.length > 0 && (
-          <div className="tools">
-            <label>
-              <input
-                type="checkbox"
-                ref={(el) => {
-                  if (el) el.indeterminate = partial;
-                }}
-                disabled={busy || !bulk.length || bulk.every(protectedCopy)}
-                checked={allMarked}
-                onChange={() => mark(bulk, !allMarked)}
-              />{" "}
-              {bulk !== visible
-                ? "Только кэш и очистка"
-                : filter === "duplicates"
-                  ? "Лишние копии"
-                  : filter === "all"
-                    ? "Все"
-                    : names[filter]}{" "}
-              ({bulk.length})
-            </label>
-            {page === "space" && filter !== "all" && (
-              <button className="link" onClick={() => setFilter("all")}>
-                Сбросить
-              </button>
-            )}
-            {search("Поиск по пути")}
-            {!inVault && filter !== "duplicates" && (
-              <Select
-                label="Сортировка"
-                value={sort}
-                change={setSort}
-                options={{
-                  size: "По размеру",
-                  name: "По пути",
-                  date: "Сначала старые",
-                }}
-              />
-            )}
-          </div>
-        )}
-        {filter === "duplicates" && visible.length > 0 && (
-          <small className="copyNote">
-            В каждой группе останется хотя бы один файл.
-          </small>
-        )}
-        <ScrollBox label={names[page]} key={filter + query}>
-          {!visible.length && (
-            <div className="empty">
-              {inVault && !items.length ? <ArchiveRestore /> : <Check />}
-              {items.length
-                ? "Совпадений нет"
-                : inVault
-                  ? "Больше нет файлов из предыдущих версий"
-                  : "Подходящих файлов нет"}
-            </div>
-          )}
-          {visible.slice(0, limit).map((i) => {
-            const I = i.group
-              ? Copy
-              : i.kind === "videos"
-                ? FileVideo
-                : i.kind === "downloads"
-                  ? Download
-                  : i.kind === "logs"
-                    ? FileText
-                    : File;
-            return (
-              <div
-                className={"line file" + (protectedCopy(i) ? " kept" : "")}
-                key={i.id}
-                title={protectedCopy(i) ? "Эта копия останется" : undefined}
-              >
+        {filter === "lost" ? (
+          <Remnants
+            progress={progress}
+            clearProgress={clearProgress}
+            lock={setBusy}
+            refresh={() => {
+              setDisk(undefined);
+              info();
+            }}
+            notify={notify}
+            record={record}
+          />
+        ) : (
+          <>
+            {" "}
+            {items.length > 0 && (
+              <div className="tools">
                 <label>
                   <input
                     type="checkbox"
-                    disabled={busy || protectedCopy(i)}
-                    aria-label={i.path}
-                    checked={selected.has(i.id)}
-                    onChange={(e) => mark([i], e.target.checked)}
-                  />
-                  <I
-                    size={20}
-                    style={iconTint(i.group ? "#c6a9ff" : "#8accff")}
-                  />
-                  <div className="text">
-                    <b>{filename(i)}</b>
-                    <small title={i.path}>{i.path}</small>
-                  </div>
+                    ref={(el) => {
+                      if (el) el.indeterminate = partial;
+                    }}
+                    disabled={busy || !bulk.length || bulk.every(protectedCopy)}
+                    checked={allMarked}
+                    onChange={() => mark(bulk, !allMarked)}
+                  />{" "}
+                  {bulk !== visible
+                    ? "Только кэш и очистка"
+                    : filter === "duplicates"
+                      ? "Лишние копии"
+                      : filter === "all"
+                        ? "Все"
+                        : names[filter]}{" "}
+                  ({bulk.length})
                 </label>
-                <small>
-                  {inVault
-                    ? date(i.staged! / 1e6)
-                    : i.group
-                      ? (protectedCopy(i) ? "Останется · " : "Копии · ") +
-                        i.group
-                      : names[i.kind]}
-                </small>
-                <b>{size(i.size)}</b>
-                {!inVault && (
-                  <button
-                    className="plain"
-                    title="Открыть папку"
-                    onClick={() => launch("show", i.id)}
-                  >
-                    <Folder size={18} />
-                  </button>
+                {search("Поиск по пути")}
+                {!inVault && filter !== "duplicates" && (
+                  <Select
+                    label="Сортировка"
+                    value={sort}
+                    change={setSort}
+                    options={{
+                      size: "По размеру",
+                      name: "По пути",
+                      date: "Сначала старые",
+                    }}
+                  />
                 )}
               </div>
-            );
-          })}
-          {visible.length > limit && (
-            <button className="soft" onClick={() => setLimit(limit + 100)}>
-              Показать ещё
-            </button>
-          )}
-        </ScrollBox>
-        {items.length > 0 && (
-          <footer>
-            <div>
-              <b>
-                Выбрано: {picked.length} · {size(sum(picked))}
-              </b>
-              {picked.length > 0 && (
-                <button className="link" onClick={() => select(new Set())}>
-                  Снять выбор
+            )}
+            {filter === "duplicates" && visible.length > 0 && (
+              <small className="copyNote">
+                В каждой группе останется хотя бы один файл.
+              </small>
+            )}
+            <ScrollBox label={names[page]} key={filter + query}>
+              {!visible.length && (
+                <div className="empty">
+                  {inVault && !items.length ? <ArchiveRestore /> : <Check />}
+                  {items.length
+                    ? "Совпадений нет"
+                    : inVault
+                      ? "Больше нет файлов из предыдущих версий"
+                      : "Подходящих файлов нет"}
+                </div>
+              )}
+              {visible.slice(0, limit).map((i) => {
+                const I = i.group
+                  ? Copy
+                  : i.kind === "videos"
+                    ? FileVideo
+                    : i.kind === "downloads"
+                      ? Download
+                      : i.kind === "logs"
+                        ? FileText
+                        : File;
+                return (
+                  <div
+                    className={"line file" + (protectedCopy(i) ? " kept" : "")}
+                    key={i.id}
+                    title={protectedCopy(i) ? "Эта копия останется" : undefined}
+                  >
+                    <label>
+                      <input
+                        type="checkbox"
+                        disabled={busy || protectedCopy(i)}
+                        aria-label={i.path}
+                        checked={selected.has(i.id)}
+                        onChange={(e) => mark([i], e.target.checked)}
+                      />
+                      <I
+                        size={20}
+                        style={iconTint(i.group ? "#c6a9ff" : "#8accff")}
+                      />
+                      <div className="text">
+                        <b>{filename(i)}</b>
+                        <small title={i.path}>{i.path}</small>
+                      </div>
+                    </label>
+                    <small>
+                      {inVault
+                        ? date(i.staged! / 1e6)
+                        : i.group
+                          ? (protectedCopy(i) ? "Останется · " : "Копии · ") +
+                            i.group
+                          : names[i.kind]}
+                    </small>
+                    <b>{size(i.size)}</b>
+                    {!inVault && (
+                      <button
+                        className="plain"
+                        title="Открыть папку"
+                        onClick={() => launch("show", i.id)}
+                      >
+                        <Folder size={18} />
+                      </button>
+                    )}
+                  </div>
+                );
+              })}
+              {visible.length > limit && (
+                <button className="soft" onClick={() => setLimit(limit + 100)}>
+                  Показать ещё
                 </button>
               )}
-            </div>
-            {inVault && (
-              <button
-                disabled={!picked.length || busy}
-                className="soft"
-                onClick={() => confirm("restore")}
-              >
-                Восстановить
-              </button>
+            </ScrollBox>
+            {items.length > 0 && (
+              <footer>
+                <div>
+                  <b>
+                    Выбрано: {picked.length} · {size(sum(picked))}
+                  </b>
+                  {picked.length > 0 && (
+                    <button className="link" onClick={() => select(new Set())}>
+                      Снять выбор
+                    </button>
+                  )}
+                </div>
+                {inVault && (
+                  <button
+                    disabled={!picked.length || busy}
+                    className="soft"
+                    onClick={() => confirm("restore")}
+                  >
+                    Восстановить
+                  </button>
+                )}
+                <button
+                  disabled={!picked.length || busy}
+                  className={isCloud ? "soft accent" : "soft danger"}
+                  onClick={() =>
+                    confirm(isCloud ? "release" : inVault ? "purge" : "delete")
+                  }
+                >
+                  {isCloud ? <Cloud size={18} /> : <Trash2 size={18} />}
+                  {busy
+                    ? "Обработка…"
+                    : isCloud
+                      ? "Только в облаке"
+                      : "Удалить"}
+                </button>
+              </footer>
             )}
-            <button
-              disabled={!picked.length || busy}
-              className={isCloud ? "soft accent" : "soft danger"}
-              onClick={() =>
-                confirm(isCloud ? "release" : inVault ? "purge" : "delete")
-              }
-            >
-              {isCloud ? <Cloud size={18} /> : <Trash2 size={18} />}
-              {busy ? "Обработка…" : isCloud ? "Только в облаке" : "Удалить"}
-            </button>
-          </footer>
+          </>
         )}
       </>
     );
   }
   function system() {
+    if (page === "speed" && mode !== "overview")
+      return (
+        <>
+          {title(
+            mode === "startup"
+              ? "Управление запуском при входе в Windows"
+              : "Использование памяти и процессора",
+          )}
+          <Performance
+            key={mode}
+            mode={mode}
+            open={setMode}
+            refresh={info}
+            notify={notify}
+            record={record}
+          />
+        </>
+      );
     const apps = (sys?.apps || [])
       .filter((a) =>
         (a.name + " " + a.publisher)
@@ -1050,6 +1037,13 @@ function App() {
           [sys?.hostName, sys?.os].filter(Boolean).join(" · ") ||
             "Сведения Windows",
           info,
+        )}
+        {page === "speed" && (
+          <div className="tabs">
+            <button className="on">Обзор</button>
+            <button onClick={() => setMode("startup")}>Автозагрузка</button>
+            <button onClick={() => setMode("task")}>Диспетчер задач</button>
+          </div>
         )}
         {!sys ? (
           <div className="empty">
@@ -1079,7 +1073,10 @@ function App() {
                 Layers,
                 "Автозагрузка",
                 sys.startup.join(", ") || "Нет записей",
-                action("Управлять", "startup"),
+                <button className="link" onClick={() => manage("startup")}>
+                  Управлять
+                  <ChevronRight size={16} />
+                </button>,
                 colors[3],
               )}
               {line(
@@ -1092,7 +1089,11 @@ function App() {
                 colors[2],
               )}
               <h3>
-                Процессы по объёму памяти {action("Диспетчер задач", "task")}
+                Процессы по объёму памяти{" "}
+                <button className="link" onClick={() => setMode("task")}>
+                  Все процессы
+                  <ChevronRight size={16} />
+                </button>
               </h3>
               {sys.processes.map((pr, i) => (
                 <div className="process" key={i}>
@@ -1146,7 +1147,8 @@ function App() {
               )}
             </ScrollBox>
             <small>
-              Перед удалением можно проверить связанные папки и записи реестра.
+              Перед удалением проверьте файлы, ключи реестра и остальные связи
+              программы.
             </small>
           </>
         )}
@@ -1236,7 +1238,10 @@ function App() {
               Layers,
               "Автозагрузка",
               "Записей при входе: " + sys.startup.length,
-              action("Управлять", "startup"),
+              <button className="link" onClick={() => manage("startup")}>
+                Управлять
+                <ChevronRight size={16} />
+              </button>,
             )}
           {line(
             Cloud,
@@ -1262,12 +1267,6 @@ function App() {
       ["location", MapPin, "Геолокация", "Доступ приложений к расположению"],
       ["dns", Wind, "Кэш DNS", "Очистить кэш сетевых адресов"],
       ["startup", Layers, "Автозагрузка", "Управление запуском программ"],
-      [
-        "recycle",
-        Trash2,
-        "Корзина Windows",
-        "Восстановление и удаление файлов",
-      ],
       ["task", Cpu, "Диспетчер задач", "Просмотр процессов и нагрузки"],
       [
         "storage",
@@ -1319,11 +1318,19 @@ function App() {
                       <button
                         className="link"
                         onClick={() =>
-                          id === "dns" ? confirm("dns") : launch(id)
+                          id === "dns"
+                            ? confirm("dns")
+                            : id === "startup" || id === "task"
+                              ? manage(id)
+                              : launch(id)
                         }
                       >
                         {id === "dns" ? "Очистить" : "Открыть"}
-                        <ArrowUpRight size={16} />
+                        {id === "task" || id === "startup" ? (
+                          <ChevronRight size={16} />
+                        ) : (
+                          <ArrowUpRight size={16} />
+                        )}
                       </button>
                       <button
                         className="plain"
@@ -1469,9 +1476,10 @@ function App() {
             </button>,
           )}
           <h3>О программе</h3>
-          <p>CleanMyWindows 0.4.1 · Rust + Tauri</p>
+          <p>CleanMyWindows 0.5.0 · Rust + Tauri</p>
           <p>
-            Проверяем до 100 000 файлов в личных папках, кэше и временных
+            Карта диска охватывает весь системный том. В быстрой проверке
+            анализируем до 100 000 файлов в личных папках, кэше и временных
             данных. Большие файлы занимают от 100 МБ, давние не менялись более
             180 дней. Дубликаты определяем по размеру и SHA-256.
           </p>
@@ -1481,10 +1489,20 @@ function App() {
   }
   const board = page === "smart" && (scanning || (!home && overview && known));
   const hero =
-    board || scanning || (page === "smart" ? home : !known && !!details[page]);
+    board ||
+    scanning ||
+    (page === "smart" ? home : !known && filter !== "lost" && !!details[page]);
   const hasSummary = !scanning && scope === "smart" && !!report;
   const back = () => {
     if (busy) return;
+    if (page === "speed" && mode !== "overview") {
+      setMode("overview");
+      return;
+    }
+    if (filter === "lost") {
+      reset();
+      return;
+    }
     if (inVault) {
       go("settings");
       return;
@@ -1523,7 +1541,7 @@ function App() {
     ],
     help: [
       "Как работает проверка",
-      "Проверка не меняет файлы. Нажмите «Удалить» и сверьте пути. После подтверждения файлы удаляются без корзины. Для удаления программы откройте «Приложения» и проверьте список связанных данных.",
+      "Нажмите «Удалить» и сверьте пути. После подтверждения файлы удаляются без корзины. Для удаления программы откройте «Приложения» и проверьте список связанных данных.",
     ],
   };
   return (
@@ -1585,13 +1603,17 @@ function App() {
           {(!hero || (board && !scanning)) && (
             <button className="plain" disabled={busy} onClick={back}>
               <ArrowLeft size={16} />
-              {inVault
-                ? "К настройкам"
-                : board
-                  ? "Начать заново"
-                  : hasSummary
-                    ? "К сводке"
-                    : "На главную"}
+              {page === "speed" && mode !== "overview"
+                ? "К обзору"
+                : filter === "lost"
+                  ? "К файлам"
+                  : inVault
+                    ? "К настройкам"
+                    : board
+                      ? "Начать заново"
+                      : hasSummary
+                        ? "К сводке"
+                        : "На главную"}
             </button>
           )}
           {preview && <small>Деморежим</small>}
@@ -1620,21 +1642,37 @@ function App() {
           key={page + (board ? "board" : hero ? "hero" : "panel")}
           className={hero ? "stage" : "panel"}
         >
-          {hero
-            ? board
-              ? dashboard()
-              : intro()
-            : page === "assistant"
-              ? assistant()
-              : page === "tools"
-                ? toolbox()
-                : ["apps", "speed"].includes(page)
-                  ? system()
-                  : ["history", "settings"].includes(page)
-                    ? settings()
-                    : known
-                      ? results()
-                      : intro()}
+          {hero ? (
+            board ? (
+              dashboard()
+            ) : (
+              intro()
+            )
+          ) : page === "space" ? (
+            <DiskView
+              sys={sys}
+              snapshot={disk}
+              save={setDisk}
+              progress={progress}
+              clearProgress={clearProgress}
+              notify={notify}
+              record={record}
+              lock={setBusy}
+              openFiles={() => go("files")}
+            />
+          ) : page === "assistant" ? (
+            assistant()
+          ) : page === "tools" ? (
+            toolbox()
+          ) : ["apps", "speed"].includes(page) ? (
+            system()
+          ) : ["history", "settings"].includes(page) ? (
+            settings()
+          ) : known || filter === "lost" ? (
+            results()
+          ) : (
+            intro()
+          )}
         </section>
         {toast && (
           <button role="status" className="toast" onClick={() => setToast("")}>
@@ -1659,6 +1697,7 @@ function App() {
                   }
                 : current,
             );
+            setDisk(undefined);
             setReport(undefined);
             record(
               "Удаление программы",

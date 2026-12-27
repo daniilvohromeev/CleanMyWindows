@@ -75,7 +75,7 @@ Segoe UI Variable falls back to Segoe UI on Windows. The lightweight introductio
 
 The minimum window is 960 × 640 logical pixels. The expanded rail (205–275px) includes labels and a disk meter. The compact rail (76px) leaves room for three results above two wider results. File lists scroll independently of their headers and selection footers.
 
-At widths up to 1020px, the compact rail shrinks to 66px. At heights up to 700px, reduce navigation gaps and icon sizes. At aspect ratios of 6:5 or narrower, stack the monitor above centered text.
+At widths up to 1020px, the compact rail shrinks to 66px. At heights up to 700px, reduce navigation gaps and icon sizes. At aspect ratios of 6:5 or narrower with at least 800px of height, stack the bounded illustration above centered text. Reserve an independent track for the action button.
 
 ## Elevation & Depth
 

@@ -3,6 +3,7 @@ import {
   ChevronRight,
   CheckCircle2,
   Folder,
+  Link2,
   Database,
   LoaderCircle,
   Trash2,
@@ -40,8 +41,19 @@ export function Uninstall({
   const [limit, setLimit] = useState(60);
   const [message, setMessage] = useState("");
   const working = phase === "working";
+  const [view, setView] = useState("Все");
+  const section = (g: AppReview["groups"][number]) =>
+    /^HK(CU|LM)/.test(g.path)
+      ? "Реестр"
+      : ["Ярлык", "Задание планировщика", "Служба Windows"].includes(g.kind)
+        ? "Связи"
+        : "Файлы";
+  const visible = (plan?.groups || []).filter(
+    (g) => view === "Все" || section(g) === view,
+  );
+
   const chosen = plan?.groups.filter((g) => selected.has(g.id)) || [];
-  const all = !!plan?.groups.length && chosen.length === plan.groups.length;
+  const all = visible.length > 0 && visible.every((g) => selected.has(g.id));
   useEffect(() => {
     const el = ref.current!;
     el.showModal();
@@ -128,9 +140,31 @@ export function Uninstall({
       {phase === "review" && plan && (
         <>
           <h3>Связанные данные</h3>
+          {plan.groups.length > 0 && (
+            <div className="tabs traceTabs">
+              {["Все", "Файлы", "Реестр", "Связи"].map((label) => {
+                const count =
+                  label === "Все"
+                    ? plan.groups.length
+                    : plan.groups.filter((g) => section(g) === label).length;
+                return (
+                  count > 0 && (
+                    <button
+                      key={label}
+                      className={view === label ? "on" : ""}
+                      aria-pressed={view === label}
+                      onClick={() => setView(label)}
+                    >
+                      {label} · {count}
+                    </button>
+                  )
+                );
+              })}
+            </div>
+          )}
           <p>
-            Проверьте пути. Выбранные данные будут удалены без корзины после
-            удаления программы. Здесь могут быть настройки и профили.
+            Отмеченные данные удалятся без корзины после деинсталляции.
+            Проверьте профили, настройки и системные связи.
           </p>
           {plan.groups.length > 0 ? (
             <>
@@ -139,18 +173,26 @@ export function Uninstall({
                   type="checkbox"
                   checked={all}
                   ref={(el) => {
-                    if (el) el.indeterminate = chosen.length > 0 && !all;
+                    if (el)
+                      el.indeterminate =
+                        visible.some((g) => selected.has(g.id)) && !all;
                   }}
-                  onChange={() =>
-                    setSelected(
-                      new Set(all ? [] : plan.groups.map((g) => g.id)),
-                    )
-                  }
+                  onChange={() => {
+                    const s = new Set(selected);
+                    for (const g of visible)
+                      if (all) s.delete(g.id);
+                      else s.add(g.id);
+                    setSelected(s);
+                  }}
                 />
-                Все группы ({plan.groups.length})<b>{size(sum(chosen))}</b>
+                Все в разделе
+                <b>
+                  Выбрано: {chosen.length} из {plan.groups.length} ·{" "}
+                  {size(sum(chosen))}
+                </b>
               </label>
-              <ScrollBox label="Связанные данные">
-                {plan.groups.map((g) => (
+              <ScrollBox label="Связанные данные" key={view}>
+                {visible.map((g) => (
                   <div key={g.id} className="trace">
                     <div className="line">
                       <label>
@@ -165,8 +207,10 @@ export function Uninstall({
                             setSelected(s);
                           }}
                         />
-                        {g.path.startsWith("HKCU") ? (
+                        {section(g) === "Реестр" ? (
                           <Database size={20} />
+                        ) : section(g) === "Связи" ? (
+                          <Link2 size={20} />
                         ) : (
                           <Folder size={20} />
                         )}
@@ -235,7 +279,9 @@ export function Uninstall({
           {chosen.length > 0 && (
             <div className="review">
               {chosen.map((g) => (
-                <small key={g.id}>{g.path}</small>
+                <small key={g.id}>
+                  {g.kind} · {g.path}
+                </small>
               ))}
             </div>
           )}
@@ -246,7 +292,7 @@ export function Uninstall({
           <LoaderCircle className="spin" />
           {working
             ? "Завершите удаление в Windows. Идёт проверка…"
-            : "Ищем файлы и записи реестра…"}
+            : "Ищем файлы, записи реестра и системные связи…"}
         </div>
       )}
       {phase === "pending" && (
@@ -263,9 +309,7 @@ export function Uninstall({
           <h3>
             <CheckCircle2 size={22} /> Программа удалена
           </h3>
-          <p>
-            Дополнительно удалено файлов и разделов реестра: {result.removed}.
-          </p>
+          <p>Дополнительно удалено объектов: {result.removed}.</p>
           {result.skipped > 0 && (
             <p className="warn">Пропущено объектов: {result.skipped}</p>
           )}

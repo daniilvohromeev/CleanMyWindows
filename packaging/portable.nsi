@@ -29,7 +29,7 @@ Section
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\CleanMyWindows.lnk" "$INSTDIR\CleanMyWindows.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CleanMyWindows" "DisplayName" "CleanMyWindows"
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CleanMyWindows" "DisplayVersion" "0.4.1"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CleanMyWindows" "DisplayVersion" "0.5.0"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CleanMyWindows" "DisplayIcon" "$INSTDIR\CleanMyWindows.exe"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\CleanMyWindows" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd

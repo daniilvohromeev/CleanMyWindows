@@ -102,6 +102,40 @@ async function run(width, height, theme) {
     await page.goto("http://127.0.0.1:1432");
     await page.waitForSelector(".computer");
     await snap("home");
+    for (const screen of [
+      "Умная проверка",
+      "Очистка",
+      "Приватность",
+      "Мои файлы",
+      "Облако",
+    ]) {
+      await nav(screen);
+      for (const h of [640, 798, 800, 860, 970, 1200, 1550]) {
+        await page.setViewportSize({ width, height: h });
+        await wait(40);
+        const overlaps = await page.evaluate(() => {
+          const rect = (css) =>
+            document.querySelector(css).getBoundingClientRect();
+          const parts = [".art svg", ".copy", ".orb"].map(rect);
+          return parts.some(
+            (a, i) =>
+              a.top < 0 ||
+              a.bottom > innerHeight + 1 ||
+              parts
+                .slice(i + 1)
+                .some(
+                  (b) =>
+                    Math.min(a.right, b.right) > Math.max(a.left, b.left) + 1 &&
+                    Math.min(a.bottom, b.bottom) > Math.max(a.top, b.top) + 1,
+                ),
+          );
+        });
+        assert.equal(overlaps, false, screen + " " + width + "×" + h);
+      }
+    }
+    await page.setViewportSize({ width, height });
+    await nav("Умная проверка");
+    await wait(820);
     await checkOrb("start");
     assert.equal(await page.getByText("Деморежим").count(), 1);
     assert.equal(await page.locator("select").count(), 0);
@@ -151,6 +185,17 @@ async function run(width, height, theme) {
           ),
         ),
     );
+    await nav("Анализ диска");
+    await page.locator(".driveRow").first().waitFor();
+    await snap("disk");
+    await page.locator(".driveRow").filter({ hasText: "Windows" }).click();
+    await page.locator(".driveRow").filter({ hasText: "System32" }).waitFor();
+    assert.equal(await button("Удалить").count(), 0);
+    await click("На уровень выше");
+    await page.getByPlaceholder("Поиск в папке").fill("projects");
+    await wait(380);
+    assert.equal(await page.locator(".driveRow").count(), 1);
+    await click("К сводке");
     await page.locator(".module").last().click();
     await page.waitForSelector(".file");
     await page
@@ -186,6 +231,35 @@ async function run(width, height, theme) {
     await wait(280);
     await nav("Мои файлы");
     assert.equal(await page.locator(".file").count(), 8);
+    await click("Потеряшки");
+    await click("Начать поиск");
+    await page.locator(".orphan").first().waitFor();
+    assert.equal(await page.locator(".orphan input:checked").count(), 0);
+    await page.locator(".orphan").first().click();
+    await click("Удалить");
+    await click("Отмена");
+    assert.equal(await page.locator(".orphan").count(), 4);
+    await click("Удалить");
+    await click("Удалить навсегда");
+    await wait(1100);
+    assert.equal(await page.locator(".orphan").count(), 3);
+    await nav("Быстродействие");
+    await click("Автозагрузка");
+    await snap("startup");
+    await click("Отключить");
+    await page.locator("dialog .danger").click();
+    await wait(100);
+    assert.equal(await page.getByText("Отключено", { exact: true }).count(), 2);
+    await click("Включить");
+    await page.locator("dialog .danger").click();
+    await click("Убрать Discord");
+    await click("Убрать из автозагрузки");
+    await button("Убрать Discord").waitFor({ state: "detached" });
+    await click("Диспетчер задач");
+    await page.getByPlaceholder("Имя или PID").fill("Figma");
+    await page.locator(".taskRow button").click();
+    await click("Закрыть приложение");
+    await page.getByText("Нет записей").waitFor();
     await nav("Приложения");
     await snap("apps");
     await page.getByRole("combobox", { name: "Сортировка" }).click();
@@ -193,6 +267,11 @@ async function run(width, height, theme) {
     await page.getByRole("option", { name: "По имени" }).click();
     await click("Удалить Figma");
     await snap("uninstall");
+    await page.getByRole("button", { name: /Реестр ·/ }).click();
+    assert.equal(await page.locator(".trace").count(), 3);
+    await page.getByRole("button", { name: /Связи ·/ }).click();
+    assert.equal(await page.locator(".trace").count(), 2);
+    await page.getByRole("button", { name: /Все ·/ }).click();
     await page.locator(".details").first().click();
     await snap("expanded");
     await page.locator(".trace input").last().uncheck();

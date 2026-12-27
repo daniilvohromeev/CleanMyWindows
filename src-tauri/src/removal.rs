@@ -17,14 +17,15 @@ mod platform {
     pub fn inventory() -> Result<Vec<Product>, String> {
         Ok(vec![])
     }
-    pub fn registry(_: &Product, _: &mut Vec<Trace>, _: &mut usize) {}
+    pub(super) type Binding = ();
+    pub fn registry(_: &Product, _: &[Product], _: &mut Vec<Trace>, _: &mut usize) {}
     pub fn launch(_: &Product) -> Result<bool, String> {
         Err("Требуется Windows".into())
     }
     pub fn removed(_: &Product) -> Result<bool, String> {
         Ok(false)
     }
-    pub fn delete_key(_: &str, _: &[u8]) -> bool {
+    pub fn unlink(_: &Binding) -> bool {
         false
     }
 }
@@ -61,7 +62,7 @@ struct Trace {
     kind: String,
     path: PathBuf,
     entries: Vec<Entry>,
-    registry: Option<Vec<u8>>,
+    registry: Option<platform::Binding>,
     details: Vec<String>,
 }
 #[derive(Serialize)]
@@ -267,7 +268,10 @@ fn roots_for(app: &Product) -> Vec<(String, PathBuf)> {
             && names(app)
                 .iter()
                 .any(|n| normalized(n) == normalized(&leaf))
-            && valid(&app.install)
+            && !app
+                .install
+                .components()
+                .any(|c| matches!(c, std::path::Component::ParentDir))
         {
             out.push(("Установка".to_string(), app.install.clone()));
             seen.insert(app.install.to_string_lossy().to_lowercase());
@@ -401,7 +405,7 @@ fn discover(app: &Product, others: &[Product]) -> (Vec<Trace>, usize) {
         .iter()
         .any(|p| p.id != app.id && names(p).iter().any(|n| names(app).iter().any(|v| eq(v, n))))
     {
-        platform::registry(app, &mut traces, &mut skipped);
+        platform::registry(app, others, &mut traces, &mut skipped);
     }
     (traces, skipped)
 }
@@ -443,7 +447,7 @@ impl Trace {
     }
     fn clean(&self) -> usize {
         if let Some(signature) = &self.registry {
-            return platform::delete_key(&self.path.to_string_lossy(), signature) as usize;
+            return platform::unlink(signature) as usize;
         }
         let mut removed = 0;
         for e in &self.entries {
@@ -459,7 +463,7 @@ impl Trace {
                 && meta.is_file()
                 && meta.len() == e.size
                 && stamp(&meta) == Some(e.modified)
-                && fs::remove_file(&e.path).is_ok()
+                && crate::delete_file(&e.path).is_ok()
             {
                 removed += 1
             }
@@ -525,7 +529,9 @@ impl Plan {
         let mut removed = 0;
         for (i, t) in self.traces.iter().enumerate() {
             if self.approved.contains(&i.to_string())
-                && fresh.iter().any(|f| f.path == t.path && f.kind == t.kind)
+                && fresh
+                    .iter()
+                    .any(|f| f.path == t.path && f.kind == t.kind && f.registry == t.registry)
             {
                 removed += t.clean()
             }

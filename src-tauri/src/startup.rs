@@ -1,0 +1,285 @@
+use serde::Serialize;
+
+#[derive(Serialize)]
+pub struct Entry {
+    pub id: String,
+    pub name: String,
+    pub source: String,
+    pub location: String,
+    pub enabled: Option<bool>,
+    pub editable: bool,
+    #[cfg(windows)]
+    #[serde(skip)]
+    target: platform::Target,
+}
+#[cfg(not(windows))]
+pub fn list() -> Result<Vec<Entry>, String> {
+    Ok(vec![])
+}
+#[cfg(not(windows))]
+pub fn change(_: &str, _: &str) -> Result<(), String> {
+    Err("Требуется Windows".into())
+}
+#[cfg(windows)]
+pub use platform::{change, list};
+#[cfg(windows)]
+mod platform {
+    use super::*;
+    use sha2::{Digest, Sha256};
+    use std::{fs, io::ErrorKind, path::PathBuf};
+    use winreg::{
+        enums::{KEY_READ, KEY_SET_VALUE, REG_BINARY, REG_EXPAND_SZ, REG_SZ},
+        RegKey, RegValue, HKCU, HKLM,
+    };
+    const RUN: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
+    const RUN32: &str = r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run";
+    const APPROVAL: &str = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved";
+    #[derive(Debug)]
+    pub(super) enum Target {
+        Run(bool, &'static str, String, String),
+        Shortcut(bool, PathBuf),
+    }
+    impl Target {
+        fn key(&self) -> (&'static RegKey, String, String) {
+            let (machine, area, name) = match self {
+                Self::Run(m, k, n, _) => (*m, if *k == RUN32 { "Run32" } else { "Run" }, n.clone()),
+                Self::Shortcut(m, p) => (
+                    *m,
+                    "StartupFolder",
+                    p.file_name().unwrap().to_string_lossy().to_string(),
+                ),
+            };
+            (
+                if machine { &HKLM } else { &HKCU },
+                format!("{APPROVAL}\\{area}"),
+                name,
+            )
+        }
+        fn machine(&self) -> bool {
+            match self {
+                Self::Run(m, ..) | Self::Shortcut(m, _) => *m,
+            }
+        }
+        fn state(&self) -> Option<bool> {
+            let (hive, path, name) = self.key();
+            match hive.open_subkey(path).and_then(|k| k.get_raw_value(&name)) {
+                Ok(raw) if raw.vtype == REG_BINARY && raw.bytes.len() == 12 => {
+                    match &raw.bytes[..4] {
+                        [2, 0, 0, 0] => Some(true),
+                        [3, 0, 0, 0] => Some(false),
+                        _ => None,
+                    }
+                }
+                Err(e) if e.kind() == ErrorKind::NotFound => Some(true),
+                _ => None,
+            }
+        }
+        fn identity(&self) -> String {
+            let mut sha = Sha256::new();
+            sha.update(format!("{self:?}:{:?}", self.state()));
+            if let Self::Shortcut(_, p) = self {
+                if let Ok(bytes) = fs::read(p) {
+                    sha.update(bytes)
+                }
+            }
+            sha.finalize().iter().map(|x| format!("{x:02x}")).collect()
+        }
+        fn row(self) -> Entry {
+            let (name, location, origin) = match &self {
+                Self::Run(_, k, n, cmd) => {
+                    let first = cmd.trim().trim_start_matches('"');
+                    let path = first
+                        .to_lowercase()
+                        .find(".exe")
+                        .and_then(|i| first.get(..i + 4))
+                        .unwrap_or("Запись реестра");
+                    (
+                        n.clone(),
+                        path.to_string(),
+                        if *k == RUN32 { "Run32" } else { "Run" },
+                    )
+                }
+                Self::Shortcut(_, p) => (
+                    p.file_stem().unwrap().to_string_lossy().into_owned(),
+                    p.display().to_string(),
+                    "Ярлык",
+                ),
+            };
+            let machine = self.machine();
+            let source = format!(
+                "{} · {origin}",
+                if machine {
+                    "Все пользователи"
+                } else {
+                    "Мой профиль"
+                }
+            );
+            let enabled = self.state();
+            let check = format!("{name} {location}").to_lowercase();
+            let protected = [
+                "securityhealth",
+                "windows defender",
+                "antivirus",
+                "windows security",
+                "\\windows\\",
+                "%windir%",
+                "%systemroot%",
+                "msmpeng",
+                "отключение защиты",
+            ]
+            .iter()
+            .any(|k| check.contains(k));
+            let editable = !machine && !protected && enabled.is_some() && !name.trim().is_empty();
+            Entry {
+                id: self.identity(),
+                name,
+                source,
+                location,
+                enabled,
+                editable,
+                target: self,
+            }
+        }
+    }
+    pub fn list() -> Result<Vec<Entry>, String> {
+        let mut out = vec![];
+        for (machine, hive) in [(false, &HKCU), (true, &HKLM)] {
+            for path in [RUN, RUN32] {
+                if let Ok(key) = hive.open_subkey(path) {
+                    for (name, value) in key.enum_values().flatten() {
+                        if !matches!(value.vtype, REG_SZ | REG_EXPAND_SZ) {
+                            continue;
+                        }
+                        if let Ok(command) = key.get_value::<String, _>(&name) {
+                            out.push(Target::Run(machine, path, name, command).row())
+                        }
+                    }
+                }
+            }
+            let root = if machine {
+                std::env::var_os("ProgramData").map(PathBuf::from)
+            } else {
+                dirs::data_dir()
+            };
+            let Some(base) = root else { continue };
+            let dir = base.join("Microsoft/Windows/Start Menu/Programs/Startup");
+            if !crate::valid(&dir) {
+                continue;
+            }
+            for entry in fs::read_dir(dir).into_iter().flatten().flatten() {
+                let p = entry.path();
+                if p.extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("lnk"))
+                    && crate::valid(&p)
+                    && p.is_file()
+                    && entry.metadata().is_ok_and(|m| m.len() <= 1024 * 1024)
+                {
+                    out.push(Target::Shortcut(machine, p).row())
+                }
+            }
+        }
+        out.sort_by_key(|r| (!r.editable, r.name.to_lowercase()));
+        Ok(out)
+    }
+    pub fn change(id: &str, action: &str) -> Result<(), String> {
+        let msg = "Запись изменилась. Обновите список.";
+        let entry = list()?.into_iter().find(|r| r.id == id).ok_or(msg)?;
+        if !entry.editable {
+            return Err("Системная запись доступна только для просмотра".into());
+        }
+        let t = entry.target;
+        let (hive, path, name) = t.key();
+        if t.identity() != id {
+            return Err(msg.into());
+        }
+        if action == "remove" {
+            match &t {
+                Target::Run(false, source, n, expected) => {
+                    let key = hive
+                        .open_subkey_with_flags(source, KEY_SET_VALUE | KEY_READ)
+                        .map_err(|_| msg)?;
+                    if key.get_value::<String, _>(n).ok().as_ref() != Some(expected) {
+                        return Err(msg.into());
+                    }
+                    key.delete_value(n)
+                        .map_err(|_| "Не удалось убрать запись входа")?
+                }
+                Target::Shortcut(false, p) if crate::valid(p) => {
+                    fs::remove_file(p).map_err(|_| "Не удалось удалить ярлык")?
+                }
+                _ => return Err(msg.into()),
+            }
+            if let Ok(k) = hive.open_subkey_with_flags(path, KEY_SET_VALUE) {
+                let _ = k.delete_value(name);
+            }
+            return Ok(());
+        }
+        let enable = match action {
+            "enable" => true,
+            "disable" => false,
+            _ => return Err("Неизвестное действие".into()),
+        };
+        if entry.enabled == Some(enable) {
+            return Ok(());
+        }
+        // Only modify the status of an existing startup item. No Run command is ever written.
+        let mut bytes = vec![0u8; 12];
+        bytes[0] = if enable { 2 } else { 3 };
+        if !enable {
+            let ticks = crate::now() / 100 + 116444736000000000;
+            bytes[4..].copy_from_slice(&ticks.to_le_bytes());
+        }
+        let (key, _) = hive
+            .create_subkey(path)
+            .map_err(|_| "Нет доступа к параметрам автозагрузки")?;
+        key.set_raw_value(
+            name,
+            &RegValue {
+                bytes: bytes.into(),
+                vtype: REG_BINARY,
+            },
+        )
+        .map_err(|_| "Windows не приняла изменение")?;
+        if t.state() != Some(enable) {
+            return Err(msg.into());
+        }
+        Ok(())
+    }
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+        #[test]
+        fn system_is_read_only() {
+            let e = Target::Run(true, RUN, "Windows Security".into(), "system.exe".into()).row();
+            assert!(!e.editable);
+            assert!(change("not-an-id", "remove").is_err())
+        }
+        #[test]
+        #[ignore = "isolated Windows profile only"]
+        fn shortcut_lifecycle() {
+            let dir = dirs::data_dir()
+                .unwrap()
+                .join("Microsoft/Windows/Start Menu/Programs/Startup");
+            fs::create_dir_all(&dir).unwrap();
+            let name = format!("CmwTest{}", crate::now());
+            let p = dir.join(format!("{name}.lnk"));
+            fs::File::create_new(&p).unwrap();
+            let get = || {
+                list()
+                    .unwrap()
+                    .into_iter()
+                    .find(|e| e.name == name)
+                    .unwrap()
+            };
+            let initial = get();
+            assert_eq!(initial.enabled, Some(true));
+            change(&initial.id, "disable").unwrap();
+            assert_eq!(get().enabled, Some(false));
+            assert!(change(&initial.id, "remove").is_err());
+            change(&get().id, "enable").unwrap();
+            assert_eq!(get().enabled, Some(true));
+            change(&get().id, "remove").unwrap();
+            assert!(!p.exists());
+        }
+    }
+}

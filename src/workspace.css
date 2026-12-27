@@ -1,0 +1,328 @@
+/* A bounded illustration track leaves the copy and action room at any height. */
+.welcome {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) var(--orb) clamp(36px, 5.6vh, 76px);
+  justify-items: center;
+  padding-top: clamp(50px, 7vh, 80px);
+}
+.welcome .orbWrap,
+.welcome .below {
+  position: relative;
+  inset: auto;
+  translate: none;
+}
+.welcome .orbWrap {
+  grid-row: 2;
+}
+.welcome .below {
+  grid-row: 3;
+}
+.welcome .feature {
+  position: relative;
+  inset: auto;
+  translate: none;
+  grid-row: 1;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: minmax(0, 1fr);
+  height: 100%;
+  gap: clamp(16px, 3vw, 44px);
+  min-height: 0;
+}
+.welcome .art {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  min-width: 0;
+  max-height: none;
+}
+.welcome .art .computer,
+.welcome .art .gem {
+  height: auto;
+  max-height: 85%;
+  max-width: 100%;
+}
+.welcome .art .gem {
+  max-height: min(80%, 420px);
+}
+.welcome .copy {
+  min-width: 0;
+  padding: 0;
+}
+.welcome .copy h1 {
+  font-size: clamp(31px, min(3.7vw, 5.7vh), 54px);
+  white-space: normal;
+}
+.welcome .copy p {
+  font-size: clamp(15px, min(1.55vw, 2.45vh), 20px);
+}
+.welcome .copy ul {
+  max-width: 100%;
+}
+.welcome .copy li {
+  font-size: clamp(14px, min(1.3vw, 2.2vh), 17px);
+}
+.welcome .copy li span {
+  flex-shrink: 0;
+}
+@media (max-aspect-ratio: 6/5) and (min-height: 800px) {
+  .welcome .feature {
+    height: auto;
+    align-self: center;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: clamp(196px, 29vh, 332px) auto;
+    gap: clamp(26px, 3vh, 44px);
+    text-align: center;
+  }
+  .welcome .art .computer,
+  .welcome .art .gem {
+    height: 100%;
+    width: 100%;
+    max-height: 100%;
+  }
+  .welcome .copy p {
+    margin: 10px auto 22px;
+    max-width: 540px;
+  }
+  .welcome .copy ul {
+    margin: auto;
+    width: max-content;
+    text-align: left;
+    gap: 15px;
+  }
+  .welcome .localScan .sweep {
+    margin: auto;
+  }
+}
+@media (max-aspect-ratio: 6/5) and (max-height: 799px) {
+  .welcome .copy {
+    text-align: left;
+  }
+  .welcome .copy ul {
+    margin: 0;
+  }
+}
+@media (min-height: 1040px) {
+  .care .board {
+    height: min(48vh, 618px);
+  }
+  .care {
+    justify-content: center;
+    padding-block: 0 calc(var(--orb) + 10vh);
+  }
+}
+.module .gem {
+  max-width: 44%;
+}
+.module .reading strong {
+  font-size: clamp(22px, min(3vh, 2.25vw), 38px);
+}
+.module .reading {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.analysisProgress {
+  min-height: 0;
+  flex: 1;
+}
+.analysisProgress small {
+  max-width: 90%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  direction: rtl;
+  text-align: left;
+}
+.analysisProgress h3 {
+  margin: 0;
+}
+.analysisProgress .sweep {
+  max-width: 260px;
+}
+.driveView {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6%;
+  min-height: 0;
+  flex: none;
+}
+.driveView .donut {
+  width: clamp(158px, 28vh, 285px);
+  max-width: 34%;
+}
+.driveView .donut strong {
+  font-size: clamp(18px, 2.9vh, 30px);
+}
+.driveView .donut small {
+  font-size: 12px;
+}
+.driveLegend {
+  display: grid;
+  flex: 0 1 54%;
+}
+.driveLegend .keyRow {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto 16px;
+  gap: 11px;
+  align-items: center;
+  justify-items: start;
+  padding: clamp(4px, 0.68vh, 10px) 12px;
+  border-radius: 8px;
+  font-size: 14px;
+}
+.keyRow:disabled {
+  opacity: 1;
+}
+.keyRow:not(:disabled):hover,
+.driveRow:hover {
+  background: var(--hover);
+}
+.keyRow i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.keyRow span,
+.driveRow span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+.driveRow {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto 18% 98px 16px;
+  justify-items: start;
+  gap: 12px;
+  min-height: 46px;
+  padding-block: 10px;
+}
+.driveRow .bar {
+  grid-column: 4;
+  width: 100%;
+}
+.driveRow b {
+  justify-self: end;
+}
+.driveRow > svg:first-child {
+  color: var(--ice);
+}
+.pathTools {
+  gap: 7px;
+}
+.crumbs {
+  display: flex;
+  gap: 6px;
+  max-width: 60%;
+  min-width: 0;
+  margin-right: auto;
+}
+.crumbs button {
+  display: block;
+  max-width: 220px;
+  min-width: 0;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  padding: 7px 10px;
+  background: var(--control);
+  border-radius: 8px;
+}
+.crumbs button:last-child {
+  font-weight: 600;
+}
+.crumbs button:first-child {
+  flex-shrink: 0;
+}
+.diskNotice {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.diskNotice button {
+  align-self: center;
+}
+.taskRow > small,
+.readonly {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  color: var(--muted);
+}
+.taskRow > small {
+  width: 90px;
+  justify-content: flex-end;
+}
+.taskRow > b {
+  width: 94px;
+  text-align: right;
+}
+.taskRow .readonly,
+.taskRow button {
+  width: 104px;
+  justify-content: center;
+}
+.loginRow .readonly {
+  width: 168px;
+  justify-content: center;
+  font-size: 13px;
+}
+.loginRow .soft,
+.taskRow .soft {
+  padding: 7px 12px;
+}
+.orphan .text small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.orphan .text small:last-child {
+  color: var(--ice);
+}
+.orphan:has(:checked) {
+  background: var(--highlight);
+}
+.orphan > b {
+  white-space: nowrap;
+}
+@media (max-height: 710px) {
+  .driveView .donut {
+    width: 158px;
+  }
+  .driveLegend .keyRow {
+    font-size: 13px;
+    padding-block: 3px;
+  }
+  .panel .tabs button {
+    padding: 8px 10px;
+  }
+  .driveRow {
+    min-height: 42px;
+    padding-block: 9px;
+  }
+}
+.orbWrap::before,
+.orb::after {
+  pointer-events: none;
+}
+.module {
+  overflow: clip;
+}
+.traceTabs {
+  align-self: stretch;
+}
+.traceTabs button {
+  flex: 1;
+}
+.uninstall[open] .scrollBox {
+  max-height: min(42vh, calc(100vh - 394px));
+}
+@media (max-height: 700px) {
+  .uninstall[open] .scrollBox {
+    max-height: calc(100vh - 375px);
+  }
+}

@@ -17,6 +17,9 @@ struct Store {
     files: Mutex<Vec<Item>>,
     stop: AtomicBool,
     review: Mutex<Option<removal::Plan>>,
+    disk: Mutex<Option<disk::Tree>>,
+    lost: Mutex<Vec<remnants::Remnant>>,
+    processes: Mutex<tasks::Monitor>,
 }
 fn vault() -> Result<PathBuf, String> {
     let p = dirs::data_local_dir()
@@ -40,12 +43,15 @@ async fn analyze(app: tauri::AppHandle, days: u32, scope: String) -> Result<Repo
             *current = result.files.clone();
             return Ok(result);
         }
+        if scope == "space" {
+            return Err("Для карты нужен полный анализ тома".into());
+        }
         let selected = roots()
             .into_iter()
             .filter(|Root(k, _)| match scope.as_str() {
                 "clean" => matches!(k.as_str(), "temp" | "logs" | "graphics"),
                 "privacy" => !personal(k) && !matches!(k.as_str(), "temp" | "logs" | "graphics"),
-                "space" | "files" => personal(k),
+                "files" => personal(k),
                 _ => true,
             })
             .collect::<Vec<_>>();
@@ -77,15 +83,21 @@ async fn apply(
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
         let mut current = state.files.try_lock().map_err(|_| busy())?;
-        if action == "release" {
-            return Ok(cloud::release(&mut current, &ids));
-        }
-        let base = vault()?;
-        if action == "delete" {
-            Ok(change(&base, &roots(), &mut current, &ids, &action))
+        let mut disk = state.disk.try_lock().map_err(|_| busy())?;
+        let result = if action == "release" {
+            cloud::release(&mut current, &ids)
         } else {
-            Ok(change(&base, &roots(), &mut contents(&base), &ids, &action))
+            let base = vault()?;
+            match action.as_str() {
+                "delete" => change(&base, &roots(), &mut current, &ids, "delete"),
+                "restore" | "purge" => change(&base, &roots(), &mut contents(&base), &ids, &action),
+                _ => return Err("Неизвестное действие".into()),
+            }
+        };
+        if !result.success.is_empty() {
+            *disk = None;
         }
+        Ok(result)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -117,7 +129,18 @@ async fn system_info() -> Result<Value, String> {
             .map_err(|_| "PowerShell недоступен")?;
         let mut info: Value = serde_json::from_slice(&data.stdout)
             .map_err(|_| "Не удалось получить данные Windows. Обновите сводку.".to_string())?;
-        info["apps"] = serde_json::to_value(removal::inventory()?).map_err(|e| e.to_string())?;
+        let apps = removal::inventory()?;
+        remnants::remember(&apps);
+        info["apps"] = serde_json::to_value(apps).map_err(|e| e.to_string())?;
+        let entries = startup::list()?;
+        info["startup"] = serde_json::to_value(
+            entries
+                .into_iter()
+                .filter(|e| e.enabled != Some(false))
+                .map(|e| e.name)
+                .collect::<Vec<_>>(),
+        )
+        .map_err(|e| e.to_string())?;
         Ok(info)
     })
     .await
@@ -128,7 +151,6 @@ async fn launch(target: String, id: Option<String>, app: tauri::AppHandle) -> Re
     tauri::async_runtime::spawn_blocking(move || {
         let error = "Windows не смогла выполнить действие. Проверьте права доступа.";
         let uri = match target.as_str() {
-            "startup" => "ms-settings:startupapps",
             "apps" => "ms-settings:appsfeatures",
             "updates" => "ms-windows-store://downloadsandupdates",
             "windows" => "ms-settings:windowsupdate",
@@ -147,11 +169,7 @@ async fn launch(target: String, id: Option<String>, app: tauri::AppHandle) -> Re
                 win("explorer.exe").arg(dir).spawn().map_err(|_| error)?;
                 return Ok(());
             }
-            "recycle" => "shell:RecycleBinFolder",
-            "task" => {
-                win("System32/Taskmgr.exe").spawn().map_err(|_| error)?;
-                return Ok(());
-            }
+
             "dns" => {
                 return if win("System32/ipconfig.exe")
                     .arg("/flushdns")
@@ -215,12 +233,139 @@ async fn uninstall(
             .ok_or("Откройте список заново")?;
         let result = plan.execute(ids, verify)?;
         if !result.pending {
+            if let Ok(mut tree) = state.disk.try_lock() {
+                *tree = None;
+            }
             *slot = None
         }
         Ok(result)
     })
     .await
     .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn analyze_disk(app: tauri::AppHandle) -> Result<disk::Page, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut disk = state.disk.try_lock().map_err(|_| busy())?;
+        state.stop.store(false, Ordering::Relaxed);
+        let tree = disk::Tree::scan(&disk::system_root()?, &state.stop, |n, folder| {
+            let _ = app.emit("progress", (n, folder));
+        })?;
+        let result = tree.home();
+        *disk = Some(tree);
+        Ok(result)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn disk_page(
+    app: tauri::AppHandle,
+    token: String,
+    id: usize,
+    query: String,
+    offset: usize,
+) -> Result<disk::Page, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let disk = state.disk.try_lock().map_err(|_| busy())?;
+        disk.as_ref()
+            .ok_or("Сначала выполните анализ")?
+            .page(&token, id, &query, offset)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+fn disk_show(state: tauri::State<Store>, token: String, id: usize) -> Result<(), String> {
+    let disk = state.disk.try_lock().map_err(|_| busy())?;
+    let path = disk
+        .as_ref()
+        .ok_or("Повторите анализ")?
+        .directory(&token, id)?;
+    if !path.is_dir() {
+        return Err("Папка недоступна".into());
+    }
+    win("explorer.exe")
+        .arg(path)
+        .spawn()
+        .map_err(|_| "Не удалось открыть папку")?;
+    Ok(())
+}
+#[tauri::command]
+async fn find_remnants(app: tauri::AppHandle) -> Result<remnants::Found, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut disk = state.disk.try_lock().map_err(|_| busy())?;
+        let mut lost = state.lost.try_lock().map_err(|_| busy())?;
+        state.stop.store(false, Ordering::Relaxed);
+        if disk.is_none() {
+            *disk = Some(disk::Tree::scan(
+                &disk::system_root()?,
+                &state.stop,
+                |n, folder| {
+                    let _ = app.emit("progress", (n, folder));
+                },
+            )?)
+        }
+        let report = remnants::scan(&disk.as_ref().unwrap().executables, &state.stop)?;
+        *lost = report.files.clone();
+        Ok(report)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn delete_remnants(app: tauri::AppHandle, ids: HashSet<String>) -> Result<Outcome, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut disk = state.disk.try_lock().map_err(|_| busy())?;
+        let mut lost = state.lost.try_lock().map_err(|_| busy())?;
+        if ids.is_empty() || !ids.iter().all(|id| lost.iter().any(|i| &i.id == id)) {
+            return Err("Обновите список потеряшек".into());
+        }
+        state.stop.store(false, Ordering::Relaxed);
+        let exes = disk::executable_names(&disk::system_root()?, &state.stop, |n, path| {
+            let _ = app.emit("progress", (n, path));
+        })?;
+        let fresh = remnants::scan(&exes, &state.stop)?;
+        if state.stop.load(Ordering::Relaxed) {
+            return Err("Проверка остановлена".into());
+        }
+        *disk = None;
+        Ok(remnants::delete(&mut lost, &ids, fresh))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn startup_list() -> Result<Vec<startup::Entry>, String> {
+    tauri::async_runtime::spawn_blocking(startup::list)
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn startup_change(id: String, action: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || startup::change(&id, &action))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn task_list(app: tauri::AppHandle) -> Result<Vec<tasks::Task>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut m = state.processes.try_lock().map_err(|_| busy())?;
+        m.refresh()
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn task_close(id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || tasks::close(&id))
+        .await
+        .map_err(|e| e.to_string())?
 }
 fn main() {
     tauri::Builder::default()
@@ -232,6 +377,15 @@ fn main() {
         })
         .invoke_handler(tauri::generate_handler![
             analyze,
+            analyze_disk,
+            disk_page,
+            disk_show,
+            find_remnants,
+            delete_remnants,
+            startup_list,
+            startup_change,
+            task_list,
+            task_close,
             stop,
             stored,
             apply,

@@ -1,6 +1,10 @@
 use serde::{Deserialize, Serialize};
 pub mod cloud;
+pub mod disk;
+pub mod remnants;
 pub mod removal;
+pub mod startup;
+pub mod tasks;
 use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},
@@ -280,6 +284,15 @@ pub fn contents(base: &Path) -> Vec<Item> {
     items.sort_by_key(|i| std::cmp::Reverse(i.staged));
     items
 }
+// Native unlink, never a shell or Recycle Bin operation. A locked path
+// or a path immediately recreated by an app must not be counted as gone.
+pub fn delete_file(path: &Path) -> io::Result<()> {
+    fs::remove_file(path)?;
+    match fs::symlink_metadata(path) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(()),
+        _ => Err(io::Error::other("Файл всё ещё доступен или занят")),
+    }
+}
 fn remove_one(item: &Item, base: &Path, roots: &[Root], action: &str) -> io::Result<()> {
     if action == "delete" {
         if item.staged.is_some()
@@ -289,7 +302,7 @@ fn remove_one(item: &Item, base: &Path, roots: &[Root], action: &str) -> io::Res
         {
             return Err(io::ErrorKind::InvalidInput.into());
         }
-        return fs::remove_file(&item.path);
+        return delete_file(&item.path);
     }
     // Read-only compatibility with older releases: never create new entries.
     let bad = || io::Error::from(io::ErrorKind::InvalidInput);
@@ -315,7 +328,7 @@ fn remove_one(item: &Item, base: &Path, roots: &[Root], action: &str) -> io::Res
             fs::hard_link(&file, &item.path)?;
             fs::remove_file(file)?
         }
-        "purge" => fs::remove_file(file)?,
+        "purge" => delete_file(&file)?,
         _ => return Err(bad()),
     }
     let _ = fs::remove_file(meta);
@@ -439,6 +452,31 @@ mod tests {
         fs::create_dir(&d).unwrap();
         fs::write(d.join("item.json"), serde_json::to_vec(&item).unwrap()).unwrap();
         fs::rename(&item.path, d.join("content")).unwrap();
+    }
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "requires an isolated Windows profile with a stable Recycle Bin"]
+    fn delete_does_not_add_items_to_recycle_bin() {
+        use windows_sys::Win32::UI::Shell::{SHQueryRecycleBinW, SHQUERYRBINFO};
+        fn count() -> i64 {
+            unsafe {
+                let mut info: SHQUERYRBINFO = std::mem::zeroed();
+                info.cbSize = std::mem::size_of::<SHQUERYRBINFO>() as u32;
+                assert!(SHQueryRecycleBinW(std::ptr::null(), &mut info) >= 0);
+                info.i64NumItems
+            }
+        }
+        let (_tmp, roots, base) = setup();
+        fs::remove_dir(&base).unwrap();
+        let path = roots[0].1.join("cache.log");
+        fs::write(&path, "test").unwrap();
+        let before = count();
+        assert_eq!(
+            all(&base, &roots, &mut run(&roots), "delete").success.len(),
+            1
+        );
+        assert_eq!(count(), before);
+        assert!(!path.exists() && !base.exists());
     }
     #[test]
     fn deletes_immediately_without_creating_a_vault() {

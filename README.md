@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.4.1"><img alt="Предварительная версия 0.4.1" src="https://img.shields.io/badge/preview-v0.4.1-0067c0?style=flat-square"></a>
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.5.0"><img alt="Предварительная версия 0.5.0" src="https://img.shields.io/badge/preview-v0.5.0-0067c0?style=flat-square"></a>
   <img alt="Windows 10 и 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-227ce6?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-core-d26c43?style=flat-square&amp;logo=rust">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-218e9b?style=flat-square&amp;logo=tauri">
@@ -15,8 +15,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.4.1/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.4.1/CleanMyWindows-x64.exe">Запустить без установки</a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.5.0/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.5.0/CleanMyWindows-x64.exe">Запустить без установки</a> &nbsp; · &nbsp;
   <a href="#gallery">Галерея</a> &nbsp; · &nbsp;
   <a href="#build">Сборка</a>
 </p>
@@ -29,9 +29,31 @@
 > [!IMPORTANT]
 > **Предварительная сборка для Windows x64.** Файлы не подписаны. Сборка прошла кросс-компиляцию на macOS. Запуск на Windows и установка пока не проверены. **Очистка удаляет выбранные файлы без корзины после подтверждения.** Для первого запуска используйте тестовые данные. Для запуска нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 
+## Карта системного диска
+
+**Анализ диска** начинает отдельный обход от корня тома Windows. Откройте сектор или строку папки, перейдите на уровень выше по цепочке пути или найдите объект по имени в текущей папке. Размеры в диаграмме логические. Пропущенные объекты показаны отдельно. Общая карта работает в режиме просмотра.
+
+| Системный том | Содержимое Windows |
+| :-: | :-: |
+| ![Диск Windows](docs/images/space.png) | ![Переход в папку](docs/images/windows-light.png) |
+
+**Мои файлы → Потеряшки → Начать поиск** ищет старые кэши, журналы и дампы в профиле. У каждой находки есть причина, путь и дата. Проверьте их вручную. Отсутствие приложения в реестре само по себе не доказывает, что файл больше не нужен.
+
+## Быстродействие
+
+| Автозагрузка | Диспетчер задач |
+| :-: | :-: |
+| ![Личные записи входа](docs/images/startup-light.png) | ![Процессы и нагрузка](docs/images/tasks.png) |
+
+Отключайте и возвращайте личные записи запуска или удаляйте их без удаления самой программы. Общие и защищённые записи доступны только для просмотра. Встроенный список процессов обновляется каждые три секунды. Поиск работает по имени и PID. Кнопка «Закрыть» отправляет запрос окнам приложения, позволяя ему предложить сохранение.
+
 ## Очистка и удаление программ
 
 **Вкладка «Приложения» → «Удалить»** открывает список найденных папок и записей реестра. Разверните группы, проверьте пути и снимите отметки с данных, которые хотите оставить. Среди них могут быть профили и настройки. После подтверждения откроется деинсталлятор или список программ Windows. В последнем случае завершите удаление и нажмите **Проверить удаление**. CleanMyWindows приступит к очистке только после исчезновения регистрации программы.
+
+| Реестр | Другие связи |
+| :-: | :-: |
+| ![Регистрации и ключи](docs/images/registry-light.png) | ![Ярлыки и задания](docs/images/links.png) |
 
 | Связанные данные | Выделение дубликатов |
 | :-: | :-: |
@@ -67,8 +89,8 @@
 | Очистка | Приватность |
 | :-: | :-: |
 | ![Начало очистки](docs/images/cleanStart.png) | ![Проверка кэша](docs/images/privacyStart.png) |
-| Мои файлы | Анализ диска |
-| ![Поиск дубликатов](docs/images/filesStart.png) | ![Анализ папок](docs/images/spaceStart.png) |
+| Мои файлы | Потеряшки |
+| ![Поиск дубликатов](docs/images/filesStart.png) | ![Потеряшки](docs/images/remnants.png) |
 
 </details>
 
@@ -76,7 +98,7 @@
 <table>
 <tr>
 <td width="50%" valign="top"><a href="docs/images/review.png"><img src="docs/images/review.png" alt="Результаты умной проверки"></a><br><b>Умная проверка</b><br>Сводка и общий список с поиском по пути.</td>
-<td width="50%" valign="top"><a href="docs/images/space.png"><img src="docs/images/space.png" alt="Диаграмма личных папок"></a><br><b>Анализ диска</b><br>Нажмите на сектор, чтобы увидеть файлы папки.</td>
+<td width="50%" valign="top"><a href="docs/images/space.png"><img src="docs/images/space.png" alt="Карта системного тома"></a><br><b>Анализ диска</b><br>Нажмите на сектор, чтобы увидеть файлы папки.</td>
 </tr>
 <tr>
 <td valign="top"><a href="docs/images/clean.png"><img src="docs/images/clean.png" alt="Очистка"></a><br><b>Очистка</b><br>Temp, дампы сбоев и кэш DirectX с порогом по возрасту.</td>
@@ -112,10 +134,11 @@
 Проверка выполняется локально. Интерфейс отправляет Rust идентификаторы выбранных записей. Перед удалением ядро повторно проверяет путь, размер и время изменения. Закройте браузеры и программы, чьи временные данные собираетесь очистить.
 
 - **Предыдущие версии.** Если остались записи в `%LOCALAPPDATA%\CleanMyWindows.vault`, в настройках появится пункт «Файлы из прошлых версий». Можно восстановить файлы или удалить их вручную. Новые файлы туда не перемещаются.
-- **Программы.** Стандартные папки, каталог установки и ключи пользователя определяются по данным реестра. Неподтверждённые, изменённые и занятые файлы могут остаться. Штатный деинсталлятор действует независимо от выбора групп. [Подробности проверки](docs/AUDIT.md).
+- **Программы.** Проверяются стандартные папки, путь установки, HKCU и HKLM, автозагрузка, зарегистрированные команды открытия, ярлыки, службы и задания. Системные и общие данные не очищаются по одному совпадению имени. Неподтверждённые, изменённые и занятые файлы могут остаться. Штатный деинсталлятор действует независимо от выбора групп. [Подробности проверки](docs/AUDIT.md).
 - **Облако.** Режим «Только в облаке» использует [OneDrive Files On-Demand](https://learn.microsoft.com/en-us/onedrive/files-on-demand-windows). Дождитесь завершения синхронизации. Закреплённые файлы не предлагаются.
-- **Границы проверки** — до 100 000 найденных записей, шесть стандартных личных папок и заданные каталоги кэша. Диаграмма показывает проверенные личные папки. Ссылки, точки повторной обработки, отдельные облачные файлы и каталоги зависимостей пропускаются. Для Chromium проверяется профиль Default.
-- **Системная сводка** использует Windows PowerShell, CIM и реестр. Размер программы может отсутствовать. Автозагрузка и обновления управляются средствами Windows. Антивируса в проекте нет.
+- **Лимиты.** Быстрая проверка ищет до 100 000 файлов. У полной карты тома такого лимита нет. Она не читает содержимое файлов, пропускает недоступные объекты, ссылки и точки повторной обработки. Логическая сумма файлов может отличаться от показаний Windows из-за жёстких ссылок, сжатия, разреженных файлов и служебных данных тома.
+- **История установок.** Для поиска остатков локально сохраняются хеши названий ранее обнаруженных программ в `%LOCALAPPDATA%\CleanMyWindows\observed-products.json`. Удаление файла сбрасывает эту историю. Журнал действий в приложении хранится отдельно.
+- **Проверка Windows.** Используются системные API, Windows PowerShell, CIM и реестр. Для части операций требуются соответствующие права. Поддержка облака ограничена OneDrive. Антивируса нет.
 
 <a id="build"></a>
 ## Сборка из исходников
@@ -137,12 +160,15 @@ npm run tauri dev
 | `cargo test --manifest-path src-tauri/Cargo.toml --lib` | Файловые тесты во временных каталогах |
 | `npm run tauri build` | Приложение и NSIS в `src-tauri/target/release/bundle/nsis/` |
 
-Для публикации 0.4.1 использован [отдельный сценарий NSIS](packaging/portable.nsi), который упаковывает готовый `CleanMyWindows-x64.exe` из родительской папки. [Шаблон Windows CI](docs/windows.yml.example) хранится в документации и не запускается автоматически.
+Для публикации 0.5.0 использован [отдельный сценарий NSIS](packaging/portable.nsi), который упаковывает готовый `CleanMyWindows-x64.exe` из родительской папки. [Шаблон Windows CI](docs/windows.yml.example) хранится в документации и не запускается автоматически.
 
 ## Карта проекта
 
 | Слой | Исходники |
 | --- | --- |
+| Карта диска и потеряшки | [disk.rs](src-tauri/src/disk.rs) · [remnants.rs](src-tauri/src/remnants.rs) |
+| Автозагрузка и процессы | [startup.rs](src-tauri/src/startup.rs) · [tasks.rs](src-tauri/src/tasks.rs) |
+| Связи программы | [platform.rs](src-tauri/src/removal/platform.rs) · [links.ps1](src-tauri/src/removal/links.ps1) |
 | Сканирование, сравнение и удаление | [lib.rs](src-tauri/src/lib.rs) |
 | Удаление приложений и OneDrive | [removal.rs](src-tauri/src/removal.rs) · [cloud.rs](src-tauri/src/cloud.rs) |
 | Команды Tauri и доступ к Windows | [main.rs](src-tauri/src/main.rs) · [system.ps1](src-tauri/src/system.ps1) |

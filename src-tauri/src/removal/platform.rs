@@ -172,8 +172,32 @@ pub fn launch(app: &Product) -> Result<bool, String> {
     Ok(true)
 }
 
-// Only inspect per-user product keys. Registry values never leave this process.
-fn key_snapshot(path: &str) -> io::Result<(Vec<u8>, Vec<String>, Vec<String>)> {
+#[derive(Debug, Clone, PartialEq)]
+pub(super) enum Binding {
+    Key {
+        machine: bool,
+        key: String,
+        hash: Vec<u8>,
+    },
+    Value {
+        machine: bool,
+        key: String,
+        name: String,
+        hash: Vec<u8>,
+    },
+    External(External),
+}
+fn hive(machine: bool) -> &'static RegKey {
+    if machine {
+        &HKLM
+    } else {
+        &HKCU
+    }
+}
+fn label(machine: bool, key: &str) -> String {
+    format!("{}\\{key}", if machine { "HKLM" } else { "HKCU" })
+}
+fn key_snapshot(machine: bool, path: &str) -> io::Result<(Vec<u8>, Vec<String>, Vec<String>)> {
     let mut hash = Sha256::new();
     let mut pending = vec![path.to_string()];
     let mut keys = vec![];
@@ -182,12 +206,15 @@ fn key_snapshot(path: &str) -> io::Result<(Vec<u8>, Vec<String>, Vec<String>)> {
         if keys.len() + pending.len() > 2048 || labels.len() > 10000 {
             return Err(io::ErrorKind::InvalidData.into());
         }
-        let key = HKCU.open_subkey(&k)?;
+        let key = hive(machine).open_subkey(&k)?;
         hash.update((k.len() as u64).to_le_bytes());
         hash.update(k.as_bytes());
+        if k != path {
+            labels.push(k[path.len() + 1..].to_string())
+        }
         for pair in key.enum_values() {
             let (name, value) = pair?;
-            if labels.len() >= 10000 {
+            if labels.len() >= 10000 || value.vtype == winreg::enums::REG_LINK {
                 return Err(io::ErrorKind::InvalidData.into());
             }
             hash.update((name.len() as u64).to_le_bytes());
@@ -195,15 +222,17 @@ fn key_snapshot(path: &str) -> io::Result<(Vec<u8>, Vec<String>, Vec<String>)> {
             hash.update((value.vtype as i32).to_le_bytes());
             hash.update((value.bytes.len() as u64).to_le_bytes());
             hash.update(&value.bytes);
-            labels.push(format!(
-                "{}\\{}",
-                k.trim_start_matches(path).trim_start_matches('\\'),
-                if name.is_empty() {
-                    "(по умолчанию)"
-                } else {
-                    &name
-                }
-            ));
+            let rel = k[path.len()..].trim_start_matches('\\');
+            let display = if name.is_empty() {
+                "(по умолчанию)"
+            } else {
+                &name
+            };
+            labels.push(if rel.is_empty() {
+                display.to_string()
+            } else {
+                format!("{rel}\\{display}")
+            });
         }
         for sub in key.enum_keys() {
             pending.push(format!("{k}\\{}", sub?))
@@ -212,49 +241,343 @@ fn key_snapshot(path: &str) -> io::Result<(Vec<u8>, Vec<String>, Vec<String>)> {
     }
     Ok((hash.finalize().to_vec(), labels, keys))
 }
-pub fn registry(app: &Product, out: &mut Vec<Trace>, skipped: &mut usize) {
-    let mut paths = HashSet::new();
-    for (i, n) in names(app).iter().enumerate() {
-        if let Some(v) = publisher(app) {
-            paths.insert(format!("Software\\{v}\\{n}"));
-        }
-        if i == 0
-            && app.name.len() >= 5
-            && !app.publisher.is_empty()
-            && !eq(n, &app.publisher)
-            && !eq(n, publisher(app).unwrap_or(""))
-        {
-            paths.insert(format!("Software\\{n}"));
-        }
+fn value_hash(v: &winreg::RegValue) -> Vec<u8> {
+    let mut hash = Sha256::new();
+    hash.update((v.vtype.clone() as i32).to_le_bytes());
+    hash.update(&v.bytes);
+    hash.finalize().to_vec()
+}
+fn add_key(machine: bool, key: String, kind: &str, out: &mut Vec<Trace>, skipped: &mut usize) {
+    let path = PathBuf::from(label(machine, &key));
+    if out.iter().any(|t| t.path == path) {
+        return;
     }
-    for k in paths {
-        match key_snapshot(&k) {
-            Ok((signature, details, _)) => out.push(Trace {
-                kind: "Реестр пользователя".into(),
-                path: format!("HKCU\\{k}").into(),
-                entries: vec![],
-                registry: Some(signature),
-                details,
+    match key_snapshot(machine, &key) {
+        Ok((hash, details, _)) => out.push(Trace {
+            kind: kind.into(),
+            path,
+            entries: vec![],
+            registry: Some(Binding::Key { machine, key, hash }),
+            details,
+        }),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {}
+        Err(_) => *skipped += 1,
+    }
+}
+fn add_value(machine: bool, key: &str, name: &str, kind: &str, target: &str, out: &mut Vec<Trace>) {
+    if let Ok(value) = hive(machine)
+        .open_subkey(key)
+        .and_then(|k| k.get_raw_value(name))
+    {
+        out.push(Trace {
+            kind: kind.into(),
+            path: format!("{} → {}", label(machine, key), name).into(),
+            entries: vec![],
+            registry: Some(Binding::Value {
+                machine,
+                key: key.into(),
+                name: name.into(),
+                hash: value_hash(&value),
             }),
-            Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-            Err(_) => *skipped += 1,
+            details: vec![target.to_string()],
+        })
+    }
+}
+fn exe_path(raw: &str) -> Option<PathBuf> {
+    let s = raw.trim();
+    let text = if s.starts_with('"') {
+        s.get(1..)?.split('"').next()?
+    } else {
+        let end = s.to_ascii_lowercase().find(".exe")? + 4;
+        if !s[end..].is_empty() && !s[end..].starts_with([' ', ',', '\t']) {
+            return None;
+        }
+        &s[..end]
+    };
+    let p = PathBuf::from(text.to_lowercase());
+    (p.is_absolute()
+        && text.as_bytes().get(1) == Some(&b':')
+        && p.extension().is_some_and(|x| x == "exe")
+        && !p
+            .components()
+            .any(|c| matches!(c, std::path::Component::ParentDir)))
+    .then_some(p)
+}
+fn owned(raw: &str, roots: &[PathBuf]) -> Option<PathBuf> {
+    let exe = exe_path(raw)?;
+    roots
+        .iter()
+        .any(|p| exe.starts_with(p) && exe != *p)
+        .then_some(exe)
+}
+fn commands(
+    machine: bool,
+    base: &str,
+    n: &str,
+    roots: &[PathBuf],
+    out: &mut Vec<Trace>,
+    skipped: &mut usize,
+) {
+    let k = format!("{base}\\{n}");
+    let Ok(entry) = hive(machine).open_subkey(&k) else {
+        return;
+    };
+    let Ok(shell) = entry.open_subkey("shell") else {
+        return;
+    };
+    let mut names = vec![];
+    for verb in shell.enum_keys() {
+        let Ok(verb) = verb else { return };
+        let Ok(command) = shell.open_subkey(format!("{verb}\\command")) else {
+            return;
+        };
+        if owned(&string(&command, ""), roots).is_none() {
+            return;
+        }
+        names.push(verb)
+    }
+    if names.is_empty() {
+        return;
+    }
+    if base.ends_with("Applications") {
+        add_key(machine, k, "Регистрация EXE", out, skipped)
+    } else {
+        // Never delete a shared ProgID, file extension or UserChoice. Restrict changes
+        // to the command subtree that addresses this executable.
+        for verb in names {
+            add_key(
+                machine,
+                format!("{k}\\shell\\{verb}\\command"),
+                "Команда открытия",
+                out,
+                skipped,
+            )
         }
     }
 }
-pub fn delete_key(label: &str, signature: &[u8]) -> bool {
-    let Some(k) = label.strip_prefix("HKCU\\") else {
-        return false;
-    };
-    if !k.starts_with("Software\\") || k.split('\\').count() < 2 {
-        return false;
+pub fn registry(app: &Product, others: &[Product], out: &mut Vec<Trace>, skipped: &mut usize) {
+    let mut paths = HashSet::new();
+    let product_names = names(app);
+    for (i, n) in product_names.iter().enumerate() {
+        if let Some(v) = publisher(app) {
+            paths.insert(format!("{v}\\{n}"));
+        }
+        if i == 0
+            && n.len() >= 5
+            && !app.publisher.is_empty()
+            && !eq(n, &app.publisher)
+            && !eq(n, publisher(app).unwrap_or(""))
+            && !others
+                .iter()
+                .any(|p| p.id != app.id && publisher(p).is_some_and(|v| eq(v, n)))
+        {
+            paths.insert(n.clone());
+        }
     }
-    let Ok((current, _, keys)) = key_snapshot(k) else {
-        return false;
-    };
-    if current != signature {
-        return false;
+    // Preserve lexical ownership after uninstall even if the program directory
+    // no longer exists. Never treat a whole publisher root as a match.
+    let mut roots = vec![];
+    for (kind, path) in roots_for(app) {
+        if kind != "Установка" && kind != "Локальные данные" {
+            continue;
+        }
+        if shared(&path, app, others) {
+            continue;
+        }
+        let path = PathBuf::from(path.to_string_lossy().to_lowercase());
+        if !roots.contains(&path) {
+            roots.push(path)
+        }
     }
-    keys.iter().rev().all(|sub| HKCU.delete_subkey(sub).is_ok())
+    for machine in [false, true] {
+        let h = hive(machine);
+        for base in [r"Software", r"Software\WOW6432Node"] {
+            for tail in &paths {
+                add_key(
+                    machine,
+                    format!("{base}\\{tail}"),
+                    "Настройки в реестре",
+                    out,
+                    skipped,
+                )
+            }
+            let cv = format!("{base}\\Microsoft\\Windows\\CurrentVersion");
+            for area in ["Run", "RunOnce"] {
+                let k = format!("{cv}\\{area}");
+                if let Ok(key) = h.open_subkey(&k) {
+                    for (n, _) in key.enum_values().flatten() {
+                        if let Some(exe) = owned(&string(&key, &n), &roots) {
+                            add_value(
+                                machine,
+                                &k,
+                                &n,
+                                "Автозагрузка",
+                                &exe.display().to_string(),
+                                out,
+                            );
+                            if area == "Run" {
+                                let area = if base == "Software" { "Run" } else { "Run32" };
+                                let approval = format!(
+                                    r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\{area}"
+                                );
+                                add_value(
+                                    machine,
+                                    &approval,
+                                    &n,
+                                    "Состояние автозагрузки",
+                                    &exe.display().to_string(),
+                                    out,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+            let k = format!("{cv}\\App Paths");
+            if let Ok(branch) = h.open_subkey(&k) {
+                for name in branch.enum_keys().flatten() {
+                    if let Ok(key) = branch.open_subkey(&name) {
+                        if owned(&string(&key, ""), &roots).is_some() {
+                            add_key(
+                                machine,
+                                format!("{k}\\{name}"),
+                                "Путь к приложению",
+                                out,
+                                skipped,
+                            )
+                        }
+                    }
+                }
+            }
+            let classes = format!("{base}\\Classes");
+            let applications = format!("{classes}\\Applications");
+            if let Ok(branch) = h.open_subkey(&applications) {
+                for n in branch.enum_keys().flatten() {
+                    commands(machine, &applications, &n, &roots, out, skipped)
+                }
+            }
+            if let Ok(branch) = h.open_subkey(&classes) {
+                for n in branch.enum_keys().flatten() {
+                    if n.starts_with('.')
+                        || !product_names
+                            .iter()
+                            .any(|p| n.to_lowercase().starts_with(&p.to_lowercase()))
+                    {
+                        continue;
+                    }
+                    commands(machine, &classes, &n, &roots, out, skipped)
+                }
+            }
+            let registered = format!("{base}\\RegisteredApplications");
+            if let Ok(reg) = h.open_subkey(&registered) {
+                for (n, _) in reg.enum_values().flatten() {
+                    let cap = string(&reg, &n);
+                    if paths
+                        .iter()
+                        .any(|s| eq(&cap, &format!("{base}\\{s}\\Capabilities")))
+                    {
+                        add_value(
+                            machine,
+                            &registered,
+                            &n,
+                            "Регистрация приложения",
+                            &cap,
+                            out,
+                        )
+                    }
+                }
+            }
+        }
+    }
+    if !roots.is_empty() && !cfg!(test) {
+        match external(&roots, None) {
+            Ok(links) => {
+                for link in links {
+                    if owned(&link.exe, &roots).is_none() {
+                        continue;
+                    }
+                    let kind = match link.kind.as_str() {
+                        "shortcut" => "Ярлык",
+                        "service" => "Служба Windows",
+                        "task" => "Задание планировщика",
+                        _ => continue,
+                    };
+                    out.push(Trace {
+                        kind: kind.into(),
+                        path: link.name.clone().into(),
+                        entries: vec![],
+                        details: vec![link.exe.clone()],
+                        registry: Some(Binding::External(link)),
+                    });
+                }
+            }
+            Err(_) => *skipped += 1,
+        }
+    }
+    out.sort_by(|a, b| a.path.cmp(&b.path));
+}
+#[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
+pub(super) struct External {
+    kind: String,
+    name: String,
+    exe: String,
+    signature: String,
+}
+fn external(roots: &[PathBuf], remove: Option<&External>) -> Result<Vec<External>, ()> {
+    let exe = PathBuf::from(std::env::var_os("SystemRoot").ok_or(())?)
+        .join("System32/WindowsPowerShell/v1.0/powershell.exe");
+    let res = Command::new(exe)
+        .creation_flags(0x08000000)
+        .args([
+            "-NonInteractive",
+            "-NoProfile",
+            "-Command",
+            include_str!("links.ps1"),
+        ])
+        .env("CMW_ROOTS", serde_json::to_string(roots).map_err(|_| ())?)
+        .env(
+            "CMW_REMOVE",
+            serde_json::to_string(&remove).map_err(|_| ())?,
+        )
+        .output()
+        .map_err(|_| ())?;
+    if !res.status.success() {
+        return Err(());
+    }
+    serde_json::from_slice(&res.stdout).map_err(|_| ())
+}
+pub fn unlink(binding: &Binding) -> bool {
+    match binding {
+        Binding::Key { machine, key, hash } => {
+            let Ok((current, _, keys)) = key_snapshot(*machine, key) else {
+                return false;
+            };
+            if &current != hash {
+                return false;
+            }
+            keys.iter()
+                .rev()
+                .all(|sub| hive(*machine).delete_subkey(sub).is_ok())
+        }
+        Binding::Value {
+            machine,
+            key,
+            name,
+            hash,
+        } => {
+            let Ok(k) = hive(*machine).open_subkey_with_flags(
+                key,
+                winreg::enums::KEY_READ | winreg::enums::KEY_SET_VALUE,
+            ) else {
+                return false;
+            };
+            if !k.get_raw_value(name).is_ok_and(|v| &value_hash(&v) == hash) {
+                return false;
+            }
+            k.delete_value(name).is_ok()
+        }
+        Binding::External(link) => external(&[], Some(link)).is_ok(),
+    }
 }
 
 #[cfg(test)]
@@ -329,5 +652,62 @@ mod fixture {
         assert_eq!(done.remaining, vec![path.to_string_lossy().to_string()]);
         fs::remove_file(path.join("created-after-review")).unwrap();
         fs::remove_dir(path).unwrap()
+    }
+}
+
+#[cfg(test)]
+mod link_tests {
+    use super::*;
+    #[test]
+    fn ownership_is_per_directory_not_a_string_prefix() {
+        let bases = vec![PathBuf::from(r"c:\program files\editor")];
+        assert!(owned(r#""C:\Program Files\Editor\bin\editor.exe" "%1""#, &bases).is_some());
+        for text in [
+            r"C:\Program Files\EditorPlus\editor.exe",
+            r"C:\Program Files\Editor\..\Shared\other.exe",
+            r"cmd /c editor.exe",
+            r"C:\Windows\editor.exe",
+        ] {
+            assert!(owned(text, &bases).is_none());
+        }
+    }
+    #[test]
+    #[ignore = "isolated Windows user profile only"]
+    fn verified_app_paths_and_values() {
+        let name = format!("CmwAssoc{}", crate::now());
+        let dir = dirs::data_local_dir().unwrap().join(&name);
+        let exe = dir.join("Editor.exe").display().to_string();
+        let app = Product {
+            name: name.clone(),
+            publisher: "CmwTestVendor".to_owned(),
+            id: "test".into(),
+            ..Default::default()
+        };
+        let key = format!(r"Software\Microsoft\Windows\CurrentVersion\App Paths\{name}.exe");
+        let changed = format!(r"Software\CmwAssocTest\{name}");
+        assert!(HKCU.open_subkey(&key).is_err() && HKCU.open_subkey(&changed).is_err());
+        let (a, _) = HKCU.create_subkey(&key).unwrap();
+        a.set_value("", &exe).unwrap();
+        drop(a);
+        let mut groups = vec![];
+        let mut skipped = 0;
+        registry(&app, &[], &mut groups, &mut skipped);
+        let match_key = groups
+            .iter()
+            .find(|t| t.kind == "Путь к приложению")
+            .unwrap();
+        assert_eq!(match_key.clean(), 1);
+        assert!(HKCU.open_subkey(&key).is_err());
+        let (k, _) = HKCU.create_subkey(&changed).unwrap();
+        k.set_value("mine", &exe).unwrap();
+        k.set_value("other", &"keep").unwrap();
+        add_value(false, &changed, "mine", "test", &exe, &mut groups);
+        k.set_value("mine", &"replaced").unwrap();
+        assert_eq!(groups.last().unwrap().clean(), 0);
+        add_value(false, &changed, "mine", "test", &exe, &mut groups);
+        assert_eq!(groups.last().unwrap().clean(), 1);
+        assert_eq!(string(&k, "other"), "keep");
+        drop(k);
+        HKCU.delete_subkey(&changed).unwrap();
     }
 }
