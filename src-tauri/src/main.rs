@@ -14,12 +14,17 @@ use std::{
 use tauri::{Emitter, Manager};
 
 #[derive(Default)]
+struct LeftoverScan {
+    days: u8,
+    files: Vec<remnants::Remnant>,
+}
+#[derive(Default)]
 struct Store {
     files: Mutex<Vec<Item>>,
     stop: AtomicBool,
     review: Mutex<Option<removal::Plan>>,
     disk: Mutex<Option<disk::Tree>>,
-    lost: Mutex<Vec<remnants::Remnant>>,
+    lost: Mutex<LeftoverScan>,
     processes: Mutex<tasks::Monitor>,
 }
 fn vault() -> Result<PathBuf, String> {
@@ -334,23 +339,22 @@ fn disk_show(state: tauri::State<Store>, token: String, id: usize) -> Result<(),
     Ok(())
 }
 #[tauri::command]
-async fn find_remnants(app: tauri::AppHandle) -> Result<remnants::Found, String> {
+async fn find_remnants(app: tauri::AppHandle, days: u8) -> Result<remnants::Found, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
-        let mut disk = state.disk.try_lock().map_err(|_| busy())?;
+        let _disk = state.disk.try_lock().map_err(|_| busy())?;
         let mut lost = state.lost.try_lock().map_err(|_| busy())?;
         state.stop.store(false, Ordering::Relaxed);
-        if disk.is_none() {
-            *disk = Some(disk::Tree::scan(
-                &disk::system_root()?,
-                &state.stop,
-                |n, folder| {
-                    let _ = app.emit("progress", (n, folder));
-                },
-            )?)
-        }
-        let report = remnants::scan(&disk.as_ref().unwrap().executables, &state.stop)?;
-        *lost = report.files.clone();
+        // A map can predate an install or uninstall. Refresh the lightweight
+        // EXE index while leaving the user's open map intact.
+        let exes = disk::executable_names(&disk::system_root()?, &state.stop, |n, folder| {
+            let _ = app.emit("progress", (n, folder));
+        })?;
+        let report = remnants::scan(&exes, &state.stop, days)?;
+        *lost = LeftoverScan {
+            days,
+            files: report.files.clone(),
+        };
         Ok(report)
     })
     .await
@@ -362,19 +366,19 @@ async fn delete_remnants(app: tauri::AppHandle, ids: HashSet<String>) -> Result<
         let state = app.state::<Store>();
         let mut disk = state.disk.try_lock().map_err(|_| busy())?;
         let mut lost = state.lost.try_lock().map_err(|_| busy())?;
-        if ids.is_empty() || !ids.iter().all(|id| lost.iter().any(|i| &i.id == id)) {
+        if ids.is_empty() || !ids.iter().all(|id| lost.files.iter().any(|i| &i.id == id)) {
             return Err("Обновите список потеряшек".into());
         }
         state.stop.store(false, Ordering::Relaxed);
         let exes = disk::executable_names(&disk::system_root()?, &state.stop, |n, path| {
             let _ = app.emit("progress", (n, path));
         })?;
-        let fresh = remnants::scan(&exes, &state.stop)?;
+        let fresh = remnants::scan(&exes, &state.stop, lost.days)?;
         if state.stop.load(Ordering::Relaxed) {
             return Err("Проверка остановлена".into());
         }
         *disk = None;
-        Ok(remnants::delete(&mut lost, &ids, fresh))
+        Ok(remnants::delete(&mut lost.files, &ids, fresh))
     })
     .await
     .map_err(|e| e.to_string())?

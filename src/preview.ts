@@ -134,6 +134,18 @@ const processes = [
 }));
 let lost = [
   [
+    "Forza Horizon 5",
+    "Local/Forza Horizon 5/Media/ShaderCache/effects.bin",
+    530,
+    "Старые служебные файлы. Связь с EXE или процессом не найдена",
+  ],
+  [
+    "Atelier Studios / Old Title",
+    "LocalLow/Atelier Studios/Old Title/Player-prev.log",
+    360,
+    "Старые служебные файлы. Связь с EXE или процессом не найдена",
+  ],
+  [
     "SketchShelf",
     "Roaming/SketchShelf/Cache/index.bin",
     273,
@@ -437,7 +449,25 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     return diskPage(Number(data.id), String(data.query), Number(data.offset));
   if (cmd === "find_remnants") {
     await scanDemo();
-    return { files: [...lost], skipped: 0, limited: false };
+    const excluded = [
+      [
+        "Local/Forza Horizon 5/Saved/SaveGames",
+        "Сохранения, профили и настройки защищены",
+      ],
+      [
+        "LocalLow/Atelier Studios/Live Title",
+        "Найдена связь с приложением, EXE, процессом или службой",
+      ],
+      [
+        "Local/Packages/Example.Music_123456789abcd",
+        "Пакет зарегистрирован в Windows",
+      ],
+      ["Roaming/PhotoLab", "В папке есть файлы моложе выбранного срока"],
+    ].map(([path, reason]) => ({
+      path: ("C:/Users/Alex/AppData/" + path).replaceAll("/", "\\"),
+      reason,
+    }));
+    return { files: [...lost], excluded, skipped: 0, limited: false };
   }
   if (cmd === "delete_remnants") {
     await scanDemo();

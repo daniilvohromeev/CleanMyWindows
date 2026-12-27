@@ -5,9 +5,11 @@ use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::fs;
 use walkdir::WalkDir;
+mod rules;
+use rules::{candidate, private_dir, shared_dir};
 
 const UNLINKED: &str = "Старые служебные файлы. Связь с EXE или процессом не найдена";
-const AGE: u64 = 30 * 86400_000_000_000;
+
 fn key(s: &str) -> String {
     s.to_lowercase()
         .chars()
@@ -61,6 +63,7 @@ pub fn remember(apps: &[crate::removal::Product]) {
 #[derive(Default)]
 struct Evidence {
     active: HashSet<String>,
+    publishers: HashSet<String>,
     previous: HashSet<String>,
     missing: HashSet<String>,
 }
@@ -74,9 +77,12 @@ fn evidence(exes: &HashSet<String>) -> Result<Evidence, String> {
     }
     for p in crate::removal::inventory()? {
         e.active.insert(key(&p.name));
-        e.active.insert(key(&p.publisher));
+        e.publishers.insert(key(&p.publisher));
     }
     for t in crate::tasks::snapshot()?.1 {
+        if !t.path.is_empty() {
+            e.active.insert(key(&t.path));
+        }
         e.active
             .insert(key(t.name.to_lowercase().trim_end_matches(".exe")));
     }
@@ -227,17 +233,15 @@ fn protected(name: &str) -> bool {
 }
 impl Evidence {
     fn blocked(&self, name: &str) -> bool {
+        protected(name) || self.linked(name) || self.publishers.contains(&key(name))
+    }
+    fn linked(&self, name: &str) -> bool {
         let n = key(name);
-        protected(name)
-            || self
-                .active
-                .iter()
-                .any(|v| v.contains(&n) || (v.len() >= 4 && n.contains(v)))
+        self.active
+            .iter()
+            .any(|v| v.contains(&n) || (v.len() >= 4 && n.contains(v)))
     }
     fn reason(&self, name: &str, folder: &Path) -> Option<&'static str> {
-        if self.blocked(name) {
-            return None;
-        }
         if self.previous.contains(&fingerprint(name)) {
             return Some("Раньше программа была в списке установленных");
         }
@@ -268,19 +272,7 @@ impl Evidence {
         ) {
             return Some("Папка известного приложения, установка и EXE не найдены");
         }
-        // Weak evidence: require a recognizable service directory and a
-        // completely inactive profile. Do not treat arbitrary data as cache.
-        [
-            "Cache",
-            "Code Cache",
-            "GPUCache",
-            "Logs",
-            "CrashPad",
-            "CrashDumps",
-        ]
-        .iter()
-        .any(|dir| folder.join(dir).is_dir())
-        .then_some(UNLINKED)
+        None
     }
 }
 #[derive(Serialize, Clone, Debug)]
@@ -297,26 +289,9 @@ pub struct Remnant {
 #[derive(Serialize, Default)]
 pub struct Found {
     pub files: Vec<Remnant>,
+    pub excluded: Vec<Exclusion>,
     pub skipped: usize,
     pub limited: bool,
-}
-fn eligible(path: &Path, kind: &str) -> bool {
-    let ext = path
-        .extension()
-        .and_then(|e| e.to_str())
-        .unwrap_or("")
-        .to_ascii_lowercase();
-    match kind {
-        "logs" => matches!(ext.as_str(), "log" | "old" | "etl"),
-        "crashdumps" | "crashpad" => matches!(ext.as_str(), "dmp" | "mdmp"),
-        "cache" | "code cache" | "gpucache" | "shadercache" | "cachestorage" | "dawncache" => {
-            matches!(
-                ext.as_str(),
-                "" | "cache" | "tmp" | "bin" | "dat" | "log" | "old" | "index"
-            )
-        }
-        _ => false,
-    }
 }
 fn dump_owner(p: &Path) -> Option<&str> {
     let stem = p.file_stem()?.to_str()?;
@@ -329,145 +304,405 @@ fn dump_owner(p: &Path) -> Option<&str> {
     }
     Some(&exe[..exe.len() - 4])
 }
-fn collect(bases: &[PathBuf], e: &Evidence, stop: &AtomicBool) -> Result<Found, String> {
-    let mut out = Found::default();
-    let epoch = now();
-    let mut seen = HashSet::new();
-    for base in bases {
-        if !valid(base) {
-            out.skipped += 1;
-            continue;
+const ACTIVE: &str = "Найдена связь с приложением, EXE, процессом или службой";
+const PROTECTED: &str = "Системная или общая папка";
+const RECENT: &str = "В папке есть файлы моложе выбранного срока";
+const PROGRAM: &str = "В папке остались исполняемые файлы";
+const UNKNOWN: &str = "Нет подходящего кэша, журналов или дампов";
+const UNSAFE: &str = "Не удалось безопасно проверить всё содержимое";
+const PERSONAL: &str = "Сохранения, профили и настройки защищены";
+const REGISTERED: &str = "Пакет зарегистрирован в Windows";
+const UNVERIFIED: &str = "Не удалось проверить регистрацию пакета";
+const PKG_CACHE: &str = "Кэш или временные данные незарегистрированного пакета";
+
+#[derive(Serialize, Debug)]
+pub struct Exclusion {
+    pub path: PathBuf,
+    pub reason: &'static str,
+}
+
+impl Found {
+    fn exclude(&mut self, path: &Path, reason: &'static str) {
+        if matches!(reason, UNSAFE | UNVERIFIED) {
+            self.skipped += 1;
         }
-        let Ok(dirs) = fs::read_dir(base) else {
-            out.skipped += 1;
-            continue;
+        if self.excluded.len() < 5000 && path.to_str().is_some() {
+            self.excluded.push(Exclusion {
+                path: path.into(),
+                reason,
+            })
+        } else {
+            self.skipped += 1;
+        }
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Scope {
+    Profile,
+    Publisher,
+    Package,
+    Dumps,
+}
+
+#[cfg(windows)]
+fn registered(name: &str) -> Option<bool> {
+    use windows_sys::Win32::{
+        Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS},
+        Storage::Packaging::Appx::GetPackagesByPackageFamily,
+    };
+    let name: Vec<u16> = name.encode_utf16().chain(Some(0)).collect();
+    let (mut count, mut length) = (0, 0);
+    // Size query only. Failure cannot establish that the package is absent.
+    let result = unsafe {
+        GetPackagesByPackageFamily(
+            name.as_ptr(),
+            &mut count,
+            std::ptr::null_mut(),
+            &mut length,
+            std::ptr::null_mut(),
+        )
+    };
+    match result {
+        ERROR_SUCCESS => Some(count > 0),
+        ERROR_INSUFFICIENT_BUFFER => Some(true),
+        _ => None,
+    }
+}
+#[cfg(not(windows))]
+fn registered(_: &str) -> Option<bool> {
+    None
+}
+
+struct Scan<'a> {
+    evidence: &'a Evidence,
+    stop: &'a AtomicBool,
+    epoch: u64,
+    age: u64,
+    out: Found,
+    seen: HashSet<PathBuf>,
+    package: fn(&str) -> Option<bool>,
+}
+impl Scan<'_> {
+    fn cancelled(&self) -> Result<(), String> {
+        if self.stop.load(Ordering::Relaxed) {
+            Err("Проверка остановлена".into())
+        } else {
+            Ok(())
+        }
+    }
+
+    fn enumerate(&mut self, base: &Path, root: &Path, parent: Option<Scope>) -> Result<(), String> {
+        self.cancelled()?;
+        if !valid(root) {
+            self.out.exclude(root, UNSAFE);
+            return Ok(());
+        }
+        let Ok(dirs) = fs::read_dir(root) else {
+            self.out.exclude(root, UNSAFE);
+            return Ok(());
         };
-        for d in dirs.flatten() {
-            if stop.load(Ordering::Relaxed) {
-                return Err("Проверка остановлена".into());
+        for entry in dirs {
+            self.cancelled()?;
+            if self.out.limited {
+                break;
             }
-            let folder = d.path();
-            if !d.file_type().is_ok_and(|t| t.is_dir()) || !valid(&folder) {
+            let Ok(d) = entry else {
+                self.out.skipped += 1;
+                continue;
+            };
+            let path = d.path();
+            let Ok(typ) = d.file_type() else {
+                self.out.exclude(&path, UNSAFE);
+                continue;
+            };
+            if !typ.is_dir() {
                 continue;
             }
-            let name = d.file_name().to_string_lossy().to_string();
-            let is_dump = name.eq_ignore_ascii_case("CrashDumps");
-            let reason = if is_dump {
-                Some("Старый дамп сбоя, соответствующий EXE не найден")
-            } else {
-                e.reason(&name, &folder)
+            let Ok(name) = d.file_name().into_string() else {
+                self.out.skipped += 1;
+                continue;
             };
-            let Some(reason) = reason else { continue };
-            let mut pending = vec![];
-            let mut excluded = false;
-            let weak = reason == UNLINKED;
-            for entry in WalkDir::new(&folder)
-                .follow_root_links(false)
-                .follow_links(false)
-            {
-                if stop.load(Ordering::Relaxed) {
-                    return Err("Проверка остановлена".into());
-                }
-                let Ok(f) = entry else {
-                    out.skipped += 1;
-                    excluded = true;
-                    break;
-                };
-                let Ok(m) = f.metadata() else {
-                    out.skipped += 1;
-                    excluded = true;
-                    break;
-                };
-                if !ordinary(&m) {
-                    out.skipped += 1;
-                    excluded = true;
-                    break;
-                }
-                if weak && m.is_file() && stamp(&m).is_none_or(|t| epoch.saturating_sub(t) < AGE) {
-                    excluded = true;
-                    break;
-                }
-                if !m.is_file() {
-                    continue;
-                }
-                let p = f.path();
-                if p.extension().is_some_and(|s| {
-                    [
-                        "exe", "dll", "com", "sys", "msix", "bat", "cmd", "ps1", "jar", "msi",
-                        "scr", "vbs", "py",
-                    ]
-                    .iter()
-                    .any(|x| s.eq_ignore_ascii_case(x))
-                }) {
-                    excluded = true;
-                    break;
-                }
-                let Some(t) = stamp(&m) else { continue };
-                if m.len() == 0 || epoch.saturating_sub(t) < AGE || p.to_str().is_none() {
-                    continue;
-                }
-                let (owner, kind) = if is_dump {
-                    let Some(app) = dump_owner(p) else { continue };
-                    if f.depth() != 1 || e.blocked(app) {
-                        continue;
-                    }
-                    (app, "crashdumps".to_string())
+            if !valid(&path) {
+                self.out.exclude(&path, UNSAFE);
+                continue;
+            }
+            if parent.is_none() && name.eq_ignore_ascii_case("Packages") {
+                self.enumerate(base, &path, Some(Scope::Package))?;
+                continue;
+            }
+            if private_dir(&name) {
+                self.out.exclude(&path, PERSONAL);
+                continue;
+            }
+            let n = key(&name);
+            let publisher = parent.is_none()
+                && (n.ends_with("studios")
+                    || n.ends_with("studio")
+                    || n.ends_with("games")
+                    || self.evidence.publishers.contains(&n));
+            if publisher && !protected(n.strip_suffix("games").unwrap_or(&n)) {
+                // A studio can have a live title and a removed one side by side.
+                // Keep direct publisher data isolated from each title.
+                if self.evidence.blocked(&name) {
+                    self.out.exclude(&path, ACTIVE);
                 } else {
-                    if f.depth() < 2 {
-                        continue;
-                    }
-                    let Some(first) = p
-                        .strip_prefix(&folder)
-                        .ok()
-                        .and_then(|s| s.iter().next())
-                        .and_then(|s| s.to_str())
-                    else {
+                    self.profile(base, &path, &name, UNLINKED, Scope::Publisher)?;
+                }
+                self.enumerate(base, &path, Some(Scope::Publisher))?;
+                continue;
+            }
+            let scope = if parent == Some(Scope::Package) {
+                Scope::Package
+            } else if parent.is_none() && name.eq_ignore_ascii_case("CrashDumps") {
+                Scope::Dumps
+            } else {
+                Scope::Profile
+            };
+            let owner = if parent == Some(Scope::Publisher) {
+                if shared_dir(&n) {
+                    continue;
+                }
+                format!("{} / {}", root.file_name().unwrap().to_string_lossy(), name)
+            } else {
+                name.clone()
+            };
+            let reason = match scope {
+                Scope::Dumps => "Старый дамп сбоя, соответствующий EXE не найден",
+                Scope::Package => {
+                    let Some((product, publisher)) = name.rsplit_once('_') else {
+                        self.out.exclude(&path, UNVERIFIED);
                         continue;
                     };
-                    (name.as_str(), first.to_lowercase())
+                    if publisher.len() != 13 || product.is_empty() {
+                        self.out.exclude(&path, UNVERIFIED);
+                        continue;
+                    }
+                    match (self.package)(&name) {
+                        Some(true) => {
+                            self.out.exclude(&path, REGISTERED);
+                            continue;
+                        }
+                        None => {
+                            self.out.exclude(&path, UNVERIFIED);
+                            continue;
+                        }
+                        Some(false) => {}
+                    }
+                    let lower = product.to_ascii_lowercase();
+                    let short = lower.strip_prefix("microsoft.").unwrap_or(&lower);
+                    if protected(short) || short.starts_with("xbox") || short.starts_with("win32") {
+                        self.out.exclude(&path, PROTECTED);
+                        continue;
+                    }
+                    if self.evidence.linked(short) {
+                        self.out.exclude(&path, ACTIVE);
+                        continue;
+                    }
+                    PKG_CACHE
+                }
+                Scope::Profile | Scope::Publisher => {
+                    if protected(&name) {
+                        self.out.exclude(&path, PROTECTED);
+                        continue;
+                    }
+                    if self.evidence.linked(&name) || self.evidence.publishers.contains(&n) {
+                        self.out.exclude(&path, ACTIVE);
+                        continue;
+                    }
+                    self.evidence.reason(&name, &path).unwrap_or(UNLINKED)
+                }
+            };
+            self.profile(base, &path, &owner, reason, scope)?;
+        }
+        Ok(())
+    }
+
+    fn profile(
+        &mut self,
+        base: &Path,
+        folder: &Path,
+        owner: &str,
+        reason: &'static str,
+        scope: Scope,
+    ) -> Result<(), String> {
+        let mut pending = Vec::new();
+        let mut skipped = None;
+        let mut private = false;
+        let mut recent = false;
+        let weak = matches!(reason, UNLINKED | PKG_CACHE);
+        let mut walker = WalkDir::new(folder)
+            .follow_root_links(false)
+            .follow_links(false)
+            .into_iter();
+        while let Some(entry) = walker.next() {
+            self.cancelled()?;
+            let Ok(f) = entry else {
+                skipped = Some(UNSAFE);
+                break;
+            };
+            let Ok(m) = f.metadata() else {
+                skipped = Some(UNSAFE);
+                break;
+            };
+            if !ordinary(&m) {
+                skipped = Some(UNSAFE);
+                break;
+            }
+            let path = f.path();
+            let Some(name) = f.file_name().to_str() else {
+                skipped = Some(UNSAFE);
+                break;
+            };
+            if m.is_dir() {
+                if f.depth() == 0 {
+                    continue;
+                }
+                if scope == Scope::Publisher && f.depth() == 1 && !shared_dir(&key(name)) {
+                    walker.skip_current_dir();
+                } else if private_dir(name) {
+                    private = true;
+                    self.out.exclude(path, PERSONAL);
+                    walker.skip_current_dir();
+                } else if scope == Scope::Package
+                    && f.depth() == 1
+                    && !matches!(
+                        name.to_ascii_lowercase().as_str(),
+                        "localcache" | "tempstate"
+                    )
+                {
+                    walker.skip_current_dir();
+                } else if scope == Scope::Profile
+                    && f.depth() == 1
+                    && !shared_dir(&key(name))
+                    && !protected(name)
+                    && self.evidence.linked(name)
+                {
+                    self.out.exclude(path, ACTIVE);
+                    walker.skip_current_dir();
+                }
+                continue;
+            }
+            if !m.is_file() {
+                continue;
+            }
+            if path.extension().is_some_and(|s| {
+                [
+                    "exe", "dll", "com", "sys", "msix", "bat", "cmd", "ps1", "jar", "msi", "scr",
+                    "vbs", "py",
+                ]
+                .iter()
+                .any(|ext| s.eq_ignore_ascii_case(ext))
+            }) {
+                skipped = Some(PROGRAM);
+                break;
+            }
+            let Some(t) = stamp(&m) else {
+                skipped = Some(UNSAFE);
+                break;
+            };
+            if self.epoch.saturating_sub(t) < self.age {
+                recent = true;
+                if weak {
+                    break;
+                }
+                continue;
+            }
+            if m.len() == 0 || m.permissions().readonly() {
+                continue;
+            }
+            let app = if scope == Scope::Dumps {
+                let Some(app) = dump_owner(path) else {
+                    continue;
                 };
-                if weak
-                    && !p.extension().and_then(|v| v.to_str()).is_some_and(|ext| {
-                        matches!(
-                            ext.to_ascii_lowercase().as_str(),
-                            "tmp" | "cache" | "log" | "dmp" | "mdmp" | "etl"
-                        )
+                if f.depth() != 1
+                    || self.evidence.blocked(app)
+                    || !path.extension().is_some_and(|ext| {
+                        ext.eq_ignore_ascii_case("dmp") || ext.eq_ignore_ascii_case("mdmp")
                     })
                 {
                     continue;
                 }
-                if m.permissions().readonly()
-                    || !eligible(p, &kind)
-                    || !seen.insert(p.to_path_buf())
-                {
+                app
+            } else {
+                let relative = path.strip_prefix(folder).unwrap();
+                if !candidate(relative, scope, weak) {
                     continue;
                 }
-                if pending.len() + out.files.len() >= 20000 {
-                    out.limited = true;
-                    break;
-                }
-                pending.push(Remnant {
-                    id: format!("{epoch}-{}", seen.len()),
-                    app: owner.into(),
-                    path: p.to_path_buf(),
-                    base: base.clone(),
-                    reason: reason.into(),
-                    size: m.len(),
-                    modified: t,
-                });
+                owner
+            };
+            if !self.seen.insert(path.to_path_buf()) {
+                continue;
             }
-            if !excluded && !out.limited {
-                out.files.extend(pending)
-            }
-            if out.limited {
+            if pending.len() + self.out.files.len() >= 20000 {
+                self.out.limited = true;
                 break;
             }
+            pending.push(Remnant {
+                id: format!("{}-{}", self.epoch, self.seen.len()),
+                app: app.into(),
+                reason: reason.into(),
+                path: path.into(),
+                base: base.into(),
+                size: m.len(),
+                modified: t,
+            });
         }
+        if let Some(why) = skipped {
+            self.out.exclude(folder, why)
+        } else if recent && weak {
+            self.out.exclude(folder, RECENT)
+        } else if pending.is_empty() {
+            if (scope == Scope::Publisher || private) && !recent {
+                return Ok(());
+            }
+            self.out
+                .exclude(folder, if recent { RECENT } else { UNKNOWN })
+        } else if !self.out.limited {
+            self.out.files.extend(pending)
+        }
+        Ok(())
     }
-    out.files.sort_by_key(|r| std::cmp::Reverse(r.size));
-    Ok(out)
 }
-pub fn scan(exes: &HashSet<String>, stop: &AtomicBool) -> Result<Found, String> {
+
+fn collect_with(
+    bases: &[PathBuf],
+    e: &Evidence,
+    stop: &AtomicBool,
+    days: u8,
+    package: fn(&str) -> Option<bool>,
+) -> Result<Found, String> {
+    if !matches!(days, 1 | 7 | 30 | 90) {
+        return Err("Недопустимый срок поиска".into());
+    }
+    let mut scan = Scan {
+        evidence: e,
+        stop,
+        epoch: now(),
+        age: u64::from(days) * 86400_000_000_000,
+        out: Found::default(),
+        seen: HashSet::new(),
+        package,
+    };
+    for base in bases {
+        scan.enumerate(base, base, None)?;
+    }
+    scan.out.files.sort_by_key(|r| std::cmp::Reverse(r.size));
+    scan.out.excluded.sort_by_key(|r| {
+        r.path
+            .file_name()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .to_lowercase()
+    });
+    Ok(scan.out)
+}
+
+#[cfg(test)]
+fn collect(bases: &[PathBuf], e: &Evidence, stop: &AtomicBool) -> Result<Found, String> {
+    collect_with(bases, e, stop, 30, registered)
+}
+pub fn scan(exes: &HashSet<String>, stop: &AtomicBool, days: u8) -> Result<Found, String> {
     let mut bases: Vec<_> = [dirs::data_local_dir(), dirs::data_dir()]
         .into_iter()
         .flatten()
@@ -475,7 +710,7 @@ pub fn scan(exes: &HashSet<String>, stop: &AtomicBool) -> Result<Found, String> 
     if let Some(p) = dirs::data_local_dir().and_then(|p| p.parent().map(|v| v.join("LocalLow"))) {
         bases.push(p)
     }
-    collect(&bases, &evidence(exes)?, stop)
+    collect_with(&bases, &evidence(exes)?, stop, days, registered)
 }
 pub fn delete(current: &mut Vec<Remnant>, ids: &HashSet<String>, fresh: Found) -> Outcome {
     let valid_files: HashSet<_> = fresh
@@ -496,6 +731,7 @@ pub fn delete(current: &mut Vec<Remnant>, ids: &HashSet<String>, fresh: Found) -
             return true;
         };
         if !m.is_file()
+            || m.permissions().readonly()
             || m.len() != r.size
             || stamp(&m) != Some(r.modified)
             || crate::delete_file(&r.path).is_err()
@@ -509,101 +745,4 @@ pub fn delete(current: &mut Vec<Remnant>, ids: &HashSet<String>, fresh: Found) -
     result
 }
 #[cfg(test)]
-mod tests {
-    use super::*;
-    fn stale(p: &Path) {
-        fs::create_dir_all(p.parent().unwrap()).unwrap();
-        fs::write(p, "old").unwrap();
-        fs::File::options()
-            .write(true)
-            .open(p)
-            .unwrap()
-            .set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(40 * 86400))
-            .unwrap()
-    }
-    #[test]
-    fn no_evidence_no_deletion() {
-        let d = tempfile::tempdir().unwrap();
-        let b = d.path().canonicalize().unwrap();
-        for path in [
-            "Personal/Cache/a.bin",
-            "Microsoft/Cache/b.bin",
-            "Figma/Cache/report.pdf",
-            "Figma/Profiles/cookie.bin",
-            "Slack/Logs/old.log",
-            "Zoom/Cache/app.exe",
-            "Zoom/Cache/a.bin",
-            "CrashDumps/explorer.exe.4.dmp",
-        ] {
-            stale(&b.join(path))
-        }
-        fs::write(b.join("Figma/Cache/new.tmp"), "recent").unwrap();
-        let mut e = Evidence::default();
-        e.active.insert("slack".into());
-        e.previous.insert(fingerprint("Microsoft"));
-        assert!(collect(&[b], &e, &AtomicBool::new(false))
-            .unwrap()
-            .files
-            .is_empty());
-    }
-    #[test]
-    fn unlinked_junk_excludes_personal_data_recent_activity_and_live_apps() {
-        let d = tempfile::tempdir().unwrap();
-        let b = d.path().canonicalize().unwrap();
-        for path in [
-            "GoneTool/Cache/old.tmp",
-            "GoneTool/Logs/error.log",
-            "GoneTool/Cache/db.dat",
-            "GoneTool/Cache/file.xlsx",
-            "GoneTool/record.log",
-            "LiveTool/Cache/a.tmp",
-            "NewTool/Logs/a.log",
-            "PortableTool/Cache/a.cache",
-            "PortableTool/bin/start.exe",
-            "MyPictures/old.jpg",
-        ] {
-            stale(&b.join(path))
-        }
-        fs::write(b.join("NewTool/config"), "recent").unwrap();
-        let mut e = Evidence::default();
-        e.active.insert("livetool".into());
-        let scan =
-            |e: &Evidence| collect(std::slice::from_ref(&b), e, &AtomicBool::new(false)).unwrap();
-        let mut out = scan(&e);
-        assert_eq!(out.files.len(), 2);
-        assert!(out
-            .files
-            .iter()
-            .all(|f| f.reason == UNLINKED && f.app == "GoneTool"));
-        let ids = out.files.iter().map(|f| f.id.clone()).collect();
-        e.active.insert("gonetool".into());
-        assert_eq!(delete(&mut out.files, &ids, scan(&e)).success.len(), 0);
-    }
-    #[test]
-    fn rechecks_before_deleting() {
-        let d = tempfile::tempdir().unwrap();
-        let b = d.path().canonicalize().unwrap();
-        for path in [
-            "OldProduct/Cache/a.bin",
-            "OldProduct/Logs/out.log",
-            "CrashDumps/Removed.exe.455.dmp",
-            "LostTool/Cache/old.tmp",
-        ] {
-            stale(&b.join(path))
-        }
-        let mut e = Evidence::default();
-        e.previous.insert(fingerprint("OldProduct"));
-        e.missing.insert("losttool".into());
-        let scan =
-            |e: &Evidence| collect(std::slice::from_ref(&b), e, &AtomicBool::new(false)).unwrap();
-        let mut out = scan(&e);
-        assert_eq!(out.files.len(), 4);
-        let ids = out.files.iter().map(|r| r.id.clone()).collect();
-        e.active.insert("oldproduct".into());
-        fs::write(b.join("LostTool/Cache/old.tmp"), "edited").unwrap();
-        assert_eq!(delete(&mut out.files, &ids, scan(&e)).success.len(), 1);
-        assert!(
-            b.join("OldProduct/Cache/a.bin").exists() && b.join("LostTool/Cache/old.tmp").exists()
-        );
-    }
-}
+mod tests;

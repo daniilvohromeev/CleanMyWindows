@@ -2,6 +2,7 @@ import { tr, locale } from "./i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   ChevronRight,
+  Copy,
   LockKeyhole,
   Search,
   RefreshCw,
@@ -30,7 +31,12 @@ type Lost = {
   modified: number;
   reason: string;
 };
-type Found = { files: Lost[]; skipped: number; limited: boolean };
+type Found = {
+  files: Lost[];
+  excluded: { path: string; reason: string }[];
+  skipped: number;
+  limited: boolean;
+};
 type Login = {
   id: string;
   name: string;
@@ -284,6 +290,8 @@ export function Remnants({
   refresh: () => void;
 }) {
   const [data, setData] = useState<Found>();
+  const [age, setAge] = useState(30);
+  const [excluded, showExcluded] = useState(false);
   const [selected, select] = useState(new Set<string>());
   const [query, setQuery] = useState("");
   const [waiting, setWaiting] = useState("");
@@ -291,9 +299,17 @@ export function Remnants({
   const [limit, setLimit] = useState(80);
   const files = data?.files || [];
   const picked = files.filter((i) => selected.has(i.id));
-  const matches = files.filter((f) =>
-    (f.app + " " + f.path).toLowerCase().includes(query.toLowerCase()),
+  const terms = query.trim().toLowerCase().split(/\s+/);
+  const includes = (path: string) =>
+    terms.every((word) => path.toLowerCase().includes(word));
+  const matches = files.filter((f) => includes(f.app + " " + f.path));
+  const hidden = (data?.excluded ?? []).filter((f) =>
+    includes(f.path + " " + tr(f.reason)),
   );
+  const showingExcluded =
+    data &&
+    (excluded || (!matches.length && hidden.length > 0 && !!query.trim()));
+  const count = showingExcluded ? hidden.length : matches.length;
   async function check(remove = false) {
     ask(false);
     lock(true);
@@ -305,7 +321,8 @@ export function Remnants({
     );
     try {
       if (!remove) {
-        const result = await call<Found>("find_remnants");
+        const result = await call<Found>("find_remnants", { days: age });
+        showExcluded(false);
         setData(result);
         record(
           tr("Потеряшки"),
@@ -340,24 +357,76 @@ export function Remnants({
   if (waiting) return <Working title={waiting} progress={progress} />;
   return (
     <>
-      <div className="tools">
-        <b>
-          {tr("Потеряшки")}
-          {data ? " · " + num(files.length) : ""}
-        </b>
+      <div className="tools lostTools">
+        <Select
+          label={tr("Возраст потеряшек")}
+          value={String(age)}
+          change={(value) => {
+            if (+value === age) return;
+            setAge(+value);
+            setData(undefined);
+            select(new Set());
+            setLimit(80);
+            showExcluded(false);
+          }}
+          options={{
+            1: tr("От 1 дня"),
+            7: tr("От 7 дней"),
+            30: tr("От 30 дней"),
+            90: tr("От 90 дней"),
+          }}
+        />
         {data && (
-          <Find query={query} change={setQuery} hint={tr("Поиск по пути")} />
+          <Find
+            query={query}
+            change={(s) => {
+              setQuery(s);
+              setLimit(80);
+              showExcluded(false);
+            }}
+            hint={tr("Программа или путь")}
+          />
         )}
         <button className="soft accent" onClick={() => check()}>
           <ScanSearch size={16} />
           {data ? tr("Проверить снова") : tr("Начать поиск")}
         </button>
       </div>
-      <small>
-        {tr(
-          "Кэш, журналы и дампы в AppData от 30 дней. Проверяем EXE, процессы, установки, службы и автозагрузку. Связь может быть неочевидной — проверьте пути.",
-        )}
-      </small>
+      {data ? (
+        <div className="lostViews">
+          <button
+            aria-pressed={!showingExcluded}
+            onClick={() => {
+              showExcluded(false);
+              setLimit(80);
+            }}
+            disabled={!matches.length && !!hidden.length && !!query.trim()}
+          >
+            {tr("Файлы")} · {num(matches.length)}
+          </button>
+          <button
+            aria-pressed={!!showingExcluded}
+            onClick={() => {
+              showExcluded(true);
+              setLimit(80);
+            }}
+          >
+            <LockKeyhole size={14} />
+            {tr("Исключённые папки")} · {num(hidden.length)}
+          </button>
+          <small>
+            {showingExcluded
+              ? tr("Только для просмотра")
+              : tr("Проверьте пути перед удалением")}
+          </small>
+        </div>
+      ) : (
+        <small>
+          {tr(
+            "Ищем кэш, журналы и дампы в AppData. Сверяем EXE, процессы, установки, пакеты Windows, службы и автозагрузку. Сохранения и профили защищены.",
+          )}
+        </small>
+      )}
       {data && (data.skipped > 0 || data.limited) && (
         <small className="warn">
           {data.limited ? tr("Достигнут лимит. ") : ""}
@@ -365,8 +434,8 @@ export function Remnants({
           {data.skipped}
         </small>
       )}
-      <ScrollBox label={tr("Потеряшки")}>
-        {!matches.length && (
+      <ScrollBox label={tr("Потеряшки")} key={String(showingExcluded) + query}>
+        {!count && (
           <div className="empty">
             <ScanSearch />
             {!data
@@ -376,43 +445,67 @@ export function Remnants({
                 : tr("Подходящих файлов не найдено")}
           </div>
         )}
-        {matches.slice(0, limit).map((f) => (
-          <label key={f.id} className="line orphan">
-            <input
-              type="checkbox"
-              checked={selected.has(f.id)}
-              onChange={() => {
-                const s = new Set(selected);
-                if (s.has(f.id)) s.delete(f.id);
-                else s.add(f.id);
-                select(s);
-              }}
-            />
-            <span className="text">
-              <b>
-                {f.app} ·{" "}
-                {new Date(f.modified / 1e6).toLocaleDateString(locale())}
-              </b>
-              <small title={f.path}>{f.path}</small>
-              <small title={tr(f.reason)}>{tr(f.reason)}</small>
-            </span>
-            <b>{size(f.size)}</b>
-          </label>
-        ))}
-        {matches.length > limit && (
+        {showingExcluded
+          ? hidden.slice(0, limit).map((f) => (
+              <div key={f.path} className="line excludedFolder">
+                <LockKeyhole size={18} />
+                <span className="text">
+                  <b>{f.path.split(/[\\/]/).at(-1)}</b>
+                  <small title={f.path}>{f.path}</small>
+                  <small>{tr(f.reason)}</small>
+                </span>
+                <button
+                  className="plain"
+                  title={tr("Скопировать путь")}
+                  aria-label={tr("Скопировать путь") + " · " + f.path}
+                  onClick={() =>
+                    navigator.clipboard
+                      .writeText(f.path)
+                      .then(() => notify(tr("Путь скопирован")))
+                      .catch(() => notify(tr("Не удалось скопировать путь")))
+                  }
+                >
+                  <Copy size={17} />
+                </button>
+              </div>
+            ))
+          : matches.slice(0, limit).map((f) => (
+              <label key={f.id} className="line orphan">
+                <input
+                  type="checkbox"
+                  checked={selected.has(f.id)}
+                  onChange={() => {
+                    const s = new Set(selected);
+                    if (s.has(f.id)) s.delete(f.id);
+                    else s.add(f.id);
+                    select(s);
+                  }}
+                />
+                <span className="text">
+                  <b>
+                    {f.app} ·{" "}
+                    {new Date(f.modified / 1e6).toLocaleDateString(locale())}
+                  </b>
+                  <small title={f.path}>{f.path}</small>
+                  <small title={tr(f.reason)}>{tr(f.reason)}</small>
+                </span>
+                <b>{size(f.size)}</b>
+              </label>
+            ))}
+        {count > limit && (
           <button className="soft" onClick={() => setLimit(limit + 80)}>
             {tr("Показать ещё")}
           </button>
         )}
       </ScrollBox>
-      {files.length > 0 && (
+      {files.length > 0 && !showingExcluded && (
         <footer>
           <b>
             {tr("Выбрано: ")}
             {picked.length} · {size(sum(picked))}
           </b>
           <button
-            disabled={!picked.length}
+            disabled={!picked.length || !matches.length}
             className="soft danger"
             onClick={() => ask(true)}
           >

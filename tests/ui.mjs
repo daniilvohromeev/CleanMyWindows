@@ -386,14 +386,38 @@ async function run(width, height, theme) {
     await click("Начать поиск");
     await page.locator(".orphan").first().waitFor();
     assert.equal(await page.locator(".orphan input:checked").count(), 0);
+    const lostQuery = page.getByPlaceholder("Программа или путь");
+    await lostQuery.fill("horizon forza");
+    assert.equal(await page.locator(".orphan").count(), 1);
+    await page.getByRole("button", { name: /Исключённые папки/ }).click();
+    assert.match(
+      await page.locator(".excludedFolder").innerText(),
+      /Сохранения/,
+    );
+    assert.equal(await button("Удалить").count(), 0);
+    await lostQuery.fill("Live Title");
+    assert.match(
+      await page.locator(".excludedFolder").innerText(),
+      /процессом/,
+    );
+    await lostQuery.fill("Atelier");
+    assert.match(await page.locator(".orphan").innerText(), /Player-prev.log/);
+    await lostQuery.fill("");
+    await page.locator(".orphan").first().click();
+    await page.getByRole("combobox", { name: "Возраст потеряшек" }).click();
+    await page.getByRole("option", { name: "От 7 дней" }).click();
+    await click("Начать поиск");
+    await page.locator(".orphan").first().waitFor();
+    assert.equal(await page.locator(".orphan input:checked").count(), 0);
+    await snap("leftovers");
     await page.locator(".orphan").first().click();
     await click("Удалить");
     await click("Отмена");
-    assert.equal(await page.locator(".orphan").count(), 4);
+    assert.equal(await page.locator(".orphan").count(), 6);
     await click("Удалить");
     await click("Удалить навсегда");
     await wait(1100);
-    assert.equal(await page.locator(".orphan").count(), 3);
+    assert.equal(await page.locator(".orphan").count(), 5);
     await nav("Быстродействие");
     await click("Автозагрузка");
     await snap("startup");
@@ -553,7 +577,13 @@ async function localizedDisk() {
       /No matching EXE or process/,
     );
     assert.equal(await page.locator(".orphan input:checked").count(), 0);
-    console.log("Language and disk actions PASS");
+    await page.getByRole("button", { name: /Excluded folders/ }).click();
+    assert.equal(await page.locator(".excludedFolder").count(), 4);
+    assert.match(
+      await page.locator(".excludedFolder").first().innerText(),
+      /Game saves/,
+    );
+    console.log("Language, leftover diagnostics and disk actions PASS");
   } catch (e) {
     errors.push(String(e));
     console.log(e.stack);

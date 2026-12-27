@@ -1,9 +1,9 @@
 {
-  "version": "0.7.0",
+  "version": "0.7.1",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.7.0/CleanMyWindows-Setup-x64.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRenZOOGMxZjRLZjV1Nm5QSUJFQXJPa0hnY3ZyTUpDL0RKVE94UFJVazJrYzJ5NU10SlNzR21HWUdYQlcvcXB4Y0h6K1RzbUh4SjlBeWdMZEZEOHdRRG5xWWgrVUNYMEFnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Mzg0ODY0CWZpbGU6Q2xlYW5NeVdpbmRvd3MtU2V0dXAteDY0LmV4ZQl2ZXJzaW9uOjAuNy4wCnVEclZMSFg5bmtqK1VOeUZGcERxL2U2eFc4aXZLOW9KQTU5em5mS2hBaGp5RHM0N0R1UHV5NUt2Z0dEenZhZW9RQmJqRTQ1RFZtUTRURDE1cjJ1T0R3PT0K"
+      "url": "https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.7.1/CleanMyWindows-Setup-x64.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRenZOOGMxZjRLZjB5OWJBak43bmZoTGxYQVdsUnp6VEh5S2FSWHpwQzN5RXFPc2xwTDQyOS9MMnUvYTlqNTNqenREaGRBSFgwc3dIM2orblNaR3RKbDdBOHo2dFppMkFVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Mzg2MjA5CWZpbGU6Q2xlYW5NeVdpbmRvd3MtU2V0dXAteDY0LmV4ZQl2ZXJzaW9uOjAuNy4xCk8rNEh0Qk55ZGp0VEVOWFM0anJhSmVsNDNXTE9iOGFxdTE0M0hNdzY1TXNkck42Sno5QUs5NVRGYzY4RW5nL1RacVZKa1U3Mzc1N0Y0WlpreTZLVEFRPT0K"
     }
   }
 }

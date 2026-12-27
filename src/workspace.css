@@ -218,3 +218,49 @@
     max-height: calc(100vh - 375px);
   }
 }
+.lostViews {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lostViews button {
+  padding: 7px 12px;
+  border-radius: 9px;
+  color: var(--muted);
+  font-size: 14px;
+  gap: 6px;
+}
+.lostViews button:hover {
+  background: var(--hover);
+}
+.lostViews button[aria-pressed="true"] {
+  color: var(--text);
+  background: var(--active);
+}
+.lostViews small {
+  margin-left: auto;
+}
+.excludedFolder .text small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.excludedFolder > svg,
+.excludedFolder .text small:last-child {
+  color: var(--muted);
+}
+.lostTools .search {
+  flex: 1;
+  max-width: 320px;
+}
+.lostTools .search input {
+  width: 100%;
+}
+@media (max-width: 1020px) {
+  .lostViews small {
+    font-size: 12px;
+  }
+  .lostViews button {
+    font-size: 13px;
+  }
+}

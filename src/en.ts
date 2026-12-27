@@ -580,4 +580,34 @@ export const en: Record<string, string> = {
   "В деморежиме файлы не загружаются.":
     "Demo mode does not download any files.",
   "Дождитесь запуска установщика.": "Wait for the installer to start.",
+
+  "Найдена связь с приложением, EXE, процессом или службой":
+    "Linked to an app, EXE, process or service",
+  "Системная или общая папка": "System or shared folder",
+  "В папке есть файлы моложе выбранного срока":
+    "Contains files newer than the age limit",
+  "В папке остались исполняемые файлы": "Contains executable files",
+  "Нет подходящего кэша, журналов или дампов":
+    "No matching cache files, logs or dumps",
+  "Не удалось безопасно проверить всё содержимое":
+    "Some items could not be checked safely",
+  "Сохранения, профили и настройки защищены":
+    "Game saves, profiles and settings are protected",
+  "Пакет зарегистрирован в Windows": "Package registered in Windows",
+  "Не удалось проверить регистрацию пакета":
+    "Could not verify package registration",
+  "Кэш или временные данные незарегистрированного пакета":
+    "Cache or temporary files of an unregistered package",
+  "Недопустимый срок поиска": "Invalid age limit",
+  "Возраст потеряшек": "Minimum leftover age",
+  "От 1 дня": "1 day or older",
+  "От 7 дней": "7 days or older",
+  "От 30 дней": "30 days or older",
+  "От 90 дней": "90 days or older",
+  "Программа или путь": "App or path",
+  "Исключённые папки": "Excluded folders",
+  "Только для просмотра": "View only",
+  "Проверьте пути перед удалением": "Review paths before deleting",
+  "Ищем кэш, журналы и дампы в AppData. Сверяем EXE, процессы, установки, пакеты Windows, службы и автозагрузку. Сохранения и профили защищены.":
+    "Find AppData caches, logs and dumps. We check EXEs, processes, installed apps, Windows packages, services and startup items. Game saves and profiles are protected.",
 };
