@@ -1,4 +1,6 @@
-import { Protections, covers } from "./Safety";
+import { SourcePicker, type Source } from "./Storage";
+import { Sheet } from "./Safety";
+import { Protections, covers, canonical } from "./Safety";
 import { FileTree, ReviewTree, type Leftover as Lost } from "./FileTree";
 import { tr, locale } from "./i18n";
 import {
@@ -33,8 +35,12 @@ import { Lens } from "./Lens";
 import type { DiskPage } from "./lensModel";
 export type { DiskPage } from "./lensModel";
 type Found = {
+  applications?: number;
+  drives?: string[];
+  offline?: string[];
+  issues?: string[];
   files: Lost[];
-  excluded: { path: string; reason: string }[];
+  excluded: { path: string; reason: string; proof?: string }[];
   skipped: number;
   limited: boolean;
 };
@@ -171,13 +177,15 @@ export function DiskView({
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState("");
   const mounted = useRef(false);
-  async function scan() {
+  async function scan(next?: Source) {
     clearProgress();
     lock(true);
     setScanning(true);
     setError("");
     try {
-      const data = await call<DiskPage>("analyze_disk");
+      const data = await call<DiskPage>("analyze_disk", {
+        target: next?.id ?? page?.source?.id ?? null,
+      });
       setPage(data);
       save(data);
       record(
@@ -196,25 +204,37 @@ export function DiskView({
     if (!mounted.current && !snapshot) void scan();
     mounted.current = true;
   }, []);
-  const drive = sys?.disk?.slice(0, 2) || "Windows";
+  const source = page?.source;
+  const volume = source
+    ? { ...sys!, disk: source.drive, total: source.total, free: source.free }
+    : sys;
+  const drive = volume?.disk?.slice(0, 2) || "Windows";
   const title = (
     <header>
       <Gem name="space" />
       <div className="headingText">
         <h2>{tr("Анализ диска")}</h2>
-        <p>
-          {tr("Системный том ")}
-          {drive}
-          {sys?.total
-            ? tr(" · Свободно ") + size(sys.free) + tr(" из ") + size(sys.total)
+        <p title={source?.root}>
+          {source?.folder
+            ? source.root
+            : (source?.system === false ? tr("Диск ") : tr("Системный том ")) +
+              drive}
+          {volume?.total
+            ? tr(" · Свободно ") +
+              size(volume.free) +
+              tr(" из ") +
+              size(volume.total)
             : ""}
         </p>
       </div>
       {!scanning && (
-        <button className="soft" onClick={scan}>
-          <RefreshCw size={16} />
-          {tr("Проверить снова")}
-        </button>
+        <>
+          <SourcePicker value={source} change={(s) => s && scan(s)} />
+          <button className="soft" onClick={() => scan()}>
+            <RefreshCw size={16} />
+            {tr("Проверить снова")}
+          </button>
+        </>
       )}
     </header>
   );
@@ -235,7 +255,7 @@ export function DiskView({
       <Lens
         key={page.token}
         root={page}
-        sys={sys}
+        sys={volume}
         notify={notify}
         motion={motion}
         read={(id, query, offset) =>
@@ -253,7 +273,15 @@ export function DiskView({
             tr(" · Папок: ") +
             num(result.folders) +
             " · " +
-            size(result.bytes);
+            size(result.bytes) +
+            (result.before != null && result.after != null
+              ? " · " +
+                tr("Свободно до и после") +
+                " " +
+                size(result.before) +
+                " → " +
+                size(result.after)
+              : "");
           if (result.files || result.folders) {
             onDiskChanged();
             record(tr("Удаление с диска"), detail, result.bytes, result.files);
@@ -292,6 +320,35 @@ export function Remnants({
 }) {
   const [data, setData] = useState<Found>();
   const [age, setAge] = useState(30);
+  const [explain, setExplain] = useState(false);
+  const [diagnosis, describe] = useState<{ path: string; reason: string }>();
+  async function why() {
+    try {
+      const folder = await call<Source | null>("pick_folder");
+      if (!folder || !data) return;
+      const path = folder.root;
+      const k = canonical(path) + "\\";
+      const blocked = data.excluded
+        .filter((x) => k.startsWith(canonical(x.path) + "\\"))
+        .sort((a, b) => b.path.length - a.path.length)[0];
+      const matches = files.filter((i) => canonical(i.path).startsWith(k));
+      const reason = covers(rules, path)
+        ? tr("Защищено правилом исключения")
+        : blocked
+          ? tr(blocked.reason) + (blocked.proof ? " · " + blocked.proof : "")
+          : matches.length
+            ? tr("Найдено файлов: ") +
+              num(matches.length) +
+              " · " +
+              size(sum(matches))
+            : tr(
+                "В этом снимке нет кандидатов. Проверяются только известные служебные папки в AppData. После изменения файлов повторите поиск.",
+              );
+      describe({ path, reason });
+    } catch (e) {
+      notify(e);
+    }
+  }
   const [excluded, showExcluded] = useState(false);
   const [selected, select] = useState(new Set<string>());
   const [query, setQuery] = useState("");
@@ -319,7 +376,7 @@ export function Remnants({
   );
   const picked = matches.filter((i) => selected.has(i.id));
   const hidden = (data?.excluded ?? []).filter((f) =>
-    includes(f.path + " " + tr(f.reason)),
+    includes(f.path + " " + tr(f.reason) + " " + (f.proof || "")),
   );
   const showingExcluded =
     data &&
@@ -338,6 +395,7 @@ export function Remnants({
       if (!remove) {
         const result = await call<Found>("find_remnants", { days: age });
         showExcluded(false);
+        describe(undefined);
         setData(result);
         record(
           tr("Потеряшки"),
@@ -412,6 +470,16 @@ export function Remnants({
             hint={tr("Программа или путь")}
           />
         )}
+        {data && (
+          <button
+            className="soft"
+            title={tr("Область проверки")}
+            aria-label={tr("Область проверки")}
+            onClick={() => setExplain(true)}
+          >
+            <ScanSearch size={16} />
+          </button>
+        )}
         <button className="soft accent" onClick={() => check()}>
           <ScanSearch size={16} />
           {data ? tr("Проверить снова") : tr("Начать поиск")}
@@ -454,6 +522,48 @@ export function Remnants({
           )}
         </small>
       )}
+      {data && explain && (
+        <Sheet title={tr("Область проверки")} close={() => setExplain(false)}>
+          <p>
+            {tr("Имена EXE проверены на дисках")} ·{" "}
+            {data.drives?.join(", ") || "—"}
+          </p>
+          <p>
+            {tr("Записей из реестра, магазинов и библиотек")} ·{" "}
+            {data.applications ?? 0}
+          </p>
+          <p>
+            {tr(
+              "Поиск по названию или пути показывает найденные файлы и причины исключений. Если библиотеки нет в списке, добавьте её в «Приложения → Игры и библиотеки».",
+            )}
+          </p>
+          <button className="soft" onClick={why}>
+            {tr("Почему папка пропущена?")}
+          </button>
+          {diagnosis && (
+            <div className="pathText">
+              {diagnosis.path}
+              <br />
+              {diagnosis.reason}
+            </div>
+          )}
+          {data.issues?.map((x) => (
+            <p className="warn" key={x}>
+              {tr(x)}
+            </p>
+          ))}
+          {data.offline?.map((x) => (
+            <div key={x} className="pathText">
+              {x}
+            </div>
+          ))}
+        </Sheet>
+      )}
+      {!!data?.offline?.length && (
+        <button className="link" onClick={() => setExplain(true)}>
+          {tr("Установку нельзя исключить. Проверьте отключённые библиотеки.")}
+        </button>
+      )}
       {data && (data.skipped > 0 || data.limited) && (
         <small className="warn">
           {data.limited ? tr("Достигнут лимит. ") : ""}
@@ -479,7 +589,10 @@ export function Remnants({
               <span className="text">
                 <b>{f.path.split(/[\\/]/).at(-1)}</b>
                 <small title={f.path}>{f.path}</small>
-                <small>{tr(f.reason)}</small>
+                <small>
+                  {tr(f.reason)}
+                  {f.proof ? " · " + f.proof : ""}
+                </small>
               </span>
               <button
                 className="plain"

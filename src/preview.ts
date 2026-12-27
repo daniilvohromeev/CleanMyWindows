@@ -339,6 +339,81 @@ add("Общие файлы.zip", users.children[1], 1.2);
 add("pagefile.sys", drive, 8);
 add("hiberfil.sys", drive, 6);
 windows.skipped = 3;
+const dataDrive = add("D:\\"),
+  externalDrive = add("E:\\"),
+  custom = add("D:\\Games");
+const studio = add("Projects", dataDrive);
+add("Road Trip.mp4", studio, 12);
+add("render.zip", studio, 3);
+add("Photos", dataDrive);
+add("Photo archive.zip", dataDrive.children.at(-1), 23);
+add("Document backup.zip", externalDrive, 9);
+add("Screen recording.mp4", externalDrive, 5);
+add("Game library", custom);
+add("Notes.log", custom.children[0], 0.001);
+const demoDrives = [drive, dataDrive, externalDrive, custom];
+const sources = demoDrives.map((d, i) => ({
+  id: "drive" + i,
+  root: d.name,
+  drive: d.name.slice(0, 3),
+  name: ["Windows", "Media", "USB SSD", "Games"][i],
+  system: i === 0,
+  folder: i === 3,
+  removable: i === 2,
+  readonly: false,
+  total: i === 0 ? sys.total : 512 * 1024 * mb,
+  free: i === 0 ? sys.free : (i === 2 ? 498 : 474) * 1024 * mb,
+}));
+let demoRoot = drive;
+function belongs(n: DemoNode): boolean {
+  if (n === demoRoot) return true;
+  if (demoDrives.includes(n)) return false;
+  return belongs(nodes[n.parent]);
+}
+const demoLibrary = {
+  apps: [
+    {
+      name: "Slay the Spire II",
+      source: "Steam",
+      native_id: "example-2",
+      path: "D:\\SteamLibrary\\steamapps\\common\\SlayTheSpire2",
+      state: "manifest",
+    },
+    {
+      name: "Live Title",
+      source: "Epic Games",
+      native_id: "example-3",
+      path: "D:\\Epic Games\\Live Title",
+      state: "manifest",
+    },
+    {
+      name: "Racing",
+      source: "Xbox",
+      native_id: "",
+      path: "D:\\XboxGames\\Racing",
+      state: "folder",
+    },
+    {
+      name: "Photos",
+      source: "MSIX",
+      native_id: "Example.Photos_123456789abcd",
+      path: "",
+      state: "package",
+    },
+    {
+      name: "Figma",
+      source: "Win32",
+      native_id: "",
+      path: "C:\\Program Files\\Figma",
+      state: "registered",
+      product: apps.find((a) => a.name === "Figma")?.id,
+    },
+  ],
+  libraries: [] as { root: string; id: string }[],
+  drives: ["C:\\", "D:\\"],
+  offline: [] as string[],
+  issues: [] as string[],
+};
 for (const n of [...nodes].reverse())
   if (n.folder) {
     n.children.sort((a, b) => b.bytes - a.bytes);
@@ -354,12 +429,14 @@ function demoRow(node: DemoNode) {
   let top = node;
   while (top.parent) top = nodes[top.parent];
   const blocked =
-    node === drive ||
-    node === users ||
-    node === alex ||
-    node.parent === alex.id ||
-    (top !== users && top.name !== "Projects" && top.name !== "Games") ||
-    (top === users && demoOutsideProfile(node));
+    node === demoRoot ||
+    (demoRoot === drive &&
+      (node === drive ||
+        node === users ||
+        node === alex ||
+        node.parent === alex.id ||
+        (top !== users && top.name !== "Projects" && top.name !== "Games") ||
+        (top === users && demoOutsideProfile(node))));
   return {
     ...row,
     blocked: blocked
@@ -375,12 +452,14 @@ function demoOutsideProfile(node: DemoNode): boolean {
 function diskPage(id: number, q: string, offset: number) {
   const current = nodes[id],
     trail = [current];
-  while (trail[0].id) trail.unshift(nodes[trail[0].parent]);
+  while (trail[0] !== demoRoot && trail[0].id)
+    trail.unshift(nodes[trail[0].parent]);
   const hits = current.children.filter((i) =>
     i.name.toLowerCase().includes(q.toLowerCase()),
   );
   return {
-    token: "demo",
+    source: { ...sources[demoDrives.indexOf(demoRoot)] },
+    token: "demo-" + demoRoot.id,
     path: trail
       .map((t) => t.name)
       .join("\\")
@@ -469,9 +548,39 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     processes.splice(i, 1);
     return;
   }
+  if (cmd === "storage_sources") return sources.slice(0, 3);
+  if (cmd === "pick_folder") return sources[3];
+  if (cmd === "app_catalog") return { ...demoLibrary };
+  if (cmd === "library_change") {
+    if (data.add)
+      demoLibrary.libraries = [{ id: sources[3].id, root: sources[3].root }];
+    if (data.remove) demoLibrary.libraries = [];
+    return { ...demoLibrary };
+  }
+  if (cmd === "disk_search") {
+    const found = nodes.filter(
+      (n) =>
+        n !== demoRoot &&
+        belongs(n) &&
+        nodes[n.parent].children.includes(n) &&
+        n.name.toLowerCase().includes(String(data.query).toLowerCase()),
+    );
+    return {
+      total: found.length,
+      rows: found
+        .slice(Number(data.offset), Number(data.offset) + 50)
+        .map((n) => ({
+          item: demoRow(n),
+          parent: n.parent,
+          path: diskPage(n.id, "", 0).path,
+        })),
+    };
+  }
   if (cmd === "analyze_disk") {
     await scanDemo();
-    return diskPage(0, "", 0);
+    demoRoot =
+      demoDrives[sources.findIndex((s) => data.target === s.id)] ?? drive;
+    return diskPage(demoRoot.id, "", 0);
   }
   if (cmd === "disk_prepare_delete") {
     const item = nodes[Number(data.id)];
@@ -490,6 +599,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     };
     return {
       ...prepared,
+      allocated: item.bytes,
       item: demoRow(item),
       path: diskPage(item.id, "", 0).path,
     };
@@ -506,12 +616,17 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       p.bytes -= item.bytes;
       p.files -= item.files;
       p.children.sort((a, b) => b.bytes - a.bytes);
-      if (!p.id) break;
+      if (p === demoRoot) break;
       p = nodes[p.parent];
     }
-    sys.free += item.bytes;
+    const source = sources[demoDrives.indexOf(demoRoot)];
+    const before = source.free;
+    source.free += item.bytes;
+    if (demoRoot === drive) sys.free = source.free;
     return {
-      root: diskPage(0, "", 0),
+      root: diskPage(demoRoot.id, "", 0),
+      before,
+      after: source.free,
       parent: diskPage(parent.id, "", 0),
       files: item.files,
       bytes: item.bytes,
@@ -540,7 +655,19 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       path: ("C:/Users/Alex/AppData/" + path).replaceAll("/", "\\"),
       reason,
     }));
-    return { files: [...lost], excluded, skipped: 0, limited: false };
+    return {
+      files: [...lost],
+      excluded: excluded.map((v, i) => ({
+        ...v,
+        proof: i === 1 ? "Epic Games · Live Title" : undefined,
+      })),
+      skipped: 0,
+      limited: false,
+      applications: demoLibrary.apps.length,
+      drives: demoLibrary.drives,
+      issues: [],
+      offline: [],
+    };
   }
   if (cmd === "delete_remnants") {
     await scanDemo();
@@ -590,6 +717,27 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
           ],
         }),
       );
+    }
+    if (data.target) {
+      const source = sources.find((s) => s.id === data.target) ?? sources[0];
+      const items = files
+        .filter((i) => category(i) === "files")
+        .map((i) => ({
+          ...i,
+          kind: "location",
+          path:
+            source.root.replace(/\\$/, "") +
+            "\\Photos\\" +
+            i.path.split("\\\\").slice(-2).join("\\\\"),
+        }));
+      return {
+        source,
+        files: items,
+        folders: { location: source.root },
+        checked: items.length,
+        skipped: 0,
+        limited: false,
+      };
     }
     return {
       files: files.filter(

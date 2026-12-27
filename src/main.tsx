@@ -1,3 +1,4 @@
+import { SourcePicker, Libraries, type Source } from "./Storage";
 import {
   Protections,
   Protect,
@@ -224,6 +225,8 @@ function App() {
   const language = useLanguage();
   const { pages, names, msg, details } = labels();
   const theme = useTheme();
+  const [fileSource, setFileSource] = useState<Source>();
+  const [appTab, setAppTab] = useState("installed");
   const [mapView, setMapView] = useState(false);
   const [disk, setDisk] = useState<DiskPage>();
   const [mode, setMode] = useState<Mode>("overview");
@@ -374,6 +377,7 @@ function App() {
     }
     reset();
     setPage(k);
+    setAppTab("installed");
     setMapView(false);
     setMode("overview");
     setHome(k === "smart");
@@ -381,14 +385,23 @@ function App() {
     if (k === "vault") loadVault();
     if (["apps", "speed", "assistant"].includes(k)) info();
   }
-  async function scan(showMap = false) {
+  async function scan(
+    showMap = false,
+    location: Source | null | undefined = fileSource,
+  ) {
     reset();
     setScanning(true);
     setProgress([0, ""]);
     setToast("");
     if (page === "smart") info();
     try {
-      const result = await call<Report>("analyze", { days, scope: page });
+      const result = await call<Report>("analyze", {
+        days,
+        scope: page,
+        target: page === "files" ? location?.id : null,
+      });
+      if (page === "files" || page === "smart")
+        setFileSource(result.source ?? undefined);
       setOverview(page === "smart");
       setReport(result);
       setMapView(showMap);
@@ -439,8 +452,11 @@ function App() {
     (k === "duplicates" && i.group) ||
     (k === "large" && i.size >= 100 * 1024 ** 2) ||
     (k === "old" && old(i)) ||
+    (k === "downloads" &&
+      i.kind === "location" &&
+      /[\\/](downloads|загрузки)[\\/]/i.test(i.path)) ||
     (k === "installers" &&
-      i.kind === "downloads" &&
+      (i.kind === "downloads" || i.kind === "location") &&
       /\.(msi|msix|msixbundle|appx|exe)$/i.test(i.path));
   const tabs =
     page === "files"
@@ -549,6 +565,14 @@ function App() {
             ? tr("Восстановлено: ")
             : tr("Удалено без корзины: ")) +
           detail +
+          (result.before != null && result.after != null
+            ? " · " +
+              tr("Свободно до и после") +
+              " " +
+              size(result.before) +
+              " → " +
+              size(result.after)
+            : "") +
           (result.failed
             ? tr(" · Пропущено ") +
               result.failed +
@@ -636,6 +660,13 @@ function App() {
         ["files", "smart", "clean", "privacy", "cloud"].includes(section) && (
           <CoverageButton report={report} />
         )}
+      {section === "files" && known && filter !== "lost" && (
+        <SourcePicker
+          personal
+          value={report?.source}
+          change={(s) => scan(false, s ?? null)}
+        />
+      )}
       {section === "files" && known && filter !== "lost" && (
         <button
           className="soft"
@@ -760,6 +791,12 @@ function App() {
               action(tr("Настройки приватности"), "privacy")
             ) : page === "files" ? (
               <div className="fileActions">
+                <SourcePicker
+                  personal
+                  compact
+                  value={fileSource}
+                  change={setFileSource}
+                />
                 <button className="hint" onClick={() => scan(true)}>
                   <CircleDot size={16} />
                   {tr("Карта файлов")}
@@ -940,7 +977,10 @@ function App() {
         tr(" дн. · ") +
         size(sum(items)),
       privacy: tr("Кэш браузеров · Закройте браузеры перед очисткой"),
-      files: tr("В личных папках · ") + size(sum(items)),
+      files:
+        (report?.source
+          ? report.source.root + " · "
+          : tr("В личных папках · ")) + size(sum(items)),
       cloud: tr("Локальные копии OneDrive · ") + size(sum(items)),
       vault:
         tr("Файлы занимают место до окончательного удаления · ") +
@@ -1261,6 +1301,22 @@ function App() {
             tr("Сведения Windows"),
           info,
         )}
+        {page === "apps" && (
+          <div className="tabs appTabs">
+            <button
+              className={appTab === "installed" ? "on" : ""}
+              onClick={() => setAppTab("installed")}
+            >
+              {tr("Установленные")}
+            </button>
+            <button
+              className={appTab === "libraries" ? "on" : ""}
+              onClick={() => setAppTab("libraries")}
+            >
+              {tr("Игры и библиотеки")}
+            </button>
+          </div>
+        )}
         {page === "speed" && (
           <div className="tabs">
             <button className="on">{tr("Обзор")}</button>
@@ -1272,7 +1328,9 @@ function App() {
             </button>
           </div>
         )}
-        {!sys ? (
+        {page === "apps" && appTab === "libraries" ? (
+          <Libraries apps={sys?.apps ?? []} review={setUninstall} />
+        ) : !sys ? (
           <div className="empty">
             {refresh
               ? tr("Получаем сведения…")
@@ -1758,7 +1816,7 @@ function App() {
           {guard.settings}
           {updates.rows}
           <h3>{tr("О программе")}</h3>
-          <p>CleanMyWindows 0.7.3 · Rust + Tauri</p>
+          <p>CleanMyWindows 0.8.0 · Rust + Tauri</p>
           <p>
             {tr(
               "Карта диска охватывает весь системный том. В быстрой проверке анализируем до 100 000 файлов в личных папках, кэше и временных данных. Большие файлы занимают от 100 МБ, давние не менялись более 180 дней. Дубликаты определяем по размеру и SHA-256.",

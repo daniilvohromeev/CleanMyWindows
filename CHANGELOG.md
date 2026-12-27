@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.8.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.8.0)
+
+- Choose a local drive or folder, search the full map and verify drive identity before cleanup.
+- Inspect MSIX packages, Steam and Epic manifests, game folders and portable libraries.
+- Check for installations across fixed drives and block uncertain cleanup when a tracked library is offline.
+
 ## [0.7.3](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.7.3)
 
 - Restrict deletion to the current filter and review all selected items explicitly.

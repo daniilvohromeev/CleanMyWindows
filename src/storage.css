@@ -1,0 +1,78 @@
+.sourceChoice span {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 145px;
+}
+.sourceChoice svg {
+  flex-shrink: 0;
+}
+.sourceChoice {
+  min-width: 0;
+}
+.drivePick {
+  width: 100%;
+  text-align: left;
+  justify-content: flex-start;
+  border-radius: 0;
+}
+.drivePick .text {
+  min-width: 0;
+  align-items: flex-start;
+}
+.drivePick .text > * {
+  max-width: 100%;
+  min-width: 0;
+}
+.sheetContent .drivePick {
+  padding: 14px;
+  border-radius: 10px;
+}
+.drivePick .bar {
+  margin: 6px 0 0;
+  width: 100%;
+  max-width: 335px;
+}
+.drivePick > svg:first-child {
+  color: var(--ice);
+}
+.drivePick:hover {
+  background: var(--hover);
+}
+.drivePick:focus-visible {
+  outline-offset: -3px;
+}
+.librarySummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sourceTools .search {
+  flex: 1;
+}
+.sourceTools .search input {
+  width: 100%;
+}
+.lensNav button[title] {
+  flex-shrink: 0;
+}
+.lensNav .lensTrail button[title] {
+  flex-shrink: 1;
+}
+.sheetContent .pathText,
+.sheetContent > p,
+.sheetHead h2 {
+  overflow-wrap: anywhere;
+}
+.sheetContent .text small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 1060px) {
+  .sourceChoice span {
+    max-width: 104px;
+  }
+  .sourceTools .choice {
+    min-width: 126px;
+  }
+}

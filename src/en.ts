@@ -672,4 +672,72 @@ export const en: Record<string, string> = {
   "Все выбранные": "All selected",
   "Для удаления только программы оставьте список пустым. Профиль, настройки и записи реестра можно отметить отдельно.":
     "Leave all boxes unchecked to uninstall just the app. You can also choose profile data, settings or registry entries.",
+
+  "Выбрать диск или папку": "Choose a drive or folder",
+  "Обновите список": "Refresh the list",
+  "Системный диск не проверен": "The system drive was not scanned",
+  "Диск или папка недоступны. Подключите устройство и повторите проверку.":
+    "Drive or folder unavailable. Connect the device and scan again.",
+  "Диск или выбранная папка изменились. Повторите анализ.":
+    "The drive or selected folder has changed. Scan again.",
+  "Том доступен только для чтения или его не удалось распознать.":
+    "The volume is read-only or could not be identified.",
+  Источник: "Source",
+  "Библиотека недоступна или диск изменился":
+    "Library unavailable or drive changed",
+  "Не удалось прочитать список библиотек": "Could not read the library list",
+  "Выберите папку библиотеки": "Choose a library folder",
+  "Достигнут лимит библиотек": "Library limit reached",
+  "Достигнут лимит каталога": "Catalog limit reached",
+  "Список пакетов Windows недоступен": "Windows package inventory unavailable",
+  "Не удалось прочитать часть манифестов": "Some manifests could not be read",
+  "Установку нельзя исключить. Проверьте отключённые библиотеки.":
+    "An installation may still exist. Review disconnected libraries.",
+
+  Установленные: "Installed",
+  "Игры и библиотеки": "Games & libraries",
+  "Выбранная папка": "Selected folder",
+  "Системный диск": "System drive",
+  "Выбрать папку": "Choose folder",
+  "Загрузки, документы, рабочий стол, музыка, видео и изображения":
+    "Downloads, Documents, Desktop, Music, Videos and Pictures",
+  "Полная проверка файлов в выбранной области включает поиск точных копий. Системные пути защищены.":
+    "Files in the selected location are checked for exact duplicates. System paths are protected.",
+  "Карта покажет доступные папки выбранного диска. Сетевые пути и ссылки пропускаются.":
+    "The map shows accessible folders on the selected drive. Network paths and links are skipped.",
+  "Поиск по всей карте": "Search entire map",
+  "Имя файла или папки": "File or folder name",
+  "Найдены файлы программы": "Program files detected",
+  "Манифест магазина": "Store manifest",
+  "Пакет текущего пользователя": "Current user package",
+  "Запись установки Windows": "Windows installation record",
+  "Источники приложений": "Application sources",
+  "Все источники": "All sources",
+  Игры: "Games",
+  "Мои библиотеки": "My libraries",
+  Дисков: "Drives",
+  Ограничения: "Limitations",
+  "Проверяем библиотеки и пакеты Windows…":
+    "Checking libraries and Windows packages…",
+  "Источники помогают отличить установленную игру от остатков. Путь или манифест сами по себе не разрешают удаление.":
+    "Sources help distinguish installed games from leftovers. A path or manifest alone never authorizes removal.",
+  "Только просмотр. Управляйте установкой через исходный магазин или программу.":
+    "View only. Manage installation in the original app or store.",
+  "Забыть путь": "Forget path",
+  "Уберём только путь из списка. Файлы останутся на месте.":
+    "Only the path will be removed from this list. Files will stay in place.",
+  "Добавьте каталог с переносимыми программами или библиотеку Steam. Путь запоминается на этом компьютере. Подключайте накопитель перед поиском остатков.":
+    "Add a folder of portable programs or a Steam library. Paths are saved on this computer. Connect that drive before looking for leftovers.",
+  Подключено: "Connected",
+  "Свободно до и после": "Free before and after",
+  "Имена EXE проверены на дисках": "EXE names checked on drives",
+  "Записей из реестра, магазинов и библиотек":
+    "Registry, store and library records",
+  "Поиск по названию или пути показывает найденные файлы и причины исключений. Если библиотеки нет в списке, добавьте её в «Приложения → Игры и библиотеки».":
+    "Search by app or path to see candidates and exclusion reasons. Register a missing library in Applications → Games & libraries.",
+  "Оценка на диске без общих жёстких ссылок":
+    "Disk estimate excluding shared hard links",
+  "В этом снимке нет кандидатов. Проверяются только известные служебные папки в AppData. После изменения файлов повторите поиск.":
+    "No matches in this snapshot. Only known service folders in AppData are checked. Scan again after files change.",
+  "Почему папка пропущена?": "Why was this folder skipped?",
 };

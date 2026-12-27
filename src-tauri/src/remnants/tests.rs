@@ -329,3 +329,30 @@ fn folder_cleanup_keeps_saves_new_files_and_shared_containers() {
     }
     assert!(!base.join("Example Studios/SoloGame").exists());
 }
+
+#[test]
+fn offline_libraries_block_uncertain_cleanup_and_owners_are_explained() {
+    use crate::catalog::{Application, Catalog};
+    let temp = tempfile::tempdir().unwrap();
+    let root = temp.path().canonicalize().unwrap();
+    stale(&root.join("UnknownTitle/Logs/session.log"));
+    stale(&root.join("Slay the Spire/Cache/x.tmp"));
+    let mut e = Evidence::default();
+    e.active.insert(key("SlayTheSpire"));
+    let mut result = collect(&[root.clone()], &e, &AtomicBool::new(false)).unwrap();
+    assert_eq!(result.files.len(), 1);
+    let mut catalog = Catalog::default();
+    catalog.apps.push(Application {
+        name: "Slay the Spire".into(),
+        source: "Steam".into(),
+        ..Default::default()
+    });
+    catalog.offline.push(root.join("Unavailable"));
+    result.annotate(catalog, &HashSet::new());
+    assert!(result.files.is_empty());
+    assert!(result
+        .excluded
+        .iter()
+        .any(|e| e.proof.as_deref() == Some("Steam · Slay the Spire")));
+    assert!(root.join("UnknownTitle/Logs/session.log").exists())
+}

@@ -165,7 +165,64 @@ async function safety({ page, button, click, nav, sheet, snap }) {
   assert.equal(await sheet.locator(".branchReview small").count(), 1);
   await click("Отмена");
 }
-const scenarios = [safety];
+async function drives({ page, button, click, nav, sheet, snap, choice }) {
+  await nav("Анализ диска");
+  await page.locator(".driveRow").first().waitFor();
+  await click("Выбрать диск или папку");
+  await snap("drives");
+  await sheet.locator(".drivePick").filter({ hasText: "Media" }).click();
+  await page.locator(".driveRow").filter({ hasText: "Photos" }).waitFor();
+  await snap("data-drive");
+  await click("Поиск по всей карте");
+  await page.getByPlaceholder("Имя файла или папки").fill("Road");
+  await sheet.locator(".drivePick").first().waitFor();
+  await snap("global");
+  await sheet.locator(".drivePick").first().click();
+  await page
+    .locator(".driveRow")
+    .filter({ hasText: "Road Trip.mp4" })
+    .waitFor();
+  assert.equal(await page.locator(".driveRow").count(), 1);
+  await click("Выбрать диск или папку");
+  await click("Выбрать папку");
+  await page.locator(".driveRow").filter({ hasText: "Game library" }).waitFor();
+  await nav("Мои файлы");
+  await click("Выбрать диск или папку");
+  await sheet.locator(".drivePick").filter({ hasText: "USB SSD" }).click();
+  await click("Сканировать");
+  await page.locator(".treeBranch").first().waitFor();
+  assert.match(await page.locator(".treeBranch").first().innerText(), /E:/);
+  await snap("custom-files");
+  await nav("Приложения");
+  await click("Игры и библиотеки");
+  await page.locator(".drivePick").filter({ hasText: "Racing" }).waitFor();
+  await choice("Источник", "Игры");
+  await snap("games");
+  await page.locator(".drivePick").filter({ hasText: "Slay" }).click();
+  assert.match(await sheet.innerText(), /Steam/);
+  await click("Готово");
+  await click(/Мои библиотеки/);
+  await click("Выбрать папку");
+  await sheet.getByText("Подключено").waitFor();
+  await snap("libraries");
+  await click(/Забыть путь ·/);
+  await click("Забыть путь");
+  await sheet.getByText("Подключено").waitFor({ state: "detached" });
+  await click("Готово");
+  await nav("Мои файлы");
+  await click("Потеряшки");
+  await click("Начать поиск");
+  await page.locator(".orphan").first().waitFor();
+  await click("Область проверки");
+  assert.match(await sheet.innerText(), /D:/);
+  await click("Почему папка пропущена?");
+  await sheet.getByText(/В этом снимке нет кандидатов/).waitFor();
+  await click("Готово");
+  await page.getByPlaceholder("Программа или путь").fill("Epic Games");
+  assert.match(await page.locator(".excludedFolder").innerText(), /Live Title/);
+}
+
+const scenarios = [safety, drives];
 try {
   for (const s of scenarios) {
     if (process.argv.length > 2 && !process.argv.slice(2).includes(s.name))

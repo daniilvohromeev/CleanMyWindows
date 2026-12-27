@@ -12,6 +12,7 @@ export type Row = {
   file?: Item;
 };
 export type DiskPage = {
+  source?: import("./Storage").Source;
   token: string;
   path: string;
   trail: Row[];

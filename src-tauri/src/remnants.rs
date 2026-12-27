@@ -292,6 +292,10 @@ pub struct Remnant {
 }
 #[derive(Serialize, Default)]
 pub struct Found {
+    pub drives: Vec<PathBuf>,
+    pub offline: Vec<PathBuf>,
+    pub issues: Vec<String>,
+    pub applications: usize,
     pub files: Vec<Remnant>,
     pub excluded: Vec<Exclusion>,
     pub skipped: usize,
@@ -321,11 +325,49 @@ const PKG_CACHE: &str = "Кэш или временные данные неза�
 
 #[derive(Serialize, Debug)]
 pub struct Exclusion {
+    pub proof: Option<String>,
     pub path: PathBuf,
     pub reason: &'static str,
 }
 
 impl Found {
+    fn annotate(&mut self, catalog: crate::catalog::Catalog, exes: &HashSet<String>) {
+        let names = exes
+            .iter()
+            .map(|name| (key(name.trim_end_matches(".exe")), name))
+            .collect::<std::collections::HashMap<_, _>>();
+        for row in &mut self.excluded {
+            if row.reason != ACTIVE && row.reason != REGISTERED {
+                continue;
+            }
+            let Some(name) = row.path.file_name().and_then(|v| v.to_str()) else {
+                continue;
+            };
+            row.proof = catalog
+                .owner(name)
+                .map(|p| format!("{} · {}", p.source, p.name))
+                .or_else(|| names.get(&key(name)).map(|s| format!("EXE · {s}")));
+        }
+        // An unavailable library is not evidence that its apps were removed.
+        // Leave candidates read-only until the missing source is rechecked.
+        if !catalog.offline.is_empty() {
+            let roots = std::mem::take(&mut self.files)
+                .into_iter()
+                .map(|f| f.root)
+                .collect::<HashSet<_>>();
+            for root in roots {
+                self.exclude(
+                    &root,
+                    "Установку нельзя исключить. Проверьте отключённые библиотеки.",
+                )
+            }
+        }
+        self.drives = catalog.drives;
+        self.applications = catalog.apps.len();
+        self.issues = catalog.issues;
+        self.offline = catalog.offline;
+    }
+
     pub fn protect(&mut self, rules: &crate::protection::Rules) {
         let mut removed = HashSet::new();
         self.files.retain_mut(|f| {
@@ -349,6 +391,7 @@ impl Found {
         }
         if self.excluded.len() < 5000 && path.to_str().is_some() {
             self.excluded.push(Exclusion {
+                proof: None,
                 path: path.into(),
                 reason,
             })
@@ -733,7 +776,12 @@ fn collect_with(
 fn collect(bases: &[PathBuf], e: &Evidence, stop: &AtomicBool) -> Result<Found, String> {
     collect_with(bases, e, stop, 30, registered)
 }
-pub fn scan(exes: &HashSet<String>, stop: &AtomicBool, days: u8) -> Result<Found, String> {
+pub fn scan(
+    exes: &HashSet<String>,
+    stop: &AtomicBool,
+    days: u8,
+    catalog: crate::catalog::Catalog,
+) -> Result<Found, String> {
     let mut bases: Vec<_> = [dirs::data_local_dir(), dirs::data_dir()]
         .into_iter()
         .flatten()
@@ -741,7 +789,24 @@ pub fn scan(exes: &HashSet<String>, stop: &AtomicBool, days: u8) -> Result<Found
     if let Some(p) = dirs::data_local_dir().and_then(|p| p.parent().map(|v| v.join("LocalLow"))) {
         bases.push(p)
     }
-    collect_with(&bases, &evidence(exes)?, stop, days, registered)
+    let mut hints = evidence(exes)?;
+    for item in &catalog.apps {
+        hints.active.insert(key(&item.name));
+        let folder = item
+            .path
+            .file_name()
+            .and_then(|v| v.to_str())
+            .unwrap_or_default();
+        if folder.len() >= 4 {
+            hints.active.insert(key(folder));
+        }
+        if item.state == "package" && !item.native_id.is_empty() {
+            hints.active.insert(key(&item.native_id));
+        }
+    }
+    let mut result = collect_with(&bases, &hints, stop, days, registered)?;
+    result.annotate(catalog, exes);
+    Ok(result)
 }
 #[derive(Serialize, Default)]
 pub struct Deleted {

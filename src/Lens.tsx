@@ -1,3 +1,4 @@
+import { DiskSearch } from "./Storage";
 import { Protections, covers } from "./Safety";
 import { useContext } from "react";
 import { ShieldPlus } from "lucide-react";
@@ -326,7 +327,13 @@ export function Lens({
     target.current = base;
     timer.current = setTimeout(() => void fetchLevel(base, value), 140);
   }
-  function go(id: number, fromId?: number, at?: number, rest = false) {
+  function go(
+    id: number,
+    fromId?: number,
+    at?: number,
+    rest = false,
+    filter = "",
+  ) {
     clearTimeout(timer.current);
     setMenu(undefined);
     const start = layout[rows.findIndex((r) => r.id === fromId)];
@@ -341,7 +348,7 @@ export function Lens({
     };
     const item: Location = {
       id,
-      query: rest ? query : "",
+      query: rest ? query : filter,
       offset: rest ? pos.offset + limit : 0,
       omitted: rest ? page.matched_bytes - (rows.at(-1)?.bytes || 0) : 0,
     };
@@ -676,6 +683,16 @@ export function Lens({
                   </button>
                 ))}
             </div>
+            {!selection && (
+              <DiskSearch
+                token={root.token}
+                jump={(row, parent) =>
+                  row.folder
+                    ? go(row.id)
+                    : go(parent, undefined, undefined, false, row.name)
+                }
+              />
+            )}
             {!selection && (
               <button
                 className="plain"

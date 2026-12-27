@@ -3,8 +3,16 @@ import { useEffect, useRef, useState } from "react";
 import { call, size } from "./api";
 import type { Row, DiskPage } from "./lensModel";
 
-type Preview = { ticket: string; path: string; item: Row; folders: number };
+type Preview = {
+  allocated?: number | null;
+  ticket: string;
+  path: string;
+  item: Row;
+  folders: number;
+};
 export type Deleted = {
+  before?: number | null;
+  after?: number | null;
   root: DiskPage;
   parent: DiskPage;
   files: number;
@@ -99,6 +107,12 @@ export function DiskAction({
           </>
         )}
       </b>
+      {review?.allocated != null && (
+        <p>
+          {tr("Оценка на диске без общих жёстких ссылок")} ·{" "}
+          {size(review.allocated)}
+        </p>
+      )}
       {remove ? (
         <p role="status">
           {error ||

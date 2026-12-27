@@ -1,6 +1,8 @@
 // Only one level at a time crosses IPC.
 mod delete;
 mod walk;
+use crate::volumes::Source;
+pub(crate) use delete::Policy;
 pub use delete::{Confirmation, Deleted};
 // Paths are reconstructed from node IDs; the client never supplies a path.
 use super::{now, AtomicBool, HashSet, Ordering, Path, PathBuf};
@@ -23,6 +25,7 @@ struct Node {
 pub struct Tree {
     nodes: Vec<Node>,
     root: PathBuf,
+    source: Option<Source>,
     policy: delete::Policy,
     rules: crate::protection::Rules,
     confirmation: Option<(String, usize)>,
@@ -41,6 +44,7 @@ pub struct Row {
 }
 #[derive(Serialize)]
 pub struct Page {
+    pub source: Option<Source>,
     pub token: String,
     pub path: String,
     pub trail: Vec<Row>,
@@ -70,7 +74,62 @@ pub(crate) fn skip(m: &fs::Metadata) -> bool {
     m.is_symlink() || !(m.is_dir() || m.is_file())
 }
 
+#[derive(Serialize)]
+pub struct Match {
+    pub item: Row,
+    pub path: PathBuf,
+    pub parent: usize,
+}
+#[derive(Serialize)]
+pub struct ResultPage {
+    pub total: usize,
+    pub rows: Vec<Match>,
+}
+
 impl Tree {
+    pub fn bind(&mut self, source: Source) -> Result<(), String> {
+        if self.root != source.root {
+            return Err("Карта устарела. Повторите анализ диска.".into());
+        }
+        self.source = Some(source.refresh()?);
+        Ok(())
+    }
+    pub fn attached(&self) -> Result<(), String> {
+        if let Some(s) = &self.source {
+            s.refresh()?;
+        }
+        Ok(())
+    }
+    fn policy_root(&self) -> &Path {
+        self.source
+            .as_ref()
+            .map(|s| s.policy_root())
+            .unwrap_or(&self.root)
+    }
+    pub fn find(&self, token: &str, query: &str, offset: usize) -> Result<ResultPage, String> {
+        self.directory(token, 0)?;
+        self.attached()?;
+        let text = query.trim().to_lowercase();
+        let mut rows = Vec::new();
+        let mut total = 0;
+        if !text.is_empty() {
+            for (id, n) in self.nodes.iter().enumerate().skip(1) {
+                if n.deleted || !n.name.to_lowercase().contains(&text) {
+                    continue;
+                }
+                if total >= offset && rows.len() < 50 {
+                    rows.push(Match {
+                        item: self.row(id),
+                        path: self.path_of(id),
+                        parent: n.parent,
+                    })
+                }
+                total += 1;
+            }
+        }
+        Ok(ResultPage { total, rows })
+    }
+
     pub fn rules(&mut self, rules: crate::protection::Rules) {
         self.rules = rules;
     }
@@ -107,6 +166,7 @@ impl Tree {
         Ok(Self {
             nodes,
             root: root.to_path_buf(),
+            source: None,
             policy: delete::Policy::new(),
             rules: Default::default(),
             confirmation: None,
@@ -171,6 +231,7 @@ impl Tree {
             }
         }
         Ok(Page {
+            source: self.source.clone(),
             token: self.token.clone(),
             path: path.display().to_string(),
             trail: self.ancestors(i).into_iter().map(|j| self.row(j)).collect(),
@@ -265,4 +326,34 @@ pub fn executable_names(
     event: impl FnMut(usize, &str),
 ) -> Result<HashSet<String>, String> {
     walk::collect(root, stop, event, None, walk::workers())
+}
+#[cfg(test)]
+mod source_tests {
+    use super::*;
+    #[test]
+    fn search_whole_map_and_refuse_replaced_root() {
+        let dir = tempfile::tempdir().unwrap();
+        let base = dir.path().canonicalize().unwrap();
+        let root = base.join("selected");
+        fs::create_dir_all(root.join("deep/files")).unwrap();
+        fs::write(root.join("deep/files/needle.TXT"), "content").unwrap();
+        let mut t = Tree::scan(&root, &AtomicBool::new(false), |_, _| {}).unwrap();
+        t.bind(Source::capture(&root).unwrap()).unwrap();
+        let hits = t.find(&t.token, "NEEDLE", 0).unwrap();
+        assert_eq!(hits.total, 1);
+        assert!(hits.rows[0].path.ends_with("files/needle.TXT"));
+        assert_eq!(
+            t.page(&t.token, hits.rows[0].parent, "", 0)
+                .unwrap()
+                .current
+                .name,
+            "files"
+        );
+        fs::rename(&root, base.join("old")).unwrap();
+        fs::create_dir_all(&root).unwrap();
+        assert!(t.attached().is_err() || t.source.as_ref().unwrap().readonly);
+        assert!(t
+            .prepare_delete(&t.token.clone(), hits.rows[0].item.id)
+            .is_err())
+    }
 }

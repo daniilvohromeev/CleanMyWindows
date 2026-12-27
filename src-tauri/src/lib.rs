@@ -1,3 +1,5 @@
+pub mod catalog;
+pub mod volumes;
 use serde::{Deserialize, Serialize};
 pub mod cloud;
 pub mod protection;
@@ -71,6 +73,7 @@ pub struct Item {
 }
 #[derive(Default, Serialize)]
 pub struct Report {
+    pub source: Option<volumes::Source>,
     pub folders: HashMap<String, PathBuf>,
     pub files: Vec<Item>,
     pub skipped: usize,
@@ -80,6 +83,8 @@ pub struct Report {
 }
 #[derive(Default, Serialize)]
 pub struct Outcome {
+    pub before: Option<u64>,
+    pub after: Option<u64>,
     pub success: Vec<String>,
     pub failed: usize,
     pub errors: HashMap<String, &'static str>,
@@ -181,7 +186,7 @@ fn digest(item: &Item, stop: &AtomicBool) -> io::Result<[u8; 32]> {
 pub fn personal(k: &str) -> bool {
     matches!(
         k,
-        "downloads" | "desktop" | "documents" | "pictures" | "videos" | "music"
+        "location" | "downloads" | "desktop" | "documents" | "pictures" | "videos" | "music"
     )
 }
 pub fn scan(
@@ -203,7 +208,9 @@ pub fn scan_with(
     let mut out = Report::default();
     let mut sizes = HashMap::<u64, Vec<usize>>::new();
     let mut seen = HashSet::new();
+    let policy = disk::Policy::new();
     for Root(k, base) in roots {
+        let anchor = volumes::anchor(base);
         let mut row = Coverage {
             kind: k.clone(),
             path: base.clone(),
@@ -226,7 +233,7 @@ pub fn scan_with(
             out.coverage.push(row);
             continue;
         }
-        if !valid(base) || base.parent().is_none() {
+        if !valid(base) || (base.parent().is_none() && k != "location") {
             row.status = "denied";
             row.skipped = 1;
             out.coverage.push(row);
@@ -256,7 +263,14 @@ pub fn scan_with(
                 }
                 continue;
             };
-            if !ordinary(&m)
+            let protected = k == "location"
+                && (e.file_type().is_file()
+                    || e.depth() == 1
+                        && base == &anchor
+                        && e.file_name().to_string_lossy().to_lowercase() != "users")
+                && policy.check(&anchor, e.path()).is_some();
+            if protected
+                || !ordinary(&m)
                 || rules.covers(e.path())
                 || e.file_type().is_dir()
                     && matches!(
@@ -376,7 +390,10 @@ pub fn scan_with(
 
 fn allowed(item: &Item, roots: &[Root]) -> bool {
     roots.iter().any(|Root(k, r)| {
-        k == &item.kind && r.parent().is_some() && item.path.starts_with(r) && item.path != *r
+        k == &item.kind
+            && (r.parent().is_some() || k == "location")
+            && item.path.starts_with(r)
+            && item.path != *r
     })
 }
 fn read_item(dir: &Path) -> Option<Item> {
@@ -472,7 +489,19 @@ pub fn change_with(
     action: &str,
     rules: &Rules,
 ) -> Outcome {
+    change_at(base, roots, files, ids, action, rules, None)
+}
+pub fn change_at(
+    base: &Path,
+    roots: &[Root],
+    files: &mut Vec<Item>,
+    ids: &HashSet<String>,
+    action: &str,
+    rules: &Rules,
+    source: Option<&volumes::Source>,
+) -> Outcome {
     let mut out = Outcome::default();
+    let policy = disk::Policy::new();
     let mut skipped = HashMap::<String, &'static str>::new();
     if action == "delete" {
         let mut groups = HashMap::<u32, Vec<&Item>>::new();
@@ -520,7 +549,13 @@ pub fn change_with(
         if !ids.contains(&i.id) {
             return true;
         }
-        let err = if rules.covers(&i.path) {
+        let err = if i.kind == "location"
+            && !source.is_some_and(|s| i.path.starts_with(&s.root) && s.writable().is_ok())
+        {
+            Some("drive")
+        } else if rules.covers(&i.path)
+            || (i.kind == "location" && policy.check(&volumes::anchor(&i.path), &i.path).is_some())
+        {
             Some("protected")
         } else if let Some(&v) = skipped.get(&i.id) {
             Some(v)

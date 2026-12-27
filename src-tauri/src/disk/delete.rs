@@ -11,12 +11,15 @@ const BLOCKED: &str = "Системная или служебная папка. 
 #[derive(Serialize)]
 pub struct Confirmation {
     pub ticket: String,
+    pub allocated: Option<u64>,
     pub path: String,
     pub item: Row,
     pub folders: usize,
 }
 #[derive(Serialize)]
 pub struct Deleted {
+    pub before: Option<u64>,
+    pub after: Option<u64>,
     pub root: Page,
     pub parent: Page,
     pub files: u64,
@@ -29,14 +32,14 @@ fn folded(p: &Path) -> PathBuf {
     PathBuf::from(p.to_string_lossy().to_lowercase())
 }
 
-pub(super) struct Policy {
+pub(crate) struct Policy {
     protected: Vec<PathBuf>,
     libraries: Vec<PathBuf>,
     profile: Option<PathBuf>,
     running: Option<PathBuf>,
 }
 impl Policy {
-    pub(super) fn new() -> Self {
+    pub(crate) fn new() -> Self {
         let profile = dirs::home_dir().map(|p| folded(&p));
         let libraries = [
             dirs::desktop_dir(),
@@ -85,7 +88,7 @@ impl Policy {
             running: std::env::current_exe().ok().map(|p| folded(&p)),
         }
     }
-    fn check(&self, root: &Path, path: &Path) -> Option<&'static str> {
+    pub(crate) fn check(&self, root: &Path, path: &Path) -> Option<&'static str> {
         let Ok(rel) = path.strip_prefix(root) else {
             return Some(BLOCKED);
         };
@@ -170,7 +173,7 @@ impl Node {
     }
 }
 impl Tree {
-    fn path_of(&self, id: usize) -> PathBuf {
+    pub(super) fn path_of(&self, id: usize) -> PathBuf {
         let mut path = self.root.clone();
         for j in self.ancestors(id).into_iter().skip(1) {
             path.push(&*self.nodes[j].name);
@@ -185,11 +188,14 @@ impl Tree {
         if n.deleted {
             return Some(STALE);
         }
+        if let Some(reason) = self.source.as_ref().and_then(|s| s.inspect()) {
+            return Some(reason);
+        }
         let path = self.path_of(id);
         if self.rules.intersects(&path) {
             return Some(crate::protection::LOCKED);
         }
-        if let Some(reason) = self.policy.check(&self.root, &path) {
+        if let Some(reason) = self.policy.check(self.policy_root(), &path) {
             return Some(reason);
         }
         if n.skipped != 0 {
@@ -230,6 +236,9 @@ impl Tree {
         Ok(path)
     }
     fn checked_subtree(&self, id: usize) -> Result<Vec<usize>, String> {
+        if let Some(s) = &self.source {
+            s.writable()?;
+        }
         if self.nodes.get(id).is_none() {
             return Err(STALE.into());
         }
@@ -241,7 +250,7 @@ impl Tree {
         while i < ids.len() {
             let j = ids[i];
             let path = self.verify(j, true)?;
-            if let Some(reason) = self.policy.check(&self.root, &path) {
+            if let Some(reason) = self.policy.check(self.policy_root(), &path) {
                 return Err(reason.into());
             }
             if let Some(children) = &self.nodes[j].children {
@@ -259,7 +268,14 @@ impl Tree {
         let ids = self.checked_subtree(id)?;
         let ticket = now().to_string();
         self.confirmation = Some((ticket.clone(), id));
+        let allocated = ids
+            .iter()
+            .filter(|&&id| self.nodes[id].children.is_none())
+            .try_fold(0_u64, |sum, &id| {
+                sum.checked_add(crate::volumes::allocated(&self.path_of(id))?)
+            });
         Ok(Confirmation {
+            allocated,
             ticket,
             path: self.path_of(id).display().to_string(),
             item: self.row(id),
@@ -287,6 +303,7 @@ impl Tree {
             return Err(STALE.into());
         }
         let ids = self.checked_subtree(id)?;
+        let before = crate::volumes::space(&self.root).map(|s| s.0);
         let parent = self.nodes[id].parent;
         let (mut files, mut bytes, mut folders, mut error) = (0, 0, 0, None);
         for &j in ids.iter().rev() {
@@ -297,6 +314,14 @@ impl Tree {
                     break;
                 }
             };
+            if let Some(s) = &self.source {
+                if !s.system || s.removable {
+                    if let Err(e) = s.writable() {
+                        error = Some(e);
+                        break;
+                    }
+                }
+            }
             let folder = self.nodes[j].children.is_some();
             let result = if folder {
                 fs::remove_dir(&path)
@@ -323,7 +348,13 @@ impl Tree {
         for j in self.ancestors(parent).into_iter().rev() {
             self.refresh_branch(j)
         }
+        let after = crate::volumes::space(&self.root).map(|s| s.0);
+        if let (Some(source), Some(free)) = (&mut self.source, after) {
+            source.free = free;
+        }
         Ok(Deleted {
+            before,
+            after,
             root: self.home(),
             parent: self.page(token, parent, "", 0)?,
             files,

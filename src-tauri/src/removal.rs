@@ -472,6 +472,16 @@ impl Trace {
     }
 }
 impl Product {
+    pub(crate) fn registered_folder(&self) -> PathBuf {
+        if crate::protection::local_path(&self.install) {
+            self.install.clone()
+        } else {
+            PathBuf::new()
+        }
+    }
+    pub(crate) fn record_name(&self) -> &str {
+        &self.location
+    }
     pub fn exclusion(&self, session: bool) -> crate::protection::Rule {
         let mut paths: Vec<_> = roots_for(self).into_iter().map(|(_, p)| p).collect();
         if self.install.is_absolute() && self.install.parent().is_some() {

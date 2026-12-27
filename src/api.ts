@@ -38,6 +38,7 @@ export type Coverage = {
   excluded: number;
 };
 export type Report = {
+  source?: import("./Storage").Source;
   coverage?: Coverage[];
   folders?: Record<string, string>;
   files: Item[];
@@ -46,6 +47,8 @@ export type Report = {
   limited: boolean;
 };
 export type Outcome = {
+  before?: number | null;
+  after?: number | null;
   success: string[];
   failed: number;
   errors?: Record<string, string>;
@@ -64,6 +67,9 @@ export const call = async <T>(
 };
 export const kinds: Record<string, string> = {
   cloud: "OneDrive",
+  get location() {
+    return tr("Выбранная папка");
+  },
   get temp() {
     return tr("Временные файлы");
   },
