@@ -1,6 +1,14 @@
+import { Protections, covers } from "./Safety";
 import { FileTree, ReviewTree, type Leftover as Lost } from "./FileTree";
 import { tr, locale } from "./i18n";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   ChevronRight,
   Copy,
@@ -290,15 +298,26 @@ export function Remnants({
   const [waiting, setWaiting] = useState("");
   const [confirm, ask] = useState(false);
   const [limit, setLimit] = useState(80);
-  const files = data?.files || [];
-  const picked = files.filter((i) => selected.has(i.id));
+  const { rules } = useContext(Protections);
+  const files = useMemo(
+    () => (data?.files || []).filter((f) => !covers(rules, f.path)),
+    [data, rules],
+  );
+  const allPicked = files.filter((i) => selected.has(i.id));
+  const [onlySelected, viewSelected] = useState(false);
   const terms = query.trim().toLowerCase().split(/\s+/);
   const includes = (path: string) =>
     terms.every((word) => path.toLowerCase().includes(word));
   const matches = useMemo(
-    () => files.filter((f) => includes(f.app + " " + f.path)),
-    [data, query],
+    () =>
+      files.filter(
+        (f) =>
+          (!onlySelected || selected.has(f.id)) &&
+          includes(f.app + " " + f.path),
+      ),
+    [files, query, onlySelected, onlySelected ? selected : null],
   );
+  const picked = matches.filter((i) => selected.has(i.id));
   const hidden = (data?.excluded ?? []).filter((f) =>
     includes(f.path + " " + tr(f.reason)),
   );
@@ -328,7 +347,7 @@ export function Remnants({
         const result = await call<Outcome & { folders: number }>(
           "delete_remnants",
           {
-            ids: [...selected],
+            ids: picked.map((f) => f.id),
           },
         );
         const done = new Set(result.success);
@@ -343,9 +362,13 @@ export function Remnants({
         setData({ ...data!, files: files.filter((f) => !done.has(f.id)) });
         record(tr("Удаление потеряшек"), detail, bytes, done.size);
         notify(detail);
+        select(
+          new Set(allPicked.filter((i) => !done.has(i.id)).map((i) => i.id)),
+        );
         refresh();
       }
-      select(new Set());
+      viewSelected(false);
+      if (!remove) select(new Set());
       setLimit(80);
     } catch (e) {
       notify(e);
@@ -363,6 +386,7 @@ export function Remnants({
           value={String(age)}
           change={(value) => {
             if (+value === age) return;
+            viewSelected(false);
             setAge(+value);
             setData(undefined);
             select(new Set());
@@ -380,6 +404,7 @@ export function Remnants({
           <Find
             query={query}
             change={(s) => {
+              viewSelected(false);
               setQuery(s);
               setLimit(80);
               showExcluded(false);
@@ -500,8 +525,31 @@ export function Remnants({
             {tr("Выбрано: ")}
             {picked.length} · {size(sum(picked))}
           </b>
-          {picked.length > 0 && (
-            <button className="link" onClick={() => select(new Set())}>
+          {onlySelected ? (
+            <button className="link" onClick={() => viewSelected(false)}>
+              {tr("К списку")}
+            </button>
+          ) : (
+            allPicked.length > 0 && (
+              <button
+                className="link"
+                onClick={() => {
+                  setQuery("");
+                  viewSelected(true);
+                }}
+              >
+                {tr("Все выбранные")} ({allPicked.length})
+              </button>
+            )
+          )}
+          {allPicked.length > 0 && (
+            <button
+              className="link"
+              onClick={() => {
+                viewSelected(false);
+                select(new Set());
+              }}
+            >
               {tr("Снять выбор")}
             </button>
           )}

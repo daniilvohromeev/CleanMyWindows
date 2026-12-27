@@ -1,3 +1,4 @@
+import { Protect } from "./Safety";
 import { useMemo, useState } from "react";
 import {
   ChevronRight,
@@ -244,6 +245,9 @@ function TreeLevel<T extends Entry>({
                 </small>
                 <b>{size(g.total)}</b>
               </button>
+              {!g.multiple && !g.duplicate && g.path && (
+                <Protect path={g.path} />
+              )}
             </div>
             {open && (
               <TreeLevel options={options} parent={g} depth={depth + 1} />
@@ -281,6 +285,7 @@ function TreeLevel<T extends Entry>({
                 : new Date(f.modified / 1e6).toLocaleDateString(locale())}
             </small>
             <b>{size(f.size)}</b>
+            <Protect path={f.path} />
             {reveal && (
               <button
                 className="plain"

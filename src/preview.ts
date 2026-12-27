@@ -416,7 +416,36 @@ async function scanDemo() {
   }
 }
 
+import type { Rule } from "./Safety";
+let previewRules: Rule[] = JSON.parse(
+  localStorage.getItem("cmw.demoRules") || "[]",
+);
 export async function mock(cmd: string, data: Record<string, unknown>) {
+  if (cmd === "exclusion_list") return previewRules;
+  if (cmd === "exclusion_add" || cmd === "exclusion_remove") {
+    if (cmd === "exclusion_remove")
+      previewRules = previewRules.filter((r) => r.id !== data.id);
+    else {
+      const app = apps.find((a) => a.id === data.product);
+      if (!app && !/^[a-z]:[\\/]/i.test(String(data.path)))
+        throw "Выберите существующий локальный файл или папку";
+      previewRules = [
+        ...previewRules,
+        {
+          id: String(Date.now()),
+          label: app?.name ?? String(data.path),
+          paths: app ? [] : [String(data.path)],
+          product: app?.id ?? null,
+          session: !!data.session,
+        },
+      ];
+    }
+    localStorage.setItem(
+      "cmw.demoRules",
+      JSON.stringify(previewRules.filter((r) => !r.session)),
+    );
+    return previewRules;
+  }
   if (cmd === "check_update") {
     await new Promise((r) => setTimeout(r, 160));
     const available =
@@ -579,6 +608,14 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
           "Music",
         ].map((key) => [key.toLowerCase(), "C:\\Users\\Alex\\" + key]),
       ),
+      coverage: ["downloads", "desktop", "documents"].map((kind) => ({
+        kind,
+        path: "C:\\Users\\Alex\\" + kind,
+        status: "complete",
+        checked: 864,
+        skipped: 0,
+        excluded: 0,
+      })),
       checked: 24760,
       limited: false,
       skipped: 0,

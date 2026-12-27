@@ -471,7 +471,28 @@ impl Trace {
         removed
     }
 }
+impl Product {
+    pub fn exclusion(&self, session: bool) -> crate::protection::Rule {
+        let mut paths: Vec<_> = roots_for(self).into_iter().map(|(_, p)| p).collect();
+        if self.install.is_absolute() && self.install.parent().is_some() {
+            paths.push(self.install.clone())
+        }
+        crate::protection::Rule::app(&self.id, &self.name, paths, session)
+    }
+}
 impl Plan {
+    pub fn check(&self, rules: &crate::protection::Rules) -> Result<(), String> {
+        if rules.product(&self.app.id, &self.app.name)
+            || (self.app.install.is_absolute() && rules.intersects(&self.app.install))
+            || self
+                .traces
+                .iter()
+                .any(|t| t.path.is_absolute() && rules.intersects(&t.path))
+        {
+            return Err(crate::protection::LOCKED.into());
+        }
+        Ok(())
+    }
     pub fn preview(&self) -> Preview {
         Preview {
             token: self.token.clone(),

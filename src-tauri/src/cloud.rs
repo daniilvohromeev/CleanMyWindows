@@ -114,6 +114,7 @@ pub fn list(stop: &AtomicBool, event: impl Fn(usize, &str)) -> Result<Report, St
                     size: meta.len(),
                     modified,
                     group: None,
+                    hash: None,
                     staged: None,
                 })
             }
@@ -121,10 +122,20 @@ pub fn list(stop: &AtomicBool, event: impl Fn(usize, &str)) -> Result<Report, St
     }
     Ok(out)
 }
-pub fn release(files: &mut Vec<Item>, ids: &HashSet<String>) -> Outcome {
+pub fn release(
+    files: &mut Vec<Item>,
+    ids: &HashSet<String>,
+    rules: &crate::protection::Rules,
+) -> Outcome {
     let roots = roots();
     let mut result = Outcome::default();
     files.retain(|i| {
+        if rules.covers(&i.path) {
+            if ids.contains(&i.id) {
+                result.errors.insert(i.id.clone(), "protected");
+            }
+            return true;
+        }
         if i.kind != "cloud" || !ids.contains(&i.id) || !local(&i.path) {
             return true;
         }

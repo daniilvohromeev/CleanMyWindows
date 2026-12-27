@@ -185,7 +185,11 @@ impl Tree {
         if n.deleted {
             return Some(STALE);
         }
-        if let Some(reason) = self.policy.check(&self.root, &self.path_of(id)) {
+        let path = self.path_of(id);
+        if self.rules.intersects(&path) {
+            return Some(crate::protection::LOCKED);
+        }
+        if let Some(reason) = self.policy.check(&self.root, &path) {
             return Some(reason);
         }
         if n.skipped != 0 {

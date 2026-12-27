@@ -1,3 +1,11 @@
+import {
+  Protections,
+  Protect,
+  covers,
+  useProtectionManager,
+  CoverageButton,
+  OperationResult,
+} from "./Safety";
 import { FileTree, ReviewTree } from "./FileTree";
 import { useUpdates } from "./Updates";
 import { tr, locale, useLanguage, historyTitle, historyDetail } from "./i18n";
@@ -230,7 +238,7 @@ function App() {
   );
   const [preferences, showPreferences] = useState(false);
   const [page, setPage] = useState("smart"),
-    [report, setReport] = useState<Report>(),
+    [rawReport, setReport] = useState<Report>(),
     [scope, setScope] = useState(""),
     [home, setHome] = useState(true);
   const visiblePage = preferences ? "settings" : page;
@@ -267,6 +275,32 @@ function App() {
   const modal = useRef<HTMLDialogElement>(null);
   const notify = (x: unknown) => setToast(String(x));
   const updates = useUpdates(notify);
+  const guard = useProtectionManager(notify);
+  const [onlySelected, viewSelected] = useState(false);
+  const [outcome, setOutcome] = useState<{
+    outcome: Outcome;
+    entries: Item[];
+  }>();
+  const report = React.useMemo(
+    () =>
+      !rawReport || !guard.rules.length
+        ? rawReport
+        : {
+            ...rawReport,
+            files: rawReport.files.filter((f) => !covers(guard.rules, f.path)),
+          },
+    [rawReport, guard.rules],
+  );
+  useEffect(() => {
+    if (guard.rules.length) {
+      const ids = new Set(
+        (report?.files || [])
+          .filter((f) => !covers(guard.rules, f.path))
+          .map((f) => f.id),
+      );
+      select((prev) => new Set([...prev].filter((id) => ids.has(id))));
+    }
+  }, [guard.rules]);
   function record(title: string, detail: string, bytes = 0, files = 0) {
     setLog((prev) => {
       const entries = [
@@ -320,6 +354,7 @@ function App() {
     else modal.current?.close();
   }, [dialog]);
   function reset() {
+    viewSelected(false);
     select(new Set());
     setQuery("");
     setFilter("all");
@@ -416,6 +451,7 @@ function App() {
   const visible = React.useMemo(() => {
     const visible = items.filter(
       (i) =>
+        (!onlySelected || selected.has(i.id)) &&
         matches(i, filter) &&
         i.path.toLowerCase().includes(query.toLowerCase()),
     );
@@ -425,8 +461,29 @@ function App() {
     else if (sort === "date") visible.sort((a, b) => a.modified - b.modified);
     else if (!inVault) visible.sort((a, b) => b.size - a.size);
     return visible;
-  }, [report, vault, page, filter, query, sort, locale()]);
-  const picked = items.filter((i) => selected.has(i.id));
+  }, [
+    report,
+    vault,
+    page,
+    filter,
+    query,
+    sort,
+    locale(),
+    onlySelected,
+    onlySelected ? selected : null,
+  ]);
+  const allPicked = items.filter((i) => selected.has(i.id));
+  const picked = mapView
+    ? allPicked
+    : visible.filter((i) => selected.has(i.id));
+  const hiddenCount = allPicked.length - picked.length;
+  function seeSelection() {
+    setMapView(false);
+    setFilter("all");
+    setQuery("");
+    setLimit(100);
+    viewSelected(true);
+  }
   const bulk =
     page === "smart" && filter === "all"
       ? visible.filter((i) => category(i) !== "files")
@@ -461,7 +518,8 @@ function App() {
   }
   async function apply() {
     const action = dialog;
-    const chosen = new Set(selected);
+    const chosen = new Set(picked.map((i) => i.id));
+    if (!chosen.size || busy) return;
     confirm("");
     setBusy(true);
     try {
@@ -474,7 +532,7 @@ function App() {
       const detail =
         done.size +
         tr(" из ") +
-        selected.size +
+        chosen.size +
         " · " +
         size(sum(picked.filter((i) => done.has(i.id))));
       const deleting = action === "delete" || action === "purge";
@@ -510,7 +568,10 @@ function App() {
           ),
         });
       } else if (action === "restore") setReport(undefined);
-      reset();
+      if (result.failed) setOutcome({ outcome: result, entries: picked });
+      if (hiddenCount || result.failed) {
+        select(new Set([...selected].filter((id) => !done.has(id))));
+      } else reset();
       if (inVault) await loadVault();
       info();
     } catch (e) {
@@ -569,6 +630,12 @@ function App() {
         <h2>{names[section]}</h2>
         <p>{subtitle}</p>
       </div>
+      {refreshFn &&
+        report &&
+        filter !== "lost" &&
+        ["files", "smart", "clean", "privacy", "cloud"].includes(section) && (
+          <CoverageButton report={report} />
+        )}
       {section === "files" && known && filter !== "lost" && (
         <button
           className="soft"
@@ -926,6 +993,7 @@ function App() {
                       return;
                     }
                   }
+                  viewSelected(false);
                   setFilter(k);
                   setLimit(100);
                 }}
@@ -962,13 +1030,15 @@ function App() {
                     checked={allMarked}
                     onChange={() => mark(bulk, !allMarked)}
                   />{" "}
-                  {bulk !== visible
-                    ? tr("Только кэш и очистка")
-                    : filter === "duplicates"
-                      ? tr("Лишние копии")
-                      : filter === "all"
-                        ? tr("Все")
-                        : names[filter]}{" "}
+                  {onlySelected
+                    ? tr("Все выбранные")
+                    : bulk !== visible
+                      ? tr("Только кэш и очистка")
+                      : filter === "duplicates"
+                        ? tr("Лишние копии")
+                        : filter === "all"
+                          ? tr("Все")
+                          : names[filter]}{" "}
                   ({bulk.length})
                 </label>
                 {search(tr("Поиск по пути"))}
@@ -1069,6 +1139,7 @@ function App() {
                               : names[i.kind]}
                         </small>
                         <b>{size(i.size)}</b>
+                        {!inVault && <Protect path={i.path} />}
                         {!inVault && (
                           <button
                             className="plain"
@@ -1094,13 +1165,33 @@ function App() {
             </ScrollBox>
             {items.length > 0 && (
               <footer>
-                <div>
+                <div className="scopeCount">
                   <b>
                     {tr("Выбрано: ")}
                     {picked.length} · {size(sum(picked))}
                   </b>
-                  {picked.length > 0 && (
-                    <button className="link" onClick={() => select(new Set())}>
+                  {onlySelected ? (
+                    <button
+                      className="link"
+                      onClick={() => viewSelected(false)}
+                    >
+                      {tr("К списку")}
+                    </button>
+                  ) : (
+                    allPicked.length > 0 && (
+                      <button className="link" onClick={seeSelection}>
+                        {tr("Все выбранные")} ({allPicked.length})
+                      </button>
+                    )
+                  )}
+                  {allPicked.length > 0 && (
+                    <button
+                      className="link"
+                      onClick={() => {
+                        viewSelected(false);
+                        select(new Set());
+                      }}
+                    >
                       {tr("Снять выбор")}
                     </button>
                   )}
@@ -1271,7 +1362,13 @@ function App() {
                     </small>
                   </div>
                   <b>{a.size ? size(a.size) : "—"}</b>
+                  {guard.rules.some((r) => r.product === a.id) ? (
+                    <ShieldCheck size={19} />
+                  ) : (
+                    <Protect product={a.id} label={a.name} />
+                  )}
                   <button
+                    disabled={guard.rules.some((r) => r.product === a.id)}
                     className="soft inspectApp"
                     aria-label={tr("Удалить ") + a.name}
                     onClick={() => setUninstall(a)}
@@ -1658,9 +1755,10 @@ function App() {
               <ChevronRight size={16} />
             </button>,
           )}
+          {guard.settings}
           {updates.rows}
           <h3>{tr("О программе")}</h3>
-          <p>CleanMyWindows 0.7.2 · Rust + Tauri</p>
+          <p>CleanMyWindows 0.7.3 · Rust + Tauri</p>
           <p>
             {tr(
               "Карта диска охватывает весь системный том. В быстрой проверке анализируем до 100 000 файлов в личных папках, кэше и временных данных. Большие файлы занимают от 100 МБ, давние не менялись более 180 дней. Дубликаты определяем по размеру и SHA-256.",
@@ -1744,257 +1842,285 @@ function App() {
     ],
   };
   return (
-    <div
-      className={
-        "shell " +
-        (!preferences && hero && !board ? "wide " : "compact ") +
-        (!motion ? "still" : "")
-      }
-      data-page={visiblePage}
-      style={
-        {
-          "--tone": paint[visiblePage]?.[1] || "#e100dc",
-        } as React.CSSProperties
-      }
-    >
-      <aside>
-        <div className="brand" data-tauri-drag-region>
-          <span>CleanMyWindows</span>
-        </div>
-        <nav>{Object.keys(pages).slice(0, 9).map(nav)}</nav>
-        <div className="lower">
-          {nav("assistant")}
-          {nav("history")}
-          {nav("settings")}
-        </div>
-        <button
-          className="disk"
-          disabled={scanning || busy}
-          onClick={() => go("space")}
-        >
-          <b>
-            <HardDrive size={18} />
-            {tr("Диск ")}
-            {sys?.disk || "Windows"}
-            <ChevronRight size={16} />
-          </b>
-          <div className="bar">
-            <i
-              style={{
-                width: sys?.total
-                  ? (1 - sys.free / sys.total) * 100 + "%"
-                  : "0%",
-              }}
-            />
+    <Protections.Provider value={guard}>
+      <div
+        className={
+          "shell " +
+          (!preferences && hero && !board ? "wide " : "compact ") +
+          (!motion ? "still" : "")
+        }
+        data-page={visiblePage}
+        style={
+          {
+            "--tone": paint[visiblePage]?.[1] || "#e100dc",
+          } as React.CSSProperties
+        }
+      >
+        <aside>
+          <div className="brand" data-tauri-drag-region>
+            <span>CleanMyWindows</span>
           </div>
-          <small>
-            {sys?.total
-              ? size(sys.free) + tr(" свободно из ") + size(sys.total)
-              : refresh
-                ? tr("Загрузка…")
-                : tr("Нет данных")}
-          </small>
-        </button>
-      </aside>
-      <main>
-        <div
-          className="top"
-          data-tauri-drag-region
-          onDoubleClick={(e) => {
-            if (e.target === e.currentTarget) desk?.toggleMaximize();
-          }}
-        >
-          {(preferences || !hero || (board && !scanning)) && (
-            <button className="plain" disabled={busy} onClick={back}>
-              <ArrowLeft size={16} />
-              {preferences
-                ? tr("Назад")
-                : mapView
-                  ? tr("К списку")
-                  : page === "speed" && mode !== "overview"
-                    ? tr("К обзору")
-                    : filter === "lost"
-                      ? tr("К файлам")
-                      : inVault
-                        ? tr("К настройкам")
-                        : board
-                          ? tr("Начать заново")
-                          : hasSummary
-                            ? tr("К сводке")
-                            : tr("На главную")}
-            </button>
-          )}
-          {preview && <small>{tr("Деморежим")}</small>}
-          {(preferences || !hero || board) && (
-            <span className="caption">{names[visiblePage]}</span>
-          )}
+          <nav>{Object.keys(pages).slice(0, 9).map(nav)}</nav>
+          <div className="lower">
+            {nav("assistant")}
+            {nav("history")}
+            {nav("settings")}
+          </div>
           <button
-            className="help"
-            aria-label={tr("Справка")}
-            onClick={() => confirm("help")}
+            className="disk"
+            disabled={scanning || busy}
+            onClick={() => go("space")}
           >
-            <CircleHelp size={18} />
-          </button>
-          <button aria-label={tr("Свернуть")} onClick={() => desk?.minimize()}>
-            <Minus size={16} />
-          </button>
-          <button
-            aria-label={tr("Развернуть")}
-            onClick={() => desk?.toggleMaximize()}
-          >
-            <Square size={14} />
-          </button>
-          <button aria-label={tr("Закрыть")} onClick={() => desk?.close()}>
-            <X size={18} />
-          </button>
-        </div>
-        <React.Activity mode={preferences ? "hidden" : "visible"}>
-          <section
-            key={page + (board ? "board" : hero ? "hero" : "panel")}
-            className={hero ? "stage" : "panel"}
-          >
-            {hero ? (
-              board ? (
-                dashboard()
-              ) : (
-                intro()
-              )
-            ) : page === "space" ? (
-              <DiskView
-                sys={sys}
-                onDiskChanged={() => {
-                  setReport(undefined);
-                  select(new Set());
-                  void info();
-                }}
-                snapshot={disk}
-                save={setDisk}
-                progress={progress}
-                clearProgress={clearProgress}
-                notify={notify}
-                record={record}
-                lock={setBusy}
-                motion={motion}
-                openFiles={() => {
-                  go("files");
-                  if (report && (scope === "smart" || scope === "files"))
-                    setMapView(true);
+            <b>
+              <HardDrive size={18} />
+              {tr("Диск ")}
+              {sys?.disk || "Windows"}
+              <ChevronRight size={16} />
+            </b>
+            <div className="bar">
+              <i
+                style={{
+                  width: sys?.total
+                    ? (1 - sys.free / sys.total) * 100 + "%"
+                    : "0%",
                 }}
               />
-            ) : page === "assistant" ? (
-              assistant()
-            ) : page === "tools" ? (
-              toolbox()
-            ) : ["apps", "speed"].includes(page) ? (
-              system()
-            ) : page === "history" ? (
-              settings("history")
-            ) : known || filter === "lost" ? (
-              results()
-            ) : (
-              intro()
-            )}
-          </section>
-        </React.Activity>
-        {preferences && (
-          <section className="panel">{settings("settings")}</section>
-        )}
-        {toast && (
-          <button role="status" className="toast" onClick={() => setToast("")}>
-            {toast}
-            <X size={16} />
+            </div>
+            <small>
+              {sys?.total
+                ? size(sys.free) + tr(" свободно из ") + size(sys.total)
+                : refresh
+                  ? tr("Загрузка…")
+                  : tr("Нет данных")}
+            </small>
           </button>
-        )}
-      </main>
-      {updates.modal}
-      {uninstall && (
-        <Uninstall
-          app={uninstall}
-          close={() => {
-            setUninstall(undefined);
-            info();
-          }}
-          complete={(result) => {
-            setSys((current) =>
-              current
-                ? {
-                    ...current,
-                    apps: current.apps.filter((a) => a.id !== uninstall.id),
-                  }
-                : current,
-            );
-            setDisk(undefined);
-            setReport(undefined);
-            record(
-              tr("Удаление программы"),
-              uninstall.name +
-                tr(" · Дополнительно удалено: ") +
-                result.removed,
-            );
-          }}
-        />
-      )}
-      <dialog ref={modal} onCancel={() => confirm("")}>
-        <h2>{texts[dialog]?.[0]}</h2>
-        <p>{texts[dialog]?.[1]}</p>
-        {msg[dialog] && (
-          <>
-            <b>
-              {tr("Выбрано: ")}
-              {picked.length} · {size(sum(picked))}
-            </b>
-            {dialog === "delete" &&
-              picked.some((i) => category(i) === "files") && (
-                <p className="warn">
-                  {tr("Вы выбрали личные файлы. Проверьте список.")}
-                </p>
-              )}
-            {page === "files" ? (
-              <>
-                {picked.length >
-                  visible.filter((i) => selected.has(i.id)).length && (
-                  <p className="warn">
-                    {tr("Есть выбранные файлы за пределами фильтра.")}
-                  </p>
-                )}
-                <ReviewTree files={picked} folders={report?.folders} />
-              </>
-            ) : (
-              <div className="review">
-                {picked.map((i) => (
-                  <small key={i.id}>{i.path}</small>
-                ))}
-              </div>
+        </aside>
+        <main>
+          <div
+            className="top"
+            data-tauri-drag-region
+            onDoubleClick={(e) => {
+              if (e.target === e.currentTarget) desk?.toggleMaximize();
+            }}
+          >
+            {(preferences || !hero || (board && !scanning)) && (
+              <button className="plain" disabled={busy} onClick={back}>
+                <ArrowLeft size={16} />
+                {preferences
+                  ? tr("Назад")
+                  : mapView
+                    ? tr("К списку")
+                    : page === "speed" && mode !== "overview"
+                      ? tr("К обзору")
+                      : filter === "lost"
+                        ? tr("К файлам")
+                        : inVault
+                          ? tr("К настройкам")
+                          : board
+                            ? tr("Начать заново")
+                            : hasSummary
+                              ? tr("К сводке")
+                              : tr("На главную")}
+              </button>
             )}
-          </>
-        )}
-        <div className="buttons">
-          <button className="soft" autoFocus onClick={() => confirm("")}>
-            {dialog === "help" ? tr("Понятно") : tr("Отмена")}
-          </button>
-          {dialog !== "help" && (
+            {preview && <small>{tr("Деморежим")}</small>}
+            {(preferences || !hero || board) && (
+              <span className="caption">{names[visiblePage]}</span>
+            )}
             <button
-              className={
-                "soft " +
-                (dialog === "purge" || dialog === "delete"
-                  ? "danger"
-                  : "accent")
-              }
-              onClick={() => {
-                if (msg[dialog]) return apply();
-                if (dialog === "history") {
-                  save("history", []);
-                  setLog([]);
-                } else launch("dns");
-                confirm("");
-              }}
+              className="help"
+              aria-label={tr("Справка")}
+              onClick={() => confirm("help")}
             >
-              {msg[dialog] || tr("Очистить")}
+              <CircleHelp size={18} />
+            </button>
+            <button
+              aria-label={tr("Свернуть")}
+              onClick={() => desk?.minimize()}
+            >
+              <Minus size={16} />
+            </button>
+            <button
+              aria-label={tr("Развернуть")}
+              onClick={() => desk?.toggleMaximize()}
+            >
+              <Square size={14} />
+            </button>
+            <button aria-label={tr("Закрыть")} onClick={() => desk?.close()}>
+              <X size={18} />
+            </button>
+          </div>
+          <React.Activity mode={preferences ? "hidden" : "visible"}>
+            <section
+              key={page + (board ? "board" : hero ? "hero" : "panel")}
+              className={hero ? "stage" : "panel"}
+            >
+              {hero ? (
+                board ? (
+                  dashboard()
+                ) : (
+                  intro()
+                )
+              ) : page === "space" ? (
+                <DiskView
+                  sys={sys}
+                  onDiskChanged={() => {
+                    setReport(undefined);
+                    select(new Set());
+                    void info();
+                  }}
+                  snapshot={disk}
+                  save={setDisk}
+                  progress={progress}
+                  clearProgress={clearProgress}
+                  notify={notify}
+                  record={record}
+                  lock={setBusy}
+                  motion={motion}
+                  openFiles={() => {
+                    go("files");
+                    if (report && (scope === "smart" || scope === "files"))
+                      setMapView(true);
+                  }}
+                />
+              ) : page === "assistant" ? (
+                assistant()
+              ) : page === "tools" ? (
+                toolbox()
+              ) : ["apps", "speed"].includes(page) ? (
+                system()
+              ) : page === "history" ? (
+                settings("history")
+              ) : known || filter === "lost" ? (
+                results()
+              ) : (
+                intro()
+              )}
+            </section>
+          </React.Activity>
+          {preferences && (
+            <section className="panel">{settings("settings")}</section>
+          )}
+          {toast && (
+            <button
+              role="status"
+              className="toast"
+              onClick={() => setToast("")}
+            >
+              {toast}
+              <X size={16} />
             </button>
           )}
-        </div>
-      </dialog>
-    </div>
+        </main>
+        {guard.prompt}
+        {outcome && (
+          <OperationResult
+            {...outcome}
+            close={() => setOutcome(undefined)}
+            retry={() => {
+              const done = new Set(outcome.outcome.success);
+              select(
+                new Set(
+                  outcome.entries
+                    .filter((i) => !done.has(i.id))
+                    .map((i) => i.id),
+                ),
+              );
+              seeSelection();
+              setOutcome(undefined);
+            }}
+          />
+        )}
+        {updates.modal}
+        {uninstall && (
+          <Uninstall
+            app={uninstall}
+            close={() => {
+              setUninstall(undefined);
+              info();
+            }}
+            complete={(result) => {
+              setSys((current) =>
+                current
+                  ? {
+                      ...current,
+                      apps: current.apps.filter((a) => a.id !== uninstall.id),
+                    }
+                  : current,
+              );
+              setDisk(undefined);
+              setReport(undefined);
+              record(
+                tr("Удаление программы"),
+                uninstall.name +
+                  tr(" · Дополнительно удалено: ") +
+                  result.removed,
+              );
+            }}
+          />
+        )}
+        <dialog ref={modal} onCancel={() => confirm("")}>
+          <h2>{texts[dialog]?.[0]}</h2>
+          <p>{texts[dialog]?.[1]}</p>
+          {msg[dialog] && (
+            <>
+              <b>
+                {tr("Выбрано: ")}
+                {picked.length} · {size(sum(picked))}
+              </b>
+              {dialog === "delete" &&
+                picked.some((i) => category(i) === "files") && (
+                  <p className="warn">
+                    {tr("Вы выбрали личные файлы. Проверьте список.")}
+                  </p>
+                )}
+              {page === "files" ? (
+                <>
+                  {picked.length >
+                    visible.filter((i) => selected.has(i.id)).length && (
+                    <p className="warn">
+                      {tr("Есть выбранные файлы за пределами фильтра.")}
+                    </p>
+                  )}
+                  <ReviewTree files={picked} folders={report?.folders} />
+                </>
+              ) : (
+                <div className="review">
+                  {picked.map((i) => (
+                    <small key={i.id}>{i.path}</small>
+                  ))}
+                </div>
+              )}
+            </>
+          )}
+          <div className="buttons">
+            <button className="soft" autoFocus onClick={() => confirm("")}>
+              {dialog === "help" ? tr("Понятно") : tr("Отмена")}
+            </button>
+            {dialog !== "help" && (
+              <button
+                className={
+                  "soft " +
+                  (dialog === "purge" || dialog === "delete"
+                    ? "danger"
+                    : "accent")
+                }
+                onClick={() => {
+                  if (msg[dialog]) return apply();
+                  if (dialog === "history") {
+                    save("history", []);
+                    setLog([]);
+                  } else launch("dns");
+                  confirm("");
+                }}
+              >
+                {msg[dialog] || tr("Очистить")}
+              </button>
+            )}
+          </div>
+        </dialog>
+      </div>
+    </Protections.Provider>
   );
 }
 createRoot(document.getElementById("root")!).render(<App />);

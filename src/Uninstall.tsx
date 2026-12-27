@@ -67,7 +67,7 @@ export function Uninstall({
       .then((p) => {
         if (disposed) return;
         setPlan(p);
-        setSelected(new Set(p.groups.map((g) => g.id)));
+        setSelected(new Set());
         setPhase("review");
       })
       .catch((e) => {
@@ -177,7 +177,7 @@ export function Uninstall({
           )}
           <p>
             {tr(
-              "Отмеченные данные удалятся без корзины после деинсталляции. Проверьте профили, настройки и системные связи.",
+              "Для удаления только программы оставьте список пустым. Профиль, настройки и записи реестра можно отметить отдельно.",
             )}
           </p>
           {plan.groups.length > 0 ? (

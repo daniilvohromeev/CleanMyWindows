@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.3](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.7.3)
+
+- Restrict deletion to the current filter and review all selected items explicitly.
+- Start uninstall reviews with no related data selected. Support persistent and session exclusions.
+- Verify duplicate content and independent file identities. Show scan coverage and per-file failures.
+
 ## [0.7.2](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.7.2)
 
 - My Files now groups results into expandable branches. Select whole folders, subfolders or individual files. Search limits branch selection to matching results.

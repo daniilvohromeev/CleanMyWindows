@@ -627,4 +627,49 @@ export const en: Record<string, string> = {
     "Empty app folders will also be removed. Game saves and other files outside this list will stay in place.",
   "Есть выбранные файлы за пределами фильтра.":
     "The selection includes files outside the current filter.",
+
+  "Защищено правилом исключения": "Protected by an exclusion",
+  "Не удалось прочитать исключения. Изменения заблокированы.":
+    "Could not read exclusions. Changes have been blocked.",
+  "Не удалось сохранить исключения": "Could not save exclusions",
+  "Выберите существующий локальный файл или папку":
+    "Choose an existing local file or folder",
+  "Достигнут лимит исключений": "Exclusion limit reached",
+  "Обновите список исключений": "Refresh the exclusions list",
+  "Добавить в исключения": "Add to exclusions",
+  "Исключение снято. Повторите проверку.": "Exclusion removed. Scan again.",
+  "Защита включена": "Protection enabled",
+  Исключения: "Exclusions",
+  "Файлы, папки и программы, защищённые от очистки":
+    "Files, folders and apps excluded from cleanup",
+  "Исключить путь": "Exclude path",
+  "До выхода из приложения": "Until the app exits",
+  Постоянно: "Always",
+  "Снять защиту": "Remove protection",
+  "Снять защиту?": "Remove protection?",
+  "До выхода": "Until exit",
+  Защитить: "Protect",
+  "Полный путь": "Full path",
+  "Объект снова будет доступен для проверки. Системные ограничения сохранятся.":
+    "This item can be scanned again. System protections remain in effect.",
+  "Отмеченные пути не будут предлагаться для очистки. Удаление их родительских папок с карты диска тоже будет заблокировано.":
+    "These paths will be excluded from cleanup. Disk Analysis will also block removal of their parent folders.",
+  "Защитим приложение и его известные папки. Штатный деинсталлятор Windows работает независимо.":
+    "This protects the app and its known folders. Its native uninstaller operates independently.",
+  "Папка отсутствует": "Folder missing",
+  Исключено: "Excluded",
+  "Проверено частично": "Partially checked",
+  "Нет доступа": "Access denied",
+  Лимит: "Limit reached",
+  "Область проверки": "Scan coverage",
+  "Файл изменился или недоступен": "File changed or unavailable",
+  "Нет подтверждённой независимой копии": "No independent copy verified",
+  "Файл не найден": "File not found",
+  "Файл занят или операция не выполнена": "File in use or operation failed",
+  "Некоторые файлы пропущены": "Some files were skipped",
+  "Проверить пропущенные": "Review skipped files",
+  Обработано: "Processed",
+  "Все выбранные": "All selected",
+  "Для удаления только программы оставьте список пустым. Профиль, настройки и записи реестра можно отметить отдельно.":
+    "Leave all boxes unchecked to uninstall just the app. You can also choose profile data, settings or registry entries.",
 };

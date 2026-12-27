@@ -1,5 +1,7 @@
 use serde::{Deserialize, Serialize};
 pub mod cloud;
+pub mod protection;
+use protection::Rules;
 pub mod disk;
 pub mod remnants;
 pub mod removal;
@@ -63,6 +65,8 @@ pub struct Item {
     pub size: u64,
     pub modified: u64,
     pub group: Option<u32>,
+    #[serde(skip)]
+    hash: Option<[u8; 32]>,
     pub staged: Option<u64>,
 }
 #[derive(Default, Serialize)]
@@ -72,11 +76,45 @@ pub struct Report {
     pub skipped: usize,
     pub limited: bool,
     pub checked: usize,
+    pub coverage: Vec<Coverage>,
 }
 #[derive(Default, Serialize)]
 pub struct Outcome {
     pub success: Vec<String>,
     pub failed: usize,
+    pub errors: HashMap<String, &'static str>,
+}
+
+#[derive(Default, Serialize)]
+pub struct Coverage {
+    pub kind: String,
+    pub path: PathBuf,
+    pub status: &'static str,
+    pub checked: usize,
+    pub skipped: usize,
+    pub excluded: usize,
+}
+
+#[cfg(unix)]
+fn physical(file: &fs::File) -> io::Result<(u64, u64)> {
+    use std::os::unix::fs::MetadataExt;
+    file.metadata().map(|m| (m.dev(), m.ino()))
+}
+#[cfg(windows)]
+fn physical(file: &fs::File) -> io::Result<(u64, u64)> {
+    use std::os::windows::io::AsRawHandle;
+    use windows_sys::Win32::Storage::FileSystem::{
+        GetFileInformationByHandle, BY_HANDLE_FILE_INFORMATION,
+    };
+    let mut info: BY_HANDLE_FILE_INFORMATION = unsafe { std::mem::zeroed() };
+    if unsafe { GetFileInformationByHandle(file.as_raw_handle(), &mut info) } == 0 {
+        return Err(io::Error::last_os_error());
+    }
+    let id = ((info.nFileIndexHigh as u64) << 32) | info.nFileIndexLow as u64;
+    if id == 0 {
+        return Err(io::Error::other("File identity unavailable"));
+    }
+    Ok((info.dwVolumeSerialNumber as u64, id))
 }
 
 fn ordinary(meta: &fs::Metadata) -> bool {
@@ -150,17 +188,48 @@ pub fn scan(
     roots: &[Root],
     days: u32,
     stop: &AtomicBool,
+    event: impl FnMut(usize, &str),
+) -> Result<Report, String> {
+    scan_with(roots, days, stop, &Rules::default(), event)
+}
+pub fn scan_with(
+    roots: &[Root],
+    days: u32,
+    stop: &AtomicBool,
+    rules: &Rules,
     mut event: impl FnMut(usize, &str),
 ) -> Result<Report, String> {
     let run = now();
     let mut out = Report::default();
     let mut sizes = HashMap::<u64, Vec<usize>>::new();
     let mut seen = HashSet::new();
-    'outer: for Root(k, base) in roots {
-        if !base.exists() {
+    for Root(k, base) in roots {
+        let mut row = Coverage {
+            kind: k.clone(),
+            path: base.clone(),
+            status: "complete",
+            ..Coverage::default()
+        };
+        if out.limited {
+            row.status = "limit";
+            out.coverage.push(row);
+            continue;
+        }
+        if rules.covers(base) {
+            row.status = "excluded";
+            row.excluded = 1;
+            out.coverage.push(row);
+            continue;
+        }
+        if matches!(base.try_exists(), Ok(false)) {
+            row.status = "absent";
+            out.coverage.push(row);
             continue;
         }
         if !valid(base) || base.parent().is_none() {
+            row.status = "denied";
+            row.skipped = 1;
+            out.coverage.push(row);
             out.skipped += 1;
             continue;
         }
@@ -168,42 +237,56 @@ pub fn scan(
             out.folders.insert(k.clone(), base.clone());
         }
         event(out.checked, k);
-        for entry in WalkDir::new(base)
+        let mut walk = WalkDir::new(base)
             .follow_links(false)
             .follow_root_links(false)
-            .into_iter()
-            .filter_entry(|e| {
-                e.metadata().is_ok_and(|m| ordinary(&m))
-                    && !(e.file_type().is_dir()
-                        && matches!(
-                            e.file_name().to_str(),
-                            Some(".git" | "node_modules" | "CleanMyWindows.vault")
-                        ))
-            })
-        {
+            .into_iter();
+        while let Some(entry) = walk.next() {
             if stop.load(Ordering::Relaxed) {
                 return Err("Проверка остановлена".into());
             }
             let Ok(e) = entry else {
-                out.skipped += 1;
+                row.skipped += 1;
                 continue;
             };
+            let Ok(m) = e.metadata() else {
+                row.skipped += 1;
+                if e.file_type().is_dir() {
+                    walk.skip_current_dir()
+                }
+                continue;
+            };
+            if !ordinary(&m)
+                || rules.covers(e.path())
+                || e.file_type().is_dir()
+                    && matches!(
+                        e.file_name().to_str(),
+                        Some(".git" | "node_modules" | "CleanMyWindows.vault")
+                    )
+            {
+                row.excluded += 1;
+                if e.file_type().is_dir() {
+                    walk.skip_current_dir()
+                }
+                continue;
+            }
             if !e.file_type().is_file() {
                 continue;
             }
+            row.checked += 1;
             out.checked += 1;
             if out.checked % 250 == 0 {
                 event(out.checked, k)
             }
             if out.files.len() >= 100_000 {
                 out.limited = true;
-                break 'outer;
+                row.status = "limit";
+                break;
             }
-            let Ok(m) = e.metadata() else {
-                out.skipped += 1;
+            let Some(modified) = stamp(&m) else {
+                row.skipped += 1;
                 continue;
             };
-            let Some(modified) = stamp(&m) else { continue };
             if m.len() == 0 || e.path().to_str().is_none() {
                 continue;
             }
@@ -226,13 +309,20 @@ pub fn scan(
                 size: m.len(),
                 modified,
                 group: None,
+                hash: None,
                 staged: None,
             });
         }
+        if row.skipped > 0 && row.status == "complete" {
+            row.status = "partial"
+        }
+        out.skipped += row.skipped;
+        out.coverage.push(row);
     }
     let mut group = 0;
     for ids in sizes.values().filter(|v| v.len() > 1) {
         let mut hashes = HashMap::<[u8; 32], Vec<usize>>::new();
+        let mut distinct = HashSet::new();
         for &i in ids {
             if stop.load(Ordering::Relaxed) {
                 return Err("Проверка остановлена".into());
@@ -240,9 +330,34 @@ pub fn scan(
             if group == 0 || i % 20 == 0 {
                 event(out.checked, "hash")
             }
-            match digest(&out.files[i], stop) {
-                Ok(h) => hashes.entry(h).or_default().push(i),
-                Err(_) => out.skipped += 1,
+            let item = &out.files[i];
+            let checked = fs::File::open(&item.path)
+                .and_then(|f| physical(&f))
+                .and_then(|id| {
+                    if !distinct.insert(id) {
+                        return Ok(None);
+                    }
+                    digest(item, stop).map(Some)
+                });
+            match checked {
+                Ok(Some(h)) => {
+                    out.files[i].hash = Some(h);
+                    hashes.entry(h).or_default().push(i)
+                }
+                Ok(None) => {}
+                Err(_) => {
+                    out.skipped += 1;
+                    if let Some(row) = out
+                        .coverage
+                        .iter_mut()
+                        .find(|r| item.path.starts_with(&r.path))
+                    {
+                        if row.status == "complete" {
+                            row.status = "partial"
+                        }
+                        row.skipped += 1;
+                    }
+                }
             }
         }
         for same in hashes.values().filter(|v| v.len() > 1) {
@@ -346,42 +461,91 @@ pub fn change(
     ids: &HashSet<String>,
     action: &str,
 ) -> Outcome {
+    change_with(base, roots, files, ids, action, &Rules::default())
+}
+
+pub fn change_with(
+    base: &Path,
+    roots: &[Root],
+    files: &mut Vec<Item>,
+    ids: &HashSet<String>,
+    action: &str,
+    rules: &Rules,
+) -> Outcome {
     let mut out = Outcome::default();
-    let mut keep = HashSet::new();
+    let mut skipped = HashMap::<String, &'static str>::new();
     if action == "delete" {
-        // Refuse to delete the last known member of a duplicate group.
-        let mut survivors = HashSet::new();
-        for item in files.iter().filter(|i| !ids.contains(&i.id)) {
+        let mut groups = HashMap::<u32, Vec<&Item>>::new();
+        for item in files.iter() {
             if let Some(g) = item.group {
-                if allowed(item, roots) && matches_file(item, &item.path) {
-                    survivors.insert(g);
-                }
+                groups.entry(g).or_default().push(item);
             }
         }
-        for item in files.iter().filter(|i| ids.contains(&i.id)) {
-            if let Some(g) = item.group {
-                if !survivors.contains(&g)
-                    && allowed(item, roots)
-                    && matches_file(item, &item.path)
-                    && survivors.insert(g)
+        for group in groups.values() {
+            if !group.iter().any(|i| ids.contains(&i.id)) {
+                continue;
+            }
+            // Revalidate both sides of each duplicate decision. A timestamp and
+            // length do not establish that an independent copy still exists.
+            let mut verified = Vec::new();
+            for &i in group {
+                if rules.covers(&i.path) || !allowed(i, roots) || !matches_file(i, &i.path) {
+                    continue;
+                }
+                let Ok(id) = fs::File::open(&i.path).and_then(|f| physical(&f)) else {
+                    continue;
+                };
+                if i.hash
+                    .is_some_and(|h| digest(i, &AtomicBool::new(false)).ok() == Some(h))
                 {
-                    keep.insert(item.id.clone());
+                    verified.push((i, id));
+                }
+            }
+            let all_selected = group.iter().all(|i| ids.contains(&i.id));
+            let survivor = verified
+                .iter()
+                .find(|(i, _)| !ids.contains(&i.id) || all_selected);
+            for &item in group.iter().filter(|i| ids.contains(&i.id)) {
+                let Some((_, key)) = verified.iter().find(|(i, _)| item.id == i.id) else {
+                    skipped.insert(item.id.clone(), "changed");
+                    continue;
+                };
+                if !survivor.is_some_and(|(other, keep)| *keep != *key && other.hash == item.hash) {
+                    skipped.insert(item.id.clone(), "last_copy");
                 }
             }
         }
     }
     files.retain(|i| {
-        if !ids.contains(&i.id) || keep.contains(&i.id) {
+        if !ids.contains(&i.id) {
             return true;
         }
-        if remove_one(i, base, roots, action).is_ok() {
+        let err = if rules.covers(&i.path) {
+            Some("protected")
+        } else if let Some(&v) = skipped.get(&i.id) {
+            Some(v)
+        } else if action == "delete" && !matches_file(i, &i.path) {
+            Some("changed")
+        } else {
+            match remove_one(i, base, roots, action) {
+                Ok(()) => None,
+                Err(e) => Some(match e.kind() {
+                    io::ErrorKind::PermissionDenied => "denied",
+                    io::ErrorKind::InvalidInput => "changed",
+                    io::ErrorKind::NotFound => "missing",
+                    _ => "busy",
+                }),
+            }
+        };
+        if let Some(code) = err {
+            out.errors.insert(i.id.clone(), code);
+            true
+        } else {
             out.success.push(i.id.clone());
             false
-        } else {
-            true
         }
     });
-    out.failed = ids.len() - out.success.len();
+    out.failed = ids.len().saturating_sub(out.success.len());
     out
 }
 
@@ -564,5 +728,84 @@ mod tests {
         fs::write(&external, "personal").unwrap();
         std::os::unix::fs::symlink(&external, r[0].1.join("alias")).unwrap();
         assert!(run(&r).is_empty());
+    }
+}
+
+#[cfg(test)]
+mod safety_tests {
+    use super::*;
+    fn scan_paths(d: &Path, rules: &Rules) -> (Vec<Root>, Report) {
+        let roots = vec![Root("documents".into(), d.into())];
+        let report = scan_with(&roots, 1, &AtomicBool::new(false), rules, |_, _| {}).unwrap();
+        (roots, report)
+    }
+    #[test]
+    fn surviving_copy_replaced_without_timestamp_or_length_change() {
+        let d = tempfile::tempdir().unwrap();
+        let base = d.path().canonicalize().unwrap();
+        for n in ["A", "B"] {
+            fs::write(base.join(n), b"same").unwrap()
+        }
+        let (r, mut report) = scan_paths(&base, &Rules::default());
+        let target = report.files[0].path.clone();
+        let other = &report.files[1].path;
+        let modified = fs::metadata(other).unwrap().modified().unwrap();
+        fs::write(other, b"diff").unwrap();
+        fs::OpenOptions::new()
+            .write(true)
+            .open(other)
+            .unwrap()
+            .set_modified(modified)
+            .unwrap();
+        let ids = HashSet::from([report.files[0].id.clone()]);
+        let out = change(&base.join("unused"), &r, &mut report.files, &ids, "delete");
+        assert!(out.success.is_empty() && target.is_file())
+    }
+    #[test]
+    fn hard_links_are_not_independent_duplicates() {
+        let d = tempfile::tempdir().unwrap();
+        let base = d.path().canonicalize().unwrap();
+        fs::write(base.join("one"), b"1234").unwrap();
+        fs::hard_link(base.join("one"), base.join("link")).unwrap();
+        let (_, report) = scan_paths(&base, &Rules::default());
+        assert_eq!(report.files.len(), 2);
+        assert!(report.files.iter().all(|f| f.group.is_none()));
+    }
+    #[test]
+    fn rules_apply_to_old_selections_and_ancestor_tickets() {
+        let d = tempfile::tempdir().unwrap();
+        let base = d.path().canonicalize().unwrap();
+        let folder = base.join("Example");
+        fs::create_dir(&folder).unwrap();
+        let path = folder.join("mine.txt");
+        fs::write(&path, "keep").unwrap();
+        let mut rules = Rules::default();
+        let (roots, mut report) = scan_paths(&base, &rules);
+        let mut tree = disk::Tree::scan(&base, &AtomicBool::new(false), |_, _| {}).unwrap();
+        let home = tree.home();
+        let ticket = tree
+            .prepare_delete(&home.token, home.rows[0].id)
+            .unwrap()
+            .ticket;
+        rules
+            .add(
+                &base.join("cfg.json"),
+                protection::Rule::path(&path, true).unwrap(),
+            )
+            .unwrap();
+        tree.rules(rules.clone());
+        assert!(tree.delete(&home.token, &ticket).is_err());
+        let ids = HashSet::from([report.files[0].id.clone()]);
+        let deleted = change_with(
+            &base.join("unused"),
+            &roots,
+            &mut report.files,
+            &ids,
+            "delete",
+            &rules,
+        );
+        assert_eq!(deleted.failed, 1);
+        assert_eq!(scan_paths(&base, &rules).1.coverage[0].excluded, 1);
+        assert!(path.exists());
     }
 }

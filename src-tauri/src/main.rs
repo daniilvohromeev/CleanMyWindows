@@ -26,7 +26,50 @@ struct Store {
     disk: Mutex<Option<disk::Tree>>,
     lost: Mutex<LeftoverScan>,
     processes: Mutex<tasks::Monitor>,
+    protections: Mutex<protection::Rules>,
 }
+impl Store {
+    fn exclusions(&self) -> Result<std::sync::MutexGuard<'_, protection::Rules>, String> {
+        let mut guard = self.protections.try_lock().map_err(|_| busy())?;
+        *guard = guard.current(&protection::Rules::config()?)?;
+        Ok(guard)
+    }
+}
+
+#[tauri::command]
+fn exclusion_list(state: tauri::State<Store>) -> Result<Vec<protection::Rule>, String> {
+    Ok(state.exclusions()?.list().to_vec())
+}
+#[tauri::command]
+fn exclusion_add(
+    state: tauri::State<Store>,
+    path: Option<PathBuf>,
+    product: Option<String>,
+    session: bool,
+) -> Result<Vec<protection::Rule>, String> {
+    let new = match (path, product) {
+        (Some(p), None) => protection::Rule::path(&p, session)?,
+        (None, Some(id)) => removal::inventory()?
+            .iter()
+            .find(|p| p.id == id)
+            .ok_or("Программа не найдена")?
+            .exclusion(session),
+        _ => return Err("Обновите список исключений".into()),
+    };
+    let mut rules = state.exclusions()?;
+    rules.add(&protection::Rules::config()?, new)?;
+    Ok(rules.list().to_vec())
+}
+#[tauri::command]
+fn exclusion_remove(
+    state: tauri::State<Store>,
+    id: String,
+) -> Result<Vec<protection::Rule>, String> {
+    let mut rules = state.exclusions()?;
+    rules.remove(&protection::Rules::config()?, &id)?;
+    Ok(rules.list().to_vec())
+}
+
 fn vault() -> Result<PathBuf, String> {
     let p = dirs::data_local_dir()
         .ok_or("Профиль недоступен")?
@@ -42,10 +85,12 @@ async fn analyze(app: tauri::AppHandle, days: u32, scope: String) -> Result<Repo
         let state = app.state::<Store>();
         let mut current = state.files.try_lock().map_err(|_| busy())?;
         state.stop.store(false, Ordering::Relaxed);
+        let rules = state.exclusions()?;
         if scope == "cloud" {
-            let result = cloud::list(&state.stop, |n, kind| {
+            let mut result = cloud::list(&state.stop, |n, kind| {
                 let _ = app.emit("progress", (n, kind));
             })?;
+            result.files.retain(|i| !rules.covers(&i.path));
             *current = result.files.clone();
             return Ok(result);
         }
@@ -61,7 +106,7 @@ async fn analyze(app: tauri::AppHandle, days: u32, scope: String) -> Result<Repo
                 _ => true,
             })
             .collect::<Vec<_>>();
-        let report = scan(&selected, days, &state.stop, |n, kind| {
+        let report = scan_with(&selected, days, &state.stop, &rules, |n, kind| {
             let _ = app.emit("progress", (n, kind));
         })?;
         *current = report.files.clone();
@@ -90,13 +135,16 @@ async fn apply(
         let state = app.state::<Store>();
         let mut current = state.files.try_lock().map_err(|_| busy())?;
         let mut disk = state.disk.try_lock().map_err(|_| busy())?;
+        let rules = state.exclusions()?;
         let result = if action == "release" {
-            cloud::release(&mut current, &ids)
+            cloud::release(&mut current, &ids, &rules)
         } else {
             let base = vault()?;
             match action.as_str() {
-                "delete" => change(&base, &roots(), &mut current, &ids, "delete"),
-                "restore" | "purge" => change(&base, &roots(), &mut contents(&base), &ids, &action),
+                "delete" => change_with(&base, &roots(), &mut current, &ids, "delete", &rules),
+                "restore" | "purge" => {
+                    change_with(&base, &roots(), &mut contents(&base), &ids, &action, &rules)
+                }
                 _ => return Err("Неизвестное действие".into()),
             }
         };
@@ -216,6 +264,10 @@ async fn app_review(app: tauri::AppHandle, id: String) -> Result<removal::Previe
         let state = app.state::<Store>();
         let mut slot = state.review.try_lock().map_err(|_| busy())?;
         let plan = removal::prepare(&id)?;
+        {
+            let rules = state.exclusions()?;
+            plan.check(&rules)?;
+        }
         let preview = plan.preview();
         *slot = Some(plan);
         Ok(preview)
@@ -237,6 +289,8 @@ async fn uninstall(
             .as_mut()
             .filter(|p| p.token == token)
             .ok_or("Откройте список заново")?;
+        let rules = state.exclusions()?;
+        plan.check(&rules)?;
         let result = plan.execute(ids, verify)?;
         if !result.pending {
             if let Ok(mut tree) = state.disk.try_lock() {
@@ -255,9 +309,10 @@ async fn analyze_disk(app: tauri::AppHandle) -> Result<disk::Page, String> {
         let state = app.state::<Store>();
         let mut disk = state.disk.try_lock().map_err(|_| busy())?;
         state.stop.store(false, Ordering::Relaxed);
-        let tree = disk::Tree::scan(&disk::system_root()?, &state.stop, |n, folder| {
+        let mut tree = disk::Tree::scan(&disk::system_root()?, &state.stop, |n, folder| {
             let _ = app.emit("progress", (n, folder));
         })?;
+        tree.rules(state.exclusions()?.clone());
         let result = tree.home();
         *disk = Some(tree);
         Ok(result)
@@ -275,10 +330,10 @@ async fn disk_page(
 ) -> Result<disk::Page, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
-        let disk = state.disk.try_lock().map_err(|_| busy())?;
-        disk.as_ref()
-            .ok_or("Сначала выполните анализ")?
-            .page(&token, id, &query, offset)
+        let mut disk = state.disk.try_lock().map_err(|_| busy())?;
+        let tree = disk.as_mut().ok_or("Сначала выполните анализ")?;
+        tree.rules(state.exclusions()?.clone());
+        tree.page(&token, id, &query, offset)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -292,10 +347,9 @@ async fn disk_prepare_delete(
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
         let mut guard = state.disk.try_lock().map_err(|_| busy())?;
-        guard
-            .as_mut()
-            .ok_or("Сначала выполните анализ")?
-            .prepare_delete(&token, id)
+        let tree = guard.as_mut().ok_or("Сначала выполните анализ")?;
+        tree.rules(state.exclusions()?.clone());
+        tree.prepare_delete(&token, id)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -310,10 +364,10 @@ async fn disk_delete(
         let state = app.state::<Store>();
         let mut files = state.files.try_lock().map_err(|_| busy())?;
         let mut guard = state.disk.try_lock().map_err(|_| busy())?;
-        let result = guard
-            .as_mut()
-            .ok_or("Сначала выполните анализ")?
-            .delete(&token, &ticket)?;
+        let rules = state.exclusions()?;
+        let tree = guard.as_mut().ok_or("Сначала выполните анализ")?;
+        tree.rules(rules.clone());
+        let result = tree.delete(&token, &ticket)?;
         if result.files > 0 || result.folders > 0 {
             files.clear()
         }
@@ -350,7 +404,11 @@ async fn find_remnants(app: tauri::AppHandle, days: u8) -> Result<remnants::Foun
         let exes = disk::executable_names(&disk::system_root()?, &state.stop, |n, folder| {
             let _ = app.emit("progress", (n, folder));
         })?;
-        let report = remnants::scan(&exes, &state.stop, days)?;
+        let mut report = remnants::scan(&exes, &state.stop, days)?;
+        {
+            let rules = state.exclusions()?;
+            report.protect(&rules);
+        }
         *lost = LeftoverScan {
             days,
             files: report.files.clone(),
@@ -377,7 +435,9 @@ async fn delete_remnants(
         let exes = disk::executable_names(&disk::system_root()?, &state.stop, |n, path| {
             let _ = app.emit("progress", (n, path));
         })?;
-        let fresh = remnants::scan(&exes, &state.stop, lost.days)?;
+        let mut fresh = remnants::scan(&exes, &state.stop, lost.days)?;
+        let rules = state.exclusions()?;
+        fresh.protect(&rules);
         if state.stop.load(Ordering::Relaxed) {
             return Err("Проверка остановлена".into());
         }
@@ -447,6 +507,9 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             analyze,
             system_locale,
+            exclusion_list,
+            exclusion_add,
+            exclusion_remove,
             updates::check_update,
             updates::install_update,
             analyze_disk,

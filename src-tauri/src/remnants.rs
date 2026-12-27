@@ -326,6 +326,23 @@ pub struct Exclusion {
 }
 
 impl Found {
+    pub fn protect(&mut self, rules: &crate::protection::Rules) {
+        let mut removed = HashSet::new();
+        self.files.retain_mut(|f| {
+            if rules.covers(&f.path) || rules.app_names().any(|n| key(n) == key(&f.app)) {
+                removed.insert(f.root.clone());
+                false
+            } else {
+                if rules.intersects(&f.root) {
+                    f.keep_root = true
+                }
+                true
+            }
+        });
+        for path in removed {
+            self.exclude(&path, crate::protection::LOCKED)
+        }
+    }
     fn exclude(&mut self, path: &Path, reason: &'static str) {
         if matches!(reason, UNSAFE | UNVERIFIED) {
             self.skipped += 1;

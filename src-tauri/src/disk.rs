@@ -24,6 +24,7 @@ pub struct Tree {
     nodes: Vec<Node>,
     root: PathBuf,
     policy: delete::Policy,
+    rules: crate::protection::Rules,
     confirmation: Option<(String, usize)>,
     token: String,
     pub executables: HashSet<String>,
@@ -70,6 +71,9 @@ pub(crate) fn skip(m: &fs::Metadata) -> bool {
 }
 
 impl Tree {
+    pub fn rules(&mut self, rules: crate::protection::Rules) {
+        self.rules = rules;
+    }
     pub fn scan(
         root: &Path,
         stop: &AtomicBool,
@@ -104,6 +108,7 @@ impl Tree {
             nodes,
             root: root.to_path_buf(),
             policy: delete::Policy::new(),
+            rules: Default::default(),
             confirmation: None,
             executables,
             token: now().to_string(),

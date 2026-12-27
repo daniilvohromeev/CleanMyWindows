@@ -1,3 +1,6 @@
+import { Protections, covers } from "./Safety";
+import { useContext } from "react";
+import { ShieldPlus } from "lucide-react";
 import { tr, locale } from "./i18n";
 import { createPortal } from "react-dom";
 import { DiskAction, type Deleted } from "./DiskAction";
@@ -139,6 +142,7 @@ export function Lens({
   onDeleted,
 }: Props) {
   const [page, setPage] = useState(root);
+  const guards = useContext(Protections);
   const [query, search] = useState("");
   const [loading, setLoading] = useState(false);
   const [active, highlight] = useState<number>();
@@ -187,8 +191,23 @@ export function Lens({
             visible.reduce((s, n) => s + n.bytes, 0),
         ),
       });
-    return visible;
-  }, [page, pos, locale()]);
+    return visible.map((r) =>
+      !selection && r.id !== -1
+        ? {
+            ...r,
+            blocked: covers(
+              guards.rules,
+              page.path.replace(/\\$/, "") + "\\" + r.name,
+              true,
+            )
+              ? "Защищено правилом исключения"
+              : r.blocked === "Защищено правилом исключения"
+                ? null
+                : r.blocked,
+          }
+        : r,
+    );
+  }, [page, pos, locale(), guards.rules]);
   const layout = useMemo(() => pack(rows, box.width, box.height), [rows, box]);
   const selected = (r: Row) => !!r.file && selection?.selected.has(r.file.id);
   const picked = menu?.row ?? rows.find((r) => r.id === (active ?? focus));
@@ -835,6 +854,17 @@ export function Lens({
               >
                 <Copy size={16} />
                 {tr("Скопировать путь")}
+              </button>
+            )}
+            {(!selection || menu.row.file) && (
+              <button
+                onClick={() => {
+                  guards.ask({ path: path(menu.row) });
+                  setMenu(undefined);
+                }}
+              >
+                <ShieldPlus size={16} />
+                {tr("Добавить в исключения")}
               </button>
             )}
             {onDeleted && (

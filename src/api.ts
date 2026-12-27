@@ -29,14 +29,27 @@ export type Info = {
   os: string;
   hostName: string;
 };
+export type Coverage = {
+  kind: string;
+  path: string;
+  status: string;
+  checked: number;
+  skipped: number;
+  excluded: number;
+};
 export type Report = {
+  coverage?: Coverage[];
   folders?: Record<string, string>;
   files: Item[];
   skipped: number;
   checked: number;
   limited: boolean;
 };
-export type Outcome = { success: string[]; failed: number };
+export type Outcome = {
+  success: string[];
+  failed: number;
+  errors?: Record<string, string>;
+};
 export const call = async <T>(
   cmd: string,
   data: Record<string, unknown> = {},
