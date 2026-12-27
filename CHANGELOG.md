@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.7.2](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.7.2)
+
+- My Files now groups results into expandable branches. Select whole folders, subfolders or individual files. Search limits branch selection to matching results.
+- Leftovers groups files by application and location and removes newly empty app directories after verifying the selected files.
+- Duplicate groups protect the last copy. The confirmation dialog groups selected files by full root path and lists relative paths beneath it.
+
 ## [0.7.1](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.7.1)
 
 - Leftovers now checks nested game caches and logs, separates titles under studio folders, and rechecks EXEs at the start of each search.

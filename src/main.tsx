@@ -1,3 +1,4 @@
+import { FileTree, ReviewTree } from "./FileTree";
 import { useUpdates } from "./Updates";
 import { tr, locale, useLanguage, historyTitle, historyDetail } from "./i18n";
 import React, { useEffect, useRef, useState } from "react";
@@ -412,15 +413,19 @@ function App() {
       : page === "smart"
         ? ["all", "clean", "privacy", "duplicates", "large"]
         : ["all", ...new Set(items.map((i) => i.kind))];
-  const visible = items.filter(
-    (i) =>
-      matches(i, filter) && i.path.toLowerCase().includes(query.toLowerCase()),
-  );
-  if (filter === "duplicates") visible.sort((a, b) => a.group! - b.group!);
-  else if (sort === "name")
-    visible.sort((a, b) => a.path.localeCompare(b.path));
-  else if (sort === "date") visible.sort((a, b) => a.modified - b.modified);
-  else if (!inVault) visible.sort((a, b) => b.size - a.size);
+  const visible = React.useMemo(() => {
+    const visible = items.filter(
+      (i) =>
+        matches(i, filter) &&
+        i.path.toLowerCase().includes(query.toLowerCase()),
+    );
+    if (filter === "duplicates") visible.sort((a, b) => a.group! - b.group!);
+    else if (sort === "name")
+      visible.sort((a, b) => a.path.localeCompare(b.path));
+    else if (sort === "date") visible.sort((a, b) => a.modified - b.modified);
+    else if (!inVault) visible.sort((a, b) => b.size - a.size);
+    return visible;
+  }, [report, vault, page, filter, query, sort, locale()]);
   const picked = items.filter((i) => selected.has(i.id));
   const bulk =
     page === "smart" && filter === "all"
@@ -986,6 +991,9 @@ function App() {
                 {tr("В каждой группе останется хотя бы один файл.")}
               </small>
             )}
+            {page === "files" && query.trim() && (
+              <small>{tr("Выбор ветки только по совпадениям")}</small>
+            )}
             <ScrollBox label={names[page]} key={filter + query}>
               {!visible.length && (
                 <div className="empty">
@@ -997,67 +1005,91 @@ function App() {
                       : tr("Подходящих файлов нет")}
                 </div>
               )}
-              {visible.slice(0, limit).map((i) => {
-                const I = i.group
-                  ? Copy
-                  : i.kind === "videos"
-                    ? FileVideo
-                    : i.kind === "downloads"
-                      ? Download
-                      : i.kind === "logs"
-                        ? FileText
-                        : File;
-                return (
-                  <div
-                    className={"line file" + (protectedCopy(i) ? " kept" : "")}
-                    key={i.id}
-                    title={
-                      protectedCopy(i) ? tr("Эта копия останется") : undefined
-                    }
-                  >
-                    <label>
-                      <input
-                        type="checkbox"
-                        disabled={busy || protectedCopy(i)}
-                        aria-label={i.path}
-                        checked={selected.has(i.id)}
-                        onChange={(e) => mark([i], e.target.checked)}
-                      />
-                      <I
-                        size={20}
-                        style={iconTint(i.group ? "#c6a9ff" : "#8accff")}
-                      />
-                      <div className="text">
-                        <b>{filename(i)}</b>
-                        <small title={i.path}>{i.path}</small>
-                      </div>
-                    </label>
-                    <small>
-                      {inVault
-                        ? date(i.staged! / 1e6)
-                        : i.group
-                          ? (protectedCopy(i)
-                              ? tr("Останется · ")
-                              : tr("Копии · ")) + i.group
-                          : names[i.kind]}
-                    </small>
-                    <b>{size(i.size)}</b>
-                    {!inVault && (
-                      <button
-                        className="plain"
-                        title={tr("Открыть папку")}
-                        onClick={() => launch("show", i.id)}
+              {page === "files" ? (
+                <FileTree
+                  files={visible}
+                  folders={report?.folders}
+                  sort={sort}
+                  duplicates={filter === "duplicates"}
+                  searching={!!query.trim()}
+                  selected={selected}
+                  busy={busy}
+                  blocked={protectedCopy}
+                  mark={mark}
+                  reveal={(item) => launch("show", item.id)}
+                />
+              ) : (
+                <>
+                  {visible.slice(0, limit).map((i) => {
+                    const I = i.group
+                      ? Copy
+                      : i.kind === "videos"
+                        ? FileVideo
+                        : i.kind === "downloads"
+                          ? Download
+                          : i.kind === "logs"
+                            ? FileText
+                            : File;
+                    return (
+                      <div
+                        className={
+                          "line file" + (protectedCopy(i) ? " kept" : "")
+                        }
+                        key={i.id}
+                        title={
+                          protectedCopy(i)
+                            ? tr("Эта копия останется")
+                            : undefined
+                        }
                       >
-                        <Folder size={18} />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
-              {visible.length > limit && (
-                <button className="soft" onClick={() => setLimit(limit + 100)}>
-                  {tr("Показать ещё")}
-                </button>
+                        <label>
+                          <input
+                            type="checkbox"
+                            disabled={busy || protectedCopy(i)}
+                            aria-label={i.path}
+                            checked={selected.has(i.id)}
+                            onChange={(e) => mark([i], e.target.checked)}
+                          />
+                          <I
+                            size={20}
+                            style={iconTint(i.group ? "#c6a9ff" : "#8accff")}
+                          />
+                          <div className="text">
+                            <b>{filename(i)}</b>
+                            <small title={i.path}>{i.path}</small>
+                          </div>
+                        </label>
+                        <small>
+                          {inVault
+                            ? date(i.staged! / 1e6)
+                            : i.group
+                              ? (protectedCopy(i)
+                                  ? tr("Останется · ")
+                                  : tr("Копии · ")) + i.group
+                              : names[i.kind]}
+                        </small>
+                        <b>{size(i.size)}</b>
+                        {!inVault && (
+                          <button
+                            className="plain"
+                            title={tr("Открыть папку")}
+                            onClick={() => launch("show", i.id)}
+                          >
+                            <Folder size={18} />
+                          </button>
+                        )}
+                      </div>
+                    );
+                  })}
+                  {visible.length > limit && (
+                    <button
+                      className="soft"
+                      onClick={() => setLimit(limit + 100)}
+                    >
+                      {tr("Показать ещё")}
+                    </button>
+                  )}
+                </>
               )}
             </ScrollBox>
             {items.length > 0 && (
@@ -1628,7 +1660,7 @@ function App() {
           )}
           {updates.rows}
           <h3>{tr("О программе")}</h3>
-          <p>CleanMyWindows 0.7.1 · Rust + Tauri</p>
+          <p>CleanMyWindows 0.7.2 · Rust + Tauri</p>
           <p>
             {tr(
               "Карта диска охватывает весь системный том. В быстрой проверке анализируем до 100 000 файлов в личных папках, кэше и временных данных. Большие файлы занимают от 100 МБ, давние не менялись более 180 дней. Дубликаты определяем по размеру и SHA-256.",
@@ -1917,11 +1949,23 @@ function App() {
                   {tr("Вы выбрали личные файлы. Проверьте список.")}
                 </p>
               )}
-            <div className="review">
-              {picked.map((i) => (
-                <small key={i.id}>{i.path}</small>
-              ))}
-            </div>
+            {page === "files" ? (
+              <>
+                {picked.length >
+                  visible.filter((i) => selected.has(i.id)).length && (
+                  <p className="warn">
+                    {tr("Есть выбранные файлы за пределами фильтра.")}
+                  </p>
+                )}
+                <ReviewTree files={picked} folders={report?.folders} />
+              </>
+            ) : (
+              <div className="review">
+                {picked.map((i) => (
+                  <small key={i.id}>{i.path}</small>
+                ))}
+              </div>
+            )}
           </>
         )}
         <div className="buttons">

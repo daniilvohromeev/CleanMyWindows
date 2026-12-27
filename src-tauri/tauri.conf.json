@@ -1,6 +1,6 @@
 {
   "productName": "CleanMyWindows",
-  "version": "0.7.1",
+  "version": "0.7.2",
   "identifier": "app.cleanmywindows.desktop",
   "build": {
     "frontendDist": "../dist",

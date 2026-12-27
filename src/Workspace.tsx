@@ -1,5 +1,6 @@
+import { FileTree, ReviewTree, type Leftover as Lost } from "./FileTree";
 import { tr, locale } from "./i18n";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   ChevronRight,
   Copy,
@@ -23,14 +24,6 @@ import "./workspace.css";
 import { Lens } from "./Lens";
 import type { DiskPage } from "./lensModel";
 export type { DiskPage } from "./lensModel";
-type Lost = {
-  id: string;
-  app: string;
-  path: string;
-  size: number;
-  modified: number;
-  reason: string;
-};
 type Found = {
   files: Lost[];
   excluded: { path: string; reason: string }[];
@@ -302,7 +295,10 @@ export function Remnants({
   const terms = query.trim().toLowerCase().split(/\s+/);
   const includes = (path: string) =>
     terms.every((word) => path.toLowerCase().includes(word));
-  const matches = files.filter((f) => includes(f.app + " " + f.path));
+  const matches = useMemo(
+    () => files.filter((f) => includes(f.app + " " + f.path)),
+    [data, query],
+  );
   const hidden = (data?.excluded ?? []).filter((f) =>
     includes(f.path + " " + tr(f.reason)),
   );
@@ -329,9 +325,12 @@ export function Remnants({
           tr("Найдено файлов: ") + num(result.files.length),
         );
       } else {
-        const result = await call<Outcome>("delete_remnants", {
-          ids: [...selected],
-        });
+        const result = await call<Outcome & { folders: number }>(
+          "delete_remnants",
+          {
+            ids: [...selected],
+          },
+        );
         const done = new Set(result.success);
         const bytes = sum(picked.filter((f) => done.has(f.id)));
         const detail =
@@ -339,6 +338,7 @@ export function Remnants({
           done.size +
           " · " +
           size(bytes) +
+          (result.folders ? tr(" · Папок: ") + num(result.folders) : "") +
           (result.failed ? tr(" · Пропущено: ") + result.failed : "");
         setData({ ...data!, files: files.filter((f) => !done.has(f.id)) });
         record(tr("Удаление потеряшек"), detail, bytes, done.size);
@@ -417,7 +417,9 @@ export function Remnants({
           <small>
             {showingExcluded
               ? tr("Только для просмотра")
-              : tr("Проверьте пути перед удалением")}
+              : query.trim()
+                ? tr("Выбор ветки только по совпадениям")
+                : tr("Галочка выбирает всю ветку")}
           </small>
         </div>
       ) : (
@@ -445,54 +447,48 @@ export function Remnants({
                 : tr("Подходящих файлов не найдено")}
           </div>
         )}
-        {showingExcluded
-          ? hidden.slice(0, limit).map((f) => (
-              <div key={f.path} className="line excludedFolder">
-                <LockKeyhole size={18} />
-                <span className="text">
-                  <b>{f.path.split(/[\\/]/).at(-1)}</b>
-                  <small title={f.path}>{f.path}</small>
-                  <small>{tr(f.reason)}</small>
-                </span>
-                <button
-                  className="plain"
-                  title={tr("Скопировать путь")}
-                  aria-label={tr("Скопировать путь") + " · " + f.path}
-                  onClick={() =>
-                    navigator.clipboard
-                      .writeText(f.path)
-                      .then(() => notify(tr("Путь скопирован")))
-                      .catch(() => notify(tr("Не удалось скопировать путь")))
-                  }
-                >
-                  <Copy size={17} />
-                </button>
-              </div>
-            ))
-          : matches.slice(0, limit).map((f) => (
-              <label key={f.id} className="line orphan">
-                <input
-                  type="checkbox"
-                  checked={selected.has(f.id)}
-                  onChange={() => {
-                    const s = new Set(selected);
-                    if (s.has(f.id)) s.delete(f.id);
-                    else s.add(f.id);
-                    select(s);
-                  }}
-                />
-                <span className="text">
-                  <b>
-                    {f.app} ·{" "}
-                    {new Date(f.modified / 1e6).toLocaleDateString(locale())}
-                  </b>
-                  <small title={f.path}>{f.path}</small>
-                  <small title={tr(f.reason)}>{tr(f.reason)}</small>
-                </span>
-                <b>{size(f.size)}</b>
-              </label>
-            ))}
-        {count > limit && (
+        {showingExcluded ? (
+          hidden.slice(0, limit).map((f) => (
+            <div key={f.path} className="line excludedFolder">
+              <LockKeyhole size={18} />
+              <span className="text">
+                <b>{f.path.split(/[\\/]/).at(-1)}</b>
+                <small title={f.path}>{f.path}</small>
+                <small>{tr(f.reason)}</small>
+              </span>
+              <button
+                className="plain"
+                title={tr("Скопировать путь")}
+                aria-label={tr("Скопировать путь") + " · " + f.path}
+                onClick={() =>
+                  navigator.clipboard
+                    .writeText(f.path)
+                    .then(() => notify(tr("Путь скопирован")))
+                    .catch(() => notify(tr("Не удалось скопировать путь")))
+                }
+              >
+                <Copy size={17} />
+              </button>
+            </div>
+          ))
+        ) : (
+          <FileTree
+            files={matches}
+            selected={selected}
+            searching={!!query.trim()}
+            mark={(items, value) => {
+              select((prev) => {
+                const next = new Set(prev);
+                for (const file of items) {
+                  if (value) next.add(file.id);
+                  else next.delete(file.id);
+                }
+                return next;
+              });
+            }}
+          />
+        )}
+        {showingExcluded && count > limit && (
           <button className="soft" onClick={() => setLimit(limit + 80)}>
             {tr("Показать ещё")}
           </button>
@@ -504,6 +500,11 @@ export function Remnants({
             {tr("Выбрано: ")}
             {picked.length} · {size(sum(picked))}
           </b>
+          {picked.length > 0 && (
+            <button className="link" onClick={() => select(new Set())}>
+              {tr("Снять выбор")}
+            </button>
+          )}
           <button
             disabled={!picked.length || !matches.length}
             className="soft danger"
@@ -526,11 +527,26 @@ export function Remnants({
               "После повторной проверки выбранные файлы будут удалены без корзины. Отменить удаление нельзя.",
             )}
           </p>
-          <div className="review">
-            {picked.map((f) => (
-              <small key={f.id}>{f.path}</small>
-            ))}
-          </div>
+          <b>
+            {tr("Выбрано: ")}
+            {num(picked.length)} · {size(sum(picked))}
+          </b>
+          <p>
+            {tr(
+              "Опустевшие папки приложения тоже будут удалены. Сохранения и другие файлы вне списка останутся на месте.",
+            )}
+          </p>
+          {picked.some((f) => f.keep_root) && (
+            <small className="warn">
+              {tr("Часть данных останется в папке")}
+            </small>
+          )}
+          {picked.some((f) => !includes(f.app + " " + f.path)) && (
+            <p className="warn">
+              {tr("Есть выбранные файлы за пределами фильтра.")}
+            </p>
+          )}
+          <ReviewTree files={picked} />
         </Confirm>
       )}
     </>

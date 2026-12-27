@@ -134,6 +134,36 @@ const processes = [
 }));
 let lost = [
   [
+    "Slay the Spire",
+    "Local/Slay the Spire/Cache/Textures/cards.tmp",
+    268,
+    "Старые служебные файлы. Связь с EXE или процессом не найдена",
+  ],
+  [
+    "Slay the Spire",
+    "Local/Slay the Spire/Cache/Textures/relics.tmp",
+    195,
+    "Старые служебные файлы. Связь с EXE или процессом не найдена",
+  ],
+  [
+    "Slay the Spire",
+    "Local/Slay the Spire/Cache/animations.cache",
+    128,
+    "Старые служебные файлы. Связь с EXE или процессом не найдена",
+  ],
+  [
+    "Slay the Spire",
+    "Local/Slay the Spire/Logs/session.log",
+    21,
+    "Старые служебные файлы. Связь с EXE или процессом не найдена",
+  ],
+  [
+    "Slay the Spire",
+    "Local/Slay the Spire/Logs/previous.log",
+    7,
+    "Старые служебные файлы. Связь с EXE или процессом не найдена",
+  ],
+  [
     "Forza Horizon 5",
     "Local/Forza Horizon 5/Media/ShaderCache/effects.bin",
     530,
@@ -149,6 +179,12 @@ let lost = [
     "SketchShelf",
     "Roaming/SketchShelf/Cache/index.bin",
     273,
+    "Раньше программа была в списке установленных",
+  ],
+  [
+    "SketchShelf",
+    "Local/SketchShelf/Cache/old.tmp",
+    13,
     "Раньше программа была в списке установленных",
   ],
   [
@@ -171,6 +207,14 @@ let lost = [
   ],
 ].map(([app, path, n, reason], i) => ({
   app,
+  root: (
+    "C:/Users/Alex/AppData/" +
+    String(path)
+      .split("/")
+      .slice(0, String(app).includes(" / ") ? 3 : 2)
+      .join("/")
+  ).replaceAll("/", "\\"),
+  keep_root: app === "Forza Horizon 5" || app === "LightEdit",
   path: ("C:/Users/Alex/AppData/" + path).replaceAll("/", "\\"),
   size: Number(n) * mb,
   modified: (Date.now() - (i + 3) * 30 * 86400000) * 1e6,
@@ -472,8 +516,21 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
   if (cmd === "delete_remnants") {
     await scanDemo();
     const success = data.ids as string[];
+    const removed = lost.filter((f) => success.includes(f.id));
     lost = lost.filter((f) => !success.includes(f.id));
-    return { success, failed: 0 };
+    const dirs = new Set<string>();
+    for (const f of removed) {
+      let path = f.path;
+      while (path !== f.root && path.includes("\\")) {
+        path = path.slice(0, path.lastIndexOf("\\"));
+        if (
+          (path !== f.root || !f.keep_root) &&
+          !lost.some((other) => other.path.startsWith(path + "\\"))
+        )
+          dirs.add(path);
+      }
+    }
+    return { success, failed: 0, folders: dirs.size };
   }
   if (cmd === "system_info")
     return {

@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.7.1"><img alt="0.7.1 Preview" src="https://img.shields.io/badge/preview-v0.7.1-0969da?style=flat-square"></a>
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.7.2"><img alt="0.7.2 Preview" src="https://img.shields.io/badge/preview-v0.7.2-0969da?style=flat-square"></a>
   <img alt="Windows 10 and 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-227ce6?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-core-d26c43?style=flat-square&amp;logo=rust">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-218e9b?style=flat-square&amp;logo=tauri">
@@ -17,8 +17,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.7.1/CleanMyWindows-Setup-x64.exe"><strong>Download installer</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.7.1/CleanMyWindows-x64.exe">Portable EXE</a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.7.2/CleanMyWindows-Setup-x64.exe"><strong>Download installer</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.7.2/CleanMyWindows-x64.exe">Portable EXE</a> &nbsp; · &nbsp;
   <a href="CHANGELOG.md">Changelog</a> &nbsp; · &nbsp;
   <a href="docs/GUIDE.ru.md#gallery">Gallery</a> &nbsp; · &nbsp;
   <a href="CONTRIBUTING.md">Contribute</a>
@@ -46,7 +46,13 @@ Open **Disk Analysis** and click a bubble to explore a folder. Hover over a smal
 | [Performance](docs/images/startup-light.png) | Manage startup items and see process memory and CPU usage |
 | [OneDrive](docs/images/cloud.png) | Free up local storage while keeping synced files online |
 
-## Leftovers in 0.7.1
+## File trees in 0.7.2
+
+In **My Files**, click a folder to expand it or check its box to select all eligible files in that branch. A dash means some files are selected. When searching, checking a folder selects only matching files. The Duplicates tab groups identical files and protects the last copy.
+
+### Leftovers
+
+Each app or game has its own branch. Select the app, a subfolder or individual files. After rechecking, the app removes selected leftovers and their newly empty app folders. In other personal folders, only selected files are removed.
 
 In **My Files → Leftovers**, search for a game, publisher or part of a path. The scanner checks nested caches, logs and crash dumps in AppData. **Excluded folders** explains why a folder was skipped. For recently uninstalled apps, try reducing the minimum age from 30 days to 7 and scanning again.
 

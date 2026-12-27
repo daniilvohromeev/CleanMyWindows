@@ -610,4 +610,21 @@ export const en: Record<string, string> = {
   "Проверьте пути перед удалением": "Review paths before deleting",
   "Ищем кэш, журналы и дампы в AppData. Сверяем EXE, процессы, установки, пакеты Windows, службы и автозагрузку. Сохранения и профили защищены.":
     "Find AppData caches, logs and dumps. We check EXEs, processes, installed apps, Windows packages, services and startup items. Game saves and profiles are protected.",
+
+  "Выбрать ветку ·": "Select branch ·",
+  "Группа копий": "Duplicate group",
+  "Расположений:": "Locations:",
+  "Часть данных останется в папке": "Some items will stay in the folder",
+  копия: "copy",
+  копии: "copies",
+  копий: "copies",
+  файл: "file",
+  файла: "files",
+  "Выбор ветки только по совпадениям":
+    "Branch selection applies to matches only",
+  "Галочка выбирает всю ветку": "Select a folder to include its contents",
+  "Опустевшие папки приложения тоже будут удалены. Сохранения и другие файлы вне списка останутся на месте.":
+    "Empty app folders will also be removed. Game saves and other files outside this list will stay in place.",
+  "Есть выбранные файлы за пределами фильтра.":
+    "The selection includes files outside the current filter.",
 };

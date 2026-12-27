@@ -361,12 +361,16 @@ async fn find_remnants(app: tauri::AppHandle, days: u8) -> Result<remnants::Foun
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
-async fn delete_remnants(app: tauri::AppHandle, ids: HashSet<String>) -> Result<Outcome, String> {
+async fn delete_remnants(
+    app: tauri::AppHandle,
+    ids: HashSet<String>,
+) -> Result<remnants::Deleted, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
         let mut disk = state.disk.try_lock().map_err(|_| busy())?;
         let mut lost = state.lost.try_lock().map_err(|_| busy())?;
-        if ids.is_empty() || !ids.iter().all(|id| lost.files.iter().any(|i| &i.id == id)) {
+        if ids.is_empty() || lost.files.iter().filter(|i| ids.contains(&i.id)).count() != ids.len()
+        {
             return Err("Обновите список потеряшек".into());
         }
         state.stop.store(false, Ordering::Relaxed);

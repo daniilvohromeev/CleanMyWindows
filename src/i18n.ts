@@ -10,7 +10,8 @@ function saved(): Preference {
   } catch {}
   return "system";
 }
-const resolve = (id: string) => (/^ru([-_]|$)/i.test(id) ? "ru" : "en");
+const resolve = (id: string): "ru" | "en" =>
+  /^ru([-_]|$)/i.test(id) ? "ru" : "en";
 let preference = saved(),
   system = resolve(navigator.language);
 export const locale = () => (preference === "system" ? system : preference);

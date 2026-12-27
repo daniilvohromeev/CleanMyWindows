@@ -346,12 +346,28 @@ async function run(width, height, theme) {
     await page.locator(".volumeBubble.file").first().click();
     await click("К списку");
     await click("Все файлы");
-    assert.equal(await page.locator(".file input:checked").count(), 2);
-    await page
-      .locator(".file")
-      .filter({ hasText: "Исландия.mp4" })
-      .locator("input")
-      .uncheck();
+    const branch = (name) =>
+      page
+        .locator(".branchToggle")
+        .filter({ has: page.locator("b").filter({ hasText: name }) })
+        .first();
+    const boxFor = (name) =>
+      page.getByRole("checkbox", {
+        name: "Выбрать ветку · " + name,
+        exact: true,
+      });
+    assert.ok(await boxFor("Видео").isChecked());
+    await branch("Видео").click();
+    await branch("Путешествия").click();
+    assert.ok(
+      await page
+        .locator(".treeLeaf")
+        .filter({ hasText: "Исландия.mp4" })
+        .locator("input")
+        .isChecked(),
+    );
+    await boxFor("Путешествия").uncheck();
+    assert.ok(!(await boxFor("Видео").isChecked()));
     await click("Дубликаты");
 
     assert.equal(await page.locator(".file input:checked").count(), 1);
@@ -381,7 +397,25 @@ async function run(width, height, theme) {
     await click("Удалить навсегда");
     await wait(280);
     await nav("Мои файлы");
-    assert.equal(await page.locator(".file").count(), 8);
+    assert.equal(await page.locator(".fileTree > .treeGroup").count(), 6);
+    await branch("Загрузки").click();
+    await boxFor("Загрузки").check();
+    assert.ok(
+      await page
+        .locator(".treeLeaf")
+        .filter({ hasText: "Blender.msi" })
+        .locator("input")
+        .isChecked(),
+    );
+    await click("Снять выбор");
+    for (const tab of ["Большие", "Давние", "Загрузки", "Установщики"]) {
+      await click(tab);
+      await page.locator(".treeBranch").first().waitFor();
+    }
+    await boxFor("Загрузки").check();
+    await click("Все файлы");
+    assert.ok(await boxFor("Загрузки").evaluate((el) => el.indeterminate));
+    await click("Снять выбор");
     await click("Потеряшки");
     await click("Начать поиск");
     await page.locator(".orphan").first().waitFor();
@@ -401,23 +435,58 @@ async function run(width, height, theme) {
       /процессом/,
     );
     await lostQuery.fill("Atelier");
-    assert.match(await page.locator(".orphan").innerText(), /Player-prev.log/);
+    assert.match(
+      await page.locator(".treeLeaf").innerText(),
+      /Player-prev.log/,
+    );
+    await lostQuery.fill("relics.tmp");
+    await boxFor("Slay the Spire").check();
     await lostQuery.fill("");
-    await page.locator(".orphan").first().click();
+    assert.ok(
+      await boxFor("Slay the Spire").evaluate((el) => el.indeterminate),
+    );
+    await click("Удалить");
+    assert.equal(await page.locator(".branchReview small").count(), 1);
+    await click("Отмена");
     await page.getByRole("combobox", { name: "Возраст потеряшек" }).click();
     await page.getByRole("option", { name: "От 7 дней" }).click();
     await click("Начать поиск");
     await page.locator(".orphan").first().waitFor();
     assert.equal(await page.locator(".orphan input:checked").count(), 0);
     await snap("leftovers");
-    await page.locator(".orphan").first().click();
+    assert.equal(await page.locator(".treeLeaf").count(), 0);
+    await branch("Slay the Spire").click();
+    await branch("Cache").click();
+    await branch("Textures").click();
+    await boxFor("Textures").check();
+    assert.ok(await boxFor("Cache").evaluate((el) => el.indeterminate));
+    assert.ok(
+      await boxFor("Slay the Spire").evaluate((el) => el.indeterminate),
+    );
+    assert.equal(await page.locator(".treeLeaf input:checked").count(), 2);
+    await boxFor("Slay the Spire").check();
+    await branch("Logs").click();
+    assert.equal(await page.locator(".treeLeaf input:checked").count(), 5);
+    await page.locator(".treeLeaf input").first().uncheck();
+    assert.ok(await boxFor("Textures").evaluate((el) => el.indeterminate));
+    await boxFor("Slay the Spire").check();
+    await snap("leftoverTree");
     await click("Удалить");
+    assert.equal(await page.locator(".branchReview small").count(), 5);
+    await snap("leftoverReview");
     await click("Отмена");
-    assert.equal(await page.locator(".orphan").count(), 6);
+    assert.equal(await page.locator(".orphan").count(), 7);
     await click("Удалить");
     await click("Удалить навсегда");
     await wait(1100);
-    assert.equal(await page.locator(".orphan").count(), 5);
+    assert.equal(await page.locator(".orphan").count(), 6);
+    await branch("SketchShelf").click();
+    await boxFor("SketchShelf").check();
+    assert.ok(await boxFor("Local › SketchShelf").isChecked());
+    assert.ok(await boxFor("Roaming › SketchShelf").isChecked());
+    await click("Удалить");
+    assert.equal(await page.locator(".branchReview details").count(), 2);
+    await click("Отмена");
     await nav("Быстродействие");
     await click("Автозагрузка");
     await snap("startup");
@@ -572,8 +641,10 @@ async function localizedDisk() {
     await button("Find leftovers").click();
     await button("Start search").click();
     await page.locator(".orphan").first().waitFor();
+    await button("RenderKit").click();
+    await button("Cache").click();
     assert.match(
-      await page.locator(".orphan").last().innerText(),
+      await page.locator(".treeLeaf").last().innerText(),
       /No matching EXE or process/,
     );
     assert.equal(await page.locator(".orphan input:checked").count(), 0);

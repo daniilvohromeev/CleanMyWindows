@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.7.1"><img alt="0.7.1 Preview" src="https://img.shields.io/badge/preview-v0.7.1-0969da?style=flat-square"></a>
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.7.2"><img alt="0.7.2 Preview" src="https://img.shields.io/badge/preview-v0.7.2-0969da?style=flat-square"></a>
   <img alt="Windows 10 and 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-227ce6?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-core-d26c43?style=flat-square&amp;logo=rust">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-218e9b?style=flat-square&amp;logo=tauri">
@@ -17,8 +17,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.7.1/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.7.1/CleanMyWindows-x64.exe">Без установки</a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.7.2/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.7.2/CleanMyWindows-x64.exe">Без установки</a> &nbsp; · &nbsp;
   <a href="CHANGELOG.md">Что нового</a> &nbsp; · &nbsp;
   <a href="docs/GUIDE.ru.md#gallery">Галерея</a> &nbsp; · &nbsp;
   <a href="CONTRIBUTING.md">Разработка</a>
@@ -46,7 +46,17 @@
 | [Быстродействие](docs/images/startup-light.png) | Управлять автозагрузкой и просматривать нагрузку процессов |
 | [OneDrive](docs/images/cloud.png) | Освободить место на компьютере, сохранив синхронизированные файлы в облаке |
 
-## Потеряшки в 0.7.1
+## Дерево файлов в 0.7.2
+
+Откройте **Мои файлы** и раскройте папку по стрелке. Галочка выбирает все доступные файлы в ветке, включая свёрнутые подпапки. Минус означает частичный выбор. При поиске в выбор попадают только совпадения. В «Дубликатах» одинаковые файлы собраны в группы, последняя копия защищена.
+
+| Выбор подпапки | Дубликаты |
+| :-: | :-: |
+| [![Папки и файлы](docs/images/files-light.png)](docs/images/files-light.png) | [![Группы копий](docs/images/duplicates.png)](docs/images/duplicates.png) |
+
+### Потеряшки
+
+У каждой игры и программы своя ветка. Выберите приложение целиком или раскройте его до отдельного файла. После повторной проверки удаляются выбранные остатки и опустевшие папки приложения. Для личных папок за пределами «Потеряшек» удаляются только выбранные файлы.
 
 В **Мои файлы → Потеряшки** введите имя игры, студии или часть пути. Поиск проверяет вложенные кэши, журналы и дампы в AppData. Во вкладке **Исключённые папки** видно, почему каталог пропущен. Для недавно удалённых приложений можно уменьшить срок с 30 до 7 дней и повторить поиск.
 

@@ -242,3 +242,90 @@ fn nested_links_block_the_profile() {
     let report = collect(&[base], &Evidence::default(), &AtomicBool::new(false)).unwrap();
     assert!(report.files.is_empty() && report.excluded[0].reason == UNSAFE);
 }
+
+#[test]
+fn branch_selection_prunes_only_empty_owned_directories() {
+    let d = tempfile::tempdir().unwrap();
+    let base = d.path().canonicalize().unwrap();
+    for file in [
+        "Slay the Spire/Cache/v1/card.tmp",
+        "Slay the Spire/Cache/v1/item.tmp",
+        "Slay the Spire/Logs/errors.log",
+        "OtherTool/Logs/keep.log",
+    ] {
+        stale(&base.join(file))
+    }
+    let scan = || {
+        collect(
+            std::slice::from_ref(&base),
+            &Evidence::default(),
+            &AtomicBool::new(false),
+        )
+        .unwrap()
+    };
+    let mut found = scan();
+    let ids = found
+        .files
+        .iter()
+        .filter(|f| f.path.ends_with("card.tmp"))
+        .map(|f| f.id.clone())
+        .collect();
+    let first = delete(&mut found.files, &ids, scan());
+    assert_eq!((first.success.len(), first.folders), (1, 0));
+    assert!(base.join("Slay the Spire/Cache/v1/item.tmp").exists());
+    let ids = found
+        .files
+        .iter()
+        .filter(|f| f.app == "Slay the Spire")
+        .map(|f| f.id.clone())
+        .collect();
+    let next = delete(&mut found.files, &ids, scan());
+    assert_eq!((next.success.len(), next.folders), (2, 4));
+    assert!(!base.join("Slay the Spire").exists());
+    assert!(base.join("OtherTool/Logs/keep.log").exists());
+}
+
+#[test]
+fn folder_cleanup_keeps_saves_new_files_and_shared_containers() {
+    let d = tempfile::tempdir().unwrap();
+    let base = d.path().canonicalize().unwrap();
+    for path in [
+        "Slay the Spire/Logs/log.log",
+        "Slay the Spire/SaveGames/progress.sav",
+        "CrashDumps/Removed.exe.455.dmp",
+        "Example Studios/SoloGame/Logs/game.log",
+        "Packages/Example.Title_123456789abcd/LocalCache/Nested/old.tmp",
+        "AnotherTool/Cache/old.tmp",
+    ] {
+        stale(&base.join(path))
+    }
+    let scan = || {
+        collect_with(
+            std::slice::from_ref(&base),
+            &Evidence::default(),
+            &AtomicBool::new(false),
+            30,
+            |_| Some(false),
+        )
+        .unwrap()
+    };
+    let mut found = scan();
+    assert!(found
+        .files
+        .iter()
+        .any(|f| f.app == "Slay the Spire" && f.keep_root));
+    let ids = found.files.iter().map(|f| f.id.clone()).collect();
+    stale(&base.join("AnotherTool/Cache/unreviewed.tmp"));
+    let result = delete(&mut found.files, &ids, scan());
+    assert_eq!(result.success.len(), 5);
+    for path in [
+        "Slay the Spire/SaveGames/progress.sav",
+        "CrashDumps",
+        "Example Studios",
+        "Packages/Example.Title_123456789abcd/LocalCache",
+        "AnotherTool/Cache/unreviewed.tmp",
+    ] {
+        assert!(base.join(path).exists(), "{path}")
+    }
+    assert!(!base.join("Example Studios/SoloGame").exists());
+}

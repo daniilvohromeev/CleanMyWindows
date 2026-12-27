@@ -1,6 +1,6 @@
 // Evidence is deliberately separate from absence. We never infer that a whole
 // profile can be deleted just because its name is missing from Programs.
-use super::{now, ordinary, stamp, valid, AtomicBool, HashSet, Ordering, Outcome, Path, PathBuf};
+use super::{now, ordinary, stamp, valid, AtomicBool, HashSet, Ordering, Path, PathBuf};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use std::fs;
@@ -277,6 +277,10 @@ impl Evidence {
 }
 #[derive(Serialize, Clone, Debug)]
 pub struct Remnant {
+    pub root: PathBuf,
+    pub keep_root: bool,
+    #[serde(skip)]
+    scope: Scope,
     pub id: String,
     pub app: String,
     pub reason: String,
@@ -337,7 +341,7 @@ impl Found {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Scope {
     Profile,
     Publisher,
@@ -529,6 +533,7 @@ impl Scan<'_> {
         let mut pending = Vec::new();
         let mut skipped = None;
         let mut private = false;
+        let mut keep_root = scope != Scope::Profile;
         let mut recent = false;
         let weak = matches!(reason, UNLINKED | PKG_CACHE);
         let mut walker = WalkDir::new(folder)
@@ -578,6 +583,7 @@ impl Scan<'_> {
                     && !protected(name)
                     && self.evidence.linked(name)
                 {
+                    keep_root = true;
                     self.out.exclude(path, ACTIVE);
                     walker.skip_current_dir();
                 }
@@ -609,6 +615,7 @@ impl Scan<'_> {
                 continue;
             }
             if m.len() == 0 || m.permissions().readonly() {
+                keep_root = true;
                 continue;
             }
             let app = if scope == Scope::Dumps {
@@ -627,6 +634,7 @@ impl Scan<'_> {
             } else {
                 let relative = path.strip_prefix(folder).unwrap();
                 if !candidate(relative, scope, weak) {
+                    keep_root = true;
                     continue;
                 }
                 owner
@@ -639,6 +647,9 @@ impl Scan<'_> {
                 break;
             }
             pending.push(Remnant {
+                root: folder.into(),
+                keep_root: false,
+                scope,
                 id: format!("{}-{}", self.epoch, self.seen.len()),
                 app: app.into(),
                 reason: reason.into(),
@@ -659,6 +670,9 @@ impl Scan<'_> {
             self.out
                 .exclude(folder, if recent { RECENT } else { UNKNOWN })
         } else if !self.out.limited {
+            for f in &mut pending {
+                f.keep_root = keep_root || recent || private;
+            }
             self.out.files.extend(pending)
         }
         Ok(())
@@ -712,16 +726,47 @@ pub fn scan(exes: &HashSet<String>, stop: &AtomicBool, days: u8) -> Result<Found
     }
     collect_with(&bases, &evidence(exes)?, stop, days, registered)
 }
-pub fn delete(current: &mut Vec<Remnant>, ids: &HashSet<String>, fresh: Found) -> Outcome {
-    let valid_files: HashSet<_> = fresh
-        .files
-        .iter()
-        .map(|r| (&r.path, r.modified, r.size))
-        .collect();
-    let mut result = Outcome::default();
+#[derive(Serialize, Default)]
+pub struct Deleted {
+    pub success: Vec<String>,
+    pub failed: usize,
+    pub folders: usize,
+}
+
+// Only consider ancestors of files actually deleted. Never recurse, and never
+// cross a shared directory, a package boundary or the original profile root.
+fn empty_parents(file: &Remnant, keep_root: bool, parents: &mut HashSet<PathBuf>) {
+    if file.scope == Scope::Dumps || file.root == file.base || !file.root.starts_with(&file.base) {
+        return;
+    }
+    for path in file.path.ancestors().skip(1) {
+        let Ok(rel) = path.strip_prefix(&file.root) else {
+            break;
+        };
+        if path == file.root && (keep_root || file.scope != Scope::Profile) {
+            break;
+        }
+        if file.scope == Scope::Package && rel.components().count() <= 1 {
+            break;
+        }
+        parents.insert(path.to_path_buf());
+    }
+}
+
+pub fn delete(current: &mut Vec<Remnant>, ids: &HashSet<String>, fresh: Found) -> Deleted {
+    let valid_files: std::collections::HashMap<_, _> =
+        fresh.files.iter().map(|r| (&r.path, r)).collect();
+    let mut result = Deleted::default();
+    let mut parents = HashSet::new();
     current.retain(|r| {
+        let Some(fresh) = valid_files.get(&r.path) else {
+            return true;
+        };
         if !ids.contains(&r.id)
-            || !valid_files.contains(&(&r.path, r.modified, r.size))
+            || fresh.modified != r.modified
+            || fresh.size != r.size
+            || fresh.root != r.root
+            || fresh.scope != r.scope
             || !r.path.starts_with(&r.base)
             || !valid(&r.path)
         {
@@ -738,9 +783,20 @@ pub fn delete(current: &mut Vec<Remnant>, ids: &HashSet<String>, fresh: Found) -
         {
             return true;
         }
+        empty_parents(r, r.keep_root || fresh.keep_root, &mut parents);
         result.success.push(r.id.clone());
         false
     });
+    let mut dirs = parents.into_iter().collect::<Vec<_>>();
+    dirs.sort_by_cached_key(|p| std::cmp::Reverse(p.components().count()));
+    for path in dirs {
+        if valid(&path)
+            && fs::symlink_metadata(&path).is_ok_and(|m| m.is_dir() && !m.permissions().readonly())
+            && fs::remove_dir(&path).is_ok()
+        {
+            result.folders += 1;
+        }
+    }
     result.failed = ids.len() - result.success.len();
     result
 }
