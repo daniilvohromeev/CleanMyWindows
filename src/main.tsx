@@ -37,7 +37,7 @@ import {
   Download,
   FileText,
   CircleHelp,
-  ScanLine,
+  ScanSearch,
   ShieldCheck,
   Wind,
   Wrench,
@@ -57,7 +57,7 @@ import {
   type Report,
   type Outcome,
 } from "./api";
-import { Scene } from "./Scene";
+import { MonitorArt, Gem, paint, RailIcon } from "./Scene";
 import "./style.css";
 
 const pages: Record<string, [string, LucideIcon, string]> = {
@@ -107,12 +107,73 @@ function save(key: string, value: unknown) {
   localStorage.setItem(key, JSON.stringify(value));
 }
 function Icon({ name }: { name: string }) {
-  const [, I, color] = pages[name];
+  const I = pages[name][1];
   return (
-    <span className="badge" style={{ "--c": color } as React.CSSProperties}>
-      <I size={18} strokeWidth={2.25} />
+    <span className={"badge badge-" + name}>
+      {name === "settings" ? <I size={19} /> : <RailIcon name={name} />}
     </span>
   );
+}
+const details: Record<string, [string, [LucideIcon, string][]]> = {
+  smart: [
+    "Всё для быстрой работы Windows.",
+    [
+      [ScanSearch, "Поиск лишних файлов"],
+      [Settings, "Проверка системы"],
+      [Copy, "Поиск дубликатов"],
+    ],
+  ],
+  clean: [
+    "Освободите место на диске.",
+    [
+      [File, "Временные файлы"],
+      [FileText, "Отчёты о сбоях"],
+      [Layers, "Кэш DirectX"],
+    ],
+  ],
+  privacy: [
+    "Проверьте кэш браузеров. Пароли, история и cookies останутся на месте.",
+    [
+      [LockKeyhole, "Chrome и Brave"],
+      [Monitor, "Microsoft Edge"],
+      [Wind, "Firefox"],
+    ],
+  ],
+  files: [
+    "Разберите файлы в личных папках.",
+    [
+      [Copy, "Точные дубликаты"],
+      [HardDrive, "Файлы от 100 МБ"],
+      [Clock3, "Без изменений более 180 дней"],
+    ],
+  ],
+  space: [
+    "Посмотрите, какие папки занимают больше всего места.",
+    [
+      [Download, "Загрузки и рабочий стол"],
+      [FolderOpen, "Документы и изображения"],
+      [FileVideo, "Музыка и видео"],
+    ],
+  ],
+};
+function Count({ value, motion }: { value: string; motion: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!motion || !ref.current || !/^\d+$/.test(value)) return;
+    const element = ref.current,
+      begin = performance.now();
+    let frame = 0;
+    function tick(time: number) {
+      const t = Math.max(0, Math.min(1, (time - begin) / 480));
+      element.textContent = String(
+        Math.round(Number(value) * (1 - (1 - t) ** 3)),
+      );
+      if (t < 1) frame = requestAnimationFrame(tick);
+    }
+    tick(begin);
+    return () => cancelAnimationFrame(frame);
+  }, [value, motion]);
+  return <span ref={ref}>{value}</span>;
 }
 function App() {
   const [favs, setFavs] = useState<string[]>(() =>
@@ -126,7 +187,7 @@ function App() {
     [refresh, setRefresh] = useState(false),
     [scanning, setScanning] = useState(false),
     [busy, setBusy] = useState(false);
-  const [leaving, setLeaving] = useState(false);
+  const [overview, setOverview] = useState(false);
   const [progress, setProgress] = useState<[number, string]>([0, "temp"]),
     [vault, setVault] = useState<Item[]>([]);
   const [selected, select] = useState(new Set<string>()),
@@ -208,6 +269,7 @@ function App() {
     reset();
     setPage(k);
     setHome(k === "smart");
+    setOverview(false);
     if (k === "vault") loadVault();
     if (["apps", "speed"].includes(k)) info();
   }
@@ -219,11 +281,7 @@ function App() {
     if (page === "smart") info();
     try {
       const result = await call<Report>("analyze", { days, scope: page });
-      if (motion) {
-        setLeaving(true);
-        await new Promise((r) => setTimeout(r, 300));
-        setLeaving(false);
-      }
+      setOverview(page === "smart");
       setReport(result);
       setScope(page === "space" ? "files" : page);
       setHome(false);
@@ -352,21 +410,19 @@ function App() {
   }
   const desk = preview ? null : getCurrentWindow();
   const nav = (k: string) => {
-    const [label, I] = pages[k];
+    const [label] = pages[k];
     return (
       <button
         key={k}
+        aria-label={label}
+        title={label}
         className={"nav " + (page === k ? "chosen" : "")}
         aria-current={page === k ? "page" : undefined}
         disabled={scanning || busy}
         onClick={() => go(k)}
       >
-        {["settings", "vault", "history"].includes(k) ? (
-          <I size={20} />
-        ) : (
-          <Icon name={k} />
-        )}
-        {label}
+        <Icon name={k} />
+        <span className="navname">{label}</span>
         {k === "vault" && vault.length > 0 && <small>{vault.length}</small>}
       </button>
     );
@@ -398,7 +454,8 @@ function App() {
   );
   const title = (subtitle: string, refreshFn?: () => void) => (
     <header>
-      <div>
+      {paint[page] && <Gem name={page} />}
+      <div className="headingText">
         <h2>{names[page]}</h2>
         <p>{subtitle}</p>
       </div>
@@ -438,93 +495,193 @@ function App() {
       {right}
     </div>
   );
-  function intro() {
-    const descriptions: Record<string, string> = {
-      clean:
-        "Проверим временные файлы, отчёты о сбоях и кэш DirectX старше " +
-        days +
-        " дн.",
-      privacy:
-        "Найдём кэш Chrome, Edge, Brave и Firefox старше " +
-        days +
-        " дн. Пароли, история и cookies останутся на месте.",
-      files:
-        "Сравним содержимое файлов в личных папках, найдём дубликаты, крупные и давние файлы.",
-      space:
-        "Узнайте, сколько места занимают загрузки, документы, рабочий стол, музыка, фото и видео.",
-    };
-    const I = pages[page][1];
+  function orb(kind: string, label: string, callback: () => void) {
     return (
-      <div className="intro">
-        <div
-          className="big"
-          style={{ "--c": pages[page][2] } as React.CSSProperties}
-        >
-          <I size={86} />
+      <button className={"orb " + kind} aria-label={label} onClick={callback}>
+        <span>{label}</span>
+      </button>
+    );
+  }
+  function intro() {
+    const [description, features] = details[page];
+    return (
+      <div className={"welcome " + (scanning ? "running" : "")}>
+        <div className="feature">
+          <div className="art">
+            {page === "smart" ? (
+              <MonitorArt moving={motion} />
+            ) : (
+              <Gem name={page} />
+            )}
+          </div>
+          <div className="copy">
+            <h1>{names[page]}</h1>
+            <p>{description}</p>
+            {scanning ? (
+              <div className="localScan" role="status">
+                <b>{names[progress[1]] || "Подготовка"}</b>
+                <small>
+                  Проверено файлов · {progress[0].toLocaleString("ru")}
+                </small>
+                <div className="sweep" />
+              </div>
+            ) : (
+              <ul>
+                {features.map(([I, t]) => (
+                  <li key={t}>
+                    <span>
+                      <I size={17} />
+                    </span>
+                    {t}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
         </div>
-        <h1>{names[page]}</h1>
-        <p>{descriptions[page]}</p>
-        <button className="primary" onClick={scan}>
-          Сканировать
-        </button>
-        {page === "privacy"
-          ? action("Параметры конфиденциальности", "privacy")
-          : page === "clean"
-            ? action("Корзина Windows", "recycle")
-            : page === "space"
-              ? action("Память устройства", "storage")
-              : null}
+        {scanning
+          ? orb("stop", "Стоп", () => call("stop").catch(notify))
+          : orb("start", "Сканировать", scan)}
+        <div className="below">
+          {!scanning &&
+            (page === "smart"
+              ? last && (
+                  <button
+                    className="hint"
+                    onClick={() => {
+                      if (report && scope === "smart") {
+                        setOverview(true);
+                        setHome(false);
+                      } else go("history");
+                    }}
+                  >
+                    <History size={14} />
+                    Последняя проверка · {date(last.t)}
+                  </button>
+                )
+              : page === "privacy"
+                ? action("Настройки приватности", "privacy")
+                : page === "clean"
+                  ? action("Корзина Windows", "recycle")
+                  : page === "space"
+                    ? action("Память устройства", "storage")
+                    : null)}
+        </div>
       </div>
     );
   }
-  function smart() {
+  function dashboard() {
+    const phase = ["temp", "logs", "graphics", ""].includes(progress[1])
+      ? "clean"
+      : ["chrome", "edge", "firefox", "brave"].includes(progress[1])
+        ? "privacy"
+        : "files";
+    const checked = scanning ? progress[0] : report?.checked || 0;
+    const sections = ["clean", "privacy", "speed", "apps", "files"];
+    const duplicateCount =
+      personal.filter((i) => i.group).length -
+      new Set(personal.filter((i) => i.group).map((i) => i.group)).size;
+    const plural = new Intl.PluralRules("ru").select(duplicateCount);
+    const values: Record<string, [string, string]> = {
+      clean: [
+        size(sum(tech.filter((i) => category(i) === "clean"))),
+        "временных данных",
+      ],
+      privacy: [
+        size(sum(tech.filter((i) => category(i) === "privacy"))),
+        "кэша браузеров",
+      ],
+      speed: [sys ? String(sys.startup.length) : "—", "в автозагрузке"],
+      apps: [sys ? String(sys.apps.length) : "—", "установлено"],
+      files: [
+        String(duplicateCount),
+        plural === "one"
+          ? "лишняя копия"
+          : plural === "few"
+            ? "лишние копии"
+            : "лишних копий",
+      ],
+    };
+    const state = (k: string) =>
+      (k === "speed" || k === "apps") && refresh
+        ? "reading"
+        : !scanning
+          ? "ready"
+          : k === "speed" || k === "apps"
+            ? refresh
+              ? "reading"
+              : "ready"
+            : k === phase
+              ? "working"
+              : sections.indexOf(k) < sections.indexOf(phase)
+                ? "checked"
+                : "waiting";
     return (
-      <div className={"intro hero " + (leaving ? "exit" : "")}>
-        <Scene active={scanning} />
-        <div className="laptop">
-          <img src="/laptop.png" alt="" />
-          {scanning && <div className="beam" />}
+      <div className={"care " + (scanning ? "checking" : "complete")}>
+        <h2 aria-live="polite">
+          {scanning ? "Проверяем компьютер…" : "Проверка завершена"}
+        </h2>
+        <small>
+          {scanning ? (names[progress[1]] || "Подготовка") + " · " : ""}
+          Проверено файлов: {checked.toLocaleString("ru")}
+          {!scanning && report?.limited ? " · Достигнут лимит" : ""}
+          {!scanning && report?.skipped
+            ? " · Недоступно: " + report.skipped
+            : ""}
+        </small>
+        <div className="board">
+          {sections.map((k, i) => {
+            const mode = state(k);
+            return (
+              <button
+                key={k}
+                className={"module " + mode}
+                style={
+                  { "--tint": paint[k][1], "--i": i } as React.CSSProperties
+                }
+                disabled={scanning}
+                onClick={() => {
+                  go(k);
+                  if (k === "files" && duplicateCount) setFilter("duplicates");
+                }}
+              >
+                <Gem name={k} />
+                <span className="moduleTitle">{names[k]}</span>
+                <div className="reading" key={mode}>
+                  <strong>
+                    {mode === "ready" ? (
+                      <Count value={values[k][0]} motion={motion} />
+                    ) : mode === "waiting" ? (
+                      "…"
+                    ) : mode === "checked" ? (
+                      <Check size={26} />
+                    ) : mode === "reading" ? (
+                      "Проверяем…"
+                    ) : (
+                      names[progress[1]] || "Подготовка"
+                    )}
+                  </strong>
+                  <span>
+                    {mode === "ready"
+                      ? values[k][1]
+                      : mode === "checked"
+                        ? "Проверено"
+                        : mode === "waiting"
+                          ? "Ожидает проверки"
+                          : "Идёт проверка"}
+                  </span>
+                </div>
+                {!scanning && <span className="inspect">Обзор</span>}
+              </button>
+            );
+          })}
         </div>
-        <h1>{scanning ? "Проверяем компьютер" : names.smart}</h1>
-        {scanning ? (
-          <>
-            <p role="status">
-              {names[progress[1]] || "Подготовка"} · Проверено файлов:{" "}
-              {progress[0].toLocaleString("ru")}
-            </p>
-            <div className="track">
-              <i />
-            </div>
-            <button className="soft" onClick={() => call("stop").catch(notify)}>
-              Остановить
-            </button>
-          </>
-        ) : (
-          <>
-            <p>
-              Найдём лишние файлы и дубликаты, проверим
-              <br />
-              кэш браузеров и загрузку системы.
-            </p>
-            <button className="primary" onClick={scan}>
-              <ScanLine size={22} />
-              Сканировать
-            </button>
-            <button
-              className="hint"
-              onClick={() =>
-                last && report && scope === "smart"
-                  ? setHome(false)
-                  : go("history")
-              }
-            >
-              <History size={15} />
-              {last
-                ? "Последняя проверка · " + date(last.t)
-                : "Проверок пока не было"}
-            </button>
-          </>
-        )}
+        {scanning
+          ? orb("stop", "Стоп", () => call("stop").catch(notify))
+          : orb("review", "Смотреть", () => {
+              reset();
+              setOverview(false);
+            })}
       </div>
     );
   }
@@ -615,21 +772,6 @@ function App() {
         {page === "space"
           ? space()
           : title(sub[page], inVault ? loadVault : scan)}
-        {page === "smart" && sys && (
-          <div className="summary">
-            {[
-              ["speed", sys.startup.length + " в автозагрузке"],
-              ["apps", sys.apps.length + " программ"],
-              ["space", size(sum(personal)) + " личных файлов"],
-            ].map(([k, label]) => (
-              <button key={k} onClick={() => go(k)}>
-                <Icon name={k} />
-                {label}
-                <ChevronRight size={15} />
-              </button>
-            ))}
-          </div>
-        )}
         {!inVault && report && (report.limited || report.skipped > 0) && (
           <p className="warn">
             {report.limited ? "Достигнут лимит в 100 000 файлов. " : ""}
@@ -1064,7 +1206,7 @@ function App() {
             </button>,
           )}
           <h3>О программе</h3>
-          <p>CleanMyWindows 0.1.0 · Rust + Tauri</p>
+          <p>CleanMyWindows 0.2.0 · Rust + Tauri</p>
           <p>
             Проверяем до 100 000 файлов в личных папках, кэше и временных
             данных. Большие файлы занимают от 100 МБ, давние не менялись более
@@ -1074,7 +1216,19 @@ function App() {
       </>
     );
   }
-  const hero = scanning || (page === "smart" && home);
+  const board = page === "smart" && (scanning || (!home && overview && known));
+  const hero =
+    board || scanning || (page === "smart" ? home : !known && !!details[page]);
+  const hasSummary = !scanning && scope === "smart" && !!report;
+  const back = () => {
+    if (busy) return;
+    if (hasSummary && !board) {
+      reset();
+      setPage("smart");
+      setHome(false);
+      setOverview(true);
+    } else go("smart");
+  };
   const texts: Record<string, string[]> = {
     stage: [
       "Переместить в хранилище?",
@@ -1102,11 +1256,18 @@ function App() {
     ],
   };
   return (
-    <div className={"shell " + (!motion ? "still" : "")}>
+    <div
+      className={
+        "shell " +
+        (hero && !board ? "wide " : "compact ") +
+        (!motion ? "still" : "")
+      }
+      data-page={page}
+      style={{ "--tone": paint[page]?.[1] || "#e100dc" } as React.CSSProperties}
+    >
       <aside>
         <div className="brand" data-tauri-drag-region>
-          <img src="/mark.svg" alt="" />
-          CleanMyWindows
+          <span>CleanMyWindows</span>
         </div>
         <nav>{Object.keys(pages).slice(0, 8).map(nav)}</nav>
         <div className="lower">
@@ -1150,16 +1311,14 @@ function App() {
             if (e.target === e.currentTarget) desk?.toggleMaximize();
           }}
         >
-          {!hero && (
-            <button
-              className="plain"
-              aria-label="На главную"
-              onClick={() => go("smart")}
-            >
-              <ArrowLeft size={19} />
+          {(!hero || (board && !scanning)) && (
+            <button className="plain" disabled={busy} onClick={back}>
+              <ArrowLeft size={16} />
+              {board ? "Начать заново" : hasSummary ? "К сводке" : "На главную"}
             </button>
           )}
           {preview && <small>Деморежим</small>}
+          {(!hero || board) && <span className="caption">{names[page]}</span>}
           <button
             className="help"
             aria-label="Справка"
@@ -1181,11 +1340,13 @@ function App() {
           </button>
         </div>
         <section
-          key={page + (hero ? "hero" : known ? "list" : "start")}
+          key={page + (board ? "board" : hero ? "hero" : "panel")}
           className={hero ? "stage" : "panel"}
         >
           {hero
-            ? smart()
+            ? board
+              ? dashboard()
+              : intro()
             : page === "tools"
               ? toolbox()
               : ["apps", "speed"].includes(page)

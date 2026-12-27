@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-27T11:18:21.406668+00:00",
+  "generatedAt": "2026-12-27T11:34:29.847826+00:00",
   "title": "Design System: CleanMyWindows",
   "extensions": {
     "colorMeta": {
@@ -8,42 +8,42 @@
         "role": "primary",
         "displayName": "Primary",
         "tonalRamp": [
-          "oklch(15% 0.0479 213.1)",
-          "oklch(26% 0.0770 213.1)",
-          "oklch(38% 0.0982 213.1)",
-          "oklch(49% 0.1056 213.1)",
-          "oklch(61% 0.0994 213.1)",
-          "oklch(72% 0.0814 213.1)",
-          "oklch(84% 0.0509 213.1)",
-          "oklch(95% 0.0165 213.1)"
+          "oklch(15% 0.1149 325.7)",
+          "oklch(26% 0.1844 325.7)",
+          "oklch(38% 0.2352 325.7)",
+          "oklch(49% 0.2529 325.7)",
+          "oklch(61% 0.2381 325.7)",
+          "oklch(72% 0.1949 325.7)",
+          "oklch(84% 0.1219 325.7)",
+          "oklch(95% 0.0396 325.7)"
         ]
       },
-      "ice": {
+      "link": {
         "role": "primary",
-        "displayName": "Ice",
+        "displayName": "Link",
         "tonalRamp": [
-          "oklch(15% 0.0462 224.3)",
-          "oklch(26% 0.0742 224.3)",
-          "oklch(38% 0.0946 224.3)",
-          "oklch(49% 0.1017 224.3)",
-          "oklch(61% 0.0957 224.3)",
-          "oklch(72% 0.0784 224.3)",
-          "oklch(84% 0.0490 224.3)",
-          "oklch(95% 0.0159 224.3)"
+          "oklch(15% 0.0476 320.6)",
+          "oklch(26% 0.0765 320.6)",
+          "oklch(38% 0.0976 320.6)",
+          "oklch(49% 0.1049 320.6)",
+          "oklch(61% 0.0987 320.6)",
+          "oklch(72% 0.0809 320.6)",
+          "oklch(84% 0.0506 320.6)",
+          "oklch(95% 0.0164 320.6)"
         ]
       },
       "focus": {
         "role": "primary",
         "displayName": "Focus",
         "tonalRamp": [
-          "oklch(15% 0.0534 207.5)",
-          "oklch(26% 0.0857 207.5)",
-          "oklch(38% 0.1093 207.5)",
-          "oklch(49% 0.1175 207.5)",
-          "oklch(61% 0.1106 207.5)",
-          "oklch(72% 0.0906 207.5)",
-          "oklch(84% 0.0566 207.5)",
-          "oklch(95% 0.0184 207.5)"
+          "oklch(15% 0.0367 329.5)",
+          "oklch(26% 0.0589 329.5)",
+          "oklch(38% 0.0752 329.5)",
+          "oklch(49% 0.0808 329.5)",
+          "oklch(61% 0.0761 329.5)",
+          "oklch(72% 0.0623 329.5)",
+          "oklch(84% 0.0390 329.5)",
+          "oklch(95% 0.0127 329.5)"
         ]
       },
       "danger": {
@@ -64,28 +64,28 @@
         "role": "neutral",
         "displayName": "Indigo",
         "tonalRamp": [
-          "oklch(15% 0.0218 275.8)",
-          "oklch(26% 0.0350 275.8)",
-          "oklch(38% 0.0446 275.8)",
-          "oklch(49% 0.0479 275.8)",
-          "oklch(61% 0.0451 275.8)",
-          "oklch(72% 0.0370 275.8)",
-          "oklch(84% 0.0231 275.8)",
-          "oklch(95% 0.0075 275.8)"
+          "oklch(15% 0.0468 272.9)",
+          "oklch(26% 0.0751 272.9)",
+          "oklch(38% 0.0958 272.9)",
+          "oklch(49% 0.1029 272.9)",
+          "oklch(61% 0.0969 272.9)",
+          "oklch(72% 0.0794 272.9)",
+          "oklch(84% 0.0496 272.9)",
+          "oklch(95% 0.0161 272.9)"
         ]
       },
-      "ink": {
+      "pearl": {
         "role": "neutral",
-        "displayName": "Ink",
+        "displayName": "Pearl",
         "tonalRamp": [
-          "oklch(15% 0.0251 252.3)",
-          "oklch(26% 0.0403 252.3)",
-          "oklch(38% 0.0513 252.3)",
-          "oklch(49% 0.0552 252.3)",
-          "oklch(61% 0.0520 252.3)",
-          "oklch(72% 0.0425 252.3)",
-          "oklch(84% 0.0266 252.3)",
-          "oklch(95% 0.0086 252.3)"
+          "oklch(15% 0.0345 304.6)",
+          "oklch(26% 0.0554 304.6)",
+          "oklch(38% 0.0706 304.6)",
+          "oklch(49% 0.0759 304.6)",
+          "oklch(61% 0.0715 304.6)",
+          "oklch(72% 0.0585 304.6)",
+          "oklch(84% 0.0366 304.6)",
+          "oklch(95% 0.0119 304.6)"
         ]
       },
       "text": {
@@ -106,14 +106,14 @@
         "role": "neutral",
         "displayName": "Muted",
         "tonalRamp": [
-          "oklch(15% 0.0190 273.3)",
-          "oklch(26% 0.0305 273.3)",
-          "oklch(38% 0.0389 273.3)",
-          "oklch(49% 0.0418 273.3)",
-          "oklch(61% 0.0394 273.3)",
-          "oklch(72% 0.0323 273.3)",
-          "oklch(84% 0.0202 273.3)",
-          "oklch(95% 0.0065 273.3)"
+          "oklch(15% 0.0238 302.6)",
+          "oklch(26% 0.0382 302.6)",
+          "oklch(38% 0.0487 302.6)",
+          "oklch(49% 0.0524 302.6)",
+          "oklch(61% 0.0493 302.6)",
+          "oklch(72% 0.0404 302.6)",
+          "oklch(84% 0.0252 302.6)",
+          "oklch(95% 0.0082 302.6)"
         ]
       }
     },
@@ -138,7 +138,7 @@
     "shadows": [
       {
         "name": "scan",
-        "value": "0 9px 35px #31dcff42, inset 0 2px 2px #ffffff73",
+        "value": "0 6px 21px #26024fba, inset 0 -7px 12px #fb73ff4f, 0 0 36px #fc54ed5c",
         "purpose": "Scan action"
       },
       {
@@ -149,19 +149,19 @@
     ],
     "motion": [
       {
-        "name": "arrive",
-        "value": "0.4s ease-out",
-        "purpose": "Panel entry"
+        "name": "rail",
+        "value": "0.54s cubic-bezier(0.22,1,0.36,1)",
+        "purpose": "Rail contraction"
       },
       {
-        "name": "sweep",
-        "value": "1.65s ease-in-out alternate infinite",
-        "purpose": "Scan beam"
+        "name": "wiper",
+        "value": "2750ms",
+        "purpose": "Wiper return cycle"
       },
       {
-        "name": "orbit",
-        "value": "3.2s linear infinite",
-        "purpose": "Active scan"
+        "name": "module",
+        "value": "0.6s cubic-bezier(0.22,1,0.36,1)",
+        "purpose": "Staggered result entry"
       }
     ],
     "breakpoints": [
@@ -170,12 +170,16 @@
         "value": "1020px"
       },
       {
-        "name": "rail-max-height",
-        "value": "710px"
+        "name": "max-height",
+        "value": "700px"
       },
       {
-        "name": "panel-max-height",
-        "value": "700px"
+        "name": "min-aspect-ratio",
+        "value": "2/1"
+      },
+      {
+        "name": "max-aspect-ratio",
+        "value": "6/5"
       }
     ]
   },
@@ -186,7 +190,7 @@
       "refersTo": "scan",
       "description": "Start scanning",
       "html": "<button class=\"ds-scan\">Сканировать</button>",
-      "css": ".ds-scan{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;background:linear-gradient(110deg,#70f5e1,#67dcff);border-radius:50px;padding:0 39px;height:clamp(54px,7.6vh,68px);font-size:18px;font-weight:650;color:#0b2850;box-shadow:0 9px 35px #31dcff42,inset 0 2px 2px #ffffff73}.ds-scan:hover{filter:brightness(1.13);transform:translateY(-2px)}.ds-scan:focus-within{outline:2px solid #68ecfe;outline-offset:2px}.ds-scan:active{transform:scale(.975)}"
+      "css": ".ds-scan{font:500 clamp(13px,1.72vh,17px) \"Segoe UI\",sans-serif;border:2px solid #ffc8ff;border-radius:50%;width:clamp(101px,14.2vh,136px);aspect-ratio:1;color:white;background:radial-gradient(ellipse 70% 66% at 50% 63%,#820098 10%,#9404b4 44%,#ea00e7 100%);box-shadow:0 6px 21px #26024fba,inset 0 -7px 12px #fb73ff4f,0 0 36px #fc54ed5c;cursor:pointer;transition:transform .36s cubic-bezier(.24,1.7,.42,1)}.ds-scan:hover{transform:scale(1.08);filter:brightness(1.16)}.ds-scan:active{transform:scale(.92)}.ds-scan:focus-visible{outline:2px solid #ffcdfa;outline-offset:2px}"
     },
     {
       "name": "Action",
@@ -194,7 +198,7 @@
       "refersTo": "action",
       "description": "Move selected files",
       "html": "<button class=\"ds-action\">В хранилище</button>",
-      "css": ".ds-action{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;color:#102740;background:#75e3fa}.ds-action:hover{filter:brightness(1.13);}.ds-action:focus-within{outline:2px solid #68ecfe;outline-offset:2px}.ds-action:active{transform:scale(.975)}"
+      "css": ".ds-action{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;color:white;background:#bd1cc6}.ds-action:hover{filter:brightness(1.13);}.ds-action:focus-within{outline:2px solid #ffcdfa;outline-offset:2px}.ds-action:active{transform:scale(.975)}"
     },
     {
       "name": "Secondary",
@@ -202,7 +206,7 @@
       "refersTo": "secondary",
       "description": "Cancel a change",
       "html": "<button class=\"ds-secondary\">Отмена</button>",
-      "css": ".ds-secondary{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;background:#ffffff10;border:1px solid #e6eaff14}.ds-secondary:hover{filter:brightness(1.13);}.ds-secondary:focus-within{outline:2px solid #68ecfe;outline-offset:2px}.ds-secondary:active{transform:scale(.975)}"
+      "css": ".ds-secondary{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;background:#ffffff10;border:1px solid #e6eaff14}.ds-secondary:hover{filter:brightness(1.13);}.ds-secondary:focus-within{outline:2px solid #ffcdfa;outline-offset:2px}.ds-secondary:active{transform:scale(.975)}"
     },
     {
       "name": "Danger",
@@ -210,7 +214,7 @@
       "refersTo": "danger",
       "description": "Permanent deletion",
       "html": "<button class=\"ds-danger\">Удалить навсегда</button>",
-      "css": ".ds-danger{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;color:white;background:#ad334f}.ds-danger:hover{filter:brightness(1.13);}.ds-danger:focus-within{outline:2px solid #68ecfe;outline-offset:2px}.ds-danger:active{transform:scale(.975)}"
+      "css": ".ds-danger{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;color:white;background:#ad334f}.ds-danger:hover{filter:brightness(1.13);}.ds-danger:focus-within{outline:2px solid #ffcdfa;outline-offset:2px}.ds-danger:active{transform:scale(.975)}"
     },
     {
       "name": "Link",
@@ -218,15 +222,15 @@
       "refersTo": "link",
       "description": "Open tool",
       "html": "<button class=\"ds-link\">Открыть</button>",
-      "css": ".ds-link{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;color:var(--ice,#7edcff);font-weight:500;background:none;padding:0}.ds-link:hover{filter:brightness(1.13);}.ds-link:focus-within{outline:2px solid #68ecfe;outline-offset:2px}.ds-link:active{transform:scale(.975)}"
+      "css": ".ds-link{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;color:var(--ice,#f4beff);font-weight:500;background:none;padding:0}.ds-link:hover{filter:brightness(1.13);}.ds-link:focus-within{outline:2px solid #ffcdfa;outline-offset:2px}.ds-link:active{transform:scale(.975)}"
     },
     {
       "name": "Navigation",
       "kind": "nav",
       "refersTo": "navigation",
       "description": "Selected module",
-      "html": "<button class=\"ds-navigation\">Умная проверка</button>",
-      "css": ".ds-navigation{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;color:white;background:linear-gradient(110deg,#3b79ed,#665cf3);padding:0 13px;height:clamp(42px,6.35vh,54px);border-radius:12px;font-size:15px;font-weight:500}.ds-navigation:hover{filter:brightness(1.13);}.ds-navigation:focus-within{outline:2px solid #68ecfe;outline-offset:2px}.ds-navigation:active{transform:scale(.975)}"
+      "html": "<button class=\"ds-navigation\"><svg width=\"23\" height=\"24\" viewBox=\"0 0 30 28\" fill=\"#ff93e3\"><path d=\"M5 5Q5.5 3 8 3H23Q25 3 25.5 5L29 18Q29 20 26 20H4Q1 20 1.5 18Z M11 21H19L20 24H23V25H7V24H10Z\"/><path d=\"M14 4L23 10M20 6L25 16\" stroke=\"#712381\" stroke-width=\"1.8\"/></svg>Умная проверка</button>",
+      "css": ".ds-navigation{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;color:white;background:linear-gradient(108deg,#ffdaff2d,#f9bfff16);padding:0 14px;height:clamp(39px,6.45vh,60px);border-radius:13px;font-size:clamp(13px,1.22vw,16px);box-shadow:inset 1px 0 1px #ffd9ff45;font-weight:500}.ds-navigation:hover{filter:brightness(1.13);}.ds-navigation:focus-within{outline:2px solid #ffcdfa;outline-offset:2px}.ds-navigation:active{transform:scale(.975)}"
     },
     {
       "name": "Search",
@@ -234,7 +238,7 @@
       "refersTo": "search",
       "description": "Filter results",
       "html": "<label class=\"ds-search\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><circle cx=\"11\" cy=\"11\" r=\"8\"/><path d=\"m21 21-4.34-4.34\"/></svg><input placeholder=\"Поиск по пути\"></label>",
-      "css": ".ds-search{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;background:#ffffff10;border:1px solid #e6eaff14;padding:9px 12px}.ds-search:hover{filter:brightness(1.13);}.ds-search:focus-within{outline:2px solid #68ecfe;outline-offset:2px}.ds-search:active{transform:scale(.975)}.ds-search input{font:inherit;background:none;border:0;color:inherit;outline:none}.ds-search input::placeholder{color:#b4bbd6}"
+      "css": ".ds-search{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;background:#ffffff10;border:1px solid #e6eaff14;padding:9px 12px}.ds-search:hover{filter:brightness(1.13);}.ds-search:focus-within{outline:2px solid #ffcdfa;outline-offset:2px}.ds-search:active{transform:scale(.975)}.ds-search input{font:inherit;background:none;border:0;color:inherit;outline:none}.ds-search input::placeholder{color:#d1bcdf}"
     },
     {
       "name": "Filter",
@@ -242,15 +246,23 @@
       "refersTo": "filter",
       "description": "Selected filter",
       "html": "<button class=\"ds-filter\">Дубликаты</button>",
-      "css": ".ds-filter{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;background:#8294ff40;color:white;padding:9px 13px}.ds-filter:hover{filter:brightness(1.13);}.ds-filter:focus-within{outline:2px solid #68ecfe;outline-offset:2px}.ds-filter:active{transform:scale(.975)}"
+      "css": ".ds-filter{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8f9ff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;background:#ffffff29;color:white;padding:9px 13px}.ds-filter:hover{filter:brightness(1.13);}.ds-filter:focus-within{outline:2px solid #ffcdfa;outline-offset:2px}.ds-filter:active{transform:scale(.975)}"
+    },
+    {
+      "name": "Result",
+      "kind": "card",
+      "refersTo": "module",
+      "description": "Open one of the five completed checks.",
+      "html": "<button class=\"ds-module\"><span>Очистка</span><strong>2,3 ГБ</strong><span>временных данных</span><small>Обзор</small></button>",
+      "css": ".ds-module{position:relative;display:grid;grid-template-rows:1fr auto auto;text-align:left;gap:7px;cursor:pointer;width:300px;height:190px;background:radial-gradient(ellipse 74% 112% at 90% 22%,#09bc5377,transparent 82%),linear-gradient(145deg,#66349e,#362255);color:white;box-shadow:inset 0 0 0 1px #ffefff21;border:0;border-radius:18px;padding:clamp(13px,1.55vw,23px);font:500 14px \"Segoe UI\",sans-serif;transition:transform .34s}.ds-module strong{font-size:26px}.ds-module small{position:absolute;bottom:8%;right:6%;padding:5px 12px;background:#ffffff20;border-radius:8px}.ds-module:hover{transform:translateY(-4px)}.ds-module:focus-visible{outline:2px solid #ffcdfa;outline-offset:2px}.ds-module:active{transform:scale(.975)}"
     }
   ],
   "narrative": {
-    "northStar": "Midnight Indigo",
-    "overview": "Cool light draws attention to the current action. Each module has a distinct color and icon in the navigation rail.\n\nThe scan view gives the illustration room to move. Review screens use that space for file names, paths and aligned sizes.",
+    "northStar": "Purple Glass",
+    "overview": "Violet light extends across the window. Pearl icons mark the tools in the rail, while a pink monitor and a circular control draw attention to the scan.\n\nWhen the rail folds, five tinted panels take its place in the visual hierarchy. The results lead to compact lists with aligned sizes and full paths available for review.",
     "keyCharacteristics": [
-      "Blue and violet ribbons behind the laptop",
-      "Compact rows with muted metadata",
+      "A moving wiper and reflection on a tilted monitor",
+      "Sculpted tool icons paired with readable results",
       "Explicit selection and confirmation"
     ],
     "rules": [

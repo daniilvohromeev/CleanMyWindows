@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.1.0"><img alt="Предварительная версия 0.1.0" src="https://img.shields.io/badge/preview-v0.1.0-825ae7?style=flat-square"></a>
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.2.0"><img alt="Предварительная версия 0.2.0" src="https://img.shields.io/badge/preview-v0.2.0-825ae7?style=flat-square"></a>
   <img alt="Windows 10 и 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-227ce6?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-core-d26c43?style=flat-square&amp;logo=rust">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-218e9b?style=flat-square&amp;logo=tauri">
@@ -15,14 +15,14 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.1.0/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.1.0/CleanMyWindows-x64.exe">Запустить без установки</a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.2.0/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.2.0/CleanMyWindows-x64.exe">Запустить без установки</a> &nbsp; · &nbsp;
   <a href="#gallery">Галерея</a> &nbsp; · &nbsp;
   <a href="#build">Сборка</a>
 </p>
 
 <p align="center">
-  <img src="docs/images/tour.gif" width="100%" alt="Умная проверка, список найденных файлов, диаграмма личных папок и сравнение дубликатов">
+  <img src="docs/images/tour.gif" width="100%" alt="Анимация щётки, умная проверка, сводка, список файлов и анализ диска">
   <br><sub>Запись интерфейса с демонстрационными данными · <a href="docs/images/home.png">Статичный снимок</a></sub>
 </p>
 
@@ -32,12 +32,28 @@
 ## Первая проверка
 
 1. Нажмите **Сканировать**. Программа проверит временные данные, кэш браузеров и личные папки. В любой момент проверку можно остановить.
-2. Отфильтруйте результаты по категории или найдите файл по части пути. Значок папки открывает расположение в Проводнике.
+2. Выберите одну из пяти карточек в сводке или нажмите **Смотреть**, чтобы открыть общий список. Отфильтруйте результаты по категории или найдите файл по части пути. Значок папки открывает расположение в Проводнике.
 3. Отметьте нужные строки и выберите **В хранилище**. Сверьте пути в окне подтверждения. В общем списке умной проверки массовый выбор затрагивает только временные данные и кэш.
 4. Откройте **Хранилище**. Верните нужные файлы или подтвердите окончательное удаление. Место на диске освобождается только после удаления.
 
 <a id="gallery"></a>
 ## Внутри приложения
+
+![Пять разделов умной проверки](docs/images/care.png)
+
+В версии **0.2.0** окно меняется по ходу проверки. Боковое меню сворачивается до значков, а на карточках появляются результаты каждого раздела. Кнопка **К сводке** возвращает к ним без повторного сканирования. Движение щётки, переходы и анимацию чисел можно отключить в настройках.
+
+<details>
+<summary><b>Стартовые экраны отдельных модулей</b></summary>
+
+| Очистка | Приватность |
+| :-: | :-: |
+| ![Начало очистки](docs/images/cleanStart.png) | ![Проверка кэша](docs/images/privacyStart.png) |
+| Мои файлы | Анализ диска |
+| ![Поиск дубликатов](docs/images/filesStart.png) | ![Анализ папок](docs/images/spaceStart.png) |
+
+</details>
+
 
 <table>
 <tr>
@@ -98,7 +114,7 @@ npm run tauri dev
 | `cargo test --manifest-path src-tauri/Cargo.toml --lib` | Файловые тесты во временных каталогах |
 | `npm run tauri build` | Приложение и NSIS в `src-tauri/target/release/bundle/nsis/` |
 
-Для публикации 0.1.0 использован [отдельный сценарий NSIS](packaging/portable.nsi), который упаковывает готовый `CleanMyWindows-x64.exe` из родительской папки. [Шаблон Windows CI](docs/windows.yml.example) хранится в документации и не запускается автоматически.
+Для публикации 0.2.0 использован [отдельный сценарий NSIS](packaging/portable.nsi), который упаковывает готовый `CleanMyWindows-x64.exe` из родительской папки. [Шаблон Windows CI](docs/windows.yml.example) хранится в документации и не запускается автоматически.
 
 ## Карта проекта
 

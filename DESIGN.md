@@ -1,92 +1,97 @@
 ---
 name: CleanMyWindows
-description: Windows maintenance with a luminous scan view and compact file review.
+description: A Windows utility with a pink monitor, a folding navigation rail and five interactive scan results.
 colors:
-  primary: "#75e3fa"
-  ice: "#7edcff"
-  focus: "#68ecfe"
+  primary: "#bd1cc6"
+  link: "#f4beff"
+  focus: "#ffcdfa"
   danger: "#ad334f"
-  indigo: "#10132b"
-  ink: "#102740"
+  indigo: "#07003c"
+  pearl: "#e1caff"
   text: "#f8f9ff"
-  muted: "#b7bfdc"
+  muted: "#dfd1f6"
 typography:
-  headline: {fontSize: "29px", fontWeight: 600, letterSpacing: "-0.025em"}
+  headline: {fontSize: "29px", fontWeight: 500, letterSpacing: "-0.025em"}
   title: {fontSize: "18px", fontWeight: 600}
-  body: {fontFamily: "Segoe UI Variable, Segoe UI, -apple-system, BlinkMacSystemFont, Arial, sans-serif", fontSize: "15px", fontWeight: 400, lineHeight: 1.55}
+  body: {fontFamily: "Segoe UI Variable, Segoe UI, -apple-system, BlinkMacSystemFont, Arial, sans-serif", fontSize: "14px", fontWeight: 400, lineHeight: 1.55}
   label: {fontSize: "14px", fontWeight: 500}
 rounded:
-  icon: "8px"
+  inspect: "8px"
   control: "10px"
-  navigation: "12px"
+  navigation: "13px"
+  module: "18px"
   dialog: "22px"
-  scan: "50px"
+  scan: "50%"
 spacing:
   tight: "4px"
   inline: "8px"
   row: "14px"
   panel: "15px"
 components:
-  scan: {rounded: "{rounded.scan}", padding: "0 39px"}
-  action: {rounded: "{rounded.control}", padding: "10px 15px", backgroundColor: "{colors.primary}", textColor: "{colors.ink}"}
+  scan: {rounded: "{rounded.scan}", size: "clamp(101px, 14.2vh, 136px)"}
+  action: {rounded: "{rounded.control}", padding: "10px 15px", backgroundColor: "{colors.primary}"}
   secondary: {rounded: "{rounded.control}", padding: "10px 15px"}
   danger: {rounded: "{rounded.control}", backgroundColor: "{colors.danger}"}
-  link: {textColor: "{colors.ice}", typography: "{typography.label}"}
-  navigation: {rounded: "{rounded.navigation}", padding: "0 13px"}
+  link: {textColor: "{colors.link}", typography: "{typography.label}"}
+  navigation: {rounded: "{rounded.navigation}", padding: "0 14px"}
   search: {rounded: "{rounded.control}", padding: "9px 12px"}
   filter: {rounded: "{rounded.control}", padding: "9px 13px"}
+  module: {rounded: "{rounded.module}", padding: "clamp(13px, 1.55vw, 23px)"}
 ---
 
 # Design System: CleanMyWindows
 
 ## Overview
 
-**Creative North Star: "Midnight Indigo"**
+**Creative North Star: "Purple Glass"**
 
-Cool light draws attention to the current action. Each module has a distinct color and icon in the navigation rail.
+Violet light extends across the window. Pearl icons mark the tools in the rail, while a pink monitor and a circular control draw attention to the scan.
 
-The scan view gives the illustration room to move. Review screens use that space for file names, paths and aligned sizes.
+When the rail folds, five tinted panels take its place in the visual hierarchy. The results lead to compact lists with aligned sizes and full paths available for review.
 
 **Key Characteristics**
-- Blue and violet ribbons behind the laptop
-- Compact rows with muted metadata
+- A moving wiper and reflection on a tilted monitor
+- Sculpted tool icons paired with readable results
 - Explicit selection and confirmation
 
 ## Colors
 
 ### Primary
-Cyan highlights the next action. Ice blue identifies links. A bright cyan outline indicates keyboard focus.
+Magenta identifies actions. Pale pink marks keyboard focus, and light lilac identifies links.
 
 ### Secondary
-The active module uses a blue to violet gradient. Red marks permanent deletion.
+Green denotes cleanup, rose privacy, orange performance, blue applications and turquoise personal files. Red marks permanent deletion.
 
 ### Neutral
-Indigo anchors the shell. Near-white text identifies files, muted lavender carries paths and dark ink keeps labels legible on cyan.
+The background fades from violet to deep indigo. Use near-white for names, lavender for paths and pearl for navigation glyphs.
 
 ## Typography
 
-Segoe UI Variable falls back to Segoe UI on Windows. Use the headline for page names, the title for groups and the label for links. File paths use smaller text (12px).
+Segoe UI Variable falls back to Segoe UI on Windows. The lightweight introduction gives way to medium-weight page headings. Results use large figures above short labels. File paths use smaller text (12px).
 
 **The Alignment Rule.** Set tabular numerals and right-align file sizes in a fixed column (80px).
 
 ## Layout
 
-The navigation rail spans the window height and scales between 228px and 272px. Keep the disk meter at its foot. Scroll the results independently so the header and selection footer stay visible. Narrow windows (up to 1020px) use smaller controls and 24px panel gutters. Short windows tighten rail spacing at 710px and row padding at 700px.
+The expanded rail (205–275px) includes labels and a disk meter. The compact rail (76px) leaves room for three results above two wider results. File lists scroll independently of their headers and selection footers.
+
+At widths up to 1020px, the compact rail shrinks to 66px. At heights up to 700px, reduce navigation gaps and icon sizes. At aspect ratios of 6:5 or narrower, stack the monitor above centered text.
 
 ## Elevation & Depth
 
-Thin translucent rules separate flat rows. Module icons use an inset highlight and soft shadow. Confirmation dialogs sit over a dim backdrop with a 6px blur.
+Use inset highlights for selected navigation and a soft, tinted glow behind each sculpted tool. Review lists sit in a recessed panel with fine dividers. Confirmation dialogs sit over a dim backdrop with a 6px blur.
 
 ## Shapes
 
-Use a pill for scanning, rounded rectangles for controls and a larger radius for dialogs. Keep icon tiles square (27px) with white line icons.
+The circular control keeps the same silhouette for scanning, stopping and reviewing. The result panels have softer corners than the small rectangular controls within them.
 
 ## Components
 
-- **Buttons** lift the scan action on hover (2px). Keep secondary actions translucent and draw a visible focus outline (2px).
-- **Search and filters** share rounded corners. Tint the active filter and retain the visible search icon.
-- **Navigation** pairs each colored icon with a text label. Utility links use quieter line icons.
-- **Scanning** accelerates two orbiting lights and sweeps a beam over the laptop. Show the processed count even with motion disabled.
+- **Buttons** scale the circular control to 108% on hover and 92% on press. Keep secondary actions translucent and draw a visible focus outline (2px).
+- **Navigation** highlights the selected tool with translucent glass. A bright dot remains when labels fade away.
+- **Scanning** moves the wiper and reflection together. Each result enters 65ms after its neighbor. Active checks show a moving highlight, and completed checks expose an overview action.
+- **Search and filters** share rounded corners. Tint the active filter and retain the search icon.
+- **File selection** pairs a white checkmark on violet with a tinted row.
 
 ## Do's and Don'ts
 

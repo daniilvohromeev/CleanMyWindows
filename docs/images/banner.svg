@@ -1,30 +1,13 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 274" width="1200" height="274">
 <title>CleanMyWindows</title>
 <defs>
-<linearGradient id="sky" x2="1" y2=".45"><stop stop-color="#132f60"/><stop offset=".45" stop-color="#1b245c"/><stop offset="1" stop-color="#422779"/></linearGradient>
-<linearGradient id="aurora"><stop stop-color="#1be9ff"/><stop offset=".4" stop-color="#448aff" stop-opacity=".05"/><stop offset=".6" stop-color="#7965fe" stop-opacity=".1"/><stop offset="1" stop-color="#f395ff"/></linearGradient>
-<linearGradient id="spark" x2=".8" y2="1"><stop stop-color="#84fff4"/><stop offset=".45" stop-color="#289aff"/><stop offset="1" stop-color="#6838eb"/></linearGradient>
-<filter id="fog" x="-60%" y="-70%" width="220%" height="240%"><feGaussianBlur stdDeviation="30"/></filter>
-<clipPath id="frame"><rect width="1200" height="274" rx="28"/></clipPath>
-<path id="wave" d="M-50 26Q143 60 196 186T580 155T990 130T1260 224"/>
-<path id="star" d="M0 -16Q2 -2 16 0Q2 2 0 16Q-2 2 -16 0Q-2 -2 0 -16" fill="white"/>
+<linearGradient id="sky" x2=".28" y2="1"><stop stop-color="#5a1091"/><stop offset="1" stop-color="#0e023f"/></linearGradient>
+<radialGradient id="bloom" cx=".2" cy=".65" r=".65"><stop stop-color="#ad209ccc"/><stop offset="1" stop-color="#8b29df00"/></radialGradient>
 </defs>
-<g clip-path="url(#frame)">
-<rect width="1200" height="274" fill="url(#sky)"/>
-<g fill="none" stroke="url(#aurora)">
-<use href="#wave" stroke-width="52" filter="url(#fog)" opacity=".8"/>
-<use href="#wave" stroke-width="2" opacity=".8"/>
-<use href="#wave" transform="translate(0 28)" stroke-width="52" opacity=".12"/>
-<use href="#wave" transform="translate(0 272) scale(1 -1)" stroke-width="2" opacity=".4"/>
-<use href="#wave" transform="translate(0 272) scale(1 -1)" stroke-width="54" opacity=".08"/>
-</g>
-<g opacity=".95"><use href="#star" transform="translate(153 92) scale(.8)"/><use href="#star" transform="translate(1012 188)"/><use href="#star" transform="translate(1031 163) scale(.5)"/><use href="#star" transform="translate(269 218) scale(.4)"/><use href="#star" transform="translate(905 50) scale(.45)"/></g>
-<g transform="translate(267 68)">
-<rect x="2" y="2" width="96" height="96" rx="26" fill="url(#spark)"/>
-<path fill="#9750ff" opacity=".7" d="M3 73C31 51 73 83 98 32V71Q98 98 71 98H29Q6 98 3 73"/>
-<use href="#star" transform="translate(45 54) scale(2)"/><use href="#star" transform="translate(73 27) scale(.91)"/>
-</g>
+<rect width="1200" height="274" rx="28" fill="url(#sky)"/>
+<rect width="1200" height="274" rx="28" fill="url(#bloom)"/>
+<g transform="translate(137 29) scale(.63)"><defs><linearGradient id="neck" x2="0" y2="1"><stop stop-color="#8074b8"></stop><stop offset=".35" stop-color="#ad9ed9"></stop><stop offset=".91" stop-color="#eee8ff"></stop><stop offset="1" stop-color="#fff"></stop></linearGradient><linearGradient id="base"><stop stop-color="#543797"></stop><stop offset=".046" stop-color="#fff"></stop><stop offset=".12" stop-color="#c6c1f3"></stop><stop offset=".73" stop-color="#b5abe7"></stop><stop offset=".91" stop-color="#ccc5fb"></stop><stop offset=".96" stop-color="#fff"></stop><stop offset="1" stop-color="#66519e"></stop></linearGradient><linearGradient id="side"><stop stop-color="#f545b9"></stop><stop offset=".1" stop-color="#ff93ee"></stop><stop offset=".55" stop-color="#fb47d3"></stop><stop offset=".86" stop-color="#ff7ee0"></stop><stop offset="1" stop-color="#b016ae"></stop></linearGradient><radialGradient id="case" cx=".59" cy=".03" r="1.05"><stop stop-color="#ffe4ef"></stop><stop offset=".36" stop-color="#ff92d9"></stop><stop offset=".68" stop-color="#fe50bc"></stop><stop offset="1" stop-color="#bd009b"></stop></radialGradient><linearGradient id="pink" x1=".39" x2=".49" y2="1"><stop stop-color="#ffb5de"></stop><stop offset=".33" stop-color="#fa75c6"></stop><stop offset=".7" stop-color="#e215aa"></stop><stop offset="1" stop-color="#ad008a"></stop></linearGradient><linearGradient id="coat" x1=".1" x2=".9" y2=".25"><stop stop-color="#ffbdec" stop-opacity=".4"></stop><stop offset=".75" stop-color="#fff" stop-opacity=".1"></stop><stop offset="1" stop-color="#ff79dd" stop-opacity=".52"></stop></linearGradient><linearGradient id="ivory" x2=".9" y2=".3"><stop stop-color="white"></stop><stop offset=".65" stop-color="#e4dcff"></stop><stop offset="1" stop-color="#b5a7e9"></stop></linearGradient><filter id="shadow" x="-60%" width="220%" y="-200%" height="500%"><feGaussianBlur stdDeviation="7"></feGaussianBlur></filter><filter id="under" x="-70%" width="240%" y="-120%" height="350%"><feDropShadow dx="-3" dy="10" stdDeviation="4" flood-color="#780066" flood-opacity=".42"></feDropShadow></filter><path id="glass" d="M56 56Q61 37 85 36Q216 28 337 31Q359 31 364 52L394 204Q400 232 371 233L39 236Q10 236 16 210Z"></path><clipPath id="screen"><use href="#glass"></use></clipPath></defs><ellipse cx="204" cy="312" rx="119" ry="5" filter="url(#shadow)" fill="#180025" opacity=".66"></ellipse><path d="M139 211H271L273 282Q273 300 288 304H121Q138 299 138 283Z" fill="url(#neck)"></path><rect x="123" y="302" width="164" height="9" rx="3" fill="url(#base)"></rect><rect x="125" y="301" width="159" height="3" rx="1.5" fill="#fff"></rect><path d="M193 258l10-1v11h-10zm13-1 12-1v12h-12zm-13 14h10v11l-10-1zm13 0h12v12l-12-1z" fill="#655598" opacity=".35"></path><use href="#glass" fill="url(#side)" transform="translate(0 8)"></use><use href="#glass" fill="url(#case)" stroke="#ffb8ed" stroke-opacity=".53" stroke-width="1.6"></use><path d="M89 60Q90 57 99 57L331 53Q338 53 340 61L369 194Q205 228 45 196Z" fill="url(#pink)"></path><g clip-path="url(#screen)"><path fill="url(#coat)" d="M205 31L405 31V238H396.87331318608005L320.4020651771351 31Z"></path></g><g transform="translate(205 32)" filter="url(#under)"><g transform="translate(139.03863274353625 63.151035753263685) rotate(-19)"><rect x="-7" y="-50" width="15" height="146" rx="7" fill="#81508f"></rect><rect x="-10" y="-57" width="22" height="150" rx="10" fill="url(#ivory)" stroke="#ffe2ff" stroke-opacity=".47"></rect><rect x="1" y="-3" width="4" height="59" rx="2" fill="#7460a2" opacity=".7"></rect></g><g transform="rotate(24.427442462771072) scale(0.8531184424244851 1)"><path d="M-5 5Q92 -2 179 6" fill="none" stroke="#b475c9" stroke-width="16" stroke-linecap="round"></path><path d="M-4 -1Q87 -11 179 0" fill="none" stroke="url(#ivory)" stroke-width="17" stroke-linecap="round"></path><path d="M0 -7Q84 -17 173 -7" fill="none" stroke="#fff" stroke-width="2"></path><circle r="10" cx="179" fill="#78619a"></circle><circle r="10" cx="178" cy="-4" fill="url(#ivory)"></circle></g><ellipse cy="3" rx="11" ry="8" fill="#8160a8"></ellipse><ellipse cy="-3" rx="10" ry="7" fill="#ffefff"></ellipse></g></g>
 <g font-family="Segoe UI,Arial,sans-serif" fill="#fff">
-<text x="390" y="138" font-weight="700" font-size="68" letter-spacing="-2.5">CleanMyWindows</text>
-<text x="600" y="210" font-size="24" fill="#ccdeff" text-anchor="middle">Очистка диска и управление файлами в Windows</text>
-</g></g></svg>
+<text x="445" y="146" font-weight="500" font-size="76" letter-spacing="-2.5">CleanMyWindows</text>
+<text x="448" y="195" font-size="24" fill="#eddbff">Очистка диска и управление файлами в Windows</text>
+</g></svg>
