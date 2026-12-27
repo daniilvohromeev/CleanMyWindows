@@ -189,6 +189,7 @@ export function Lens({
               guards.rules,
               page.path.replace(/\\$/, "") + "\\" + r.name,
               true,
+              "space",
             )
               ? "Защищено правилом исключения"
               : r.blocked === "Защищено правилом исключения"

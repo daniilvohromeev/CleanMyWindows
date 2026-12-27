@@ -181,3 +181,85 @@
     bottom: calc(8vh + var(--orb) / 2);
   }
 }
+.sourceList {
+  margin-bottom: 14px;
+}
+.sourceList .line {
+  padding: 9px 10px;
+  gap: 12px;
+}
+.sourceList .gem {
+  width: 37px;
+  height: 37px;
+  flex-shrink: 0;
+  margin: 0;
+}
+.sourceToggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  text-align: left;
+  gap: 12px;
+  padding: 2px 6px 2px 0;
+}
+.sourceToggle svg {
+  transition: transform 0.2s ease;
+  color: var(--muted);
+}
+.sourceToggle .turned {
+  transform: rotate(90deg);
+}
+.sourceDetail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px 15px;
+  padding: 12px 16px 12px 42px;
+  background: var(--control);
+  border-radius: 12px;
+}
+.sourceDetail .full {
+  grid-column: 1/-1;
+}
+.sourceOption {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  min-height: 32px;
+  cursor: pointer;
+}
+.scanLimit {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+.scanLimit .link {
+  margin: 0;
+}
+.care > .scanLimit {
+  justify-content: center;
+  position: absolute;
+  bottom: calc(4.6vh + var(--orb) / 2);
+  translate: 0 50%;
+  left: 5%;
+  max-width: 29%;
+}
+.ruleInfo {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0;
+}
+.ruleInfo b {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.ruleInfo svg {
+  color: var(--ice);
+}
+.scanNote {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}

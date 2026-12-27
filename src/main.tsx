@@ -1,3 +1,11 @@
+import {
+  ScanOptions,
+  ResetScan,
+  scopeState,
+  ScanLimit,
+  inactive,
+  modules,
+} from "./ScanOptions";
 import { MonitorSettings } from "./MonitorSettings";
 import { useMonitor } from "./monitoring";
 import {
@@ -9,7 +17,8 @@ import {
 } from "./Monitor";
 import { HistoryPrefs } from "./Growth";
 import { FolderGlyph, StoragePaint } from "./StorageArt";
-import { CarePlan, Explain, candidates, scopeLabel } from "./Care";
+import { CarePlan, Explain, scopeLabel } from "./Care";
+import { candidates, usePlanDraft } from "./plan";
 import { usePackages, PackageScreen } from "./Packages";
 import { ResourceScreen, type Diagnostic } from "./Resources";
 import { groupFor } from "./api";
@@ -42,7 +51,20 @@ import {
 } from "./Safety";
 import { FileTree, ReviewTree } from "./FileTree";
 import { useUpdates } from "./Updates";
-import { tr, locale, useLanguage, historyTitle, historyDetail } from "./i18n";
+import {
+  ActivityRow,
+  ActivityReport,
+  Diagnostics,
+  useMeasurements,
+} from "./ActivityView";
+import {
+  useActivity,
+  useCloudReceipts,
+  fileResults,
+  cloudDetail,
+  retentionDays,
+} from "./activity";
+import { tr, locale, useLanguage, historyTitle } from "./i18n";
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { listen } from "@tauri-apps/api/event";
@@ -266,11 +288,31 @@ function App() {
   const [strategy, setStrategy] = useState("custom");
   const [cloudFilter, setCloudFilter] = useState("local");
   const [fileSource, setFileSource] = useState<Source>();
-  const packages = usePackages();
+
   const [plan, showPlan] = useState(false);
   const [include, addTask] = useState(new Set<string>());
   const [quick, setQuick] = useState(() => read("quick", false));
-  const [checkUpdates, autoCheck] = useState(() => read("winget", false));
+  const profileKey = quick ? "quick" : "full";
+  const [blocked, block] = useState<Record<string, string[]>>(() =>
+    read("blockedSources", {}),
+  );
+  const [config, configure] = useState(false);
+  const [replaceScan, askScan] = useState<() => void>();
+  const [checkUpdates, autoCheck] = useState(() =>
+    read("winget-" + profileKey, read("winget", false)),
+  );
+  function toggleQuick() {
+    save("quick", !quick);
+    setQuick(!quick);
+    autoCheck(
+      read("winget-" + (quick ? "full" : "quick"), read("winget", false)),
+    );
+  }
+  function changeWinget(enable: boolean) {
+    save("winget-" + profileKey, enable);
+    autoCheck(enable);
+  }
+
   const [profile, filterProfile] = useState("all");
   const [diagnostic, setDiagnostic] = useState<Diagnostic>();
   const [fileShortcut, shortcut] = useState("");
@@ -304,8 +346,9 @@ function App() {
   const [overview, setOverview] = useState(false);
   const [progress, setProgress] = useState<[number, string]>([0, "temp"]),
     [vault, setVault] = useState<Item[]>([]);
-  const [selected, select] = useState(new Set<string>()),
-    [filter, setFilter] = useState("all"),
+  const draft = usePlanDraft();
+  const { selected, select } = draft;
+  const [filter, setFilter] = useState("all"),
     [query, setQuery] = useState(""),
     [limit, setLimit] = useState(100);
   const [sort, setSort] = useState("size"),
@@ -315,22 +358,19 @@ function App() {
     [motion, setMotion] = useState(() =>
       read("motion", !matchMedia("(prefers-reduced-motion: reduce)").matches),
     );
-  const [log, setLog] = useState(() =>
-    read<
-      {
-        t: number;
-        title: string;
-        detail: string;
-        bytes?: number;
-        files?: number;
-      }[]
-    >("history", []),
-  );
+  const activity = useActivity();
+  const measurements = useMeasurements();
+  const { log, record } = activity;
+  const receipts = useCloudReceipts(activity.revise, setReport, (detail) => {
+    setDisk(undefined);
+    setToast(detail);
+  });
   const last = log.find((e) => historyTitle(e.title) === names.smart);
   const modal = useRef<HTMLDialogElement>(null);
   const notify = (x: unknown) => setToast(String(x));
   const updates = useUpdates(notify);
   const guard = useProtectionManager(notify);
+  const packages = usePackages(guard.rules);
   const monitor = useMonitor(last?.t ?? 0, route, notify);
   function route(target: string) {
     previewWidget(false);
@@ -369,7 +409,9 @@ function App() {
         ? rawReport
         : {
             ...rawReport,
-            files: rawReport.files.filter((f) => !covers(guard.rules, f.path)),
+            files: rawReport.files.filter(
+              (f) => !covers(guard.rules, f.path, false, category(f)),
+            ),
           },
     [rawReport, guard.rules],
   );
@@ -377,22 +419,12 @@ function App() {
     if (guard.rules.length) {
       const ids = new Set(
         (report?.files || [])
-          .filter((f) => !covers(guard.rules, f.path))
+          .filter((f) => !covers(guard.rules, f.path, false, category(f)))
           .map((f) => f.id),
       );
       select((prev) => new Set([...prev].filter((id) => ids.has(id))));
     }
   }, [guard.rules]);
-  function record(title: string, detail: string, bytes = 0, files = 0) {
-    setLog((prev) => {
-      const entries = [
-        { t: now(), title, detail, bytes, files },
-        ...prev,
-      ].slice(0, 100);
-      save("history", entries);
-      return entries;
-    });
-  }
   async function info() {
     setRefresh(true);
     try {
@@ -443,10 +475,8 @@ function App() {
     filterProfile("all");
     setCloudFilter("local");
     setLimits(clearLimits);
-    chooseCopy({});
-    setStrategy("custom");
     viewSelected(false);
-    select(new Set());
+    if (inVault) select(new Set());
     setQuery("");
     setFilter("all");
     setLimit(100);
@@ -473,28 +503,51 @@ function App() {
     setMode("overview");
     setHome(k === "smart");
     setOverview(false);
-    if (k === "vault") loadVault();
+    if (k === "vault") {
+      select(new Set());
+      loadVault();
+    }
     if (["apps", "speed", "assistant"].includes(k)) info();
   }
   async function scan(
     showMap = false,
     location: Source | null | undefined = fileSource,
+    previous?: number,
+    replace = false,
   ) {
-    reset();
+    if (!replace && report && draft.dirty) {
+      askScan(() => () => {
+        askScan(undefined);
+        void scan(showMap, location, previous, true);
+      });
+      return;
+    }
+    const disabled =
+      page === "smart"
+        ? previous
+          ? (report?.disabled ?? [])
+          : (blocked[profileKey] ?? [])
+        : [];
     setScanning(true);
     setProgress([0, ""]);
     setToast("");
     if (page === "smart") {
-      void info();
-      if (checkUpdates) void packages.scan();
+      if (!disabled.includes("speed")) void info();
+      if (checkUpdates && !disabled.includes("apps")) void packages.scan();
     }
     try {
       const result = await call<Report>("analyze", {
         days,
         scope: page,
-        quick: page === "smart" && quick,
+        quick: page === "smart" && (previous ? report?.quick : quick),
+        disabled,
+        previous,
         target: page === "files" ? location?.id : null,
       });
+      reset();
+      draft.reset();
+      chooseCopy({});
+      setStrategy("custom");
       if (page === "files" || page === "smart")
         setFileSource(result.source ?? undefined);
       if (page === "smart")
@@ -517,6 +570,13 @@ function App() {
       record(
         names[page],
         result.checked.toLocaleString(locale()) + tr(" файлов проверено"),
+        0,
+        0,
+        result.coverage?.map((r) => ({
+          kind: r.kind,
+          status: r.status,
+          bytes: 0,
+        })),
       );
     } catch (e) {
       notify(e);
@@ -710,7 +770,10 @@ function App() {
       if (value) next.add(i.id);
       else next.delete(i.id);
     }
-    select(next);
+    draft.decide(
+      files.filter((i) => !value || next.has(i.id)).map((i) => i.id),
+      value,
+    );
   }
   async function apply() {
     const action = dialog;
@@ -732,39 +795,51 @@ function App() {
         " · " +
         size(sum(picked.filter((i) => done.has(i.id))));
       const deleting = action === "delete" || action === "purge";
-      record(
+      const pending = new Set(result.pending);
+      const id = record(
         msg[action],
         detail,
         deleting ? sum(picked.filter((i) => done.has(i.id))) : 0,
         deleting ? done.size : 0,
+        fileResults(picked, result),
+        action === "release" ? sum(picked) : undefined,
       );
-      notify(
-        (action === "release"
-          ? tr("Только в облаке: ")
-          : action === "restore"
+      if (action === "release")
+        notify(cloudDetail(receipts.track(id, picked, result)));
+      else
+        notify(
+          (action === "restore"
             ? tr("Восстановлено: ")
             : tr("Удалено без корзины: ")) +
-          detail +
-          (result.before != null && result.after != null
-            ? " · " +
-              tr("Свободно до и после") +
-              " " +
-              size(result.before) +
-              " → " +
-              size(result.after)
-            : "") +
-          (result.failed
-            ? tr(" · Пропущено ") +
-              result.failed +
-              tr(". Проверьте доступ, изменения файлов и наличие другой копии.")
-            : tr(" · Готово")),
-      );
+            detail +
+            (result.before != null && result.after != null
+              ? " · " +
+                tr("Свободно до и после") +
+                " " +
+                size(result.before) +
+                " → " +
+                size(result.after)
+              : "") +
+            (result.failed
+              ? tr(" · Пропущено ") +
+                result.failed +
+                tr(
+                  ". Проверьте доступ, изменения файлов и наличие другой копии.",
+                )
+              : tr(" · Готово")),
+        );
       if ((action === "delete" || action === "release") && report) {
         const files =
           action === "release"
             ? all.map((i) =>
-                done.has(i.id) && i.cloud
-                  ? { ...i, cloud: { ...i.cloud, status: "pending" } }
+                (pending.has(i.id) || done.has(i.id)) && i.cloud
+                  ? {
+                      ...i,
+                      cloud: {
+                        ...i.cloud,
+                        status: pending.has(i.id) ? "pending" : "online",
+                      },
+                    }
                   : i,
               )
             : all.filter((i) => !done.has(i.id));
@@ -781,8 +856,15 @@ function App() {
       } else if (action === "restore") setReport(undefined);
       if (result.failed) setOutcome({ outcome: result, entries: picked });
       if (hiddenCount || result.failed) {
-        select(new Set([...selected].filter((id) => !done.has(id))));
-      } else reset();
+        select(
+          new Set(
+            [...selected].filter((id) => !done.has(id) && !pending.has(id)),
+          ),
+        );
+      } else {
+        draft.reset();
+        reset();
+      }
       if (inVault) await loadVault();
       info();
     } catch (e) {
@@ -973,12 +1055,15 @@ function App() {
                 <button
                   className="hint"
                   onClick={() => {
-                    save("quick", !quick);
-                    setQuick(!quick);
+                    toggleQuick();
                   }}
                 >
                   <ListChecks size={15} />
                   {quick ? tr("Быстрая проверка") : tr("Полная проверка")}
+                </button>
+                <button className="hint" onClick={() => configure(true)}>
+                  <Settings size={15} />
+                  {tr("Состав проверки")}
                 </button>
                 {last && (
                   <button
@@ -1025,7 +1110,7 @@ function App() {
   function dashboard() {
     const phase = groupFor(progress[1]);
     const checked = scanning ? progress[0] : report?.checked || 0;
-    const sections = ["clean", "privacy", "speed", "apps", "files"];
+    const sections = modules;
     const duplicateCount =
       personal.filter((i) => i.group).length -
       new Set(personal.filter((i) => i.group).map((i) => i.group)).size;
@@ -1067,24 +1152,47 @@ function App() {
             : tr("лишних копий"),
       ],
     };
+    const off = (k: string) =>
+      inactive(
+        scanning ? (blocked[profileKey] ?? []) : (report?.disabled ?? []),
+        k,
+        scanning ? quick : !!report?.quick,
+      );
+    for (const k of sections) {
+      const label = scanning ? undefined : scopeState(report, k);
+      if (off(k)) values[k] = ["—", tr("Отключено")];
+      else if (label)
+        values[k] = [
+          label === tr("Нет доступа") || label === tr("Нет данных")
+            ? "—"
+            : values[k][0],
+          label,
+        ];
+    }
     const state = (k: string) =>
-      (k === "speed" && refresh) || (k === "apps" && packages.checking)
-        ? "reading"
-        : !scanning
-          ? "ready"
-          : k === "speed" || k === "apps"
-            ? refresh
-              ? "reading"
-              : "ready"
-            : k === phase
-              ? "working"
-              : sections.indexOf(k) < sections.indexOf(phase)
-                ? "checked"
-                : "waiting";
+      off(k)
+        ? "ready"
+        : (k === "speed" && refresh) || (k === "apps" && packages.checking)
+          ? "reading"
+          : !scanning
+            ? "ready"
+            : k === "speed" || k === "apps"
+              ? refresh
+                ? "reading"
+                : "ready"
+              : k === phase
+                ? "working"
+                : sections.indexOf(k) < sections.indexOf(phase)
+                  ? "checked"
+                  : "waiting";
     return (
       <div className={"care " + (scanning ? "checking" : "complete")}>
         <h2 aria-live="polite">
-          {scanning ? tr("Проверяем компьютер…") : tr("Проверка завершена")}
+          {scanning
+            ? tr("Проверяем компьютер…")
+            : report?.limited
+              ? tr("Проверка приостановлена")
+              : tr("Проверка завершена")}
         </h2>
         <small>
           {scanning
@@ -1116,6 +1224,10 @@ function App() {
                   aria-label={tr("Обзор") + " · " + names[k]}
                   disabled={scanning}
                   onClick={() => {
+                    if (off(k)) {
+                      configure(true);
+                      return;
+                    }
                     go(k);
                     if (k === "files" && duplicateCount)
                       setFilter("duplicates");
@@ -1130,13 +1242,14 @@ function App() {
                     <input
                       className="planCheck"
                       type="checkbox"
-                      checked={include.has(k)}
+                      checked={include.has(k) && !off(k)}
                       disabled={
-                        k === "files"
+                        off(k) ||
+                        (k === "files"
                           ? !duplicateCount
                           : ["clean", "privacy"].includes(k)
                             ? !candidates(tech, k).length
-                            : false
+                            : false)
                       }
                       aria-label={tr("Добавить в план · ") + names[k]}
                       onChange={(e) => {
@@ -1173,11 +1286,21 @@ function App() {
                           : tr("Идёт проверка")}
                   </span>
                 </div>
-                {!scanning && <span className="inspect">{tr("Обзор")}</span>}
+                {!scanning && (
+                  <span className="inspect">
+                    {off(k) ? tr("Настроить") : tr("Обзор")}
+                  </span>
+                )}
               </div>
             );
           })}
         </div>
+        {!scanning && report && (
+          <ScanLimit
+            report={report}
+            more={() => scan(false, null, report.files.length)}
+          />
+        )}
         {!scanning && report && (
           <div className="planActions">
             <CoverageButton report={report} />
@@ -1234,7 +1357,7 @@ function App() {
             notify={notify}
             show={(id) => launch("show", id)}
             motion={motion}
-            clear={() => select(new Set())}
+            clear={() => draft.decide([...selected], false)}
             remove={() => confirm(isCloud ? "release" : "delete")}
             total={sum(picked)}
           />
@@ -1280,11 +1403,16 @@ function App() {
           !inVault &&
           report &&
           (report.limited || report.skipped > 0) && (
-            <p className="warn">
-              {report.limited ? tr("Достигнут лимит в 100 000 файлов. ") : ""}
+            <div className="warn scanNote">
+              {report.limited && (
+                <ScanLimit
+                  report={report}
+                  more={() => scan(false, report.source, report.files.length)}
+                />
+              )}
               {tr("Недоступных объектов: ")}
               {report.skipped}
-            </p>
+            </div>
           )}
         {page === "files" && report?.quick && filter !== "lost" && (
           <button className="link" onClick={() => scan()}>
@@ -1319,6 +1447,20 @@ function App() {
           )}
         {isCloud && (
           <>
+            {receipts.status && (
+              <button
+                className="link cloudReceipt"
+                onClick={() =>
+                  activity.open(
+                    log.find((e) => e.id === receipts.status?.id) ??
+                      receipts.status,
+                  )
+                }
+              >
+                {cloudDetail(receipts.status)}
+                <ChevronRight size={16} />
+              </button>
+            )}
             <div className="tools cloudTools">
               <Select
                 label={tr("Состояние OneDrive")}
@@ -1434,7 +1576,13 @@ function App() {
                 size(bytes) +
                 (result.failed ? tr(" · Пропущено: ") + result.failed : "");
               notify(detail);
-              record(tr("Похожие снимки"), detail, bytes, done.size);
+              record(
+                tr("Похожие снимки"),
+                detail,
+                bytes,
+                done.size,
+                fileResults(entries, result),
+              );
             }}
           />
         ) : filter === "lost" ? (
@@ -1619,7 +1767,9 @@ function App() {
                         {category(i) !== "files" && !inVault && !isCloud && (
                           <Explain item={i} />
                         )}
-                        {!inVault && !isCloud && <Protect path={i.path} />}
+                        {!inVault && (
+                          <Protect path={i.path} module={category(i)} />
+                        )}
                         {!inVault && (
                           <button
                             className="plain"
@@ -1664,12 +1814,24 @@ function App() {
                       </button>
                     )
                   )}
+                  {!inVault && allPicked.length > 0 && (
+                    <Protect
+                      paths={allPicked.map((i) => i.path)}
+                      label={
+                        tr("Все выбранные файлы") + " · " + allPicked.length
+                      }
+                      module={page === "smart" ? undefined : page}
+                    />
+                  )}
                   {allPicked.length > 0 && (
                     <button
                       className="link"
                       onClick={() => {
                         viewSelected(false);
-                        select(new Set());
+                        draft.decide(
+                          allPicked.map((i) => i.id),
+                          false,
+                        );
                       }}
                     >
                       {tr("Снять выбор")}
@@ -1890,7 +2052,10 @@ function App() {
                     </small>
                   </div>
                   <b>{a.size ? size(a.size) : "—"}</b>
-                  {guard.rules.some((r) => r.product === a.id) ? (
+                  {guard.rules.some(
+                    (r) =>
+                      (!r.scope || r.scope === "apps") && r.product === a.id,
+                  ) ? (
                     <ShieldCheck size={19} />
                   ) : (
                     <Protect product={a.id} label={a.name} />
@@ -2294,14 +2459,11 @@ function App() {
         </div>
         <ScrollBox label={names[page]}>
           {visibleLog.map((e, i) => (
-            <div className="line" key={e.t + "-" + i}>
-              <Clock3 size={20} />
-              <div className="text">
-                <b>{historyTitle(e.title)}</b>
-                <small>{historyDetail(e.detail)}</small>
-              </div>
-              <small>{date(e.t)}</small>
-            </div>
+            <ActivityRow
+              key={e.id ?? i}
+              entry={e}
+              open={() => activity.open(e)}
+            />
           ))}
           {!visibleLog.length && (
             <div className="empty">
@@ -2312,11 +2474,29 @@ function App() {
             </div>
           )}
         </ScrollBox>
-        {!!log.length && (
-          <button className="soft" onClick={() => confirm("history")}>
-            {tr("Очистить историю")}
-          </button>
+        {activity.warning && (
+          <small className="warn">
+            {tr("История не сохранена. Проверьте свободное место.")}
+          </small>
         )}
+        <footer className="logActions">
+          <div className="tools">
+            <span>{tr("Хранить историю")}</span>
+            <Select
+              label={tr("Хранить историю")}
+              value={String(activity.days)}
+              change={(v) => activity.change(+v)}
+              options={Object.fromEntries(
+                retentionDays.map((n) => [n, n + tr(" дней")]),
+              )}
+            />
+          </div>
+          {!!log.length && (
+            <button className="soft" onClick={() => confirm("history")}>
+              {tr("Очистить историю")}
+            </button>
+          )}
+        </footer>
       </>
     ) : (
       <>
@@ -2418,10 +2598,18 @@ function App() {
               aria-label={tr("Быстрая проверка")}
               checked={quick}
               onChange={() => {
-                save("quick", !quick);
-                setQuick(!quick);
+                toggleQuick();
               }}
             />,
+          )}
+          {line(
+            ListChecks,
+            tr("Состав проверки"),
+            quick ? tr("Быстрая проверка") : tr("Полная проверка"),
+            <button className="link" onClick={() => configure(true)}>
+              {tr("Настроить")}
+              <ChevronRight size={16} />
+            </button>,
           )}
           {line(
             PackageSearch,
@@ -2435,8 +2623,7 @@ function App() {
               aria-label={tr("Обновления WinGet")}
               checked={checkUpdates}
               onChange={() => {
-                save("winget", !checkUpdates);
-                autoCheck(!checkUpdates);
+                changeWinget(!checkUpdates);
               }}
             />,
           )}
@@ -2447,6 +2634,7 @@ function App() {
             showWidget={() => previewWidget(true)}
           />
           {guard.settings}
+          <Diagnostics log={log} meter={measurements} />
           {updates.rows}
           <h3>{tr("О программе")}</h3>
           <p>CleanMyWindows 1.0.0 · Rust + Tauri</p>
@@ -2726,12 +2914,14 @@ function App() {
             {plan && report && (
               <CarePlan
                 chosen={include}
+                draft={draft}
+                kept={kept}
                 packages={packages}
                 names={names}
                 report={report}
                 lock={setBusy}
                 close={() => showPlan(false)}
-                done={(result, entries, detail) => {
+                done={(result, entries, detail, extra) => {
                   const done = new Set(result?.success);
                   const bytes = sum(entries.filter((i) => done.has(i.id)));
                   if (done.size) {
@@ -2749,11 +2939,45 @@ function App() {
                       ),
                     });
                     setDisk(undefined);
-                    select(new Set());
+                    select(
+                      (prev) =>
+                        new Set([...prev].filter((id) => !done.has(id))),
+                    );
                   }
-                  record(tr("План действий"), detail, bytes, done.size);
+                  record(tr("План действий"), detail, bytes, done.size, [
+                    ...fileResults(entries, result),
+                    ...extra,
+                  ]);
                   void info();
                 }}
+              />
+            )}
+            {config && (
+              <ScanOptions
+                quick={quick}
+                names={names}
+                disabled={blocked[profileKey] ?? []}
+                winGet={checkUpdates}
+                close={() => configure(false)}
+                save={(keys, winget) => {
+                  const b = { ...blocked, [profileKey]: keys };
+                  block(b);
+                  save("blockedSources", b);
+                  changeWinget(winget);
+                  configure(false);
+                }}
+              />
+            )}
+            {replaceScan && (
+              <ResetScan
+                close={() => askScan(undefined)}
+                proceed={replaceScan}
+              />
+            )}
+            {activity.opened && (
+              <ActivityReport
+                entry={activity.opened}
+                close={() => activity.open(undefined)}
               />
             )}
             {guard.prompt}
@@ -2762,7 +2986,10 @@ function App() {
                 {...outcome}
                 close={() => setOutcome(undefined)}
                 retry={() => {
-                  const done = new Set(outcome.outcome.success);
+                  const done = new Set([
+                    ...outcome.outcome.success,
+                    ...(outcome.outcome.pending ?? []),
+                  ]);
                   select(
                     new Set(
                       outcome.entries
@@ -2801,6 +3028,13 @@ function App() {
                     uninstall.name +
                       tr(" · Дополнительно удалено: ") +
                       result.removed,
+                    0,
+                    0,
+                    result.lines?.map((l) => ({
+                      kind: "removal",
+                      status: l.status,
+                      bytes: l.size,
+                    })),
                   );
                 }}
               />
@@ -2854,8 +3088,8 @@ function App() {
                     onClick={() => {
                       if (msg[dialog]) return apply();
                       if (dialog === "history") {
-                        save("history", []);
-                        setLog([]);
+                        activity.clear();
+                        receipts.clear();
                       } else launch("dns");
                       confirm("");
                     }}

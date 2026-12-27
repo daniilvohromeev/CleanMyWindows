@@ -16,15 +16,37 @@ import {
 } from "lucide-react";
 import { call, kinds, size, type Report, type Outcome, type Item } from "./api";
 import { tr, locale } from "./i18n";
+import { Select } from "./Controls";
 import "./safety.css";
 
-type Target = { path?: string; product?: string; label?: string };
+type Target = {
+  path?: string;
+  paths?: string[];
+  packageId?: string;
+  product?: string;
+  label?: string;
+  module?: string;
+};
+export const scopeNames = (): Record<string, string> => ({
+  all: tr("Все разделы"),
+  files: tr("Мои файлы"),
+  space: tr("Анализ диска"),
+  lost: tr("Потеряшки"),
+  clean: tr("Очистка"),
+  privacy: tr("Приватность"),
+  cloud: "OneDrive",
+  apps: tr("Приложения"),
+  updates: tr("Обновления WinGet"),
+  resources: tr("Среды разработки и ИИ"),
+});
+
 export type Rule = {
   id: string;
   label: string;
   paths: string[];
   product: string | null;
   session: boolean;
+  scope?: string;
 };
 export const canonical = (s: string) =>
   s
@@ -32,14 +54,21 @@ export const canonical = (s: string) =>
     .replace(/^\\\\\?\\/, "")
     .replace(/\\+$/, "")
     .toLowerCase();
-export function covers(rules: Rule[], path: string, parents = false) {
+export function covers(
+  rules: Rule[],
+  path: string,
+  parents = false,
+  module = "",
+) {
   if (!rules.length) return false;
   const p = canonical(path) + "\\";
-  return rules.some((r) =>
-    r.paths.some((v) => {
-      const key = canonical(v) + "\\";
-      return p.startsWith(key) || (parents && key.startsWith(p));
-    }),
+  return rules.some(
+    (r) =>
+      (!r.scope || r.scope === module) &&
+      r.paths.some((v) => {
+        const key = canonical(v) + "\\";
+        return p.startsWith(key) || (parents && key.startsWith(p));
+      }),
   );
 }
 export const Protections = createContext<{
@@ -100,15 +129,8 @@ export function Sheet({
   );
 }
 
-export function Protect({
-  path,
-  product,
-  label,
-}: {
-  path?: string;
-  product?: string;
-  label?: string;
-}) {
+export function Protect(target: Target) {
+  const { path, label } = target;
   const name = tr("Добавить в исключения");
   return (
     <Protections.Consumer>
@@ -118,7 +140,7 @@ export function Protect({
           className="plain guardButton"
           title={name}
           aria-label={name + " · " + (label || path)}
-          onClick={() => ask({ path, product, label })}
+          onClick={() => ask(target)}
         >
           <ShieldPlus size={17} />
         </button>
@@ -131,6 +153,15 @@ export function useProtectionManager(notify: (s: unknown) => void) {
   const [target, ask] = useState<Target>();
   const [entry, type] = useState("");
   const [remove, setRemove] = useState<Rule>();
+  const [batch, requestReset] = useState<Rule[]>([]);
+  const [scope, setScope] = useState("all");
+  const [view, changeView] = useState("every");
+  const labels = scopeNames();
+  const shown = rules.filter(
+    (r) => view === "every" || (r.scope || "all") === view,
+  );
+  const clearing = batch.length > 0;
+  const removing = !!remove || clearing;
   const [loading, setLoading] = useState(false);
   const [error, warn] = useState("");
   useEffect(() => {
@@ -152,6 +183,8 @@ export function useProtectionManager(notify: (s: unknown) => void) {
   function close() {
     ask(undefined);
     setRemove(undefined);
+    requestReset([]);
+    setScope("all");
     type("");
     warn("");
   }
@@ -159,16 +192,25 @@ export function useProtectionManager(notify: (s: unknown) => void) {
     if (loading) return;
     setLoading(true);
     try {
-      const list = remove
-        ? await call<Rule[]>("exclusion_remove", { id: remove.id })
-        : await call<Rule[]>("exclusion_add", {
-            path: target?.path || entry.trim() || null,
-            product: target?.product ?? null,
-            session,
-          });
+      const list = clearing
+        ? await call<Rule[]>("exclusion_reset", { ids: batch.map((r) => r.id) })
+        : remove
+          ? await call<Rule[]>("exclusion_remove", { id: remove.id })
+          : await call<Rule[]>("exclusion_add", {
+              path: target?.path || entry.trim() || null,
+              product: target?.product ?? null,
+              paths: target?.paths ?? null,
+              package: target?.packageId ?? null,
+              scope: target?.packageId
+                ? "updates"
+                : scope === "all"
+                  ? ""
+                  : scope,
+              session,
+            });
       setRules(list);
       notify(
-        remove
+        removing
           ? tr("Исключение снято. Повторите проверку.")
           : tr("Защита включена"),
       );
@@ -195,14 +237,39 @@ export function useProtectionManager(notify: (s: unknown) => void) {
         </button>
       </div>
       {error && !target && !remove && <p className="warn">{error}</p>}
-      {rules.map((r) => (
+      {!!rules.length && (
+        <div className="line">
+          <Select
+            label={tr("Показать исключения")}
+            value={view}
+            change={changeView}
+            options={{
+              every: tr("Все исключения"),
+              ...Object.fromEntries(
+                Object.entries(labels).filter(([id]) =>
+                  rules.some((r) => (r.scope || "all") === id),
+                ),
+              ),
+            }}
+          />
+          <button
+            className="link"
+            disabled={!shown.length}
+            onClick={() => requestReset(shown)}
+          >
+            {tr("Сбросить список")} · {shown.length}
+          </button>
+        </div>
+      )}
+      {shown.map((r) => (
         <div key={r.id} className="line">
           <FolderGlyph size={18} />
           <div className="text">
             <b title={r.label}>{r.label}</b>
             <small>
               {r.session ? tr("До выхода из приложения") : tr("Постоянно")}
-              {r.product ? " · " + tr("Приложения") : ""}
+              {" · " + labels[r.scope || "all"]}
+              {r.scope === "updates" && " · " + r.product}
             </small>
           </div>
           <button
@@ -217,9 +284,9 @@ export function useProtectionManager(notify: (s: unknown) => void) {
       ))}
     </div>
   );
-  const prompt = (target || remove) && (
+  const prompt = (target || removing) && (
     <Sheet
-      title={remove ? tr("Снять защиту?") : tr("Добавить в исключения")}
+      title={removing ? tr("Снять защиту?") : tr("Добавить в исключения")}
       close={close}
       busy={loading}
       actions={
@@ -227,7 +294,7 @@ export function useProtectionManager(notify: (s: unknown) => void) {
           <button className="soft" disabled={loading} onClick={close}>
             {tr("Отмена")}
           </button>
-          {!remove && (
+          {!removing && (
             <button
               className="soft"
               disabled={loading}
@@ -237,19 +304,29 @@ export function useProtectionManager(notify: (s: unknown) => void) {
             </button>
           )}
           <button
-            className={"soft " + (remove ? "danger" : "accent")}
+            className={"soft " + (removing ? "danger" : "accent")}
             disabled={
               loading ||
-              (!remove && !target?.path && !target?.product && !entry.trim())
+              (!removing &&
+                !target?.path &&
+                !target?.product &&
+                !target?.paths?.length &&
+                !target?.packageId &&
+                !entry.trim()) ||
+              (target?.paths?.length ?? 0) > 2048
             }
             onClick={() => change(false)}
           >
-            {remove ? tr("Снять защиту") : tr("Защитить")}
+            {removing ? tr("Снять защиту") : tr("Защитить")}
           </button>
         </>
       }
     >
-      {remove || target?.label || target?.path ? (
+      {clearing ? (
+        <p>
+          {tr("Будут сняты пользовательские правила")} · {batch.length}
+        </p>
+      ) : remove || target?.label || target?.path ? (
         <div className="pathText">
           {remove?.label || target?.label || target?.path}
         </div>
@@ -262,14 +339,62 @@ export function useProtectionManager(notify: (s: unknown) => void) {
           onChange={(e) => type(e.target.value)}
         />
       )}
-      <p>
-        {remove
-          ? tr(
-              "Объект снова будет доступен для проверки. Системные ограничения сохранятся.",
-            )
-          : tr(
-              "Отмеченные пути не будут предлагаться для очистки. Удаление их родительских папок с карты диска тоже будет заблокировано.",
+      {target?.paths && (
+        <details>
+          <summary>
+            {tr("Файлы")} · {target.paths.length}
+          </summary>
+          {target.paths.slice(0, 2048).map((p) => (
+            <small className="pathLine" key={p}>
+              {p}
+            </small>
+          ))}
+        </details>
+      )}
+      {(target?.paths?.length ?? 0) > 2048 && (
+        <p className="warn">
+          {tr(
+            "В одном списке может быть до 2048 исключений. Выберите папку или меньше файлов.",
+          )}
+        </p>
+      )}
+      {target && !target.packageId && (
+        <div className="line">
+          <span className="text">{tr("Где действует защита")}</span>
+          <Select
+            label={tr("Область исключения")}
+            value={scope}
+            change={setScope}
+            options={Object.fromEntries(
+              Object.entries(labels).filter(
+                ([k]) =>
+                  k === "all" ||
+                  (target.module
+                    ? k === target.module
+                    : target.product
+                      ? k === "apps"
+                      : k !== "updates"),
+              ),
             )}
+          />
+        </div>
+      )}
+      <p>
+        {target?.packageId
+          ? tr(
+              "Это обновление скроется для точного идентификатора WinGet. Программа останется в списке удаления.",
+            )
+          : removing
+            ? tr(
+                "Объект снова будет доступен для проверки. Системные ограничения сохранятся.",
+              )
+            : scope !== "all"
+              ? tr(
+                  "Исключение действует только в выбранном разделе. Общая защита всегда имеет приоритет.",
+                )
+              : tr(
+                  "Отмеченные пути не будут предлагаться для очистки. Удаление их родительских папок с карты диска тоже будет заблокировано.",
+                )}
       </p>
       {target?.product && (
         <p>
@@ -288,6 +413,9 @@ export function CoverageButton({ report }: { report: Report }) {
   const rows = report.coverage ?? [];
   const states: Record<string, string> = {
     complete: tr("Проверено"),
+    disabled: tr("Отключено"),
+    unavailable: tr("Источник недоступен"),
+    unrecognized: tr("Структура не распознана"),
     deferred: tr("Не проверялось"),
     absent: tr("Папка отсутствует"),
     excluded: tr("Исключено"),
@@ -311,6 +439,10 @@ export function CoverageButton({ report }: { report: Report }) {
           <p>
             {tr("Проверено файлов: ")}
             {report.checked.toLocaleString(locale())}
+            {" · " +
+              tr("В списке") +
+              " " +
+              report.files.length.toLocaleString(locale())}
             {tr(" · Пропущено: ")}
             {report.skipped.toLocaleString(locale())}
           </p>
@@ -318,11 +450,14 @@ export function CoverageButton({ report }: { report: Report }) {
             <div className="line scopeRow" key={i}>
               <div className="text">
                 <b>
-                  {kinds[r.kind] || r.kind} · {states[r.status]}
+                  {kinds[r.kind] || r.kind} ·{" "}
+                  {r.status === "complete" && !r.checked
+                    ? tr("Папка пуста")
+                    : states[r.status]}
                 </b>
                 <small>{r.path}</small>
                 <small>
-                  {tr("Пропущено: ")}
+                  {tr("В списке")} {r.candidates ?? 0} · {tr("Пропущено: ")}
                   {r.skipped} · {tr("Исключено")} {r.excluded}
                 </small>
               </div>
@@ -338,6 +473,7 @@ export function outcomeReason(code: string | undefined) {
   return (
     (
       {
+        unconfirmed: tr("Завершение не подтверждено"),
         unsynced: tr("Не удалось подтвердить синхронизацию OneDrive"),
         running: tr("Закройте программу и повторите проверку."),
         drive: tr("Диск или выбранная папка изменились. Повторите анализ."),
@@ -362,7 +498,7 @@ export function OperationResult({
   close: () => void;
   retry: () => void;
 }) {
-  const done = new Set(outcome.success);
+  const done = new Set([...outcome.success, ...(outcome.pending ?? [])]);
   const failed = entries.filter((i) => !done.has(i.id));
   const [limit, more] = useState(60);
   return (

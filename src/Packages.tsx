@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import { call, date } from "./api";
 import { tr } from "./i18n";
-import { Sheet } from "./Safety";
+import { Sheet, Protect, type Rule } from "./Safety";
 import { ScrollBox } from "./Controls";
 
 export type Upgrade = {
@@ -20,7 +20,7 @@ export type Upgrade = {
   source: string;
 };
 export type Inventory = { token: string; packages: Upgrade[]; skipped: number };
-export function usePackages() {
+export function usePackages(rules: Rule[]) {
   const [list, set] = useState<Inventory>();
   const [checking, load] = useState(false);
   const [error, warn] = useState("");
@@ -67,7 +67,21 @@ export function usePackages() {
       running.current = false;
     }
   }
-  return { list, scan, error, checking, checked, install };
+  const visible = list && {
+    ...list,
+    packages: list.packages.filter(
+      (p) =>
+        !rules.some(
+          (r) =>
+            r.product &&
+            (((!r.scope || r.scope === "updates") &&
+              r.product.toLowerCase() === p.id.toLowerCase()) ||
+              (!r.scope &&
+                r.label.trim().toLowerCase() === p.name.trim().toLowerCase())),
+        ),
+    ),
+  };
+  return { list: visible, scan, error, checking, checked, install };
 }
 export type Packages = ReturnType<typeof usePackages>;
 export function VersionLine({ upgrade: p }: { upgrade: Upgrade }) {
@@ -189,6 +203,7 @@ export function PackageScreen({
           <div key={p.id} className="line">
             <PackageCheck size={22} />
             <VersionLine upgrade={p} />
+            <Protect packageId={p.id} label={p.name + " · " + p.id} />
             <button
               className="soft"
               aria-label={tr("Обновить") + " " + p.name}

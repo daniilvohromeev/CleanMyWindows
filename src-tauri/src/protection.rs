@@ -3,6 +3,7 @@
 use crate::{now, valid};
 use serde::{Deserialize, Serialize};
 use std::{
+    collections::HashSet,
     fs, io,
     path::{Component, Path, PathBuf},
 };
@@ -21,6 +22,8 @@ pub struct Rule {
     pub product: Option<String>,
     #[serde(default)]
     pub session: bool,
+    #[serde(default)]
+    pub scope: String,
 }
 fn normalized(p: &Path) -> PathBuf {
     let s = p.to_string_lossy();
@@ -46,7 +49,45 @@ pub fn local_path(path: &Path) -> bool {
     true
 }
 
+pub fn module(kind: &str) -> &'static str {
+    if kind == "cloud" {
+        "cloud"
+    } else if crate::personal(kind) {
+        "files"
+    } else if crate::cleanup::browser(kind) {
+        "privacy"
+    } else {
+        "clean"
+    }
+}
+fn scope_ok(scope: &str) -> bool {
+    matches!(
+        scope,
+        "" | "clean"
+            | "privacy"
+            | "files"
+            | "cloud"
+            | "apps"
+            | "updates"
+            | "resources"
+            | "lost"
+            | "space"
+            | "mail"
+            | "browser"
+    )
+}
 impl Rule {
+    pub fn scoped(mut self, scope: &str) -> Result<Self, String> {
+        if !scope_ok(scope) {
+            return Err(INVALID.into());
+        }
+        self.scope = scope.into();
+        Ok(self)
+    }
+    pub fn applies(&self, scope: &str) -> bool {
+        self.scope.is_empty() || self.scope == scope
+    }
+
     pub fn path(path: &Path, session: bool) -> Result<Self, String> {
         if !local_path(path) || !valid(path) {
             return Err(INVALID.into());
@@ -62,6 +103,7 @@ impl Rule {
             label: path.display().to_string(),
             paths,
             product: None,
+            scope: String::new(),
             session,
         })
     }
@@ -74,6 +116,7 @@ impl Rule {
                 .filter(|p| local_path(p) && p.parent().is_some())
                 .collect(),
             product: Some(id.into()),
+            scope: String::new(),
             session,
         }
     }
@@ -91,6 +134,24 @@ impl Rules {
             .map(|p| normalized(p))
             .collect();
         Self { entries, keys }
+    }
+    pub fn for_scope(&self, scope: &str) -> Self {
+        Self::build(
+            self.entries
+                .iter()
+                .filter(|r| r.applies(scope))
+                .cloned()
+                .collect(),
+        )
+    }
+    pub fn covers_kind(&self, kind: &str, path: &Path) -> bool {
+        if self.keys.is_empty() {
+            return false;
+        }
+        let p = normalized(path);
+        self.entries.iter().any(|r| {
+            r.applies(module(kind)) && r.paths.iter().any(|k| p.starts_with(normalized(k)))
+        })
     }
     pub fn list(&self) -> &[Rule] {
         &self.entries
@@ -140,9 +201,12 @@ impl Rules {
         let rules: Vec<Rule> =
             serde_json::from_slice(&fs::read(path).map_err(|_| DAMAGED)?).map_err(|_| DAMAGED)?;
         if rules.len() > MAX
-            || rules
-                .iter()
-                .any(|r| r.session || r.id.is_empty() || r.paths.iter().any(|p| !local_path(p)))
+            || rules.iter().any(|r| {
+                r.session
+                    || !scope_ok(&r.scope)
+                    || r.id.is_empty()
+                    || r.paths.iter().any(|p| !local_path(p))
+            })
         {
             return Err(DAMAGED.into());
         }
@@ -185,20 +249,53 @@ impl Rules {
         Ok(())
     }
     pub fn add(&mut self, path: &Path, new: Rule) -> Result<(), String> {
+        self.add_many(path, vec![new])
+    }
+    pub fn add_many(&mut self, path: &Path, items: Vec<Rule>) -> Result<(), String> {
+        if items.is_empty() || items.len() > MAX {
+            return Err(INVALID.into());
+        }
         let mut entries = self.current(path)?.entries;
-        if entries.len() >= MAX {
-            return Err("Достигнут лимит исключений".into());
-        }
-        if let Some(old) = entries.iter_mut().find(|r| {
-            r.product == new.product && r.label.to_lowercase() == new.label.to_lowercase()
-        }) {
-            if !new.session {
-                *old = new;
+        let mut persist = false;
+        for mut new in items {
+            if !scope_ok(&new.scope) {
+                return Err(INVALID.into());
             }
-        } else {
-            entries.push(new)
+            if let Some(old) = entries.iter_mut().find(|r| {
+                r.scope == new.scope
+                    && r.product == new.product
+                    && r.label.to_lowercase() == new.label.to_lowercase()
+            }) {
+                if !new.session {
+                    new.id.clone_from(&old.id);
+                    *old = new;
+                    persist = true;
+                }
+            } else {
+                if entries.len() >= MAX {
+                    return Err("Достигнут лимит исключений".into());
+                }
+                if entries.iter().any(|e| e.id == new.id) {
+                    new.id = format!("{}-{}-{}", new.id, entries.len(), now())
+                }
+                persist |= !new.session;
+                entries.push(new);
+            }
         }
-        if entries.iter().any(|r| !r.session) {
+        if persist {
+            Self::persist(path, &entries)?
+        }
+        *self = Self::build(entries);
+        Ok(())
+    }
+    pub fn reset(&mut self, path: &Path, ids: &HashSet<String>) -> Result<(), String> {
+        let mut entries = self.current(path)?.entries;
+        if ids.is_empty() || entries.iter().filter(|e| ids.contains(&e.id)).count() != ids.len() {
+            return Err("Обновите список исключений".into());
+        }
+        let persist = entries.iter().any(|e| !e.session && ids.contains(&e.id));
+        entries.retain(|e| !ids.contains(&e.id));
+        if persist {
             Self::persist(path, &entries)?
         }
         *self = Self::build(entries);
@@ -245,6 +342,27 @@ mod tests {
         assert!(rules.current(&file).unwrap().product("app", "Tool"));
         fs::write(&file, b"{bad").unwrap();
         assert!(rules.current(&file).is_err());
+    }
+    #[test]
+    fn scoped_batch_and_snapshot_reset() {
+        let d = tempfile::tempdir().unwrap();
+        let base = d.path().canonicalize().unwrap();
+        let file = base.join("rules.json");
+        let mut rules = Rules::default();
+        let a = Rule::path(&base, false).unwrap().scoped("clean").unwrap();
+        let id = a.id.clone();
+        let b = Rule::path(&base, true).unwrap().scoped("cloud").unwrap();
+        rules.add_many(&file, vec![a, b]).unwrap();
+        assert!(rules.covers_kind("code", &base));
+        assert!(!rules.covers_kind("downloads", &base));
+        assert!(rules.for_scope("cloud").covers(&base));
+        assert!(!rules.for_scope("files").covers(&base));
+        rules.add(&file, Rule::path(&base, false).unwrap()).unwrap();
+        rules.reset(&file, &HashSet::from([id])).unwrap();
+        assert!(rules.covers_kind("downloads", &base));
+        assert!(rules.covers_kind("edge", &base));
+        assert_eq!(rules.list().len(), 2);
+        assert_eq!(Rules::read(&file).unwrap().list().len(), 1);
     }
     #[test]
     fn reject_relative_or_parent_paths() {

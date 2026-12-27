@@ -374,6 +374,176 @@ async function onedrive({ page, nav, click, button, choice, snap }) {
   assert.equal(await page.locator(".file input:checked").count(), 1);
 }
 
+async function operation({ page, nav, click, sheet, snap, choice }) {
+  await nav("Настройки");
+  await page.getByRole("switch", { name: "Временная диагностика" }).check();
+  await nav("Облако");
+  await click("Сканировать");
+  await page.locator(".file input").first().check();
+  await click("Только в облаке");
+  await page.locator("dialog[open] .accent").click();
+  const receipt = page.locator(".cloudReceipt");
+  await receipt.waitFor();
+  assert.match(await receipt.innerText(), /Подтверждено 0 Б.*Ожидают 1/);
+  await page.waitForFunction(() =>
+    document
+      .querySelector(".cloudReceipt")
+      ?.innerText.match(/Подтверждено [1-9]/),
+  );
+  await snap("receipt");
+  await nav("Настройки");
+  await click("Посмотреть отчёт");
+  const diagnostics = JSON.parse(await sheet.locator("pre").innerText());
+  assert.ok(
+    diagnostics.events.some((e) => e.action === "cloud_receipts" && e.ok),
+  );
+  assert.doesNotMatch(JSON.stringify(diagnostics), /Alex|Горы|Users/);
+  await click("Отмена");
+  await page.reload();
+  await nav("История");
+  await choice("Хранить историю", "30 дней");
+  await page.locator(".activityRow").first().click();
+  assert.match(await sheet.innerText(), /Подтверждено [1-9]/);
+  await snap("operation");
+  await click("Экспорт отчёта");
+  const report = JSON.parse(await sheet.locator("pre").innerText());
+  assert.equal(report.rows[0].status, "ok");
+  assert.ok(report.confirmed > 0);
+  assert.doesNotMatch(JSON.stringify(report), /Users|Alex|Горы/);
+  await click("Отмена");
+  await click("Готово");
+  await click("Очистить историю");
+  await page.locator("dialog[open] .accent").click();
+  await page.reload();
+  await nav("История");
+  assert.equal(await page.locator(".activityRow").count(), 0);
+}
+async function traceSelection({ page, nav, click, sheet, snap, choice }) {
+  await nav("Приложения");
+  await click("Удалить Figma");
+  const trace = page.locator(".trace").nth(1);
+  await trace.locator(".details").click();
+  assert.equal(await trace.locator(".traceChoice input").count(), 3);
+  await trace.locator(".traceDirectory input").first().check();
+  await trace.locator(".traceChoice input").nth(1).uncheck();
+  assert.equal(await trace.locator(".traceChoice input:checked").count(), 1);
+  assert.ok(
+    await trace
+      .locator(".line input")
+      .first()
+      .evaluate((el) => el.indeterminate),
+  );
+  await snap("trace-choose");
+  await click("Продолжить");
+  assert.match(await sheet.innerText(), /Cache.data_1/);
+  assert.doesNotMatch(await sheet.innerText(), /data_2|session.log/);
+  await click("Удалить программу");
+  await page.getByText("Программа удалена", { exact: true }).waitFor();
+  await choice("Исход удаления", "Удалено CleanMyWindows · 1");
+  assert.match(await sheet.innerText(), /data_1/);
+  assert.doesNotMatch(await sheet.innerText(), /data_2/);
+  await choice("Исход удаления", "Изменилось после проверки · 1");
+  assert.match(await sheet.innerText(), /session.log/);
+  await snap("trace-result");
+  await click("Готово");
+}
+async function scope({ page, click, nav, sheet, snap, choice }) {
+  await click("Состав проверки");
+  await click(/Источники · Приватность/);
+  await snap("scan-options");
+  await sheet
+    .getByRole("checkbox", { name: "Приватность", exact: true })
+    .uncheck();
+  await click("Сохранить");
+  await page.reload();
+  await click("Сканировать");
+  await page.locator(".complete .planCheck").last().waitFor();
+  const disabled = page.locator(".module").nth(1);
+  assert.match(await disabled.innerText(), /Отключено/);
+  assert.equal(await disabled.locator("input").isDisabled(), true);
+  await snap("scan-off");
+  await click(/План действий ·/);
+  assert.doesNotMatch(await sheet.innerText(), /Chrome|Firefox|Приватность/);
+  await click("Отмена");
+  await click("Смотреть");
+  const first = page.locator(".file input:enabled").first();
+  await first.check();
+  await click("Проверить снова");
+  await sheet.getByText("Начать новую проверку?").waitFor();
+  await page.keyboard.press("Escape");
+  assert.ok(await first.isChecked());
+  await click(/Добавить в исключения · Все выбранные файлы/);
+  await choice("Область исключения", "Очистка");
+  await snap("batch-protect");
+  await click("Защитить");
+  await nav("Настройки");
+  await click(/Сбросить список/);
+  await click("Отмена");
+  assert.equal(
+    (await page.locator(".guardSettings .line b").count()) >= 2,
+    true,
+  );
+  await click(/Сбросить список/);
+  await click("Снять защиту");
+  await page
+    .locator(".guardSettings .line")
+    .nth(1)
+    .waitFor({ state: "detached" });
+}
+async function continuation({ page, click, sheet, snap }) {
+  await page.goto(url + "/?partial=1");
+  await click("Сканировать");
+  await page.locator(".complete").waitFor();
+  await snap("partial");
+  await click(/План действий ·/);
+  assert.match(await sheet.innerText(), /Неполный результат/);
+  await click("Отмена");
+  await click("Смотреть");
+  await page.locator(".scanLimit").waitFor();
+  const count = await page.locator(".file").count();
+  await click("Продолжить проверку");
+  await page.locator(".complete").waitFor();
+  await click("Смотреть");
+  assert.equal(await page.locator(".scanLimit").count(), 0);
+  assert.equal(await page.locator(".file").count(), count);
+}
+async function draft({ page, click, sheet }) {
+  await click("Сканировать");
+  await page.locator(".complete").waitFor();
+  await click("Смотреть");
+  const file = page
+    .locator(".file")
+    .filter({ hasText: "preview.tmp" })
+    .first()
+    .locator("input")
+    .first();
+  await file.waitFor();
+  assert.equal(await file.isChecked(), false);
+  await file.check();
+  await file.uncheck();
+  await click("К сводке");
+  const open = async () => {
+    await click(/План действий ·/);
+    await sheet.locator(".planBlock summary").first().click();
+  };
+  const item = sheet
+    .locator('details input[aria-label*="preview.tmp"]')
+    .first();
+  await open();
+  assert.equal(await item.isChecked(), false);
+  await item.check();
+  await click("Отмена");
+  await click("Смотреть");
+  assert.equal(await file.isChecked(), true);
+  await click("К сводке");
+  await open();
+  await item.uncheck();
+  await click("Отмена");
+  await open();
+  assert.equal(await item.isChecked(), false);
+  await click("Проверить выбор");
+  assert.doesNotMatch(await sheet.innerText(), /preview\.tmp/);
+}
 async function care({ page, nav, click, sheet, snap, choice }) {
   await nav("Настройки");
   await page.getByRole("switch", { name: "Обновления WinGet" }).check();
@@ -676,6 +846,11 @@ const scenarios = [
   tray,
   growth,
   surfaces,
+  operation,
+  traceSelection,
+  scope,
+  continuation,
+  draft,
   care,
   careTools,
   safety,

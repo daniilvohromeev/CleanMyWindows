@@ -336,7 +336,7 @@ export function Remnants({
         .filter((x) => k.startsWith(canonical(x.path) + "\\"))
         .sort((a, b) => b.path.length - a.path.length)[0];
       const matches = files.filter((i) => canonical(i.path).startsWith(k));
-      const reason = covers(rules, path)
+      const reason = covers(rules, path, false, "lost")
         ? tr("Защищено правилом исключения")
         : blocked
           ? tr(blocked.reason) + (blocked.proof ? " · " + blocked.proof : "")
@@ -361,7 +361,8 @@ export function Remnants({
   const [limit, setLimit] = useState(80);
   const { rules } = useContext(Protections);
   const files = useMemo(
-    () => (data?.files || []).filter((f) => !covers(rules, f.path)),
+    () =>
+      (data?.files || []).filter((f) => !covers(rules, f.path, false, "lost")),
     [data, rules],
   );
   const allPicked = files.filter((i) => selected.has(i.id));

@@ -1,0 +1,831 @@
+{
+  "version": "2026.12.1",
+  "recognition": "Known directory layout and file types only. No inference from product version. Unknown variants are skipped.",
+  "rules": [
+    {
+      "kind": "code",
+      "folder": "Code",
+      "owner": "Visual Studio Code",
+      "process": "Code.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache",
+        "CachedData"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "cursor",
+      "folder": "Cursor",
+      "owner": "Cursor",
+      "process": "Cursor.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache",
+        "CachedData"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "vscodeInsiders",
+      "folder": "Code - Insiders",
+      "owner": "VS Code Insiders",
+      "process": "Code - Insiders.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache",
+        "CachedData"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "windsurf",
+      "folder": "Windsurf",
+      "owner": "Windsurf",
+      "process": "Windsurf.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache",
+        "CachedData"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "claude",
+      "folder": "Claude",
+      "owner": "Claude",
+      "process": "Claude.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache",
+        "CachedData"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "discord",
+      "folder": "discord",
+      "owner": "Discord",
+      "process": "Discord.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache",
+        "CachedData"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "slack",
+      "folder": "Slack",
+      "owner": "Slack",
+      "process": "slack.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache",
+        "CachedData"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "notion",
+      "folder": "Notion",
+      "owner": "Notion",
+      "process": "Notion.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache",
+        "CachedData"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "postman",
+      "folder": "Postman",
+      "owner": "Postman",
+      "process": "Postman.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache",
+        "CachedData"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "figma",
+      "folder": "Figma",
+      "owner": "Figma",
+      "process": "Figma.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache",
+        "CachedData"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "obsidian",
+      "folder": "obsidian",
+      "owner": "Obsidian",
+      "process": "Obsidian.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache",
+        "CachedData"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "signal",
+      "folder": "Signal",
+      "owner": "Signal",
+      "process": "Signal.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache",
+        "CachedData"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "discordPTB",
+      "folder": "discordptb",
+      "owner": "Discord PTB",
+      "process": "DiscordPTB.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache",
+        "CachedData"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "discordCanary",
+      "folder": "discordcanary",
+      "owner": "Discord Canary",
+      "process": "DiscordCanary.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache",
+        "CachedData"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "vscodium",
+      "folder": "VSCodium",
+      "owner": "VSCodium",
+      "process": "VSCodium.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache",
+        "CachedData"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "chrome",
+      "folder": "Google/Chrome/User Data",
+      "owner": "Google Chrome",
+      "process": "chrome.exe",
+      "layout": "chromium",
+      "base": "local",
+      "source": "https://chromium.googlesource.com/chromium/src/+/main/docs/user_data_dir.md",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache"
+      ],
+      "protected": [
+        "Bookmarks",
+        "Cookies",
+        "Network",
+        "History",
+        "Login Data",
+        "Local State",
+        "Web Data",
+        "Sessions",
+        "Extensions",
+        "Local Storage"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "edge",
+      "folder": "Microsoft/Edge/User Data",
+      "owner": "Microsoft Edge",
+      "process": "msedge.exe",
+      "layout": "chromium",
+      "base": "local",
+      "source": "https://chromium.googlesource.com/chromium/src/+/main/docs/user_data_dir.md",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache"
+      ],
+      "protected": [
+        "Bookmarks",
+        "Cookies",
+        "Network",
+        "History",
+        "Login Data",
+        "Local State",
+        "Web Data",
+        "Sessions",
+        "Extensions",
+        "Local Storage"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "brave",
+      "folder": "BraveSoftware/Brave-Browser/User Data",
+      "owner": "Brave",
+      "process": "brave.exe",
+      "layout": "chromium",
+      "base": "local",
+      "source": "https://chromium.googlesource.com/chromium/src/+/main/docs/user_data_dir.md",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache"
+      ],
+      "protected": [
+        "Bookmarks",
+        "Cookies",
+        "Network",
+        "History",
+        "Login Data",
+        "Local State",
+        "Web Data",
+        "Sessions",
+        "Extensions",
+        "Local Storage"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "vivaldi",
+      "folder": "Vivaldi/User Data",
+      "owner": "Vivaldi",
+      "process": "vivaldi.exe",
+      "layout": "chromium",
+      "base": "local",
+      "source": "https://chromium.googlesource.com/chromium/src/+/main/docs/user_data_dir.md",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache"
+      ],
+      "protected": [
+        "Bookmarks",
+        "Cookies",
+        "Network",
+        "History",
+        "Login Data",
+        "Local State",
+        "Web Data",
+        "Sessions",
+        "Extensions",
+        "Local Storage"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "chromeBeta",
+      "folder": "Google/Chrome Beta/User Data",
+      "owner": "Chrome Beta",
+      "process": "chrome.exe",
+      "layout": "chromium",
+      "base": "local",
+      "source": "https://chromium.googlesource.com/chromium/src/+/main/docs/user_data_dir.md",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache"
+      ],
+      "protected": [
+        "Bookmarks",
+        "Cookies",
+        "Network",
+        "History",
+        "Login Data",
+        "Local State",
+        "Web Data",
+        "Sessions",
+        "Extensions",
+        "Local Storage"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "edgeBeta",
+      "folder": "Microsoft/Edge Beta/User Data",
+      "owner": "Edge Beta",
+      "process": "msedge.exe",
+      "layout": "chromium",
+      "base": "local",
+      "source": "https://chromium.googlesource.com/chromium/src/+/main/docs/user_data_dir.md",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache"
+      ],
+      "protected": [
+        "Bookmarks",
+        "Cookies",
+        "Network",
+        "History",
+        "Login Data",
+        "Local State",
+        "Web Data",
+        "Sessions",
+        "Extensions",
+        "Local Storage"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "firefox",
+      "folder": "Mozilla/Firefox/Profiles",
+      "owner": "Mozilla Firefox",
+      "process": "firefox.exe",
+      "layout": "mozilla",
+      "base": "local",
+      "source": "https://support.mozilla.org/kb/profiles-where-firefox-stores-user-data",
+      "children": [
+        "cache2"
+      ],
+      "protected": [
+        "places.sqlite",
+        "logins.json",
+        "cookies.sqlite",
+        "key4.db",
+        "prefs.js",
+        "storage"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "opera",
+      "folder": "Opera Software/Opera Stable",
+      "owner": "Opera Stable",
+      "process": "opera.exe",
+      "layout": "opera",
+      "base": "local",
+      "source": "https://help.opera.com/en/latest/crashes-and-issues/",
+      "children": [
+        "Cache"
+      ],
+      "protected": [
+        "Bookmarks",
+        "Network",
+        "Login Data",
+        "History"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "opera",
+      "folder": "Opera Software/Opera GX Stable",
+      "owner": "Opera GX Stable",
+      "process": "opera.exe",
+      "layout": "opera",
+      "base": "local",
+      "source": "https://help.opera.com/en/latest/crashes-and-issues/",
+      "children": [
+        "Cache"
+      ],
+      "protected": [
+        "Bookmarks",
+        "Network",
+        "Login Data",
+        "History"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "temp",
+      "folder": "Temp",
+      "owner": "Windows",
+      "process": "",
+      "layout": "windows",
+      "base": "local",
+      "source": "https://learn.microsoft.com/windows/win32/api/fileapi/nf-fileapi-gettemppath2w",
+      "children": [],
+      "protected": [
+        ".exe",
+        ".dll",
+        ".docx",
+        ".xlsx",
+        ".key",
+        ".sav",
+        ".db",
+        ".sqlite",
+        ".zip"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "logs",
+      "folder": "CrashDumps",
+      "owner": "Windows Error Reporting",
+      "process": "",
+      "layout": "windows",
+      "base": "local",
+      "source": "https://learn.microsoft.com/windows/win32/wer/collecting-user-mode-dumps",
+      "children": [],
+      "protected": [
+        ".exe",
+        ".dll",
+        ".docx",
+        ".xlsx",
+        ".key",
+        ".sav",
+        ".db",
+        ".sqlite",
+        ".zip"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "reports",
+      "folder": "Microsoft/Windows/WER/ReportArchive",
+      "owner": "Windows Error Reporting",
+      "process": "",
+      "layout": "windows",
+      "base": "local",
+      "source": "https://learn.microsoft.com/windows/win32/wer/wer-settings",
+      "children": [],
+      "protected": [
+        ".exe",
+        ".dll",
+        ".docx",
+        ".xlsx",
+        ".key",
+        ".sav",
+        ".db",
+        ".sqlite",
+        ".zip"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "graphics",
+      "folder": "D3DSCache",
+      "owner": "DirectX",
+      "process": "",
+      "layout": "windows",
+      "base": "local",
+      "source": "https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nn-d3d12-id3d12shadercachesession",
+      "children": [],
+      "protected": [
+        ".exe",
+        ".dll",
+        ".docx",
+        ".xlsx",
+        ".key",
+        ".sav",
+        ".db",
+        ".sqlite",
+        ".zip"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "graphics",
+      "folder": "NVIDIA/DXCache",
+      "owner": "NVIDIA",
+      "process": "",
+      "layout": "windows",
+      "base": "local",
+      "source": "https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nn-d3d12-id3d12shadercachesession",
+      "children": [],
+      "protected": [
+        ".exe",
+        ".dll",
+        ".docx",
+        ".xlsx",
+        ".key",
+        ".sav",
+        ".db",
+        ".sqlite",
+        ".zip"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "graphics",
+      "folder": "NVIDIA/GLCache",
+      "owner": "NVIDIA",
+      "process": "",
+      "layout": "windows",
+      "base": "local",
+      "source": "https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nn-d3d12-id3d12shadercachesession",
+      "children": [],
+      "protected": [
+        ".exe",
+        ".dll",
+        ".docx",
+        ".xlsx",
+        ".key",
+        ".sav",
+        ".db",
+        ".sqlite",
+        ".zip"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "graphics",
+      "folder": "AMD/DxCache",
+      "owner": "AMD",
+      "process": "",
+      "layout": "windows",
+      "base": "local",
+      "source": "https://learn.microsoft.com/en-us/windows/win32/api/d3d12/nn-d3d12-id3d12shadercachesession",
+      "children": [],
+      "protected": [
+        ".exe",
+        ".dll",
+        ".docx",
+        ".xlsx",
+        ".key",
+        ".sav",
+        ".db",
+        ".sqlite",
+        ".zip"
+      ],
+      "schema": 1
+    }
+  ]
+}

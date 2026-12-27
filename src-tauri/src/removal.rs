@@ -8,6 +8,7 @@ use std::{
     path::{Path, PathBuf},
 };
 use walkdir::WalkDir;
+mod receipt;
 
 #[cfg(windows)]
 mod platform;
@@ -24,6 +25,9 @@ mod platform {
     }
     pub fn removed(_: &Product) -> Result<bool, String> {
         Ok(false)
+    }
+    pub fn state(_: &Binding) -> Option<&'static str> {
+        None
     }
     pub fn unlink(_: &Binding) -> bool {
         false
@@ -54,6 +58,7 @@ pub struct Product {
 struct Entry {
     path: PathBuf,
     modified: u64,
+    identity: Option<(u64, u64)>,
     size: u64,
     dir: bool,
 }
@@ -67,6 +72,7 @@ struct Trace {
 }
 #[derive(Serialize)]
 pub struct Group {
+    parts: Vec<receipt::Part>,
     id: String,
     kind: String,
     path: PathBuf,
@@ -82,6 +88,7 @@ pub struct Preview {
 }
 #[derive(Serialize, Default)]
 pub struct ResultInfo {
+    lines: Vec<receipt::ResultLine>,
     pub pending: bool,
     removed: usize,
     remaining: Vec<String>,
@@ -359,7 +366,13 @@ fn snapshot(kind: String, path: PathBuf, left: &mut usize, skipped: &mut usize) 
             continue;
         };
         *left -= 1;
+        let identity = receipt::identity(e.path());
+        if identity.is_none() {
+            *skipped += 1;
+            continue;
+        }
         entries.push(Entry {
+            identity,
             path: e.into_path(),
             modified,
             dir: meta.is_dir(),
@@ -437,6 +450,13 @@ impl Trace {
                 .into_owned()
         }));
         Group {
+            parts: self
+                .entries
+                .iter()
+                .enumerate()
+                .filter(|(_, e)| !e.dir)
+                .map(|(j, e)| e.part(index, j, self))
+                .collect(),
             id: index.to_string(),
             kind: self.kind.clone(),
             path: self.path.clone(),
@@ -444,31 +464,6 @@ impl Trace {
             details,
             size: self.entries.iter().map(|x| x.size).sum(),
         }
-    }
-    fn clean(&self) -> usize {
-        if let Some(signature) = &self.registry {
-            return platform::unlink(signature) as usize;
-        }
-        let mut removed = 0;
-        for e in &self.entries {
-            if !e.path.starts_with(&self.path) || !valid(&e.path) {
-                continue;
-            }
-            let Ok(meta) = fs::symlink_metadata(&e.path) else {
-                continue;
-            };
-            if e.dir && meta.is_dir() {
-                let _ = fs::remove_dir(&e.path);
-            } else if !e.dir
-                && meta.is_file()
-                && meta.len() == e.size
-                && stamp(&meta) == Some(e.modified)
-                && crate::delete_file(&e.path).is_ok()
-            {
-                removed += 1
-            }
-        }
-        removed
     }
 }
 impl Product {
@@ -517,11 +512,7 @@ impl Plan {
     }
     pub fn execute(&mut self, ids: HashSet<String>, verify: bool) -> Result<ResultInfo, String> {
         if !verify {
-            if self.started
-                || ids
-                    .iter()
-                    .any(|s| s.parse::<usize>().map_or(true, |i| i >= self.traces.len()))
-            {
+            if self.started || !self.valid_selection(&ids) {
                 return Err("Обновите список связанных данных".into());
             }
             let before = inventory()?;
@@ -557,23 +548,11 @@ impl Plan {
         Ok(self.finish(fresh, &current, skipped))
     }
     fn finish(&self, fresh: Vec<Trace>, current: &[Product], skipped: usize) -> ResultInfo {
-        let mut removed = 0;
-        for (i, t) in self.traces.iter().enumerate() {
-            if self.approved.contains(&i.to_string())
-                && fresh
-                    .iter()
-                    .any(|f| f.path == t.path && f.kind == t.kind && f.registry == t.registry)
-            {
-                removed += t.clean()
-            }
-        }
+        let mut result = self.reconcile(&fresh, current);
         let (left, missed) = discover(&self.app, current);
-        ResultInfo {
-            pending: false,
-            removed,
-            remaining: left.iter().map(|t| t.path.display().to_string()).collect(),
-            skipped: skipped.max(missed),
-        }
+        result.remaining = left.iter().map(|t| t.path.display().to_string()).collect();
+        result.skipped = skipped.max(missed);
+        result
     }
 }
 
@@ -638,7 +617,20 @@ mod tests {
         assert_eq!(trace.group(0).count, 2);
         fs::write(path.join("profile"), "modified").unwrap();
         fs::write(path.join("new"), "data").unwrap();
-        assert_eq!(trace.clean(), 1);
+        let current = snapshot("Test".into(), path.clone(), &mut left, &mut skipped).unwrap();
+        let p = Plan {
+            app: Product::default(),
+            token: "test".into(),
+            traces: vec![trace],
+            skipped,
+            approved: HashSet::from(["0".into()]),
+            started: true,
+        };
+        let result = p.reconcile(&[current], &[]);
+        assert_eq!(result.removed, 1);
+        for state in ["cleaned", "new", "changed"] {
+            assert!(result.lines.iter().any(|r| r.status == state));
+        }
         assert!(
             !path.join("Cache").exists()
                 && path.join("new").exists()
@@ -670,6 +662,61 @@ mod tests {
         assert_eq!(p.finish(traces[..2].to_vec(), &[], 0).removed, 1);
         assert!(!traces[0].path.exists());
         assert!(traces[1].path.join("x").exists() && traces[2].path.join("x").exists())
+    }
+    #[test]
+    fn file_level_authorization_is_bound_to_the_pre_uninstall_snapshot() {
+        let d = tempfile::tempdir().unwrap();
+        let path = d.path().canonicalize().unwrap().join("SampleApp");
+        fs::create_dir_all(path.join("Cache")).unwrap();
+        let a = path.join("Cache/A");
+        let b = path.join("Cache/B");
+        let c = path.join("Cache/C");
+        for file in [&a, &b, &c] {
+            fs::write(file, b"before").unwrap()
+        }
+        let mut left = 200;
+        let mut skipped = 0;
+        let old = snapshot("test".into(), path.clone(), &mut left, &mut skipped).unwrap();
+        let index = old.entries.iter().position(|e| e.path == a).unwrap();
+        let p = Plan {
+            app: Product::default(),
+            token: "test".into(),
+            traces: vec![old],
+            skipped,
+            approved: HashSet::from([format!("0:{index}")]),
+            started: true,
+        };
+        assert!(p.valid_selection(&p.approved));
+        assert!(!p.valid_selection(&HashSet::from(["0:500".into()])));
+        fs::remove_file(&c).unwrap();
+        let current = snapshot("test".into(), path.clone(), &mut left, &mut skipped).unwrap();
+        let other = Product {
+            id: "other".into(),
+            name: "Other".into(),
+            install: path.clone(),
+            ..Default::default()
+        };
+        let safe = p.reconcile(std::slice::from_ref(&current), &[other]);
+        assert!(safe.lines.iter().all(|l| l.status == "other") && a.exists());
+        let result = p.reconcile(&[current], &[]);
+        assert!(
+            result
+                .lines
+                .iter()
+                .any(|e| e.path == a && e.status == "cleaned")
+                && !a.exists()
+        );
+        assert!(
+            result
+                .lines
+                .iter()
+                .any(|e| e.path == b && e.status == "kept")
+                && b.exists()
+        );
+        assert!(result
+            .lines
+            .iter()
+            .any(|e| e.path == c && e.status == "native"));
     }
     #[test]
     fn no_cleanup_without_completed_uninstall() {

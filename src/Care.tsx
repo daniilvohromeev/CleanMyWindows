@@ -10,7 +10,6 @@ import {
 } from "lucide-react";
 import {
   call,
-  category,
   kinds,
   size,
   sum,
@@ -19,8 +18,11 @@ import {
   type Report,
 } from "./api";
 import { tr, locale } from "./i18n";
+import type { Detail } from "./activity";
 import { type Packages, VersionLine } from "./Packages";
 import { outcomeReason, Sheet } from "./Safety";
+import { candidates, type PlanDraft } from "./plan";
+import { RuleInfo, ScanLimit } from "./ScanOptions";
 import "./care.css";
 
 export const scopeLabel = (i: Item) =>
@@ -38,7 +40,18 @@ export function meaning(kind: string) {
     return tr(
       "Кэш шейдеров. После удаления первая загрузка игры или графического приложения может занять больше времени.",
     );
-  if (["chrome", "edge", "brave", "firefox", "opera", "vivaldi"].includes(kind))
+  if (
+    [
+      "chrome",
+      "edge",
+      "brave",
+      "firefox",
+      "opera",
+      "vivaldi",
+      "chromeBeta",
+      "edgeBeta",
+    ].includes(kind)
+  )
     return tr(
       "Кэш выбранного профиля браузера. Страницы могут загружаться дольше при первом посещении. Пароли, история и cookies исключены.",
     );
@@ -82,6 +95,7 @@ export function Explain({ item }: { item: Item }) {
           <h3>{scopeLabel(item)}</h3>
           <div className="pathText">{item.path}</div>
           <p>{meaning(item.kind)}</p>
+          <RuleInfo item={item} />
           <small>
             {size(item.size)} · {tr("Изменено")}{" "}
             {new Date(item.modified / 1e6).toLocaleString(locale())}
@@ -96,45 +110,50 @@ export function Explain({ item }: { item: Item }) {
     </>
   );
 }
-export function candidates(files: Item[], section: string) {
-  return files.filter(
-    (i) =>
-      !i.locked &&
-      category(i) === section &&
-      (section === "privacy" ||
-        i.kind !== "temp" ||
-        /\.(tmp|temp|cache)$/i.test(i.path)),
-  );
-}
-
 type Props = {
   report: Report;
   chosen: Set<string>;
+  draft: PlanDraft;
+  kept: Record<number, string>;
   packages: Packages;
   close: () => void;
   names: Record<string, string>;
   lock: (on: boolean) => void;
-  done: (result: Outcome | undefined, items: Item[], detail: string) => void;
+  done: (
+    result: Outcome | undefined,
+    items: Item[],
+    detail: string,
+    extra: Detail[],
+  ) => void;
 };
 type Failure = { label: string; message: string };
 export function CarePlan({
   report,
   chosen,
+  draft,
+  kept,
   packages,
   close,
   names,
   lock,
   done,
 }: Props) {
-  const [picked, select] = useState(
-    () =>
-      new Set(
-        ["clean", "privacy"]
-          .filter((k) => chosen.has(k))
-          .flatMap((k) => candidates(report.files, k).map((f) => f.id)),
-      ),
+  const { upgrades, update, disable, toggle, dns, flush } = draft;
+  const eligible = ["clean", "privacy"]
+    .filter((k) => chosen.has(k))
+    .flatMap((k) => candidates(report.files, k));
+  const picked = new Set(
+    eligible.filter((f) => !draft.declined.has(f.id)).map((f) => f.id),
   );
-  const [upgrades, update] = useState(new Set<string>());
+  if (chosen.has("files"))
+    for (const f of report.files)
+      if (
+        f.group &&
+        !f.locked &&
+        kept[f.group] !== f.id &&
+        draft.selected.has(f.id)
+      )
+        picked.add(f.id);
   const [startup, loadStartup] = useState<
     {
       id: string;
@@ -144,8 +163,6 @@ export function CarePlan({
       enabled: boolean | null;
     }[]
   >([]);
-  const [disable, toggle] = useState(new Set<string>());
-  const [dns, flush] = useState(false);
   const [phase, setPhase] = useState<"edit" | "review" | "run" | "result">(
     "edit",
   );
@@ -170,9 +187,16 @@ export function CarePlan({
     };
   }, []);
   const selected = report.files.filter((i) => picked.has(i.id) && !i.locked);
-  const jobs = packages.list?.packages.filter((p) => upgrades.has(p.id)) || [];
+  const jobs =
+    packages.list?.packages.filter(
+      (p) => chosen.has("apps") && upgrades.has(p.id),
+    ) || [];
   const toDisable = startup.filter((e) => disable.has(e.id));
-  const count = selected.length + jobs.length + toDisable.length + Number(dns);
+  const count =
+    selected.length +
+    jobs.length +
+    toDisable.length +
+    Number(dns && chosen.has("speed"));
   const title =
     phase === "result"
       ? tr("Итоги плана")
@@ -202,6 +226,10 @@ export function CarePlan({
     const errors: Failure[] = [];
     let files: Outcome | undefined;
     let tasks = 0;
+    const steps: Detail[] = [];
+    const completed = new Set<string>();
+    const step = (kind: string, status: string) =>
+      steps.push({ kind, status, bytes: 0 });
     try {
       if (selected.length) {
         setProgress(tr("Очистка"));
@@ -221,12 +249,15 @@ export function CarePlan({
           errors.push({ label: tr("Очистка"), message: String(e) });
         }
       }
-      if (dns) {
+      if (dns && chosen.has("speed")) {
         setProgress(tr("Кэш DNS"));
         try {
           await call("launch", { target: "dns" });
           tasks++;
+          step("dns", "ok");
+          flush(false);
         } catch (e) {
+          step("dns", "busy");
           errors.push({ label: tr("Кэш DNS"), message: String(e) });
         }
       }
@@ -235,7 +266,10 @@ export function CarePlan({
         try {
           await call("startup_change", { id: entry.id, action: "disable" });
           tasks++;
+          step("startup", "ok");
+          completed.add(entry.id);
         } catch (e) {
+          step("startup", "busy");
           errors.push({ label: entry.name, message: String(e) });
         }
       }
@@ -243,9 +277,12 @@ export function CarePlan({
         setProgress(p.name);
         try {
           const result = await packages.install(p);
-          if (result === tr("Версия подтверждена")) tasks++;
+          const verified = result === tr("Версия подтверждена");
+          step("updates", verified ? "ok" : "unverified");
+          if (verified) tasks++;
           else errors.push({ label: p.name, message: result });
         } catch (e) {
+          step("updates", "busy");
           errors.push({ label: p.name, message: String(e) });
         }
       }
@@ -264,7 +301,10 @@ export function CarePlan({
         errors.length;
       setStatus(detail);
       showFailures(errors);
-      done(files, selected, detail);
+      if (!errors.length) draft.reset();
+      if (completed.size)
+        toggle(new Set([...disable].filter((id) => !completed.has(id))));
+      done(files, selected, detail, steps);
     } finally {
       lock(false);
       setPhase("result");
@@ -276,7 +316,8 @@ export function CarePlan({
       const left = i.group
         ? duplicateGroups.get(i.group)?.filter((f) => !picked.has(f.id)).length
         : 0;
-      const last = !!i.group && left === 1 && !checked;
+      const last =
+        !!i.group && (left === 1 || kept[i.group] === i.id) && !checked;
       return (
         <label className="line planRow" key={i.id}>
           <input
@@ -284,7 +325,7 @@ export function CarePlan({
             type="checkbox"
             checked={checked}
             disabled={i.locked || (manual && last)}
-            onChange={() => select(toggleID(picked, i.id))}
+            onChange={() => draft.decide([i.id], !checked)}
           />
           <span className="text">
             <b>
@@ -365,6 +406,7 @@ export function CarePlan({
         </>
       ) : (
         <>
+          <ScanLimit report={report} />
           <div className="planTotal">
             <ShieldCheck size={18} />
             {tr("Выбрано: ")}
@@ -397,12 +439,10 @@ export function CarePlan({
                               el.indeterminate = included.length > 0 && !all;
                           }}
                           onChange={() => {
-                            const s = new Set(picked);
-                            for (const f of files) {
-                              if (all) s.delete(f.id);
-                              else s.add(f.id);
-                            }
-                            select(s);
+                            draft.decide(
+                              files.map((f) => f.id),
+                              !all,
+                            );
                           }}
                         />
                         <b>{names[k]}</b>
@@ -510,7 +550,7 @@ export function CarePlan({
                   </div>
                 </>
               )}
-              {dns && <p>{tr("Кэш DNS")}</p>}
+              {dns && chosen.has("speed") && <p>{tr("Кэш DNS")}</p>}
               {toDisable.map((e) => (
                 <p key={e.id}>
                   {tr("Отключить")} · {e.name}

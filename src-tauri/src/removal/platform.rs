@@ -546,6 +546,33 @@ fn external(roots: &[PathBuf], remove: Option<&External>) -> Result<Vec<External
     }
     serde_json::from_slice(&res.stdout).map_err(|_| ())
 }
+pub fn state(binding: &Binding) -> Option<&'static str> {
+    let probe = match binding {
+        Binding::Key { machine, key, hash } => {
+            key_snapshot(*machine, key).map(|(current, _, _)| &current == hash)
+        }
+        Binding::Value {
+            machine,
+            key,
+            name,
+            hash,
+        } => hive(*machine)
+            .open_subkey(key)
+            .and_then(|k| k.get_raw_value(name))
+            .map(|v| &value_hash(&v) == hash),
+        Binding::External(link) if link.kind == "shortcut" => {
+            fs::symlink_metadata(&link.name).map(|_| true)
+        }
+        Binding::External(_) => return None,
+    };
+    match probe {
+        Ok(true) => None,
+        Ok(false) => Some("changed"),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => Some("native"),
+        Err(e) if e.kind() == io::ErrorKind::PermissionDenied => Some("denied"),
+        _ => Some("unverified"),
+    }
+}
 pub fn unlink(binding: &Binding) -> bool {
     match binding {
         Binding::Key { machine, key, hash } => {
@@ -696,16 +723,30 @@ mod link_tests {
             .iter()
             .find(|t| t.kind == "Путь к приложению")
             .unwrap();
-        assert_eq!(match_key.clean(), 1);
+        let verified = match_key.registry.as_ref().unwrap();
+        assert!(unlink(verified));
+        assert_eq!(state(verified), Some("native"));
         assert!(HKCU.open_subkey(&key).is_err());
         let (k, _) = HKCU.create_subkey(&changed).unwrap();
         k.set_value("mine", &exe).unwrap();
         k.set_value("other", &"keep").unwrap();
         add_value(false, &changed, "mine", "test", &exe, &mut groups);
         k.set_value("mine", &"replaced").unwrap();
-        assert_eq!(groups.last().unwrap().clean(), 0);
+        let previous = groups.last().unwrap().registry.as_ref().unwrap();
+        assert_eq!(state(previous), Some("changed"));
+        assert!(!unlink(previous));
+        let p = Plan {
+            app: app.clone(),
+            token: "uninstall".into(),
+            traces: vec![groups.last().unwrap().clone()],
+            approved: HashSet::from(["0".into()]),
+            started: true,
+            skipped: 0,
+        };
+        assert_eq!(p.reconcile(&[], &[]).lines[0].status, "changed");
+        assert_eq!(string(&k, "mine"), "replaced");
         add_value(false, &changed, "mine", "test", &exe, &mut groups);
-        assert_eq!(groups.last().unwrap().clean(), 1);
+        assert!(unlink(groups.last().unwrap().registry.as_ref().unwrap()));
         assert_eq!(string(&k, "other"), "keep");
         drop(k);
         HKCU.delete_subkey(&changed).unwrap();

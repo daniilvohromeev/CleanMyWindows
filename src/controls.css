@@ -129,7 +129,7 @@
   cursor: pointer;
 }
 .line.file label:after,
-.trace label:after {
+.trace .line label:after {
   content: "";
   position: absolute;
   inset: 0;
@@ -642,6 +642,7 @@ nav .nav {
   border-top: 1px solid var(--rule);
 }
 .uninstall .trace input,
+.sheet input[type="checkbox"]:not([role="switch"]),
 .allTraces input {
   appearance: none;
   display: grid;
@@ -651,10 +652,12 @@ nav .nav {
   border: 1px solid var(--stroke);
   border-radius: 5px;
 }
+.sheet input[type="checkbox"]:not([role="switch"]):is(:checked, :indeterminate),
 .uninstall input:is(:checked, :indeterminate) {
   background: #0067c0;
   border-color: #359cf2;
 }
+.sheet input[type="checkbox"]:not([role="switch"]):checked:after,
 .uninstall input:checked:after {
   content: "";
   width: 8px;
@@ -663,6 +666,7 @@ nav .nav {
   border-bottom: 2px solid white;
   transform: translateY(-1px) rotate(-45deg);
 }
+.sheet input[type="checkbox"]:not([role="switch"]):indeterminate:after,
 .uninstall input:indeterminate:after {
   content: "";
   width: 9px;
@@ -710,4 +714,55 @@ nav .nav {
 
 .shell[data-page="tools"] .tools .search input {
   width: clamp(158px, 18vw, 265px);
+}
+
+.traceDetails .traceItem {
+  min-width: 0;
+}
+.traceDetails .traceChoice,
+.traceDetails .traceDirectory {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+  cursor: pointer;
+}
+.traceChoice.nested {
+  padding-left: 28px;
+}
+.traceChoice .text b,
+.traceDirectory .text,
+.traceConfirm small {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.traceChoice > small,
+.traceDirectory > small,
+.traceReportHead .choice {
+  flex-shrink: 0;
+}
+.traceConfirm {
+  padding: 8px 0;
+}
+.traceConfirm details {
+  padding: 5px 0 0 16px;
+}
+.traceReportHead {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+  justify-content: space-between;
+}
+.sourceList {
+  border-radius: 14px;
+  overflow: hidden;
+  border: 1px solid var(--stroke);
+}
+.sourceList .sourceDetail {
+  border-radius: 0;
+  padding: 12px 22px;
+}
+.sourceList .sourceOption input {
+  margin: 0;
 }

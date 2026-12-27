@@ -6,116 +6,225 @@ use std::{
     fs,
     path::{Path, PathBuf},
 };
-const APPS: &[(&str, &str, &str)] = &[
-    ("code", "Code", "Code.exe"),
-    ("cursor", "Cursor", "Cursor.exe"),
-    ("vscodeInsiders", "Code - Insiders", "Code - Insiders.exe"),
-    ("windsurf", "Windsurf", "Windsurf.exe"),
-    ("claude", "Claude", "Claude.exe"),
-    ("discord", "discord", "Discord.exe"),
-    ("slack", "Slack", "slack.exe"),
-    ("notion", "Notion", "Notion.exe"),
-    ("postman", "Postman", "Postman.exe"),
-    ("figma", "Figma", "Figma.exe"),
-];
-const BROWSERS: &[(&str, &str, &str)] = &[
-    ("chrome", "Google/Chrome/User Data", "chrome.exe"),
-    ("edge", "Microsoft/Edge/User Data", "msedge.exe"),
-    (
-        "brave",
-        "BraveSoftware/Brave-Browser/User Data",
-        "brave.exe",
-    ),
-    ("vivaldi", "Vivaldi/User Data", "vivaldi.exe"),
-];
-fn subdirs(parent: &Path) -> Vec<PathBuf> {
-    if !valid(parent) {
-        return Vec::new();
-    }
-    fs::read_dir(parent)
-        .into_iter()
-        .flatten()
-        .flatten()
-        .filter_map(|entry| {
-            let p = entry.path();
-            (entry.file_type().is_ok_and(|t| t.is_dir()) && valid(&p)).then_some(p)
-        })
-        .collect()
+#[derive(serde::Deserialize)]
+struct Catalog {
+    version: String,
+    rules: Vec<Layout>,
 }
-fn add(root: &mut Vec<Root>, kind: &str, path: PathBuf) {
-    if path.exists() {
-        root.push(Root(kind.into(), path))
-    }
+#[derive(serde::Deserialize)]
+struct Layout {
+    kind: String,
+    folder: String,
+    process: String,
+    layout: String,
+    base: String,
+    children: Vec<String>,
+    protected: Vec<String>,
+    schema: u16,
 }
-fn profiles(root: &mut Vec<Root>, local: &Path) {
-    for (kind, rel, _) in BROWSERS {
-        for profile in subdirs(&local.join(rel)) {
-            let name = profile.file_name().unwrap_or_default().to_string_lossy();
-            if name != "Default"
-                && !name.strip_prefix("Profile ").is_some_and(|suffix| {
-                    !suffix.is_empty() && suffix.bytes().all(|c| c.is_ascii_digit())
-                })
-            {
+fn catalog() -> &'static Catalog {
+    static DATA: std::sync::OnceLock<Catalog> = std::sync::OnceLock::new();
+    DATA.get_or_init(|| {
+        serde_json::from_str(include_str!("../../src/rules.json")).expect("embedded rule catalog")
+    })
+}
+pub fn version() -> &'static str {
+    &catalog().version
+}
+
+#[derive(Default)]
+pub struct Sources {
+    pub roots: Vec<Root>,
+    pub omitted: Vec<crate::Coverage>,
+}
+impl Sources {
+    fn record(&mut self, kind: &str, path: PathBuf, status: &'static str) {
+        self.omitted.push(crate::Coverage {
+            kind: kind.into(),
+            path,
+            status,
+            skipped: usize::from(status == "denied"),
+            excluded: usize::from(status == "excluded"),
+            ..Default::default()
+        });
+    }
+    fn profiles(&mut self, rule: &Layout, parent: &Path, rules: &crate::Rules) {
+        let kind = &rule.kind;
+        if rules.covers(parent) {
+            self.record(kind, parent.into(), "excluded");
+            return;
+        }
+        if !valid(parent) {
+            self.record(
+                kind,
+                parent.into(),
+                if matches!(parent.try_exists(), Ok(false)) {
+                    "absent"
+                } else {
+                    "denied"
+                },
+            );
+            return;
+        }
+        let Ok(entries) = fs::read_dir(parent) else {
+            self.record(kind, parent.into(), "denied");
+            return;
+        };
+        let before = self.roots.len();
+        let omitted = self.omitted.len();
+        for entry in entries {
+            let Ok(entry) = entry else {
+                self.record(kind, parent.into(), "denied");
+                continue;
+            };
+            let path = entry.path();
+            let name = entry.file_name();
+            let Some(name) = name.to_str() else { continue };
+            if !profile_name(&rule.layout, name) {
                 continue;
             }
-            for cache in ["Cache", "Code Cache", "GPUCache"] {
-                add(root, kind, profile.join(cache))
+            if rules.covers(&path) {
+                self.record(kind, path, "excluded");
+                continue;
             }
+            if !valid(&path) || !path.is_dir() {
+                self.record(kind, path, "denied");
+                continue;
+            }
+            self.add(rule, &path)
+        }
+        if before == self.roots.len() && omitted == self.omitted.len() {
+            self.record(kind, parent.into(), "unrecognized")
         }
     }
-    for p in subdirs(&local.join("Mozilla/Firefox/Profiles")) {
-        add(root, "firefox", p.join("cache2"))
-    }
-    for path in ["Opera Stable", "Opera GX Stable"] {
-        add(
-            root,
-            "opera",
-            local.join("Opera Software").join(path).join("Cache"),
-        )
+    fn add(&mut self, rule: &Layout, parent: &Path) {
+        if rule.layout == "windows" {
+            self.roots.push(Root(rule.kind.clone(), parent.to_owned()));
+            return;
+        }
+        for cache in &rule.children {
+            self.roots.push(Root(rule.kind.clone(), parent.join(cache)))
+        }
     }
 }
-pub fn roots() -> Vec<Root> {
-    let mut list = vec![];
-    if let Some(local) = dirs::data_local_dir() {
-        for (k, p) in [
-            ("temp", "Temp"),
-            ("logs", "CrashDumps"),
-            ("graphics", "D3DSCache"),
-        ] {
-            list.push(Root(k.into(), local.join(p)));
+fn profile_name(layout: &str, name: &str) -> bool {
+    match layout {
+        "chromium" => {
+            name == "Default"
+                || name.strip_prefix("Profile ").is_some_and(|suffix| {
+                    !suffix.is_empty() && suffix.bytes().all(|c| c.is_ascii_digit())
+                })
         }
-        for (k, p) in [
-            ("graphics", "NVIDIA/DXCache"),
-            ("graphics", "NVIDIA/GLCache"),
-            ("graphics", "AMD/DxCache"),
-            ("reports", "Microsoft/Windows/WER/ReportArchive"),
-        ] {
-            add(&mut list, k, local.join(p))
-        }
-        profiles(&mut list, &local);
+        "mozilla" => name.split_once('.').is_some_and(|(id, label)| {
+            id.len() == 8 && id.bytes().all(|c| c.is_ascii_alphanumeric()) && !label.is_empty()
+        }),
+        _ => false,
     }
-    if let Some(roaming) = dirs::data_dir() {
-        for (kind, folder, _) in APPS {
-            for sub in ["Cache", "Code Cache", "GPUCache", "DawnCache", "CachedData"] {
-                add(&mut list, kind, roaming.join(folder).join(sub));
+}
+pub fn sources(
+    scope: &str,
+    quick: bool,
+    disabled: &HashSet<String>,
+    rules: &crate::Rules,
+) -> Sources {
+    let mut list = Sources::default();
+    let local = dirs::data_local_dir();
+    let roaming = dirs::data_dir();
+    let browser_rules = rules.for_scope("privacy");
+    let mut disabled_kinds = HashSet::new();
+    for rule in &catalog().rules {
+        let k = &rule.kind;
+        let module = crate::protection::module(k);
+        if scope != "smart" && scope != module {
+            continue;
+        }
+        if disabled.contains(module) || disabled.contains(k) {
+            if disabled_kinds.insert(k) {
+                list.record(k, PathBuf::new(), "disabled")
+            }
+            continue;
+        }
+        let dir = if rule.base == "local" {
+            &local
+        } else {
+            &roaming
+        };
+        let Some(dir) = dir else {
+            list.record(k, PathBuf::new(), "unavailable");
+            continue;
+        };
+        let parent = dir.join(&rule.folder);
+        match (rule.schema, rule.layout.as_str()) {
+            (1, "chromium" | "mozilla") => list.profiles(rule, &parent, &browser_rules),
+            (1, "opera" | "electron" | "windows") => list.add(rule, &parent),
+            _ => list.record(k, parent, "unrecognized"),
+        }
+    }
+    if matches!(scope, "smart" | "files") {
+        type Folder = (&'static str, fn() -> Option<PathBuf>);
+        let personal: [Folder; 6] = [
+            ("downloads", dirs::download_dir),
+            ("desktop", dirs::desktop_dir),
+            ("documents", dirs::document_dir),
+            ("pictures", dirs::picture_dir),
+            ("videos", dirs::video_dir),
+            ("music", dirs::audio_dir),
+        ];
+        for (k, get) in personal {
+            if disabled.contains("files") || disabled.contains(k) {
+                list.record(k, PathBuf::new(), "disabled")
+            } else if quick && k != "downloads" {
+                list.record(k, PathBuf::new(), "deferred")
+            } else if let Some(path) = get() {
+                list.roots.push(Root(k.into(), path))
+            } else {
+                list.record(k, PathBuf::new(), "unavailable")
             }
         }
     }
     list
 }
+pub fn roots() -> Vec<Root> {
+    sources("smart", false, &HashSet::new(), &crate::Rules::default())
+        .roots
+        .into_iter()
+        .filter(|r| !personal(&r.0))
+        .collect()
+}
 pub fn browser(kind: &str) -> bool {
-    BROWSERS.iter().any(|(k, _, _)| *k == kind) || matches!(kind, "firefox" | "opera")
+    catalog()
+        .rules
+        .iter()
+        .any(|r| r.kind == kind && matches!(r.layout.as_str(), "chromium" | "opera" | "mozilla"))
 }
 pub fn owner(kind: &str) -> Option<&'static str> {
-    match kind {
-        "firefox" => Some("firefox.exe"),
-        "opera" => Some("opera.exe"),
-        _ => APPS
-            .iter()
-            .chain(BROWSERS)
-            .find(|(k, _, _)| *k == kind)
-            .map(|(_, _, exe)| *exe),
+    catalog()
+        .rules
+        .iter()
+        .find(|r| r.kind == kind && !r.process.is_empty())
+        .map(|r| r.process.as_str())
+}
+pub fn outside_private_data(kind: &str, base: &Path, path: &Path) -> bool {
+    let Ok(relative) = path.strip_prefix(base) else {
+        return false;
+    };
+    if personal(kind) {
+        return true;
     }
+    let Some(layout) = catalog().rules.iter().find(|r| r.kind == kind) else {
+        return false;
+    };
+    !relative.components().any(|c| {
+        c.as_os_str().to_str().is_none_or(|s| {
+            layout.protected.iter().any(|p| {
+                if p.starts_with('.') {
+                    s.to_ascii_lowercase().ends_with(p)
+                } else {
+                    s.eq_ignore_ascii_case(p)
+                }
+            })
+        })
+    })
 }
 pub fn profile(kind: &str, root: &Path) -> Option<String> {
     if !browser(kind) {
@@ -220,13 +329,80 @@ mod tests {
         ] {
             fs::create_dir_all(base.join("Google/Chrome/User Data").join(p)).unwrap();
         }
-        let mut roots = vec![];
-        profiles(&mut roots, &base);
+        let mut s = Sources::default();
+        let r = catalog().rules.iter().find(|r| r.kind == "chrome").unwrap();
+        s.profiles(r, &base.join(&r.folder), &crate::Rules::default());
+        let roots: Vec<_> = s.roots.into_iter().filter(|r| r.1.exists()).collect();
         assert_eq!(roots.len(), 3);
         assert!(roots
             .iter()
             .any(|Root(k, p)| profile(k, p).as_deref() == Some("Profile 1")));
         assert!(roots.iter().all(|Root(k, _)| browser(k)));
+    }
+    #[test]
+    fn disabled_sources_are_not_opened() {
+        let s = sources(
+            "smart",
+            false,
+            &HashSet::from(["privacy".into(), "clean".into(), "files".into()]),
+            &crate::Rules::default(),
+        );
+        assert!(s.roots.is_empty());
+        assert!(s
+            .omitted
+            .iter()
+            .all(|r| r.status == "disabled" && r.path.as_os_str().is_empty()));
+    }
+    #[test]
+    fn each_layout_rejects_profile_data_changed_files_and_running_owners() {
+        let d = tempfile::tempdir().unwrap();
+        let base = d.path().canonicalize().unwrap();
+        for rule in &catalog().rules {
+            let k = &rule.kind;
+            assert_eq!(rule.schema, 1);
+            let dir = base
+                .join(&rule.folder)
+                .join(rule.children.first().map_or("", String::as_str));
+            fs::create_dir_all(&dir).unwrap();
+            let sample = dir.join(match k.as_str() {
+                "logs" | "reports" => "test.dmp",
+                _ => "sample.tmp",
+            });
+            assert!(
+                allowed(k, &sample) && outside_private_data(k, &dir, &sample),
+                "{k}"
+            );
+            for private in &rule.protected {
+                let p = dir.join(private).join("test.tmp");
+                assert!(!outside_private_data(k, &dir, &p), "{k} {private}");
+            }
+            assert!(!outside_private_data(k, &dir, &base.join("sibling.tmp")));
+            if !rule.process.is_empty() {
+                assert!(locked(
+                    k,
+                    &Some(HashSet::from([rule.process.to_lowercase()]))
+                ));
+                assert!(locked(k, &None));
+                assert!(!locked(k, &Some(HashSet::new())));
+            }
+            fs::write(&sample, b"cache").unwrap();
+            let item = crate::Item {
+                locked: false,
+                profile: None,
+                cloud: None,
+                id: "1".into(),
+                path: sample.clone(),
+                kind: k.clone(),
+                size: 5,
+                modified: crate::stamp(&fs::metadata(&sample).unwrap()).unwrap(),
+                group: None,
+                hash: None,
+                staged: None,
+            };
+            assert!(crate::matches_file(&item, &sample));
+            fs::write(&sample, b"replacement").unwrap();
+            assert!(!crate::matches_file(&item, &sample));
+        }
     }
     #[test]
     fn deny_profile_data_and_active_apps() {

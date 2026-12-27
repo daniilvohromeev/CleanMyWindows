@@ -88,3 +88,38 @@ footer .scopeCount .link {
     gap: 10px;
   }
 }
+.pathLine {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: text;
+  padding: 4px 0;
+}
+button.line.activityRow {
+  display: flex;
+  width: 100%;
+  text-align: left;
+}
+.activityRow > small,
+.activityRow > svg {
+  flex-shrink: 0;
+}
+.activityRow > .text small {
+  white-space: normal;
+  line-height: 1.55;
+}
+.auditJson {
+  max-width: 100%;
+  padding: 16px;
+  background: var(--control);
+  border-radius: 14px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+  font:
+    13px/1.5 Consolas,
+    monospace;
+}
+.auditHead .choice {
+  max-width: 48%;
+  white-space: normal;
+}

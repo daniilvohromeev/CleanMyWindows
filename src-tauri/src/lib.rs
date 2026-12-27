@@ -30,20 +30,14 @@ use walkdir::WalkDir;
 pub struct Root(pub String, pub PathBuf);
 
 pub fn roots() -> Vec<Root> {
-    let mut list = cleanup::roots();
-    for (k, p) in [
-        ("downloads", dirs::download_dir()),
-        ("desktop", dirs::desktop_dir()),
-        ("documents", dirs::document_dir()),
-        ("pictures", dirs::picture_dir()),
-        ("videos", dirs::video_dir()),
-        ("music", dirs::audio_dir()),
-    ] {
-        if let Some(path) = p {
-            list.push(Root(k.into(), path))
-        }
+    cleanup::sources("smart", false, &HashSet::new(), &Rules::default()).roots
+}
+pub const BATCH: usize = 100_000;
+pub fn batch_limit(previous: Option<usize>, current: usize) -> usize {
+    match previous {
+        Some(n) if n == current && n >= BATCH => n.saturating_add(BATCH),
+        _ => BATCH,
     }
-    list
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Item {
@@ -66,6 +60,8 @@ pub struct Item {
 #[derive(Default, Serialize)]
 pub struct Report {
     pub quick: bool,
+    pub disabled: Vec<String>,
+    pub limit: usize,
     pub source: Option<volumes::Source>,
     pub folders: HashMap<String, PathBuf>,
     pub files: Vec<Item>,
@@ -79,6 +75,8 @@ pub struct Outcome {
     pub before: Option<u64>,
     pub after: Option<u64>,
     pub success: Vec<String>,
+    pub pending: Vec<String>,
+    pub confirmed: HashMap<String, u64>,
     pub failed: usize,
     pub errors: HashMap<String, &'static str>,
 }
@@ -91,6 +89,7 @@ pub struct Coverage {
     pub checked: usize,
     pub skipped: usize,
     pub excluded: usize,
+    pub candidates: usize,
 }
 
 #[cfg(unix)]
@@ -195,15 +194,29 @@ pub fn scan_with(
     days: u32,
     stop: &AtomicBool,
     rules: &Rules,
+    event: impl FnMut(usize, &str),
+) -> Result<Report, String> {
+    scan_batch(roots, days, stop, rules, BATCH, event)
+}
+pub fn scan_batch(
+    roots: &[Root],
+    days: u32,
+    stop: &AtomicBool,
+    rules: &Rules,
+    limit: usize,
     mut event: impl FnMut(usize, &str),
 ) -> Result<Report, String> {
     let run = now();
-    let mut out = Report::default();
+    let mut out = Report {
+        limit,
+        ..Default::default()
+    };
     let running = cleanup::running();
     let mut sizes = HashMap::<u64, Vec<usize>>::new();
     let mut seen = HashSet::new();
     let policy = disk::Policy::new();
     for Root(k, base) in roots {
+        let rules = rules.for_scope(protection::module(k));
         let anchor = volumes::anchor(base);
         let mut row = Coverage {
             kind: k.clone(),
@@ -227,7 +240,7 @@ pub fn scan_with(
             out.coverage.push(row);
             continue;
         }
-        if !valid(base) || (base.parent().is_none() && k != "location") {
+        if !valid(base) || !base.is_dir() || (base.parent().is_none() && k != "location") {
             row.status = "denied";
             row.skipped = 1;
             out.coverage.push(row);
@@ -247,6 +260,9 @@ pub fn scan_with(
                 return Err("Проверка остановлена".into());
             }
             let Ok(e) = entry else {
+                if entry.as_ref().is_err_and(|e| e.depth() == 0) {
+                    row.status = "denied"
+                }
                 row.skipped += 1;
                 continue;
             };
@@ -265,6 +281,7 @@ pub fn scan_with(
                 && policy.check(&anchor, e.path()).is_some();
             if protected
                 || !ordinary(&m)
+                || !cleanup::outside_private_data(k, base, e.path())
                 || rules.covers(e.path())
                 || e.file_type().is_dir()
                     && matches!(
@@ -283,13 +300,8 @@ pub fn scan_with(
             }
             row.checked += 1;
             out.checked += 1;
-            if out.checked % 250 == 0 {
+            if out.checked.is_multiple_of(250) {
                 event(out.checked, k)
-            }
-            if out.files.len() >= 100_000 {
-                out.limited = true;
-                row.status = "limit";
-                break;
             }
             let Some(modified) = stamp(&m) else {
                 row.skipped += 1;
@@ -311,6 +323,12 @@ pub fn scan_with(
                 continue;
             }
             let i = out.files.len();
+            if i >= limit {
+                out.limited = true;
+                row.status = "limit";
+                break;
+            }
+            row.candidates += 1;
             if personal(k) {
                 sizes.entry(m.len()).or_default().push(i)
             }
@@ -395,6 +413,7 @@ fn allowed(item: &Item, roots: &[Root]) -> bool {
             && (r.parent().is_some() || k == "location")
             && item.path.starts_with(r)
             && item.path != *r
+            && cleanup::outside_private_data(k, r, &item.path)
     })
 }
 fn read_item(dir: &Path) -> Option<Item> {
@@ -520,7 +539,10 @@ pub fn change_at(
             // length do not establish that an independent copy still exists.
             let mut verified = Vec::new();
             for &i in group {
-                if rules.covers(&i.path) || !allowed(i, roots) || !matches_file(i, &i.path) {
+                if rules.covers_kind(&i.kind, &i.path)
+                    || !allowed(i, roots)
+                    || !matches_file(i, &i.path)
+                {
                     continue;
                 }
                 let Ok(id) = fs::File::open(&i.path).and_then(|f| physical(&f)) else {
@@ -561,7 +583,7 @@ pub fn change_at(
             && !source.is_some_and(|s| i.path.starts_with(&s.root) && s.writable().is_ok())
         {
             Some("drive")
-        } else if rules.covers(&i.path)
+        } else if rules.covers_kind(&i.kind, &i.path)
             || (i.kind == "location" && policy.check(&volumes::anchor(&i.path), &i.path).is_some())
         {
             Some("protected")
@@ -595,6 +617,57 @@ pub fn change_at(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn limit_counts_only_candidates_and_can_extend_without_duplicates() {
+        let (_d, r, _) = setup();
+        for (i, name) in ["a", "b", "c", "d"].iter().enumerate() {
+            fs::write(r[0].1.join(name), vec![1u8; i]).unwrap();
+        }
+        let pass = |limit| {
+            scan_batch(
+                &r,
+                1,
+                &AtomicBool::new(false),
+                &Rules::default(),
+                limit,
+                |_, _| {},
+            )
+            .unwrap()
+        };
+        let first = pass(2);
+        assert!(first.limited);
+        assert_eq!(first.coverage[0].candidates, 2);
+        assert_eq!(first.coverage[0].status, "limit");
+        let all = pass(3);
+        assert_eq!(all.checked, 4);
+        assert!(!all.limited);
+        assert_eq!(
+            all.files
+                .iter()
+                .map(|f| &f.path)
+                .collect::<HashSet<_>>()
+                .len(),
+            3
+        );
+        assert_eq!(batch_limit(Some(100_000), 100_000), 200_000);
+        assert_eq!(batch_limit(Some(100_001), 100_000), 100_000);
+    }
+    #[test]
+    fn empty_missing_and_unreadable_roots_are_not_equivalent() {
+        let (_d, mut r, _) = setup();
+        let root = &r[0].1.clone();
+        r.push(Root("downloads".into(), root.join("missing")));
+        // A path that cannot be opened as a directory.
+        let file = root.join("plain");
+        fs::write(&file, b"").unwrap();
+        r.push(Root("downloads".into(), file));
+        let out = scan(&r, 1, &AtomicBool::new(false), |_, _| {}).unwrap();
+        assert_eq!(
+            out.coverage.iter().map(|r| r.status).collect::<Vec<_>>(),
+            ["complete", "absent", "denied"]
+        );
+        assert!(out.files.is_empty());
+    }
     fn setup() -> (tempfile::TempDir, Vec<Root>, PathBuf) {
         let temp = tempfile::tempdir().unwrap();
         let dir = temp.path().canonicalize().unwrap();

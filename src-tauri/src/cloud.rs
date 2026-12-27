@@ -1,6 +1,7 @@
 // OneDrive Files On-Demand. Read attributes only. A release request never calls
 // remove_file and never accepts a path from the webview.
-use crate::{now, stamp, Item, Outcome, Report};
+pub mod receipt;
+use crate::{now, protection::Rules, stamp, Coverage, Item, Report};
 use std::{
     collections::HashSet,
     fs,
@@ -105,7 +106,6 @@ pub fn roots() -> Vec<PathBuf> {
     dirs.retain(|p| {
         crate::protection::local_path(p)
             && p.parent().is_some()
-            && directory(p)
             && seen.insert(p.to_string_lossy().to_lowercase())
     });
     dirs
@@ -128,72 +128,114 @@ fn status(a: Attr) -> &'static str {
     }
     "local"
 }
-fn local(p: &Path) -> bool {
-    attrs(p).is_some_and(|a| status(a) == "local")
-}
-pub fn list(stop: &AtomicBool, event: impl Fn(usize, &str)) -> Result<Report, String> {
-    let mut dirs = roots()
-        .into_iter()
-        .map(|p| (p.clone(), p))
-        .collect::<Vec<_>>();
-    if dirs.is_empty() {
+pub fn list(
+    stop: &AtomicBool,
+    rules: &Rules,
+    limit: usize,
+    event: impl Fn(usize, &str),
+) -> Result<Report, String> {
+    let roots = roots();
+    if roots.is_empty() {
         return Err("Папка OneDrive не найдена. Подключите OneDrive в Windows.".into());
     }
-    let mut out = Report::default();
+    let mut out = Report {
+        limit,
+        ..Default::default()
+    };
     let epoch = now();
     let mut seen = HashSet::new();
-    while let Some((root, dir)) = dirs.pop() {
-        if !directory(&dir) {
-            out.skipped += 1;
+    for root in roots {
+        let mut row = Coverage {
+            kind: "cloud".into(),
+            path: root.clone(),
+            status: "complete",
+            ..Default::default()
+        };
+        if out.limited {
+            row.status = "limit";
+            out.coverage.push(row);
             continue;
         }
-        let Ok(entries) = fs::read_dir(dir) else {
-            out.skipped += 1;
-            continue;
-        };
-        for entry in entries {
+        let mut dirs = vec![root.clone()];
+        'walk: while let Some(dir) = dirs.pop() {
             if stop.load(Ordering::Relaxed) {
                 return Err("Проверка остановлена".into());
             }
-            let Ok(e) = entry else {
-                out.skipped += 1;
+            if rules.covers(&dir) {
+                row.excluded += 1;
+                if dir == root {
+                    row.status = "excluded"
+                }
+                continue;
+            }
+            if !directory(&dir) {
+                if dir == root && matches!(dir.try_exists(), Ok(false)) {
+                    row.status = "absent"
+                } else {
+                    if dir == root {
+                        row.status = "denied"
+                    }
+                    row.skipped += 1
+                }
+                continue;
+            }
+            let Ok(entries) = fs::read_dir(&dir) else {
+                row.skipped += 1;
+                if dir == root {
+                    row.status = "denied"
+                }
                 continue;
             };
-            let p = e.path();
-            if !seen.insert(p.to_string_lossy().to_lowercase()) {
-                continue;
-            }
-            let Some(attr) = attrs(&p) else {
-                out.skipped += 1;
-                continue;
-            };
-            if attr.flags & 0x400 != 0 && !attr.cloud {
-                out.skipped += 1;
-                continue;
-            }
-            if attr.flags & 0x10 != 0 {
-                dirs.push((root.clone(), p));
-                continue;
-            }
-            out.checked += 1;
-            if out.checked % 100 == 0 {
-                event(out.checked, "cloud")
-            }
-            if out.checked > 100000 {
-                out.limited = true;
-                return Ok(out);
-            }
-            if p.to_str().is_none() {
-                continue;
-            }
-            let Ok(meta) = fs::symlink_metadata(&p) else {
-                out.skipped += 1;
-                continue;
-            };
-            let Some(modified) = stamp(&meta) else {
-                continue;
-            };
-            if meta.len() > 0 {
+            for entry in entries {
+                if stop.load(Ordering::Relaxed) {
+                    return Err("Проверка остановлена".into());
+                }
+                let Ok(e) = entry else {
+                    row.skipped += 1;
+                    continue;
+                };
+                let p = e.path();
+                if rules.covers(&p) {
+                    row.excluded += 1;
+                    continue;
+                }
+                if !seen.insert(p.to_string_lossy().to_lowercase()) {
+                    continue;
+                }
+                let Some(attr) = attrs(&p) else {
+                    row.skipped += 1;
+                    continue;
+                };
+                if attr.flags & 0x400 != 0 && !attr.cloud {
+                    row.excluded += 1;
+                    continue;
+                }
+                if attr.flags & 0x10 != 0 {
+                    dirs.push(p);
+                    continue;
+                }
+                out.checked += 1;
+                row.checked += 1;
+                if out.checked.is_multiple_of(100) {
+                    event(out.checked, "cloud")
+                }
+                let Ok(meta) = fs::symlink_metadata(&p) else {
+                    row.skipped += 1;
+                    continue;
+                };
+                let Some(modified) = stamp(&meta) else {
+                    row.skipped += 1;
+                    continue;
+                };
+                if p.to_str().is_none() || meta.len() == 0 {
+                    continue;
+                }
+                if out.files.len() >= limit {
+                    out.limited = true;
+                    row.status = "limit";
+                    break 'walk;
+                }
+                row.candidates += 1;
                 out.files.push(Item {
                     locked: false,
                     profile: None,
@@ -212,65 +254,13 @@ pub fn list(stop: &AtomicBool, event: impl Fn(usize, &str)) -> Result<Report, St
                 })
             }
         }
+        if row.skipped > 0 && row.status == "complete" {
+            row.status = "partial"
+        }
+        out.skipped += row.skipped;
+        out.coverage.push(row);
     }
     Ok(out)
-}
-pub fn release(
-    files: &mut Vec<Item>,
-    ids: &HashSet<String>,
-    rules: &crate::protection::Rules,
-) -> Outcome {
-    let roots = roots();
-    let mut result = Outcome::default();
-    files.retain(|i| {
-        if rules.covers(&i.path) {
-            if ids.contains(&i.id) {
-                result.errors.insert(i.id.clone(), "protected");
-            }
-            return true;
-        }
-        if i.kind != "cloud" || !ids.contains(&i.id) {
-            return true;
-        }
-        if i.cloud.as_ref().is_none_or(|c| c.status != "local") || !local(&i.path) {
-            result.errors.insert(i.id.clone(), "unsynced");
-            return true;
-        }
-        if !roots.iter().any(|r| {
-            i.path.starts_with(r)
-                && i.path
-                    .ancestors()
-                    .skip(1)
-                    .take_while(|a| a.starts_with(r))
-                    .all(directory)
-        }) {
-            return true;
-        }
-        if !fs::symlink_metadata(&i.path)
-            .is_ok_and(|m| m.len() == i.size && stamp(&m) == Some(i.modified))
-        {
-            return true;
-        }
-        #[cfg(windows)]
-        {
-            use std::{os::windows::process::CommandExt, process::Command};
-            if let Some(root) = std::env::var_os("SystemRoot") {
-                let ok = Command::new(PathBuf::from(root).join("System32/attrib.exe"))
-                    .arg("+u")
-                    .arg(&i.path)
-                    .creation_flags(0x08000000)
-                    .output()
-                    .is_ok_and(|v| v.status.success());
-                if ok && attrs(&i.path).is_some_and(|a| a.cloud && a.flags & 0x101000 != 0) {
-                    result.success.push(i.id.clone());
-                    return false;
-                }
-            }
-        }
-        true
-    });
-    result.failed = ids.len() - result.success.len();
-    result
 }
 
 #[cfg(test)]

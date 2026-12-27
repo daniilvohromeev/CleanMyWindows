@@ -794,22 +794,34 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     ];
   if (cmd === "launch" && data.target === "dns") return;
   if (cmd === "exclusion_list") return previewRules;
-  if (cmd === "exclusion_add" || cmd === "exclusion_remove") {
-    if (cmd === "exclusion_remove")
+  if (
+    cmd === "exclusion_add" ||
+    cmd === "exclusion_remove" ||
+    cmd === "exclusion_reset"
+  ) {
+    if (cmd === "exclusion_reset")
+      previewRules = previewRules.filter(
+        (r) => !(data.ids as string[]).includes(r.id),
+      );
+    else if (cmd === "exclusion_remove")
       previewRules = previewRules.filter((r) => r.id !== data.id);
     else {
-      const app = apps.find((a) => a.id === data.product);
-      if (!app && !/^[a-z]:[\\/]/i.test(String(data.path)))
+      const app =
+        apps.find((a) => a.id === data.product) ??
+        demoPackages.find((a) => a.id === data.package);
+      const paths = (data.paths ?? [data.path]) as string[];
+      if (!app && paths.some((p) => !/^[a-z]:[\\/]/i.test(String(p))))
         throw "Выберите существующий локальный файл или папку";
       previewRules = [
         ...previewRules,
-        {
-          id: String(Date.now()),
-          label: app?.name ?? String(data.path),
-          paths: app ? [] : [String(data.path)],
+        ...paths.map((path, i) => ({
+          id: String(Date.now()) + "-" + i,
+          label: app?.name ?? String(path),
+          paths: app ? [] : [String(path)],
           product: app?.id ?? null,
           session: !!data.session,
-        },
+          scope: String(data.scope ?? ""),
+        })),
       ];
     }
     localStorage.setItem(
@@ -1102,11 +1114,17 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         limited: false,
       };
     }
+    const disabled = (data.disabled ?? []) as string[];
+    const testLimit =
+      new URLSearchParams(location.search).has("partial") && !data.previous;
     return {
+      disabled,
       quick: !!data.quick,
       files: files.filter(
         (i) =>
           !i.staged &&
+          !disabled.includes(i.kind) &&
+          !disabled.includes(category(i)) &&
           (!data.quick || category(i) !== "files" || i.kind === "downloads") &&
           ((data.scope === "smart" && i.kind !== "cloud") ||
             category(i) === data.scope),
@@ -1121,21 +1139,52 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
           "Music",
         ].map((key) => [key.toLowerCase(), "C:\\Users\\Alex\\" + key]),
       ),
-      coverage: ["downloads", "desktop", "documents"].map((kind) => ({
-        kind,
-        path: "C:\\Users\\Alex\\" + kind,
-        status: "complete",
-        checked: 864,
-        skipped: 0,
-        excluded: 0,
-      })),
-      checked: data.quick ? 8412 : 24760,
-      limited: false,
+      coverage: ["downloads", "desktop", "documents", "chrome", "temp"].map(
+        (kind) => ({
+          kind,
+          path: "C:\\Users\\Alex\\" + kind,
+          status:
+            disabled.includes(kind) ||
+            disabled.includes(category({ kind } as Item))
+              ? "disabled"
+              : testLimit
+                ? "limit"
+                : data.quick && ["desktop", "documents"].includes(kind)
+                  ? "deferred"
+                  : "complete",
+          checked: 864,
+          candidates: files.filter((f) => f.kind === kind).length,
+          skipped: 0,
+          excluded: 0,
+        }),
+      ),
+      checked: testLimit ? 100001 : data.quick ? 8412 : 24760,
+      limited: testLimit,
       skipped: 0,
     };
   }
+  if (cmd === "cloud_receipts") {
+    const success = data.ids as string[];
+    const confirmed = Object.fromEntries(
+      files.filter((i) => success.includes(i.id)).map((f) => [f.id, f.size]),
+    );
+    files = files.map((i) =>
+      success.includes(i.id) && i.cloud
+        ? { ...i, cloud: { ...i.cloud, status: "online" } }
+        : i,
+    );
+    return { success, pending: [], failed: 0, confirmed };
+  }
   if (cmd === "apply") {
     const success = data.ids as string[];
+    if (data.action === "release") {
+      files = files.map((i) =>
+        success.includes(i.id) && i.cloud
+          ? { ...i, cloud: { ...i.cloud, status: "pending" } }
+          : i,
+      );
+      return { success: [], failed: 0, pending: success };
+    }
     if (
       data.action === "delete" ||
       data.action === "purge" ||
@@ -1218,6 +1267,21 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         path: String(path).replaceAll("/", "\\"),
         size,
         details,
+        parts:
+          i < 3
+            ? details.map((d, j) => ({
+                id: i + ":" + j,
+                size: Number(size) / details.length,
+                purpose:
+                  i === 0
+                    ? "install"
+                    : i === 2
+                      ? "personal"
+                      : String(d).startsWith("Logs")
+                        ? "logs"
+                        : "cache",
+              }))
+            : [],
         count: details.length,
       })),
     };
@@ -1226,9 +1290,33 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     await new Promise((resolve) => setTimeout(resolve, 480));
     const index = apps.findIndex((a) => a.id === data.token);
     if (index < 0) throw "Программа не найдена";
+    const plan = (await mock("app_review", {
+      id: data.token,
+    })) as import("./api").AppReview;
     apps.splice(index, 1);
+    const selected = data.ids as string[];
+    const lines = plan.groups.flatMap((g, index) =>
+      (g.parts?.length ? g.parts : [{ id: g.id, size: g.size }]).map((p, j) => {
+        const pick = selected.includes(g.id) || selected.includes(p.id);
+        return {
+          id: p.id,
+          size: p.size,
+          path: g.path + (g.parts?.length ? "\\" + g.details[j] : ""),
+          selected: pick,
+          status:
+            index === 0
+              ? "native"
+              : index === 1 && j === 2
+                ? "changed"
+                : pick
+                  ? "cleaned"
+                  : "kept",
+        };
+      }),
+    );
     return {
-      removed: (data.ids as string[]).length,
+      lines,
+      removed: lines.filter((l) => l.status === "cleaned").length,
       pending: false,
       remaining: [],
       skipped: 0,

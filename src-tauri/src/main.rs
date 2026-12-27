@@ -26,6 +26,8 @@ struct Store {
     background: Mutex<()>,
     products: Mutex<()>,
     files: Mutex<Vec<Item>>,
+    roots: Mutex<Vec<Root>>,
+    receipts: Mutex<cloud::receipt::Receipts>,
     stop: AtomicBool,
     review: Mutex<Option<removal::Plan>>,
     disk: Mutex<Option<disk::Tree>>,
@@ -62,18 +64,45 @@ fn exclusion_add(
     path: Option<PathBuf>,
     product: Option<String>,
     session: bool,
+    scope: Option<String>,
+    paths: Option<Vec<PathBuf>>,
+    package: Option<String>,
 ) -> Result<Vec<protection::Rule>, String> {
-    let new = match (path, product) {
-        (Some(p), None) => protection::Rule::path(&p, session)?,
-        (None, Some(id)) => removal::inventory()?
+    let scope = scope.as_deref().unwrap_or_default();
+    let new = match (path, product, paths, package) {
+        (Some(p), None, None, None) => vec![protection::Rule::path(&p, session)?.scoped(scope)?],
+        (None, None, Some(set), None) if set.len() <= 2048 => set
+            .into_iter()
+            .map(|p| protection::Rule::path(&p, session)?.scoped(scope))
+            .collect::<Result<Vec<_>, _>>()?,
+        (None, Some(id), None, None) if matches!(scope, "" | "apps") => vec![removal::inventory()?
             .iter()
             .find(|p| p.id == id)
             .ok_or("Программа не найдена")?
-            .exclusion(session),
+            .exclusion(session)
+            .scoped(scope)?],
+        (None, None, None, Some(id)) if scope == "updates" => {
+            let list = state.packages.try_lock().map_err(|_| busy())?;
+            let p = list
+                .packages
+                .iter()
+                .find(|p| p.id == id)
+                .ok_or("Обновите список")?;
+            vec![protection::Rule::app(&p.id, &p.name, vec![], session).scoped("updates")?]
+        }
         _ => return Err("Обновите список исключений".into()),
     };
     let mut rules = state.exclusions()?;
-    rules.add(&protection::Rules::config()?, new)?;
+    rules.add_many(&protection::Rules::config()?, new)?;
+    Ok(rules.list().to_vec())
+}
+#[tauri::command]
+fn exclusion_reset(
+    state: tauri::State<Store>,
+    ids: HashSet<String>,
+) -> Result<Vec<protection::Rule>, String> {
+    let mut rules = state.exclusions()?;
+    rules.reset(&protection::Rules::config()?, &ids)?;
     Ok(rules.list().to_vec())
 }
 #[tauri::command]
@@ -116,7 +145,7 @@ async fn model_remove(
         plan.token.clear();
         entry
     };
-    let rules = state.exclusions()?.clone();
+    let rules = state.exclusions()?.for_scope("resources");
     models::remove(&model, rules).await?;
     *state.disk.try_lock().map_err(|_| busy())? = None;
     Ok(())
@@ -137,7 +166,8 @@ async fn empty_bin(app: tauri::AppHandle, source: String) -> Result<resources::B
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
         let mut bins = state.bins.try_lock().map_err(|_| busy())?;
-        let rules = state.exclusions()?;
+        let protection = state.exclusions()?;
+        let rules = protection.for_scope("resources");
         let item = bins
             .iter_mut()
             .find(|b| b.source == source)
@@ -185,7 +215,8 @@ async fn package_list(app: tauri::AppHandle) -> Result<winget::List, String> {
         let state = app.state::<Store>();
         let mut cache = state.packages.try_lock().map_err(|_| busy())?;
         *cache = winget::List::default();
-        let rules = state.exclusions()?.clone();
+        let protection = state.exclusions()?;
+        let rules = protection.for_scope("updates");
         *cache = winget::check(&rules)?;
         Ok(cache.clone())
     })
@@ -201,7 +232,8 @@ async fn upgrade_package(
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
         let mut cache = state.packages.try_lock().map_err(|_| busy())?;
-        let rules = state.exclusions()?.clone();
+        let protection = state.exclusions()?;
+        let rules = protection.for_scope("updates");
         let result = cache.install(&token, &id, &rules)?;
         cache.packages.retain(|p| p.id != id);
         Ok(result)
@@ -264,7 +296,7 @@ async fn disk_search(
         let state = app.state::<Store>();
         let mut disk = state.disk.try_lock().map_err(|_| busy())?;
         let tree = disk.as_mut().ok_or("Сначала выполните анализ")?;
-        tree.rules(state.exclusions()?.clone());
+        tree.rules(state.exclusions()?.for_scope("space"));
         tree.find(&token, &query, offset)
     })
     .await
@@ -278,22 +310,26 @@ async fn analyze(
     scope: String,
     quick: Option<bool>,
     target: Option<String>,
+    disabled: Option<HashSet<String>>,
+    previous: Option<usize>,
 ) -> Result<Report, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
         let mut current = state.files.try_lock().map_err(|_| busy())?;
         state.stop.store(false, Ordering::Relaxed);
         let rules = state.exclusions()?;
+        let limit = batch_limit(previous, current.len());
+        let mut allowed = state.roots.try_lock().map_err(|_| busy())?;
         if scope == "cloud" {
-            let mut result = cloud::list(&state.stop, |n, kind| {
+            let result = cloud::list(&state.stop, &rules.for_scope("cloud"), limit, |n, kind| {
                 let _ = app.emit("progress", (n, kind));
             })?;
-            result.files.retain(|i| !rules.covers(&i.path));
+            allowed.clear();
             *state.scope.try_lock().map_err(|_| busy())? = None;
             *current = result.files.clone();
             return Ok(result);
         }
-        if scope == "space" {
+        if !matches!(scope.as_str(), "smart" | "clean" | "privacy" | "files") {
             return Err("Для карты нужен полный анализ тома".into());
         }
         let chosen = match target.filter(|_| scope == "files") {
@@ -301,41 +337,32 @@ async fn analyze(
             None => None,
         };
         let quick = scope == "smart" && quick.unwrap_or(false);
-        let mut deferred = Vec::new();
-        let selected = if let Some(source) = &chosen {
-            vec![Root("location".into(), source.root.clone())]
-        } else {
-            roots()
-                .into_iter()
-                .filter(|Root(k, _)| match scope.as_str() {
-                    "clean" => !personal(k) && !cleanup::browser(k),
-                    "privacy" => cleanup::browser(k),
-                    "smart" if quick && personal(k) && k != "downloads" => false,
-                    "files" => personal(k),
-                    _ => true,
-                })
-                .collect::<Vec<_>>()
-        };
-        if quick {
-            for Root(kind, path) in roots()
-                .into_iter()
-                .filter(|Root(k, _)| personal(k) && k != "downloads")
-            {
-                deferred.push(Coverage {
-                    kind,
-                    path,
-                    status: "deferred",
-                    ..Default::default()
-                });
+        let blocked = disabled.filter(|_| scope == "smart").unwrap_or_default();
+        let sources = if let Some(source) = &chosen {
+            cleanup::Sources {
+                roots: vec![Root("location".into(), source.root.clone())],
+                ..Default::default()
             }
-        }
-        let mut report = scan_with(&selected, days, &state.stop, &rules, |n, kind| {
-            let _ = app.emit("progress", (n, kind));
-        })?;
+        } else {
+            cleanup::sources(&scope, quick, &blocked, &rules)
+        };
+        let mut report = scan_batch(
+            &sources.roots,
+            days,
+            &state.stop,
+            &rules,
+            limit,
+            |n, kind| {
+                let _ = app.emit("progress", (n, kind));
+            },
+        )?;
+        report.disabled = blocked.into_iter().collect();
         report.quick = quick;
-        report.coverage.extend(deferred);
+        report.skipped += sources.omitted.iter().map(|c| c.skipped).sum::<usize>();
+        report.coverage.extend(sources.omitted);
         report.source = chosen.map(|s| s.refresh()).transpose()?;
         *state.scope.try_lock().map_err(|_| busy())? = report.source.clone();
+        *allowed = sources.roots;
         *current = report.files.clone();
         Ok(report)
     })
@@ -353,6 +380,24 @@ async fn stored() -> Result<Vec<Item>, String> {
         .map_err(|e| e.to_string())?
 }
 #[tauri::command]
+async fn cloud_receipts(app: tauri::AppHandle, ids: HashSet<String>) -> Result<Outcome, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut files = state.files.try_lock().map_err(|_| busy())?;
+        let rules = state.exclusions()?.for_scope("cloud");
+        let mut receipts = state.receipts.try_lock().map_err(|_| busy())?;
+        let result = receipts.check(&mut files, &ids, &rules);
+        if !result.success.is_empty() {
+            if let Ok(mut disk) = state.disk.try_lock() {
+                *disk = None
+            }
+        }
+        Ok(result)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
 async fn apply(
     app: tauri::AppHandle,
     ids: HashSet<String>,
@@ -368,8 +413,12 @@ async fn apply(
             let s = source.as_ref().unwrap();
             s.writable()?;
             vec![Root("location".into(), s.root.clone())]
-        } else {
+        } else if action == "delete" {
+            state.roots.try_lock().map_err(|_| busy())?.clone()
+        } else if action == "restore" {
             roots()
+        } else {
+            Vec::new()
         };
         let volume = source
             .as_ref()
@@ -378,7 +427,11 @@ async fn apply(
         let measure = || volume.as_deref().and_then(volumes::space).map(|a| a.0);
         let before = measure();
         let mut result = if action == "release" {
-            cloud::release(&mut current, &ids, &rules)
+            state.receipts.try_lock().map_err(|_| busy())?.release(
+                &mut current,
+                &ids,
+                &rules.for_scope("cloud"),
+            )
         } else {
             let base = vault()?;
             match action.as_str() {
@@ -520,7 +573,8 @@ async fn app_review(app: tauri::AppHandle, id: String) -> Result<removal::Previe
         let mut slot = state.review.try_lock().map_err(|_| busy())?;
         let plan = removal::prepare(&id)?;
         {
-            let rules = state.exclusions()?;
+            let protection = state.exclusions()?;
+            let rules = protection.for_scope("apps");
             plan.check(&rules)?;
         }
         let preview = plan.preview();
@@ -544,7 +598,8 @@ async fn uninstall(
             .as_mut()
             .filter(|p| p.token == token)
             .ok_or("Откройте список заново")?;
-        let rules = state.exclusions()?;
+        let protection = state.exclusions()?;
+        let rules = protection.for_scope("apps");
         plan.check(&rules)?;
         let result = plan.execute(ids, verify)?;
         if !result.pending {
@@ -572,7 +627,7 @@ async fn analyze_disk(app: tauri::AppHandle, target: Option<String>) -> Result<d
             let _ = app.emit("progress", (n, folder));
         })?;
         tree.bind(source)?;
-        tree.rules(state.exclusions()?.clone());
+        tree.rules(state.exclusions()?.for_scope("space"));
         let result = tree.home();
         *disk = Some(tree);
         Ok(result)
@@ -592,7 +647,7 @@ async fn disk_page(
         let state = app.state::<Store>();
         let mut disk = state.disk.try_lock().map_err(|_| busy())?;
         let tree = disk.as_mut().ok_or("Сначала выполните анализ")?;
-        tree.rules(state.exclusions()?.clone());
+        tree.rules(state.exclusions()?.for_scope("space"));
         tree.attached()?;
         tree.page(&token, id, &query, offset)
     })
@@ -610,7 +665,7 @@ async fn review_disk_selection(
         let state = app.state::<Store>();
         let mut disk = state.disk.try_lock().map_err(|_| busy())?;
         let tree = disk.as_mut().ok_or("Сначала выполните анализ")?;
-        tree.rules(state.exclusions()?.clone());
+        tree.rules(state.exclusions()?.for_scope("space"));
         tree.prepare_many(&token, &ids, view)
     })
     .await
@@ -625,7 +680,8 @@ async fn preview_file(
 ) -> Result<media::Preview, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
-        let rules = state.exclusions()?.clone();
+        let protection = state.exclusions()?;
+        let rules = protection.for_scope(if token.is_some() { "space" } else { "files" });
         let (path, size, modified) = if let Some(token) = token {
             let guard = state.disk.try_lock().map_err(|_| busy())?;
             let tree = guard.as_ref().ok_or("Сначала выполните анализ")?;
@@ -657,7 +713,8 @@ async fn compare_photos(app: tauri::AppHandle) -> Result<media::Comparison, Stri
         if let Some(s) = state.scope.try_lock().map_err(|_| busy())?.as_ref() {
             s.refresh()?;
         }
-        let rules = state.exclusions()?.clone();
+        let protection = state.exclusions()?;
+        let rules = protection.for_scope("files");
         state.stop.store(false, Ordering::Relaxed);
         media::compare(&files, &rules, &state.stop, |n, kind| {
             let _ = app.emit("progress", (n, kind));
@@ -677,7 +734,7 @@ async fn disk_prepare_delete(
         let state = app.state::<Store>();
         let mut guard = state.disk.try_lock().map_err(|_| busy())?;
         let tree = guard.as_mut().ok_or("Сначала выполните анализ")?;
-        tree.rules(state.exclusions()?.clone());
+        tree.rules(state.exclusions()?.for_scope("space"));
         tree.prepare_delete(&token, id)
     })
     .await
@@ -693,7 +750,8 @@ async fn disk_delete(
         let state = app.state::<Store>();
         let mut files = state.files.try_lock().map_err(|_| busy())?;
         let mut guard = state.disk.try_lock().map_err(|_| busy())?;
-        let rules = state.exclusions()?;
+        let protection = state.exclusions()?;
+        let rules = protection.for_scope("space");
         let tree = guard.as_mut().ok_or("Сначала выполните анализ")?;
         tree.rules(rules.clone());
         let result = tree.delete(&token, &ticket)?;
@@ -736,7 +794,8 @@ async fn find_remnants(app: tauri::AppHandle, days: u8) -> Result<remnants::Foun
         })?;
         let mut report = remnants::scan(&exes, &state.stop, days, catalog)?;
         {
-            let rules = state.exclusions()?;
+            let protection = state.exclusions()?;
+            let rules = protection.for_scope("lost");
             report.protect(&rules);
         }
         *lost = LeftoverScan {
@@ -766,7 +825,8 @@ async fn delete_remnants(
             let _ = app.emit("progress", (n, path));
         })?;
         let mut fresh = remnants::scan(&exes, &state.stop, lost.days, catalog)?;
-        let rules = state.exclusions()?;
+        let protection = state.exclusions()?;
+        let rules = protection.for_scope("lost");
         fresh.protect(&rules);
         if state.stop.load(Ordering::Relaxed) {
             return Err("Проверка остановлена".into());
@@ -873,16 +933,19 @@ fn main() {
             tray::monitor_quick,
             tray::monitor_open,
             tray::monitor_quit,
+            diagnostics::save_report,
             diagnostics::disk_growth,
             diagnostics::clear_growth,
             diagnostics::hardware_info,
             diagnostics::background_items,
             diagnostics::clear_observed,
             analyze,
+            cloud_receipts,
             system_locale,
             exclusion_list,
             exclusion_add,
             exclusion_remove,
+            exclusion_reset,
             updates::check_update,
             updates::install_update,
             analyze_disk,

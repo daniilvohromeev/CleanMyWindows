@@ -426,10 +426,7 @@ pub async fn monitor_quick(
         }
         let state = app.state::<Store>();
         let rules = state.exclusions()?.clone();
-        let roots = cleanup::roots()
-            .into_iter()
-            .filter(|root| !cleanup::browser(&root.0))
-            .collect::<Vec<_>>();
+        let roots = cleanup::sources("clean", false, &Default::default(), &rules).roots;
         let report = scan_with(
             &roots,
             days.clamp(1, 30),

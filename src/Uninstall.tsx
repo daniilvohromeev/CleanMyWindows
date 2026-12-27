@@ -14,12 +14,15 @@ import {
   call,
   size,
   sum,
+  type Trace,
+  type Part,
+  type RemovalLine,
   type AppReview,
   type Product,
   type RemovalResult,
 } from "./api";
 import { Gem } from "./Scene";
-import { ScrollBox } from "./Controls";
+import { Select, ScrollBox } from "./Controls";
 
 type Phase =
   "loading" | "review" | "confirm" | "working" | "pending" | "done" | "error";
@@ -57,8 +60,40 @@ export function Uninstall({
     (g) => view === tr("Все") || section(g) === view,
   );
 
-  const chosen = plan?.groups.filter((g) => selected.has(g.id)) || [];
-  const all = visible.length > 0 && visible.every((g) => selected.has(g.id));
+  const has = (g: Trace, p: Part) => selected.has(g.id) || selected.has(p.id);
+  const some = (g: Trace) =>
+    selected.has(g.id) || !!g.parts?.some((p) => selected.has(p.id));
+  const full = (g: Trace) =>
+    selected.has(g.id) ||
+    (!!g.parts?.length && g.parts.every((p) => selected.has(p.id)));
+  const chosen =
+    plan?.groups.filter(some).map((g) =>
+      selected.has(g.id)
+        ? g
+        : {
+            ...g,
+            size: sum(g.parts!.filter((p) => selected.has(p.id))),
+            details: g.details.filter((_, i) => selected.has(g.parts![i].id)),
+          },
+    ) ?? [];
+  const all = visible.length > 0 && visible.every(full);
+  function setGroups(groups: Trace[], value: boolean) {
+    const s = new Set(selected);
+    for (const g of groups) {
+      for (const p of g.parts ?? []) s.delete(p.id);
+      if (value) s.add(g.id);
+      else s.delete(g.id);
+    }
+    setSelected(s);
+  }
+  function changeParts(g: Trace, parts: Part[], value: boolean) {
+    const s = new Set(selected);
+    if (s.delete(g.id)) for (const p of g.parts ?? []) s.add(p.id);
+    for (const p of parts)
+      if (value) s.add(p.id);
+      else s.delete(p.id);
+    setSelected(s);
+  }
   useEffect(() => {
     const el = ref.current!;
     el.showModal();
@@ -187,17 +222,9 @@ export function Uninstall({
                   type="checkbox"
                   checked={all}
                   ref={(el) => {
-                    if (el)
-                      el.indeterminate =
-                        visible.some((g) => selected.has(g.id)) && !all;
+                    if (el) el.indeterminate = visible.some(some) && !all;
                   }}
-                  onChange={() => {
-                    const s = new Set(selected);
-                    for (const g of visible)
-                      if (all) s.delete(g.id);
-                      else s.add(g.id);
-                    setSelected(s);
-                  }}
+                  onChange={() => setGroups(visible, !all)}
                 />
                 {tr("Все в разделе")}
                 <b>
@@ -215,13 +242,11 @@ export function Uninstall({
                         <input
                           type="checkbox"
                           aria-label={tr(g.kind) + " " + g.path}
-                          checked={selected.has(g.id)}
-                          onChange={() => {
-                            const s = new Set(selected);
-                            if (s.has(g.id)) s.delete(g.id);
-                            else s.add(g.id);
-                            setSelected(s);
+                          checked={full(g)}
+                          ref={(el) => {
+                            if (el) el.indeterminate = some(g) && !full(g);
                           }}
+                          onChange={() => setGroups([g], !full(g))}
                         />
                         {section(g) === tr("Реестр") ? (
                           <Database size={20} />
@@ -259,9 +284,22 @@ export function Uninstall({
                     </div>
                     {expanded === g.id && (
                       <div className="traceDetails">
-                        {g.details.slice(0, limit).map((text, index) => (
-                          <small key={index}>{tr(text)}</small>
-                        ))}
+                        {g.parts?.length ? (
+                          <TraceChoices
+                            group={g}
+                            limit={limit}
+                            has={(p) => has(g, p)}
+                            change={(parts, value) =>
+                              changeParts(g, parts, value)
+                            }
+                          />
+                        ) : (
+                          g.details
+                            .slice(0, limit)
+                            .map((text, index) => (
+                              <small key={index}>{tr(text)}</small>
+                            ))
+                        )}
                         {g.details.length === 0 && (
                           <small>{tr("Пустая папка или раздел")}</small>
                         )}
@@ -306,9 +344,29 @@ export function Uninstall({
           {chosen.length > 0 && (
             <div className="review">
               {chosen.map((g) => (
-                <small key={g.id}>
-                  {tr(g.kind)} · {g.path}
-                </small>
+                <div key={g.id} className="traceConfirm">
+                  <small>
+                    {tr(g.kind)} · {g.path}
+                  </small>
+                  {g.parts?.length ? (
+                    <details open={!selected.has(g.id)}>
+                      <summary>
+                        {tr("Файлы")} · {g.details.length} · {size(g.size)}
+                      </summary>
+                      {g.details.slice(0, limit).map((v, i) => (
+                        <small key={i}>{v}</small>
+                      ))}
+                      {g.details.length > limit && (
+                        <button
+                          className="link"
+                          onClick={() => setLimit(limit + 60)}
+                        >
+                          {tr("Показать ещё")}
+                        </button>
+                      )}
+                    </details>
+                  ) : null}
+                </div>
               ))}
             </div>
           )}
@@ -350,7 +408,9 @@ export function Uninstall({
               {result.skipped}
             </p>
           )}
-          {result.remaining.length > 0 ? (
+          {result.lines?.length ? (
+            <TraceReport rows={result.lines} />
+          ) : result.remaining.length > 0 ? (
             <>
               <b>{tr("Остались после удаления")}</b>
               <div className="review">
@@ -398,5 +458,143 @@ export function Uninstall({
         </div>
       )}
     </dialog>
+  );
+}
+
+function TraceChoices({
+  group,
+  limit,
+  has,
+  change,
+}: {
+  group: Trace;
+  limit: number;
+  has: (p: Part) => boolean;
+  change: (parts: Part[], value: boolean) => void;
+}) {
+  const parts = group.parts!;
+  const types: Record<string, string> = {
+    cache: tr("Кэш"),
+    logs: tr("Журналы"),
+    profile: tr("Данные программы"),
+    personal: tr("Личные данные"),
+    install: tr("Установка"),
+  };
+  const byFolder = new Map<string, Part[]>();
+  const prefix = (text: string) => text.split(/[\\/]/).slice(0, -1).join("\\");
+  parts.forEach((p, i) => {
+    const dir = prefix(group.details[i]);
+    if (dir) {
+      const list = byFolder.get(dir) ?? [];
+      list.push(p);
+      byFolder.set(dir, list);
+    }
+  });
+  const shown = new Set<string>();
+  return (
+    <>
+      {parts.slice(0, limit).map((p, i) => {
+        const text = group.details[i];
+        const parent = prefix(text);
+        const folder = byFolder.get(parent);
+        const include = !!folder && !shown.has(parent);
+        shown.add(parent);
+        return (
+          <div key={p.id} className="traceItem">
+            {include && (
+              <label className="traceDirectory">
+                <input
+                  type="checkbox"
+                  checked={folder.every(has)}
+                  ref={(e) => {
+                    if (e)
+                      e.indeterminate = folder.some(has) && !folder.every(has);
+                  }}
+                  onChange={(e) => change(folder, e.target.checked)}
+                />
+                <FolderGlyph size={18} />
+                <span className="text" title={parent}>
+                  {parent}
+                </span>
+                <small>{size(sum(folder))}</small>
+              </label>
+            )}
+            <label className={"traceChoice" + (folder ? " nested" : "")}>
+              <input
+                type="checkbox"
+                aria-label={text}
+                checked={has(p)}
+                onChange={(e) => change([p], e.target.checked)}
+              />
+              <span className="text">
+                <b title={text}>{text.split(/[\\/]/).pop()}</b>
+                <small>{types[p.purpose]}</small>
+              </span>
+              <small>{size(p.size)}</small>
+            </label>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+export function traceStatus(): Record<string, string> {
+  return {
+    native: tr("Удалено штатно"),
+    cleaned: tr("Удалено CleanMyWindows"),
+    changed: tr("Изменилось после проверки"),
+    denied: tr("Нет доступа"),
+    other: tr("Другой владелец"),
+    kept: tr("Оставлено по выбору"),
+    remaining: tr("Осталось"),
+    unverified: tr("Не удалось проверить"),
+    new: tr("Появилось после проверки"),
+  };
+}
+function TraceReport({ rows }: { rows: RemovalLine[] }) {
+  const [filter, show] = useState("all");
+  const [max, more] = useState(60);
+  const labels = traceStatus();
+  const options = Object.fromEntries(
+    ["all", ...new Set(rows.map((r) => r.status))].map((s) => [
+      s,
+      (s === "all" ? tr("Все") : labels[s]) +
+        " · " +
+        (s === "all" ? rows.length : rows.filter((r) => r.status === s).length),
+    ]),
+  );
+  const shown =
+    filter === "all" ? rows : rows.filter((r) => r.status === filter);
+  return (
+    <>
+      <div className="traceReportHead">
+        <b>{tr("Результат по объектам")}</b>
+        <Select
+          label={tr("Исход удаления")}
+          value={filter}
+          options={options}
+          change={(k) => {
+            show(k);
+            more(60);
+          }}
+        />
+      </div>
+      <ScrollBox label={tr("Результат по объектам")}>
+        {shown.slice(0, max).map((e) => (
+          <div key={e.id} className="line">
+            <span className="text">
+              <b>{labels[e.status]}</b>
+              <small title={e.path}>{e.path}</small>
+            </span>
+            {e.size > 0 && <small>{size(e.size)}</small>}
+          </div>
+        ))}
+        {max < shown.length && (
+          <button className="link" onClick={() => more(max + 60)}>
+            {tr("Показать ещё")}
+          </button>
+        )}
+      </ScrollBox>
+    </>
   );
 }

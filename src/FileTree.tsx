@@ -248,7 +248,17 @@ function TreeLevel<T extends Entry>({
                 <b>{size(g.total)}</b>
               </button>
               {!g.multiple && !g.duplicate && g.path && (
-                <Protect path={g.path} />
+                <Protect
+                  path={g.path}
+                  module={"app" in first ? "lost" : "files"}
+                />
+              )}
+              {g.duplicate && (
+                <Protect
+                  paths={g.files.map((f) => f.path)}
+                  module="files"
+                  label={tr("Группа копий ") + (first as Item).group}
+                />
               )}
             </div>
             {open && (
@@ -310,7 +320,7 @@ function TreeLevel<T extends Entry>({
             {"kind" in f && f.kind !== "cloud" && (
               <InspectButton item={f} group={parent?.files} />
             )}
-            <Protect path={f.path} />
+            <Protect path={f.path} module={"app" in f ? "lost" : "files"} />
             {reveal && (
               <button
                 className="plain"

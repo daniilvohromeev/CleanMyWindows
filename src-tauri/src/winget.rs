@@ -219,9 +219,12 @@ fn query(id: Option<&str>, upgrade: bool) -> Result<List, String> {
     parse(&output, upgrade)
 }
 fn protected(rules: &Rules, item: &Package) -> bool {
-    rules.app_names().any(|v| {
-        item.name.to_lowercase().contains(&v.to_lowercase())
-            || v.to_lowercase().contains(&item.name.to_lowercase())
+    rules.list().iter().any(|r| {
+        r.product.as_ref().is_some_and(|id| {
+            id.eq_ignore_ascii_case(&item.id)
+                || (r.scope.is_empty()
+                    && r.label.trim().to_lowercase() == item.name.trim().to_lowercase())
+        })
     })
 }
 pub fn check(rules: &Rules) -> Result<List, String> {

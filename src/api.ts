@@ -40,9 +40,12 @@ export type Coverage = {
   checked: number;
   skipped: number;
   excluded: number;
+  candidates?: number;
 };
 export type Report = {
   quick?: boolean;
+  disabled?: string[];
+  limit?: number;
   source?: import("./Storage").Source;
   coverage?: Coverage[];
   folders?: Record<string, string>;
@@ -55,6 +58,8 @@ export type Outcome = {
   before?: number | null;
   after?: number | null;
   success: string[];
+  pending?: string[];
+  confirmed?: Record<string, number>;
   failed: number;
   errors?: Record<string, string>;
 };
@@ -62,12 +67,27 @@ export const call = async <T>(
   cmd: string,
   data: Record<string, unknown> = {},
 ): Promise<T> => {
+  const started = performance.now();
+  let ok = false;
   try {
-    if (import.meta.env.DEV && preview)
-      return (await (await import("./preview")).mock(cmd, data)) as T;
-    return await invoke<T>(cmd, data);
+    const value =
+      import.meta.env.DEV && preview
+        ? ((await (await import("./preview")).mock(cmd, data)) as T)
+        : await invoke<T>(cmd, data);
+    ok = true;
+    return value;
   } catch (e) {
     throw tr(String(e));
+  } finally {
+    window.dispatchEvent(
+      new CustomEvent("cmw-timing", {
+        detail: {
+          action: cmd,
+          ok,
+          ms: Math.round(performance.now() - started),
+        },
+      }),
+    );
   }
 };
 export const kinds: Record<string, string> = {
@@ -97,6 +117,13 @@ export const kinds: Record<string, string> = {
   get reports() {
     return tr("Отчёты Windows");
   },
+  obsidian: "Obsidian",
+  signal: "Signal",
+  discordPTB: "Discord PTB",
+  discordCanary: "Discord Canary",
+  vscodium: "VSCodium",
+  chromeBeta: "Chrome Beta",
+  edgeBeta: "Edge Beta",
   vivaldi: "Vivaldi",
   opera: "Opera",
   chrome: "Google Chrome",
@@ -127,7 +154,18 @@ export const kinds: Record<string, string> = {
 };
 export function groupFor(kind: string) {
   if (kind === "cloud") return "cloud";
-  if (["chrome", "edge", "brave", "firefox", "opera", "vivaldi"].includes(kind))
+  if (
+    [
+      "chrome",
+      "edge",
+      "brave",
+      "firefox",
+      "opera",
+      "vivaldi",
+      "chromeBeta",
+      "edgeBeta",
+    ].includes(kind)
+  )
     return "privacy";
   if (
     [
@@ -169,7 +207,9 @@ export const date = (n: number) =>
   });
 
 export type Product = Info["apps"][number];
+export type Part = { id: string; size: number; purpose: string };
 export type Trace = {
+  parts?: Part[];
   id: string;
   kind: string;
   path: string;
@@ -178,7 +218,15 @@ export type Trace = {
   details: string[];
 };
 export type AppReview = { token: string; groups: Trace[]; skipped: number };
+export type RemovalLine = {
+  id: string;
+  status: string;
+  path: string;
+  size: number;
+  selected: boolean;
+};
 export type RemovalResult = {
+  lines?: RemovalLine[];
   pending: boolean;
   removed: number;
   remaining: string[];

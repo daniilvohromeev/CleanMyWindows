@@ -117,3 +117,41 @@ pub async fn clear_observed(app: AppHandle) -> Result<(), String> {
     .await
     .map_err(|e| e.to_string())?
 }
+
+#[tauri::command]
+pub async fn save_report(json: String) -> Result<bool, String> {
+    if json.len() > 32 * 1024 * 1024
+        || !serde_json::from_str::<Value>(&json).is_ok_and(|v| v.is_object())
+    {
+        return Err("Проверьте содержимое отчёта".into());
+    }
+    #[cfg(windows)]
+    {
+        tauri::async_runtime::spawn_blocking(move || {
+            use std::{fs, io::Write};
+            let Some(path) = rfd::FileDialog::new()
+                .set_file_name("CleanMyWindows.json")
+                .add_filter("JSON", &["json"])
+                .save_file()
+            else {
+                return Ok(false);
+            };
+            if !path
+                .extension()
+                .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
+            {
+                return Err("Укажите расширение .json".into());
+            }
+            let mut out =
+                fs::File::create_new(&path).map_err(|_| "Выберите новое имя для отчёта")?;
+            out.write_all(json.as_bytes())
+                .and_then(|_| out.sync_all())
+                .map_err(|_| "Не удалось сохранить отчёт")?;
+            Ok(true)
+        })
+        .await
+        .map_err(|e| e.to_string())?
+    }
+    #[cfg(not(windows))]
+    Err("Требуется Windows".into())
+}
