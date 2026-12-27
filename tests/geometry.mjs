@@ -204,6 +204,27 @@ export async function assertMaterials(page, screen) {
       );
     const text = document.body.innerText;
     if (/[\u00b7\u2022\u2219\u22c5]/u.test(text)) issues.push("separator");
+    for (const counter of visible(".quantity")) {
+      const style = getComputedStyle(counter);
+      if (
+        style.boxShadow !== "none" ||
+        style.backgroundImage !== "none" ||
+        style.backgroundColor !== "rgba(0, 0, 0, 0)" ||
+        parseFloat(style.borderTopWidth) > 0
+      )
+        issues.push("counter decoration " + counter.textContent);
+    }
+    if (visible('[data-glyph="Sparkles"]').length)
+      issues.push("decorative symbol");
+    const active = document.querySelector(".compact .nav.chosen");
+    if (active && getComputedStyle(active, "::after").content !== "none")
+      issues.push("redundant active marker");
+    for (const node of visible(
+      ".tools,.tabs,.sheetHead,.buttons,.appCaption,.lostViews,.planTotal,.scopeCount,.lensTotals,.supplements,.tools b,.care>small,footer",
+    )) {
+      if (/(?:[\p{L}]{3,}:\s+\d|\s\(\d+\)|\s[|]\s)/u.test(node.innerText))
+        issues.push("punctuated counter " + node.innerText.slice(0, 60));
+    }
     for (const el of visible(
       "button.soft,button.choice,.nav.chosen,.top .plain,.tabs button.on",
     )) {

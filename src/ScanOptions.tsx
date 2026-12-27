@@ -13,6 +13,7 @@ function parts(k: string, quick: boolean) {
       ? ["downloads"]
       : ["downloads", "documents", "desktop", "pictures", "music", "videos"];
   return [
+    ...(k === "clean" ? ["mail", "bins"] : []),
     ...new Set(
       catalog.rules.filter((r) => groupFor(r.kind) === k).map((r) => r.kind),
     ),
@@ -127,7 +128,12 @@ export function ScanOptions({
                           checked={active(key) && !blocked.includes(k)}
                           onChange={() => toggle(key)}
                         />
-                        {kinds[key] || key}
+                        {key === "mail"
+                          ? tr("Вложения почты")
+                          : key === "bins"
+                            ? tr("Корзина Windows")
+                            : kinds[key] || key}
+                        {key.startsWith("rotation_") ? " " + tr("Журналы") : ""}
                       </label>
                     ))
                   ) : k === "apps" ? (

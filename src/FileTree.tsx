@@ -109,18 +109,18 @@ function level<T extends Entry>(
       path = base(f, folders);
       if ("app" in f) {
         label = f.app;
-        key = "app:" + label.toLowerCase();
+        key = "app" + label.toLowerCase();
       } else if (duplicates) {
         label = name(f.path);
-        key = "duplicate:" + f.group;
+        key = "duplicate" + f.group;
         path = "";
       } else if (virtual) {
         label = band(f, options.grouping!, options.clock ?? "modified");
-        key = "band:" + label;
+        key = "band" + label;
         path = "";
       } else {
         label = kinds[f.kind] || name(path);
-        key = "folder:" + f.kind + ":" + path;
+        key = "folder" + f.kind + ":" + path;
       }
     } else if (parent.multiple) {
       path = base(f, folders);
@@ -264,7 +264,7 @@ function TreeLevel<T extends Entry>({
             " " +
             size(Math.max(0, g.total - first.size))
           : g.multiple
-            ? tr("Расположений: ") + new Set(g.files.map((f) => base(f))).size
+            ? tr("Расположений ") + new Set(g.files.map((f) => base(f))).size
             : g.path;
         return (
           <div key={g.key} className="treeGroup">

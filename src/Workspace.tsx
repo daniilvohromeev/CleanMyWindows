@@ -20,9 +20,7 @@ import {
   RefreshCw,
   Trash2,
   X,
-  Monitor,
   Layers,
-  Cpu,
   ScanSearch,
 } from "./Glyphs";
 import { call, size, sum, type Outcome, type Info } from "./api";
@@ -277,9 +275,9 @@ export function DiskView({
           setPage(result.root);
           save(result.root);
           const detail =
-            tr("Удалено файлов: ") +
+            tr("Удалено файлов ") +
             num(result.files) +
-            tr(" Папок: ") +
+            tr(" Папок ") +
             num(result.folders) +
             " " +
             size(result.bytes) +
@@ -350,7 +348,7 @@ export function Remnants({
         : blocked
           ? tr(blocked.reason) + (blocked.proof ? " " + blocked.proof : "")
           : matches.length
-            ? tr("Найдено файлов: ") +
+            ? tr("Найдено файлов ") +
               num(matches.length) +
               " " +
               size(sum(matches))
@@ -415,7 +413,7 @@ export function Remnants({
         reportTotal?.({ files: result.files.length, bytes: sum(result.files) });
         record(
           tr("Потеряшки"),
-          tr("Найдено файлов: ") + num(result.files.length),
+          tr("Найдено файлов ") + num(result.files.length),
         );
       } else {
         const result = await call<Outcome & { folders: number }>(
@@ -427,12 +425,12 @@ export function Remnants({
         const done = new Set(result.success);
         const bytes = sum(picked.filter((f) => done.has(f.id)));
         const detail =
-          tr("Удалено: ") +
+          tr("Удалено ") +
           done.size +
           " " +
           size(bytes) +
-          (result.folders ? tr(" Папок: ") + num(result.folders) : "") +
-          (result.failed ? tr(" Пропущено: ") + result.failed : "");
+          (result.folders ? tr(" Папок ") + num(result.folders) : "") +
+          (result.failed ? tr(" Пропущено ") + result.failed : "");
         const left = files.filter((f) => !done.has(f.id));
         setData({ ...data!, files: left });
         reportTotal?.({ files: left.length, bytes: sum(left) });
@@ -624,7 +622,7 @@ export function Remnants({
       {data && (data.skipped > 0 || data.limited) && (
         <small className="warn">
           {data.limited ? tr("Достигнут лимит. ") : ""}
-          {tr("Пропущено: ")}
+          {tr("Пропущено ")}
           {data.skipped}
         </small>
       )}
@@ -692,7 +690,7 @@ export function Remnants({
       {files.length > 0 && !showingExcluded && (
         <footer>
           <b>
-            {tr("Выбрано: ")}
+            {tr("Выбрано ")}
             {picked.length} <span className="readout">{size(sum(picked))}</span>
           </b>
           {onlySelected ? (
@@ -708,7 +706,8 @@ export function Remnants({
                   viewSelected(true);
                 }}
               >
-                {tr("Все выбранные")} ({allPicked.length})
+                {tr("Все выбранные")}{" "}
+                <span className="quantity">{allPicked.length}</span>
               </button>
             )
           )}
@@ -746,7 +745,7 @@ export function Remnants({
             )}
           </p>
           <b>
-            {tr("Выбрано: ")}
+            {tr("Выбрано ")}
             {num(picked.length)} {size(sum(picked))}
           </b>
           <p>
@@ -990,13 +989,12 @@ export function Performance({
             ))
           : matching.map((t) => (
               <div key={t.id} className="line taskRow">
-                <Monitor size={18} />
                 <div className="text">
                   <b title={t.path}>{t.name}</b>
                   <small>PID {t.pid}</small>
                 </div>
                 <small>
-                  <Cpu size={15} />
+                  CPU{" "}
                   {t.cpu === null
                     ? "—"
                     : t.cpu.toLocaleString(locale(), {

@@ -313,7 +313,7 @@ export function DiskSearch({
               <>
                 <p>
                   {matches.total
-                    ? tr("Объектов: ") + matches.total.toLocaleString(locale())
+                    ? tr("Объектов ") + matches.total.toLocaleString(locale())
                     : tr("Нет совпадений")}
                 </p>
                 {matches.rows.map((h) => (
@@ -484,7 +484,7 @@ export function Libraries({
       {data && (
         <div className="librarySummary">
           <small>
-            {tr("Объектов: ")}
+            {tr("Объектов ")}
             {filtered.length.toLocaleString(locale())} {tr("Дисков")}{" "}
             {data.drives.length}
           </small>

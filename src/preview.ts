@@ -86,6 +86,8 @@ const list: [string, string, number, number?][] = [
     182,
   ],
   ["code", "AppData/Roaming/Code/GPUCache/editor.cache", 214],
+  ["rotation_code", "AppData/Roaming/Code/logs/main.log.1", 2],
+  ["claude", "AppData/Roaming/Claude/Code Cache/session.bin", 42],
   ["discord", "AppData/Roaming/discord/Cache/images.cache", 341],
   ["videos", "Videos/Путешествия/Исландия.mp4", 7420],
   ["downloads", "Downloads/Архивы/Архив.zip", 2813, 1],
@@ -619,10 +621,32 @@ if (new URLSearchParams(location.search).has("upgradeError"))
     available: "11",
     source: "winget",
   });
+let demoStudio = ["Q4_K_M", "Q8_0"].map((quantization, i) => ({
+  name: "Sample-8B-" + quantization + ".gguf",
+  family: "Sample",
+  quantization,
+  parameters: "8B",
+  id: "gguf-" + i,
+  size: [4600, 8120][i] * mb,
+  active: false,
+  path:
+    "C:\\Users\\Alex\\.lmstudio\\models\\Sample\\Sample-8B\\Sample-8B-" +
+    quantization +
+    ".gguf",
+}));
 let demoModels = [
   { name: "sample-chat:7b", size: 4770 * mb, digest: "abc", active: true },
   { name: "sample-code:3b", size: 1920 * mb, digest: "xyz", active: false },
 ];
+let demoTrash = ["Downloads", "Documents"].map((dir, i) => ({
+  name: "Photo.zip",
+  drive: "drive0",
+  source: "C:\\Users\\Alex\\" + dir,
+  bytes: 1024 * (i + 1),
+  folder: false,
+  removed: Date.now() - i * 86400000,
+  id: "b-" + i,
+}));
 let demoBins = [
   { source: "drive0", drive: "C:\\", count: 14, bytes: 2345 * mb },
   { source: "drive1", drive: "D:\\", count: 0, bytes: 0 },
@@ -792,12 +816,85 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     demoPackages = demoPackages.filter((i) => i.id !== data.id);
     return "updated";
   }
+  if (cmd === "local_profiles")
+    return {
+      admin: true,
+      profiles: [
+        { path: "C:\\Users\\Alex", status: "loaded" },
+        { path: "C:\\Users\\Old Office", status: "unregistered" },
+      ],
+    };
+  if (cmd === "asset_list") {
+    const examples: Record<string, string[][]> = {
+      settings: [
+        ["Discord", "settings.json", "valid"],
+        ["Code", "settings.json", "foreign"],
+        ["Cursor", "settings.json", "damaged"],
+      ],
+      thumbnails: [
+        ["Windows Explorer", "thumbcache_256.db", "thumbnails"],
+        ["Windows Explorer", "thumbcache_1024.db", "thumbnails"],
+      ],
+      versions: [
+        ["Code / Notes.txt", "Notes.txt", "latest"],
+        ["Code / Notes.txt", "Notes.txt", "version"],
+      ],
+      backups: [
+        ["My iPhone", "iPhone 14", "latest"],
+        ["My iPhone", "iPhone 14", "backup"],
+        ["Tablet", "iPad", "incomplete"],
+      ],
+      build: [
+        ["Cargo", "dep-1.o", "build"],
+        ["Cargo", "work-products.bin", "build"],
+      ],
+      mail: [
+        ["Outlook / Work", "Report.pdf", "mail"],
+        ["Outlook / Home", "Report.pdf", "mail"],
+      ],
+    };
+    return {
+      rows: examples[String(data.kind)].map(([owner, name, status], i) => ({
+        id: "a" + i,
+        name,
+        owner,
+        status,
+        path: "C:\\Users\\Alex\\AppData\\Local\\" + owner + "\\" + name,
+        time: Date.now() - i * 86400000,
+        bytes: (i ? 24 : 21) * mb,
+        locked: status !== "build",
+        count: 1,
+      })),
+      skipped: 0,
+      limited: false,
+      unavailable: [],
+    };
+  }
+  if (cmd === "clean_build") return { success: data.ids, failed: 0 };
+  if (cmd === "attachment_preview")
+    return {
+      text: "Demo document",
+      size: 21 * mb,
+      modified: Date.now() * 1e6,
+      pages: 1,
+    };
+  if (cmd === "bin_items") return { rows: demoTrash, skipped: 0 };
+  if (cmd === "bin_remove") {
+    const success = data.ids as string[];
+    demoTrash = demoTrash.filter((row) => !success.includes(row.id));
+    return { failed: 0, success };
+  }
   if (cmd === "bin_list") return [...demoBins];
   if (cmd === "empty_bin") {
     demoBins = demoBins.map((b) =>
       b.source === data.source ? { ...b, count: 0, bytes: 0 } : b,
     );
     return demoBins.find((b) => b.source === data.source);
+  }
+  if (cmd === "studio_list") return { models: demoStudio, skipped: 0 };
+  if (cmd === "studio_model") {
+    if (data.remove) demoStudio = demoStudio.filter((f) => f.id !== data.id);
+    return;
   }
   if (cmd === "model_list") return { models: demoModels, token: "models" };
   if (cmd === "model_remove") {
@@ -1301,6 +1398,18 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       new URLSearchParams(location.search).has("partial") && !data.previous;
     return {
       disabled,
+      recycle:
+        data.scope === "smart" &&
+        !disabled.includes("clean") &&
+        !disabled.includes("bins")
+          ? demoBins[0].bytes
+          : null,
+      attachments:
+        data.scope === "smart" &&
+        !disabled.includes("clean") &&
+        !disabled.includes("mail")
+          ? 45 * mb
+          : null,
       quick: !!data.quick,
       files: files.filter(
         (i) =>

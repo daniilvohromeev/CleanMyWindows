@@ -27,7 +27,6 @@
   --bright-face: linear-gradient(177deg, #1178de, #0063c3);
   --red-face: linear-gradient(177deg, #d33257, #ba2348);
   --accent-depth: inset 0 1px 0 #ffffff31, 0 2px 4px #04122226;
-  --quiet-chip: #d1e4ff18;
   --sheet-top: #1c375b;
   --sheet-base: #132d50;
 }
@@ -55,7 +54,6 @@
   --sheet-base: #eff6ff;
   --bevel-focus: #056cc6;
   --inner-glass: linear-gradient(152deg, #ffffffa3, #f0f7ff6b);
-  --quiet-chip: #5988bc1b;
   --accent-depth: inset 0 1px 0 #fff4, 0 1px 3px #03386d25;
 }
 :root[data-theme]
@@ -242,24 +240,25 @@
   background: var(--bright-face);
   box-shadow: inset 0 1px 0 #ffffff24;
 }
-:root[data-theme] .quantity {
-  display: inline-grid;
-  place-items: center;
-  min-width: 19px;
-  min-height: 18px;
-  padding-inline: 5px;
-  background: var(--quiet-chip);
-  font-size: 12px;
-  line-height: 1;
-  font-weight: 600;
+/* Numerals stay on the text baseline. No capsule or punctuation. */
+.quantity {
+  display: inline;
   font-variant-numeric: tabular-nums;
-  border-radius: 5px;
-  vertical-align: middle;
+  margin-inline-start: 0.35em;
+  font-weight: 550;
+  font-size: inherit;
+  line-height: inherit;
+  color: var(--muted);
   white-space: nowrap;
 }
-:root[data-theme] :is(.accent, .danger) .quantity {
-  background: #ffffff29;
-  color: #fff;
+button .quantity,
+.tools label .quantity {
+  margin: 0;
+  color: inherit;
+  opacity: 0.85;
+}
+button:is(.accent, .danger) .quantity {
+  opacity: 1;
 }
 .readout {
   margin-inline-start: 0.55em;
@@ -557,4 +556,69 @@ details[open] > summary > .disclosure {
 }
 :root[data-theme] .planBlock > .line.planRow:has(> .gem) {
   box-shadow: inset 0 1px 0 var(--shell-rim);
+}
+/* The group header, count and measurement own separate columns. */
+.cleanupGroup > .line .branchToggle {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+}
+.cleanupGroup > .line > .branchToggle > b {
+  min-width: 82px;
+}
+.cleanupGroup > .line > .branchToggle > .text {
+  flex: 1;
+  min-width: 0;
+}
+.sheet details summary,
+.uninstall details summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+}
+.sheet details summary::-webkit-details-marker,
+.uninstall details summary::-webkit-details-marker {
+  display: none;
+}
+.sheet .planBlock {
+  box-shadow: none;
+  padding-block: 6px;
+}
+.sheet .planBlock + .planBlock {
+  margin-top: 5px;
+}
+:root[data-theme] .planBlock > .line.planRow:has(> .gem) {
+  box-shadow: none;
+  background: transparent;
+  padding-inline: 5px;
+}
+:root[data-theme] .sheet .planRow > .text small {
+  white-space: normal;
+}
+:root[data-theme] .scroll .activityRow,
+.sheetContent .activityRow {
+  box-shadow: none;
+}
+.scrollContent .line.appRow,
+.scrollContent .line.processRow {
+  box-shadow: none;
+}
+.usageTitle > .readout,
+.appMeta span,
+.readout,
+.quantity {
+  font-variant-numeric: tabular-nums;
+}
+.usageButton .spaceBar > i {
+  border-radius: 0;
+}
+@media (max-aspect-ratio: 6/5) {
+  .supplements {
+    max-width: 28%;
+  }
 }

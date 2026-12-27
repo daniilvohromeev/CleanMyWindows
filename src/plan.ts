@@ -5,6 +5,8 @@ export function candidates(files: Item[], section: string) {
   return files.filter(
     (i) =>
       !i.locked &&
+      !i.kind.startsWith("rotation_") &&
+      !["logs", "reports"].includes(i.kind) &&
       category(i) === section &&
       (section === "privacy" ||
         (section === "clean" &&

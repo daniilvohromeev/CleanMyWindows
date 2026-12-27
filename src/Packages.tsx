@@ -222,7 +222,7 @@ export function PackageScreen({
         <small>
           {tr("Проверено ")}
           {date(checked)}
-          {tr(" Пропущено: ")}
+          {tr(" Пропущено ")}
           {list.skipped}
         </small>
       )}

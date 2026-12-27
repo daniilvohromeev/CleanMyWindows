@@ -207,27 +207,31 @@ pub fn preview(path: &Path, size: u64, modified: u64, thumb: bool) -> Result<Pre
             Err(reason) => info.message = Some(reason),
         }
     } else if !thumb
-        && path
-            .extension()
-            .and_then(|s| s.to_str())
-            .is_some_and(|ext| {
-                matches!(
-                    ext.to_ascii_lowercase().as_str(),
-                    "md" | "txt"
-                        | "csv"
-                        | "log"
-                        | "json"
-                        | "srt"
-                        | "xml"
-                        | "rs"
-                        | "ts"
-                        | "py"
-                        | "css"
-                        | "yaml"
-                        | "toml"
-                        | "yml"
-                )
-            })
+        && (path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .is_some_and(|s| s.to_lowercase().contains(".log."))
+            || path
+                .extension()
+                .and_then(|s| s.to_str())
+                .is_some_and(|ext| {
+                    matches!(
+                        ext.to_ascii_lowercase().as_str(),
+                        "md" | "txt"
+                            | "csv"
+                            | "log"
+                            | "json"
+                            | "srt"
+                            | "xml"
+                            | "rs"
+                            | "ts"
+                            | "py"
+                            | "css"
+                            | "yaml"
+                            | "toml"
+                            | "yml"
+                    )
+                }))
     {
         let mut bytes = Vec::new();
         open(path, size, modified)?

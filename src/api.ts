@@ -1,3 +1,4 @@
+import rules from "./rules.json";
 import { tr, locale } from "./i18n";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 export const preview = import.meta.env.DEV && !isTauri();
@@ -49,6 +50,9 @@ export type Coverage = {
 };
 export type Report = {
   quick?: boolean;
+  recycle?: number | null;
+  attachments?: number | null;
+  partial_mail?: boolean;
   disabled?: string[];
   limit?: number;
   source?: import("./Storage").Source;
@@ -96,6 +100,7 @@ export const call = async <T>(
   }
 };
 export const kinds: Record<string, string> = {
+  ...Object.fromEntries(rules.rules.map((r) => [r.kind, r.owner])),
   cloud: "OneDrive",
   get location() {
     return tr("Выбранная папка");

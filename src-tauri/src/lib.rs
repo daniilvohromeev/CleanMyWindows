@@ -1,8 +1,10 @@
 pub mod catalog;
 pub mod cleanup;
+pub mod library;
 pub mod media;
 pub mod models;
 pub mod monitor;
+pub mod recycle;
 pub mod resources;
 pub mod software;
 pub mod volumes;
@@ -66,6 +68,9 @@ pub struct Item {
 }
 #[derive(Default, Serialize)]
 pub struct Report {
+    pub recycle: Option<u64>,
+    pub attachments: Option<u64>,
+    pub partial_mail: bool,
     pub quick: bool,
     pub disabled: Vec<String>,
     pub limit: usize,

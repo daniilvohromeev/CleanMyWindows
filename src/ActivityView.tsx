@@ -1,11 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  ShieldCheck,
-  Download,
-  ChevronRight,
-  Clock3,
-  Activity,
-} from "./Glyphs";
+import { ShieldCheck, Download, ChevronRight, Activity } from "./Glyphs";
 import { tr, historyTitle, historyDetail } from "./i18n";
 import { Sheet, outcomeReason } from "./Safety";
 import { traceStatus } from "./Uninstall";
@@ -110,7 +104,6 @@ export function ActivityRow({
         tr("Открыть отчёт") + " " + historyTitle(e.title) + " " + date(e.t)
       }
     >
-      <Clock3 size={20} />
       <span className="text">
         <b>{historyTitle(e.title)}</b>
         <small>{activityDetail(e)}</small>

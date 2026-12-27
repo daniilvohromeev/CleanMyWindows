@@ -88,7 +88,7 @@ The circular control keeps the same silhouette for scanning, stopping and review
 ## Components
 
 - **Buttons** scale the circular control to 108% on hover and 92% on press. Keep secondary actions translucent and draw a visible focus outline (2px).
-- **Navigation** highlights the selected tool with translucent glass. A bright dot remains when labels fade away.
+- **Navigation** highlights the selected tool with translucent glass. Labels stay available to assistive technology in the compact rail.
 - **Scanning** moves the wiper and reflection together. Each result enters 65ms after its neighbor. Active checks show a moving highlight, and completed checks expose an overview action.
 - **Search and filters** share rounded corners. Tint the active filter and retain the search icon.
 - **File selection** pairs a white checkmark on blue with a tinted row.
@@ -124,6 +124,12 @@ Use the light source above the left edge of the monitor for all controls. The up
 
 Use the shared surfaces from [materials.css](src/materials.css) for actions, selectors, active tabs and menus. Use [Glyphs.tsx](src/Glyphs.tsx) for toolbar and row icons. Each small object uses a front face, a deeper edge and a highlight. Share the artwork through SVG definitions in each webview. Keep control glyphs free from image filters so they remain sharp at fractional display scales. Folder and disk artwork lives in [StorageArt.tsx](src/StorageArt.tsx).
 
-Keep labels, counts and sizes legible as separate fields. Use aligned columns for measurements, a compact inset numeral for an action count and normal language for a sentence. Omit dot separators everywhere in the interface, including Russian and English labels, menu options, confirmations, tooltips and activity text.
+Keep labels, counts and sizes legible as separate fields. Use aligned columns for measurements and typography for counts. Keep counts unboxed with tabular digits, spacing and a common baseline.
+
+## Interface audit
+
+Show only information, navigation and actions. Omit decorative dots, sparkles, triangles, diamonds and arbitrary shapes. Do not separate interface values with bullets, middle dots, pipes, colons or parentheses. Preserve punctuation inside genuine data such as a drive path, local time, URL or model identifier. Never edit user data to satisfy a typography rule.
+
+Every icon must identify an object, explain a state or provide an action. Group related controls with proximity and shared alignment. Reserve bounded surfaces for interactive selection, scrolling, focus and explicit review. Remove any extra tile, border, divider or badge that adds no meaning.
 
 Verify these choices by comparing rendered captures in both themes. The shared geometry tests check icon centering, depth on interactive controls, material definitions and separator-free interface text.

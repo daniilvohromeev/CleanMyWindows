@@ -417,8 +417,6 @@ const database = (
     <ellipse cx="16" cy="7" rx="12" ry="4" fill="url(#cmw-ink-pearl)" />
   </>
 );
-const starPath =
-  "M16 1.5L20.2 10L30 11.5L23 18.5L24.7 28L16 23.4L7.3 28L9 18.5L2 11.5L11.8 10Z";
 const tiny = (node: ReactNode, x = 15, y = 14, k = 0.58) => (
   <g transform={"translate(" + x + " " + y + ") scale(" + k + ")"}>{node}</g>
 );
@@ -463,7 +461,16 @@ const turn = (d: string, degrees: number, w = 3.1) => (
   <g transform={"rotate(" + degrees + " 16 15)"}>{bar(d, w)}</g>
 );
 const caret = "M10.8 5L21.3 15L10.8 25";
-const star = (tone: Tone) => form(starPath, tone);
+const pushpin = (tone: Tone) => (
+  <g transform="rotate(35 16 15)">
+    {bar("M16 17V29", 2.4, "steel")}
+    {form(
+      "M9 3H23Q25 3 25 5Q25 7 22 7V14L26 18V20H6V18L10 14V7Q7 7 7 5Q7 3 9 3Z",
+      tone,
+      1,
+    )}
+  </g>
+);
 const symbols = {
   ShieldCheck: shield(tick),
   ShieldPlus: shield(plus, "jade"),
@@ -656,8 +663,8 @@ const symbols = {
     </>
   ),
   Gamepad2: headset,
-  Star: star("amber"),
-  StarOff: star("steel"),
+  Pin: pushpin("cobalt"),
+  PinOff: pushpin("steel"),
   MapPin: (
     <>
       {form(
@@ -734,12 +741,6 @@ const symbols = {
         "violet",
       )}
       {mark("M8 13L12 15V21M23 18L20 16V10", 2.15)}
-    </>
-  ),
-  Sparkles: (
-    <>
-      {form("M13 3Q14 15 25 16Q15 17 13 29Q12 17 1 16Q11 15 13 3Z", "cobalt")}
-      {form("M24 1Q25 7 31 8Q25 9 24 15Q23 9 17 8Q23 7 24 1Z", "amber", 1)}
     </>
   ),
   Lightbulb: (
@@ -879,13 +880,13 @@ function glyph(name: Name): Glyph {
         viewBox="0 0 32 32"
         className={"cmwIcon " + className}
         data-glyph={name}
-        data-off={(name === "Star" && fill === "none") || undefined}
+        data-off={(name === "Pin" && fill === "none") || undefined}
         {...props}
       >
         <use
           href={
             "#cmw-glyph-" +
-            (name === "Star" && fill === "none" ? "StarOff" : name)
+            (name === "Pin" && fill === "none" ? "PinOff" : name)
           }
         />
       </svg>
@@ -982,9 +983,9 @@ export const ShieldCheck = glyph("ShieldCheck");
 export const ShieldPlus = glyph("ShieldPlus");
 export const ShieldX = glyph("ShieldX");
 export const SlidersHorizontal = glyph("SlidersHorizontal");
-export const Sparkles = glyph("Sparkles");
+
 export const Square = glyph("Square");
-export const Star = glyph("Star");
+export const Pin = glyph("Pin");
 export const Thermometer = glyph("Thermometer");
 export const Trash2 = glyph("Trash2");
 export const Undo2 = glyph("Undo2");

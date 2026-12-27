@@ -361,7 +361,7 @@ export function TrayWidget({
           {scan
             ? size(scan.bytes) +
               " " +
-              tr("Файлов: ") +
+              tr("Файлов ") +
               scan.count +
               (scan.partial ? tr(" Частично") : "")
             : loading

@@ -289,7 +289,7 @@ export function Lens({
         for (const row of eligible) map.set(row.id, { row, path: path(row) });
       }
       setMarks(map);
-      if (result.skipped) notify(tr("Пропущено: ") + result.skipped);
+      if (result.skipped) notify(tr("Пропущено ") + result.skipped);
     } catch (e) {
       notify(e);
     } finally {
@@ -654,7 +654,7 @@ export function Lens({
                 <b title={navigationLabel}>{navigationLabel}</b>
                 <small>
                   {size(current.bytes)}
-                  {tr(" Файлов: ")}
+                  {tr(" Файлов ")}
                   {count(current.files)}
                 </small>
               </span>
@@ -734,7 +734,9 @@ export function Lens({
                     <Glyph row={r} />
                     <span>
                       {r.name}
-                      {r.id === -1 ? " (" + count(r.files) + ")" : ""}
+                      {r.id === -1 && (
+                        <span className="quantity">{count(r.files)}</span>
+                      )}
                     </span>
                     <b>{size(r.bytes)}</b>
                     {selected(r) ? (
@@ -742,7 +744,7 @@ export function Lens({
                     ) : r.folder || r.id === -1 ? (
                       <ChevronRight size={14} />
                     ) : r.file ? (
-                      <span className="checkDot" />
+                      <span className="selectionWell" />
                     ) : (
                       <span />
                     )}
@@ -773,10 +775,10 @@ export function Lens({
               )}
             </ScrollBox>
             <small className="lensTotals">
-              {tr("Объектов: ")}
+              {tr("Объектов ")}
               {count(items)} {size(total)}
               {current.skipped
-                ? tr(" Пропущено: ") + count(current.skipped)
+                ? tr(" Пропущено ") + count(current.skipped)
                 : ""}
             </small>
           </div>
@@ -956,12 +958,12 @@ export function Lens({
                   <b title={picked.name}>{picked.name}</b>
                   <small>
                     {size(picked.bytes)} {percent(picked.bytes)}
-                    {picked.folder ? tr(" Файлов: ") + count(picked.files) : ""}
+                    {picked.folder ? tr(" Файлов ") + count(picked.files) : ""}
                     {picked.id === -1
-                      ? tr(" Объектов: ") + count(picked.files)
+                      ? tr(" Объектов ") + count(picked.files)
                       : ""}
                     {picked.skipped
-                      ? tr(" Пропущено: ") + count(picked.skipped)
+                      ? tr(" Пропущено ") + count(picked.skipped)
                       : ""}
                     {picked.file?.cloud
                       ? " " +
@@ -1009,7 +1011,7 @@ export function Lens({
       {onDeleted && marks.size ? (
         <footer className="selectionBar">
           <b>
-            {tr("Выбрано: ")}
+            {tr("Выбрано ")}
             {marks.size}{" "}
             <span className="readout">
               {size([...marks.values()].reduce((s, v) => s + v.row.bytes, 0))}
@@ -1229,7 +1231,7 @@ export function PersonalLens({
         <footer>
           <div>
             <b>
-              {tr("Выбрано: ")}
+              {tr("Выбрано ")}
               {selection.selected.size}{" "}
               <span className="readout">{size(total)}</span>
             </b>

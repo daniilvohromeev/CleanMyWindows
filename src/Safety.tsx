@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import {
+  ChevronRight,
   ShieldCheck,
   ShieldPlus,
   ShieldX,
@@ -354,6 +355,7 @@ export function useProtectionManager(notify: (s: unknown) => void) {
       {target?.paths && (
         <details>
           <summary>
+            <ChevronRight className="disclosure" size={15} />
             {tr("Файлы")}{" "}
             <span className="quantity">{target.paths.length}</span>
           </summary>
@@ -464,13 +466,13 @@ export function CoverageButton({ report }: { report: Report }) {
       {open && (
         <Sheet title={tr("Область проверки")} wide close={() => show(false)}>
           <p>
-            {tr("Проверено файлов: ")}
+            {tr("Проверено файлов ")}
             {report.checked.toLocaleString(locale())}
             {" " +
               tr("В списке") +
               " " +
               report.files.length.toLocaleString(locale())}
-            {tr(" Пропущено: ")}
+            {tr(" Пропущено ")}
             {report.skipped.toLocaleString(locale())}
           </p>
           {rows.map((r, i) => (
@@ -484,7 +486,7 @@ export function CoverageButton({ report }: { report: Report }) {
                 </b>
                 <small>{r.path}</small>
                 <small>
-                  {tr("В списке")} {r.candidates ?? 0} {tr("Пропущено: ")}
+                  {tr("В списке")} {r.candidates ?? 0} {tr("Пропущено ")}
                   {r.skipped} {tr("Исключено")} {r.excluded}
                 </small>
               </div>
@@ -550,7 +552,7 @@ export function OperationResult({
         {size(
           entries.filter((i) => done.has(i.id)).reduce((s, i) => s + i.size, 0),
         )}
-        {tr(" Пропущено: ")}
+        {tr(" Пропущено ")}
         {failed.length}
       </p>
       {failed.slice(0, limit).map((i) => (

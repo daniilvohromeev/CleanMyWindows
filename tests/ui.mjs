@@ -612,7 +612,7 @@ async function localizedDisk() {
     await page.keyboard.press("Delete");
     await page.locator(".diskAction .danger:enabled").waitFor();
     assert.ok(
-      (await page.locator(".diskAction").innerText()).includes("Folders: 1"),
+      (await page.locator(".diskAction").innerText()).includes("Folders 1"),
     );
     assert.equal(
       await page.evaluate(() => document.activeElement.innerText),
@@ -631,7 +631,7 @@ async function localizedDisk() {
     await page.getByRole("dialog", { name: "Delete file?" }).waitFor();
     await button("Delete permanently").click();
     await page
-      .getByText(/Files: 22$/)
+      .getByText(/Files 22$/)
       .first()
       .waitFor();
     await nav("Settings");

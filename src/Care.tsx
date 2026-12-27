@@ -1,3 +1,4 @@
+import { CleanupGroups, cleanupFamily } from "./CleanupGroups";
 import { Gem } from "./Scene";
 import { useEffect, useState } from "react";
 import {
@@ -33,7 +34,7 @@ export function meaning(kind: string) {
     return tr(
       "Временные данные установщиков и программ. Закройте их перед очисткой. Файлы в этой папке могут быть ещё нужны.",
     );
-  if (kind === "logs" || kind === "reports")
+  if (kind === "logs" || kind === "reports" || kind.startsWith("rotation_"))
     return tr(
       "Диагностические отчёты и дампы. Сохраните их, если разбираете сбой вместе с поддержкой.",
     );
@@ -290,7 +291,7 @@ export function CarePlan({
       const success = new Set(files?.success);
       const bytes = sum(selected.filter((i) => success.has(i.id)));
       const detail =
-        tr("Удалено файлов: ") +
+        tr("Удалено файлов ") +
         success.size +
         " " +
         size(bytes) +
@@ -298,7 +299,7 @@ export function CarePlan({
         tr("Выполнено задач") +
         " " +
         tasks +
-        tr(" Пропущено: ") +
+        tr(" Пропущено ") +
         errors.length;
       setStatus(detail);
       showFailures(errors);
@@ -334,6 +335,11 @@ export function CarePlan({
               {last ? " " + tr("Эта копия останется") : ""}
             </b>
             <small>{i.path}</small>
+            {!manual && (
+              <small>
+                {cleanupFamily(i)} {tr("старше порога проверки")}
+              </small>
+            )}
           </span>
           <b>{size(i.size)}</b>
         </label>
@@ -410,7 +416,7 @@ export function CarePlan({
           <ScanLimit report={report} />
           <div className="planTotal">
             <ShieldCheck size={18} />
-            {tr("Выбрано: ")}
+            {tr("Выбрано ")}
             {selected.length}{" "}
             <span className="readout">{size(sum(selected))}</span>{" "}
             <span className="otherTotal">
@@ -467,8 +473,18 @@ export function CarePlan({
                             <ChevronRight size={15} className="disclosure" />
                             {tr("Проверить файлы")}
                           </summary>
-                          {fileList(files)}
-                          {next(files.length)}
+                          <CleanupGroups
+                            plan
+                            files={files}
+                            selected={picked}
+                            mark={(rows, on) =>
+                              draft.decide(
+                                rows.map((i) => i.id),
+                                on,
+                              )
+                            }
+                            render={(file) => fileList([file])[0]}
+                          />
                         </details>
                       )}
                     </div>

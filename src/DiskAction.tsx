@@ -148,7 +148,7 @@ export function DiskAction({
                 </button>
                 <small>
                   {size(entry.item.bytes)}
-                  {tr(" Файлов: ")}
+                  {tr(" Файлов ")}
                   {entry.item.files}
                 </small>
               </div>
@@ -176,11 +176,11 @@ export function DiskAction({
         {size(row.bytes)}
         {row.folder && (
           <>
-            {tr(" Файлов: ")}
+            {tr(" Файлов ")}
             {row.files.toLocaleString(locale())}
             {review && (
               <>
-                {tr(" Папок: ")}
+                {tr(" Папок ")}
                 {review.folders.toLocaleString(locale())}
               </>
             )}

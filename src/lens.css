@@ -154,7 +154,7 @@
 .driveRow.marked b {
   color: var(--text);
 }
-.driveRow .checkDot {
+.driveRow .selectionWell {
   border-radius: 4px;
   width: 13px;
   height: 13px;

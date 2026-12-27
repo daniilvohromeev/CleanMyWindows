@@ -712,7 +712,7 @@ nav,
   height: 20px;
 }
 .nav:hover .badge {
-  transform: translateY(-2px);
+  transform: scale(1.035);
 }
 .nav.chosen .badge:not(.badge-smart) {
   color: white;
@@ -774,17 +774,6 @@ nav,
 }
 .compact .nav {
   overflow: hidden;
-}
-.compact .nav.chosen:after {
-  content: "";
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #25caff;
-  box-shadow: 0 0 6px #15baff;
-  position: absolute;
-  top: 7px;
-  right: 7px;
 }
 main {
   position: relative;
@@ -930,20 +919,8 @@ main {
 .copy li:nth-child(3) {
   animation-delay: 0.26s;
 }
-.copy li span {
-  width: clamp(25px, 2.35vw, 34px);
-  aspect-ratio: 1;
-  display: grid;
-  place-items: center;
-  background: linear-gradient(145deg, #69d6ff, #298bfa 49%, #1553cd);
-  border-radius: 30%;
-  box-shadow:
-    inset 0 1px 2px #d6f6ff77,
-    0 2px 6px #0f377c22;
-  color: white;
-}
 .copy li svg {
-  width: clamp(18px, round(nearest, 1.65vw, 2px), 24px);
+  width: clamp(21px, round(nearest, 1.9vw, 2px), 26px);
   height: auto;
   fill: #ffffff20;
 }

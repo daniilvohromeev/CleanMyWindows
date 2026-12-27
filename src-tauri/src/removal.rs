@@ -2,9 +2,10 @@
 // exclusively from the native inventory and the snapshot taken before approval.
 use super::{now, ordinary, stamp, valid};
 use serde::Serialize;
+#[cfg(any(test, windows))]
+use std::fs;
 use std::{
     collections::HashSet,
-    fs,
     path::{Path, PathBuf},
 };
 use walkdir::WalkDir;

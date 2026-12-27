@@ -46,9 +46,8 @@ export const en: Record<string, string> = {
   Сеть: "Network",
   "Кэш DNS очищен": "DNS cache cleared",
   из: "of",
-  "Только в облаке:": "Online only:",
-  "Восстановлено:": "Restored:",
-  "Удалено без корзины:": "Permanently deleted:",
+  Восстановлено: "Restored",
+  "Удалено без корзины": "Permanently deleted",
   Пропущено: "Skipped",
   ". Проверьте доступ, изменения файлов и наличие другой копии.":
     ". Check permissions, file changes and whether another copy exists.",
@@ -75,9 +74,8 @@ export const en: Record<string, string> = {
   "лишних копий": "extra copies",
   "Проверяем компьютер…": "Scanning your PC…",
   "Проверка завершена": "Scan complete",
-  "Проверено файлов:": "Files scanned:",
   "Достигнут лимит": "Limit reached",
-  "Недоступно:": "Unavailable:",
+  Недоступно: "Unavailable",
   "Проверяем…": "Scanning…",
   Проверено: "Scanned",
   "Ожидает проверки": "Waiting",
@@ -87,7 +85,7 @@ export const en: Record<string, string> = {
   "Показаны первые 100 000 записей проверки":
     "Showing the first 100,000 scan results",
   "Карта личных папок": "Personal folder map",
-  "Кэш и временные файлы:": "Cache and temporary files:",
+  "Кэш и временные файлы": "Cache and temporary files",
   "Временные данные старше": "Temporary data older than",
   "дн.": "days",
   "Кэш браузеров Закройте браузеры перед очисткой":
@@ -99,7 +97,7 @@ export const en: Record<string, string> = {
   "Следы программ, которые могли быть удалены":
     "Possible leftovers from uninstalled apps",
   "Достигнут лимит в 100 000 файлов.": "The 100,000 file limit was reached.",
-  "Недоступных объектов:": "Unavailable items:",
+  "Недоступных объектов": "Unavailable items",
   Разрешения: "Permissions",
   Камера: "Camera",
   Микрофон: "Microphone",
@@ -125,7 +123,7 @@ export const en: Record<string, string> = {
   Копии: "Copies",
   "Открыть папку": "Open folder",
   "Показать ещё": "Show more",
-  "Выбрано:": "Selected:",
+  Выбрано: "Selected",
   "Снять выбор": "Clear selection",
   "Обработка…": "Processing…",
   Удалить: "Delete",
@@ -151,7 +149,6 @@ export const en: Record<string, string> = {
   "Все процессы": "All processes",
   "Параметры Windows": "Windows Settings",
   "Обновления Windows": "Windows updates",
-  "Программы (": "Apps (",
   "Поиск программ": "Search apps",
   "По имени": "By name",
   "Программы не найдены": "No apps found",
@@ -166,11 +163,11 @@ export const en: Record<string, string> = {
   "Проверьте перед удалением": "Review before deleting",
   Посмотреть: "Review",
   "Повторяющиеся файлы": "Duplicate files",
-  "Групп дубликатов:": "Duplicate groups:",
+  "Групп дубликатов": "Duplicate groups",
   Проверить: "Check",
   "Большие файлы": "Large files",
   "От 100 МБ": "100 MB and up",
-  "Записей при входе:": "Startup items:",
+  "Записей при входе": "Startup items",
   "Освободите место, сохранив файлы онлайн":
     "Save disk space by keeping files online",
   "Просмотр и изменение разрешений приложений":
@@ -187,9 +184,6 @@ export const en: Record<string, string> = {
   "Проверка обновлений системы": "Check for system updates",
   Конфиденциальность: "Privacy",
   "Разрешения и параметры Windows": "Windows permissions and settings",
-  "Закрепите звёздочкой действия, которыми пользуетесь чаще всего.":
-    "Star your most used tools to pin them here.",
-  "Инструменты (": "Tools (",
   "Поиск инструментов": "Search tools",
   "Инструменты не найдены": "No tools found",
   Избранное: "Favorites",
@@ -258,7 +252,7 @@ export const en: Record<string, string> = {
   Свернуть: "Minimize",
   Развернуть: "Maximize",
   Закрыть: "Close",
-  "Дополнительно удалено:": "Extra items removed:",
+  "Дополнительно удалено": "Extra items removed",
   "Вы выбрали личные файлы. Проверьте список.":
     "You selected personal files. Review the list.",
   Понятно: "Got it",
@@ -269,17 +263,15 @@ export const en: Record<string, string> = {
   "Системный том": "System volume",
   Свободно: "Free",
   "Анализируем весь том": "Analyzing the entire volume",
-  "Удалено файлов:": "Files deleted:",
-  "Папок:": "Folders:",
+  Папок: "Folders",
   "Удаление с диска": "Disk deletion",
   "ПКМ или ⋯ — действия с объектом. Delete — перейти к удалению.":
     "Right-click or use ⋯ for actions. Press Delete to review removal.",
   "Повторно проверяем связи перед удалением":
     "Rechecking app connections before deletion",
   "Ищем следы удалённых программ": "Looking for leftovers",
-  "Найдено файлов:": "Files found:",
-  "Удалено:": "Deleted:",
-  "Пропущено:": "Skipped:",
+  "Найдено файлов": "Files found",
+  Удалено: "Deleted",
   "Удаление потеряшек": "Delete leftovers",
   "Начать поиск": "Start search",
   "Кэш, журналы и дампы в AppData от 30 дней. Проверяем EXE, процессы, установки, службы и автозагрузку. Связь может быть неочевидной — проверьте пути.":
@@ -325,13 +317,13 @@ export const en: Record<string, string> = {
   Остальные: "Other items",
   "Личные папки": "Personal folders",
   "В группе должна остаться одна копия": "Keep at least one copy per group",
-  "Файлов:": "Files:",
+  Файлов: "Files",
   "Поиск в папке": "Search this folder",
   "Содержимое папки": "Folder contents",
   Действия: "Actions",
   "Поиск…": "Searching…",
   "Папка пуста": "Empty folder",
-  "Объектов:": "Items:",
+  Объектов: "Items",
   "Назад по истории": "Go back in history",
   Назад: "Back",
   "Вперёд по истории": "Go forward in history",
@@ -377,8 +369,8 @@ export const en: Record<string, string> = {
   "Пустая папка или раздел": "Empty folder or key",
   "В проверенных местах связанных данных не найдено":
     "No related data found in the locations checked",
-  "Пропущено общих или недоступных объектов:":
-    "Shared or unavailable items skipped:",
+  "Пропущено общих или недоступных объектов":
+    "Shared or unavailable items skipped",
   "Удалить программу": "Uninstall app",
   "и выбранные данные": "and selected data",
   "Запустится штатный деинсталлятор или откроются параметры Windows. Деинсталлятор может сам удалить часть данных. После проверки CleanMyWindows безвозвратно удалит выбранные остатки.":
@@ -392,8 +384,8 @@ export const en: Record<string, string> = {
   "» в окне Windows и нажмите «Проверить удаление». До подтверждения от Windows файлы останутся на месте.":
     "” in Windows and select Verify removal. Files will stay in place until Windows confirms removal.",
   "Программа удалена": "App uninstalled",
-  "Дополнительно удалено объектов:": "Extra items removed:",
-  "Пропущено объектов:": "Items skipped:",
+  "Дополнительно удалено объектов": "Extra items removed",
+  "Пропущено объектов": "Items skipped",
   "Остались после удаления": "Remaining items",
   "В проверенных местах остатков не найдено.":
     "No leftovers found in the locations checked.",
@@ -519,7 +511,6 @@ export const en: Record<string, string> = {
   "Все пользователи Run": "All users Run",
   "Мой профиль Ярлык": "My profile Shortcut",
   "Мой профиль Run": "My profile Run",
-  Недоступно: "Unavailable",
   "Удаление недоступно": "Deletion unavailable",
   "Реестр пользователя": "User registry",
   "Программа не найдена": "App not found",
@@ -605,7 +596,7 @@ export const en: Record<string, string> = {
 
   "Выбрать ветку": "Select branch",
   "Группа копий": "Duplicate group",
-  "Расположений:": "Locations:",
+  Расположений: "Locations",
   "Часть данных останется в папке": "Some items will stay in the folder",
   копия: "copy",
   копии: "copies",
@@ -1228,7 +1219,7 @@ export const en: Record<string, string> = {
   "Размер неизвестен": "Size unknown",
   "Последний замеченный запуск": "Last observed running",
   "Источник наблюдения — процессы Windows, опрошенные во время работы CleanMyWindows.":
-    "Source: Windows processes sampled while CleanMyWindows was running.",
+    "Based on Windows processes sampled while CleanMyWindows was running.",
   "Статус обновления проверяется вручную в Microsoft Store.":
     "Check for available updates manually in Microsoft Store.",
   "Проверить остатки": "Check leftovers",
@@ -1407,4 +1398,97 @@ export const en: Record<string, string> = {
   "Ничего не выбрано": "Nothing selected",
   "Пропущены облачные объекты": "Cloud items skipped",
   "Содержимое не скачивалось.": "No contents were downloaded.",
+  "Не удалось прочитать содержимое корзины": "Could not read the Recycle Bin",
+  "По дискам": "By drive",
+  "Содержимое корзины": "Recycle Bin contents",
+  "Здесь только файлы, уже помещённые в корзину Windows. Письма и вложения в почтовых ящиках не затрагиваются.":
+    "Only files already in the Windows Recycle Bin appear here. Mail and attachments in mailboxes are unaffected.",
+  "Выбрать диск": "Select drive",
+  "Очистить выбранные корзины?": "Empty selected Recycle Bins?",
+  "Остановить после этого диска": "Stop after this drive",
+  "Windows запросит подтверждение для каждого диска. Все объекты в этих корзинах будут удалены безвозвратно.":
+    "Windows will request confirmation for each drive. All items in those Recycle Bins will be permanently deleted.",
+  "Сверим исходный путь, имя, дату удаления и размер каждого объекта. Windows может запросить дополнительное подтверждение.":
+    "Each original path, name, deletion date and size will be checked again. Windows may request additional confirmation.",
+  "Поиск модели": "Find a model",
+  "По семейству": "By family",
+  "Локальные файлы GGUF. Составные модели и файлы работающего LM Studio защищены.":
+    "Local GGUF files. Multi-part models and files in use by LM Studio are protected.",
+  "Выбрать модель": "Select model",
+  "Другой тег использует те же данные. Освобождение места не гарантировано.":
+    "Another tag uses the same data. Reclaimed space is not guaranteed.",
+  "Контекст, токенов": "Context tokens",
+  "Оценка памяти": "Estimated memory",
+  "Ориентир для одного сеанса. Веса модели, 12 % на служебные данные и кэш ключей и значений для 32 слоёв, 8 голов по 128 элементов в FP16. Реальная архитектура может отличаться.":
+    "Estimate for one session. Weights, 12% overhead and a key-value cache for 32 layers and 8 heads of 128 elements at FP16. Actual architectures vary.",
+  "Свободная память": "Available RAM",
+  "Сейчас в видеопамяти": "Currently in VRAM",
+  "Доступная видеопамять не измерена. Запуск модели не проверялся.":
+    "Free VRAM is unknown. Model loading was not tested.",
+  "Будет удалён только указанный локальный файл GGUF. Восстановление возможно лишь из другой копии.":
+    "Only this local GGUF file will be deleted. Recovery requires another copy.",
+  "Ожидают отдельного подтверждения": "Waiting for separate confirmation",
+  "Выберите папку проекта": "Choose a project folder",
+  и: "and",
+  "Системные данные": "System data",
+  "Миниатюры, настройки, профили, резервные копии и история версий":
+    "Thumbnails, settings, profiles, backups and local versions",
+  "Просмотр временных копий вложений Outlook":
+    "Inspect temporary copies of Outlook attachments",
+  "Проверить промежуточные файлы в выбранном проекте":
+    "Review build artifacts in a project folder",
+  "Миниатюры Windows": "Windows thumbnails",
+  "Проверка настроек": "Check preferences",
+  "Локальная история документов": "Local document history",
+  "Резервные копии устройств": "Device backups",
+  "Вложения почты": "Mail attachments",
+  "Кэш проекта": "Project cache",
+  "Профили Windows": "Windows profiles",
+  "Файлы миниатюр контролирует Проводник. Освободить их можно через временные файлы в параметрах хранилища Windows.":
+    "File Explorer manages thumbnails. Use Temporary files in Windows Storage settings to remove them.",
+  "Проверяем структуру файлов настроек. Синтаксис JSON с комментариями может не поддерживаться. Исправляйте ошибки в самом приложении.":
+    "Checks settings file structure. JSON with comments can be unsupported. Repair preferences in the original app.",
+  "Редакции из локальной истории редакторов. Восстановление доступно в редакторе. Эти копии не участвуют в поиске дубликатов.":
+    "Revisions from local editor history. Restore them in your editor. These copies are excluded from duplicate cleanup.",
+  "Последняя завершённая копия определяется для каждого устройства отдельно. Откройте «Устройства Apple» и выберите «Управлять резервными копиями».":
+    "The last completed backup is identified for each device. In Apple Devices, choose Manage Backups.",
+  "Временные вложения классического Outlook. Нельзя подтвердить повторную загрузку и отсутствие правок, поэтому локальные копии защищены. Почтовые базы не открываются.":
+    "Temporary attachments from classic Outlook. Copies are protected because download availability and edit status cannot be verified. No mail database is opened.",
+  "Выберите корневую папку проекта. Ищем результаты промежуточной сборки Cargo, кэш Node.js и байт-код Python. При следующей сборке они будут созданы заново.":
+    "Choose a project folder. Cargo incremental output, Node.js caches and Python bytecode can be recreated on the next build.",
+  "Проверяем регистрацию профилей Windows. Отсутствие активного сеанса не означает, что данные можно удалять.":
+    "Check Windows profile registration. An inactive account can still have important data.",
+  "Профиль используется": "Active profile",
+  Зарегистрирован: "Registered",
+  "Перемещаемый профиль": "Roaming profile",
+  "Нет в списке профилей, владелец не подтверждён":
+    "Not registered, owner unconfirmed",
+  "Последняя версия": "Latest version",
+  "Предыдущая версия": "Previous version",
+  "Завершённая копия": "Completed backup",
+  "Структура распознана": "Recognized structure",
+  "Синтаксическая ошибка JSON": "JSON syntax error",
+  "Неизвестный формат": "Unknown format",
+  "Управляет Windows": "Managed by Windows",
+  "Промежуточный файл": "Build artifact",
+  "Только локальная копия": "Local copy only",
+  "Что проверить": "What to inspect",
+  "Почтовый источник": "Mail source",
+  "Прочие профили доступны администратору.":
+    "Other profiles require administrator access.",
+  "Thunderbird хранит вложения в почтовой базе. Отдельные копии не подтверждены.":
+    "Thunderbird stores attachments in mailboxes. Separate copies could not be verified.",
+  "Завершите сборку и проверьте доступ": "Finish the build and check access",
+  "Последняя успешная копия": "Latest successful backup",
+  "Параметры хранилища": "Storage settings",
+  "Кэш ИИ": "AI caches",
+  "Журналы и сбои": "Logs and crashes",
+  "Кэш программ": "App caches",
+  "старше порога проверки": "older than the scan threshold",
+  "Архивные журналы": "Rotated logs",
+  "Выбрать группу": "Select group",
+  "Закрепите нужные инструменты в избранном.":
+    "Pin the tools you use most to Favorites.",
+  Инструменты: "Tools",
+  Программы: "Apps",
 };

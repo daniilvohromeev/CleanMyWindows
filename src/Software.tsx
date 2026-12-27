@@ -350,8 +350,7 @@ export function Applications({
       </div>
       <div className="appCaption">
         <b>
-          {tr("Программы (")}
-          {displayed.length})
+          {tr("Программы")} <span className="quantity">{displayed.length}</span>
         </b>
         <small>
           {roster.loading
@@ -641,7 +640,7 @@ export function Applications({
               </div>
               <small>
                 {tr("Файлы")} {focused.footprint.files} {tr("Общие")}{" "}
-                {focused.footprint.shared} {tr("Пропущено: ")}
+                {focused.footprint.shared} {tr("Пропущено ")}
                 {focused.footprint.skipped}
               </small>
             </>

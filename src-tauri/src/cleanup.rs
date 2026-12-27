@@ -156,7 +156,7 @@ pub fn sources(
         let parent = dir.join(&rule.folder);
         match (rule.schema, rule.layout.as_str()) {
             (1, "chromium" | "mozilla") => list.profiles(rule, &parent, &browser_rules),
-            (1, "opera" | "electron" | "windows") => list.add(rule, &parent),
+            (1, "opera" | "electron" | "windows" | "logs") => list.add(rule, &parent),
             _ => list.record(k, parent, "unrecognized"),
         }
     }
@@ -278,6 +278,24 @@ pub fn allowed(kind: &str, path: &Path) -> bool {
     {
         return false;
     }
+    if kind.starts_with("rotation_") {
+        if owner(kind).is_none() {
+            return false;
+        }
+        if let Some((prefix, seq)) = name.rsplit_once(".log.") {
+            return !prefix.is_empty() && (seq == "old" || seq.parse::<u16>().is_ok_and(|v| v > 0));
+        }
+        if let Some(stem) = name.strip_suffix(".log") {
+            let tail = stem
+                .rsplit_once('_')
+                .or_else(|| stem.rsplit_once('-'))
+                .map_or("", |(_, date)| date);
+            return tail.len() == 8
+                && tail.bytes().all(|c| c.is_ascii_digit())
+                && tail.starts_with("20");
+        }
+        return false;
+    }
     if matches!(kind, "logs" | "reports") {
         return matches!(ext.as_str(), "dmp" | "mdmp" | "wer" | "etl" | "log");
     }
@@ -366,6 +384,7 @@ mod tests {
             fs::create_dir_all(&dir).unwrap();
             let sample = dir.join(match k.as_str() {
                 "logs" | "reports" => "test.dmp",
+                k if k.starts_with("rotation_") => "main.log.1",
                 _ => "sample.tmp",
             });
             assert!(
@@ -406,6 +425,32 @@ mod tests {
             fs::write(&sample, b"replacement").unwrap();
             assert!(!crate::matches_file(&item, &sample));
         }
+    }
+    #[test]
+    fn rotated_logs_require_a_known_owner_and_separate_filename() {
+        for kind in ["rotation_code", "rotation_claude", "rotation_lmstudio"] {
+            for file in [
+                "main.log",
+                "current.log",
+                "abc.trace",
+                "logs.json",
+                "Token.json",
+                "main.log.0",
+                "report.xls",
+                "chat.db",
+            ] {
+                assert!(!allowed(kind, Path::new(file)));
+            }
+            for file in [
+                "main.log.1",
+                "renderer.log.2",
+                "main.log.old",
+                "window-20251002.log",
+            ] {
+                assert!(allowed(kind, Path::new(file)))
+            }
+        }
+        assert!(!allowed("rotation_unknown", Path::new("test.log.1")));
     }
     #[test]
     fn deny_profile_data_and_active_apps() {

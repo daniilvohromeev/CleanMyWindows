@@ -238,13 +238,11 @@ const glyphs: Record<string, React.ReactNode> = {
     <path d="M66 138C25 137 24 83 63 81C76 32 148 45 144 95C177 98 174 138 144 138Z" />
   ),
   clean: (
-    <>
-      <circle cx="100" cy="97" r="49" />
-      <path
-        d="M100 60Q105 91 136 96Q105 101 100 132Q95 101 64 96Q95 91 100 60"
-        fill="#09964a"
-      />
-    </>
+    <g transform="rotate(32 100 100)">
+      <path d="M92 46Q92 37 100 37T108 46V91H92Z" />
+      <path d="M71 83H129Q137 83 137 92V100H63V92Q63 83 71 83Z" />
+      <path d="M64 106H136L147 148H125L121 124L119 148H99L95 126L90 148H53Z" />
+    </g>
   ),
   privacy: (
     <>
@@ -409,7 +407,7 @@ export function Gem({
 const rail: Record<string, string> = {
   cloud: "M8 23C-1 23 -1 11 8 11C11 1 25 4 24 14C31 15 31 23 24 23Z",
   assistant:
-    "M12 3Q13 13 3 15Q13 17 12 27Q14 17 24 15Q14 13 12 3ZM23 1Q23 6 18 7Q23 8 23 13Q24 8 29 7Q24 6 23 1Z",
+    "M5 11A10 10 0 0 1 25 11Q25 16 21 19L20 21H10L9 19Q5 16 5 11ZM10 23H20V25H10ZM12 27H18L16 29H14Z",
   smart:
     "M5 5Q5.5 3 8 3H23Q25 3 25.5 5L29 18Q29 20 26 20H4Q1 20 1.5 18Z M11 21H19L20 24H23V25H7V24H10Z",
   clean:

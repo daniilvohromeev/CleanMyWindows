@@ -1,6 +1,15 @@
 // Ollama is queried only after the user opens its inventory. No proxy,
 // redirects, custom hosts, API keys, model prompts or remote inference.
+pub mod studio;
 use serde::{Deserialize, Serialize};
+#[derive(Clone, Deserialize, Serialize, Default, Debug, PartialEq, Eq)]
+#[serde(default)]
+pub struct Details {
+    pub family: String,
+    pub parameter_size: String,
+    pub quantization_level: String,
+    pub format: String,
+}
 #[cfg(windows)]
 use std::collections::HashSet;
 const UNAVAILABLE: &str = "Локальный сервис Ollama недоступен. Запустите Ollama и обновите список.";
@@ -12,6 +21,12 @@ pub struct Model {
     pub size: u64,
     #[serde(default)]
     pub active: bool,
+    #[serde(default)]
+    pub details: Details,
+    #[serde(default)]
+    pub size_vram: Option<u64>,
+    #[serde(default)]
+    pub shared: bool,
 }
 #[cfg(windows)]
 #[derive(Deserialize)]
@@ -83,11 +98,21 @@ pub async fn list() -> Result<Plan, String> {
     {
         let mut models = get("tags").await?;
         let running = get("ps").await?;
+        let vram: std::collections::HashMap<_, _> = running
+            .iter()
+            .filter_map(|m| Some((m.digest.clone(), m.size_vram?)))
+            .collect();
         let active = running
             .into_iter()
             .map(|m| m.digest)
             .collect::<HashSet<_>>();
+        let mut counts = std::collections::HashMap::<String, usize>::new();
+        for row in &models {
+            *counts.entry(row.digest.clone()).or_default() += 1
+        }
         for model in &mut models {
+            model.size_vram = vram.get(&model.digest).copied();
+            model.shared = counts[&model.digest] > 1;
             model.active = active.contains(&model.digest) || !valid(model)
         }
         models.sort_by_key(|m| std::cmp::Reverse(m.size));
@@ -142,6 +167,9 @@ mod tests {
             digest: "d".repeat(64),
             size: 32,
             active: false,
+            details: Default::default(),
+            size_vram: None,
+            shared: false,
         };
         let mut plan = Plan {
             token: "current".into(),

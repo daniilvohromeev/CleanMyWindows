@@ -133,7 +133,7 @@ async function safety({ page, button, click, nav, sheet, snap }) {
   await click("Удалить");
   assert.doesNotMatch(await sheet.innerText(), /Исландия/);
   await click("Отмена");
-  await click(/Все выбранные \(2\)/);
+  await click(/Все выбранные 2/);
   await click("Удалить");
   assert.match(await sheet.innerText(), /Исландия/);
   await click("Отмена");
@@ -295,7 +295,7 @@ async function diskLevel({ page, click, nav, snap, sheet }) {
   await page.getByPlaceholder("Поиск в папке").fill("Data 147.");
   await row("Data 147.txt").waitFor();
   await click("Выбрать всё на уровне");
-  assert.match(await bar.innerText(), /Выбрано: 1 /);
+  assert.match(await bar.innerText(), /Выбрано 1 /);
 }
 async function fileFacts({ page, nav, click, choice, sheet, snap }) {
   await nav("Мои файлы");
@@ -833,6 +833,81 @@ async function care({ page, nav, click, sheet, snap, choice }) {
   await page.locator(".module").last().click();
   await page.getByText(/Проверены только загрузки/).waitFor();
 }
+async function assets({ page, click, nav, choice, sheet, snap }) {
+  await nav("Мои инструменты");
+  await click("Открыть Системные данные");
+  await page.getByText("thumbcache_256.db", { exact: true }).waitFor();
+  await snap("managed-thumbnails");
+  await choice("Что проверить", "Проверка настроек");
+  await page.getByText("Синтаксическая ошибка JSON").waitFor();
+  await snap("settings-check");
+  await choice("Что проверить", "Резервные копии устройств");
+  await page.getByText("Последняя успешная копия").waitFor();
+  assert.equal(await page.locator(".bulkRow input").count(), 0);
+  await snap("device-copies");
+  await choice("Что проверить", "Вложения почты");
+  await choice("Почтовый источник", "Outlook / Work");
+  assert.equal(await page.locator(".bulkRow").count(), 1);
+  await click(/Быстрый просмотр Report/);
+  await sheet.locator("pre").waitFor();
+  await page.keyboard.press("Escape");
+  await choice("Что проверить", "Кэш проекта");
+  await click("Выбрать папку");
+  await page.locator(".bulkRow input").first().check();
+  await snap("build-data");
+  await click(/Удалить 21/);
+  assert.doesNotMatch(await sheet.innerText(), /work-products/);
+  await click("Отмена");
+  await nav("Очистка");
+  await click("Сканировать");
+  await click("Кэш ИИ");
+  assert.match(
+    await page.locator(".cleanupGroup").first().innerText(),
+    /Claude/,
+  );
+  await page.locator(".cleanupGroup .bulkRow input").first().check();
+  await click("Все файлы");
+  assert.equal(
+    await page.locator(".cleanupGroup .file input:checked").count(),
+    1,
+  );
+  await snap("cleanup-tree");
+}
+async function storageTools({ page, nav, click, sheet, snap, choice }) {
+  await nav("Мои инструменты");
+  await click("Открыть Корзина Windows");
+  await click("Содержимое корзины");
+  await page.locator(".binItem").first().waitFor();
+  assert.equal(await page.locator(".binItem").count(), 2);
+  await page.locator(".binItem input").first().check();
+  await snap("bin-files");
+  await click("Удалить навсегда");
+  assert.match(await sheet.innerText(), /Downloads/);
+  assert.doesNotMatch(await sheet.innerText(), /Documents/);
+  await sheet.getByRole("button", { name: "Удалить навсегда" }).click();
+  await click("Готово");
+  assert.equal(await page.locator(".binItem").count(), 1);
+  assert.match(await page.locator(".binItem").innerText(), /Documents/);
+  await nav("Мои инструменты");
+  await click("Открыть Модели Ollama");
+  await click("LM Studio");
+  await choice("Сортировка", "По имени");
+  await page.locator(".modelRow").first().waitFor();
+  assert.equal(await page.locator(".modelRow").count(), 2);
+  await click(/Свойства Sample-8B-Q4/);
+  await choice("Контекст, токенов", "8 192");
+  await snap("model-estimate");
+  await click("Готово");
+  await page.locator(".modelRow input").first().check();
+  await page.locator(".modelRow input").nth(1).check();
+  await click("Проверить очередь");
+  await snap("model-select");
+  await click("Удалить навсегда");
+  await click("Отмена");
+  await click("Готово");
+  assert.equal(await page.locator(".modelRow").count(), 1);
+  assert.match(await page.locator(".modelRow").innerText(), /Q8_0/);
+}
 async function careTools({ page, nav, click, sheet, snap, choice }) {
   await nav("Приватность");
   await click("Сканировать");
@@ -1091,6 +1166,8 @@ const scenarios = [
   continuation,
   draft,
   care,
+  assets,
+  storageTools,
   careTools,
   safety,
   drives,

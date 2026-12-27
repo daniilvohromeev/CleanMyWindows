@@ -235,7 +235,7 @@ export function Uninstall({
                 />
                 {tr("Все в разделе")}
                 <b>
-                  {tr("Выбрано: ")}
+                  {tr("Выбрано ")}
                   {chosen.length}
                   {tr(" из ")}
                   {plan.groups.length}{" "}
@@ -332,7 +332,7 @@ export function Uninstall({
           )}
           {plan.skipped > 0 && (
             <small className="warn">
-              {tr("Пропущено общих или недоступных объектов: ")}
+              {tr("Пропущено общих или недоступных объектов ")}
               {plan.skipped}
             </small>
           )}
@@ -359,6 +359,7 @@ export function Uninstall({
                   {g.parts?.length ? (
                     <details open={!selected.has(g.id)}>
                       <summary>
+                        <ChevronRight className="disclosure" size={15} />
                         {tr("Файлы")}{" "}
                         <span className="quantity">{g.details.length}</span>{" "}
                         {size(g.size)}
@@ -409,12 +410,12 @@ export function Uninstall({
             {tr(" Программа удалена")}
           </h3>
           <p>
-            {tr("Дополнительно удалено объектов: ")}
+            {tr("Дополнительно удалено объектов ")}
             {result.removed}.
           </p>
           {result.skipped > 0 && (
             <p className="warn">
-              {tr("Пропущено объектов: ")}
+              {tr("Пропущено объектов ")}
               {result.skipped}
             </p>
           )}

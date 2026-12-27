@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod applications;
 mod diagnostics;
+mod maintenance;
 mod tray;
 mod updates;
 use cleanmywindows::*;
@@ -40,7 +41,10 @@ struct Store {
     protections: Mutex<protection::Rules>,
     packages: Mutex<winget::List>,
     models: Mutex<models::Plan>,
+    studio: Mutex<models::studio::Inventory>,
     bins: Mutex<Vec<resources::Bin>>,
+    recycled: Mutex<recycle::Review>,
+    assets: Mutex<std::collections::HashMap<String, library::Inventory>>,
     areas: Mutex<Vec<resources::Area>>,
     folders: Mutex<Vec<volumes::Source>>,
     scope: Mutex<Option<volumes::Source>>,
@@ -366,6 +370,20 @@ async fn analyze(
                 let _ = app.emit("progress", (n, kind));
             },
         )?;
+        if scope == "smart" && !blocked.contains("clean") {
+            if !blocked.contains("bins") {
+                let bins = resources::bins();
+                if !bins.is_empty() {
+                    report.recycle = Some(bins.iter().map(|b| b.bytes.max(0) as u64).sum());
+                }
+            }
+            if !blocked.contains("mail") {
+                let mail = library::Inventory::scan("mail", &rules.for_scope("mail"), &state.stop)?;
+                report.partial_mail =
+                    mail.skipped != 0 || mail.limited || !mail.unavailable.is_empty();
+                report.attachments = Some(mail.rows.iter().map(|r| r.bytes).sum());
+            }
+        }
         report.disabled = blocked.into_iter().collect();
         report.quick = quick;
         report.skipped += sources.omitted.iter().map(|c| c.skipped).sum::<usize>();
@@ -546,6 +564,7 @@ async fn launch(target: String, id: Option<String>, app: tauri::AppHandle) -> Re
             "updates" => "ms-windows-store://downloadsandupdates",
             "windows" => "ms-settings:windowsupdate",
             "storage" => "ms-settings:storagesense",
+            "temporary" => "ms-settings:storagesense",
             "privacy" => "ms-settings:privacy-general",
             "camera" => "ms-settings:privacy-webcam",
             "microphone" => "ms-settings:privacy-microphone",
@@ -1046,8 +1065,16 @@ fn main() {
             package_list,
             applications::package_details,
             applications::package_alerts,
+            maintenance::studio_list,
+            maintenance::studio_model,
             model_list,
             model_remove,
+            maintenance::asset_list,
+            maintenance::attachment_preview,
+            maintenance::clean_build,
+            maintenance::local_profiles,
+            maintenance::bin_items,
+            maintenance::bin_remove,
             bin_list,
             empty_bin,
             inspect_resources,

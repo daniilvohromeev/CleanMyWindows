@@ -1,15 +1,16 @@
 import { FolderGlyph } from "./StorageArt";
 import { useEffect, useState } from "react";
-import { HardDrive, Trash2, Boxes, Server, RefreshCw } from "./Glyphs";
+import { AssetReview } from "./AssetReview";
+import { Recycle } from "./Recycle";
+import { Models } from "./Models";
+import { Server, RefreshCw } from "./Glyphs";
 import { call, size } from "./api";
-import { Sheet } from "./Safety";
+
 import { ScrollBox } from "./Controls";
 import { tr, locale } from "./i18n";
 
-export type Diagnostic = "models" | "bins" | "resources";
-type Model = { name: string; digest: string; size: number; active: boolean };
-type Models = { models: Model[]; token: string };
-type Bin = { source: string; drive: string; count: number; bytes: number };
+export type Diagnostic =
+  "models" | "bins" | "resources" | "assets" | "mail" | "build";
 type Area = {
   name: string;
   path: string;
@@ -20,40 +21,32 @@ type Area = {
   limited: boolean;
   large: { name: string; bytes: number }[];
 };
-export function ResourceScreen({
-  tool,
-  progress,
-  lock,
-  done,
-  notify,
-}: {
+export type ToolProps = {
   tool: Diagnostic;
   progress: [number, string];
   lock: (on: boolean) => void;
   done: (section: string, detail: string) => void;
   notify: (x: unknown) => void;
-}) {
-  const [models, setModels] = useState<Models>();
+};
+export function ResourceScreen(props: ToolProps) {
+  if (props.tool === "bins") return <Recycle {...props} />;
+  if (props.tool === "models") return <Models {...props} />;
+  if (props.tool !== "resources") return <AssetReview {...props} />;
+  return <Inventory {...props} />;
+}
+function Inventory({ tool, progress, lock, notify }: ToolProps) {
   const [areas, setAreas] = useState<Area[]>();
-  const [bins, setBins] = useState<Bin[]>();
-  const [pending, ask] = useState<Bin | Model>();
+
   const [working, load] = useState(false);
   const [error, warn] = useState("");
-  const title =
-    tool === "models"
-      ? tr("Модели Ollama")
-      : tool === "resources"
-        ? tr("Среды разработки и ИИ")
-        : tr("Корзина Windows");
+  const title = tr("Среды разработки и ИИ");
   async function scan() {
     if (working) return;
     load(true);
     lock(true);
     warn("");
     try {
-      if (tool === "bins") setBins(await call<Bin[]>("bin_list"));
-      else if (tool === "models") setModels(await call<Models>("model_list"));
-      else setAreas(await call<Area[]>("inspect_resources"));
+      setAreas(await call<Area[]>("inspect_resources"));
     } catch (e) {
       warn(String(e));
     } finally {
@@ -64,44 +57,7 @@ export function ResourceScreen({
   useEffect(() => {
     void scan();
   }, []);
-  async function act() {
-    if (!pending || working) return;
-    load(true);
-    lock(true);
-    warn("");
-    try {
-      if ("digest" in pending) {
-        await call("model_remove", {
-          token: models?.token,
-          digest: pending.digest,
-          name: pending.name,
-        });
-        done(title, pending.name);
-        setModels(await call<Models>("model_list"));
-      } else {
-        const next = await call<Bin>("empty_bin", { source: pending.source });
-        const detail =
-          pending.drive +
-          " " +
-          tr("Удалено: ") +
-          Math.max(0, pending.count - next.count);
-        done(title, detail);
-        setBins((prev) =>
-          prev?.map((row) => (row.source === next.source ? next : row)),
-        );
-      }
-    } catch (e) {
-      warn(String(e));
-      setModels(undefined);
-      setBins(undefined);
-    } finally {
-      load(false);
-      lock(false);
-      ask(undefined);
-    }
-  }
-  const rows =
-    tool === "models" ? models?.models : tool === "bins" ? bins : areas;
+  const rows = areas;
   const labels: Record<string, string> = {
     virtual: tr("Виртуальный диск"),
     models: tr("Хранилище моделей"),
@@ -120,19 +76,11 @@ export function ResourceScreen({
         </button>
       </div>
       <small>
-        {tool === "bins"
-          ? tr(
-              "Содержимое уже в корзине. Обычная очистка не отправляет сюда файлы.",
-            )
-          : tool === "models"
-            ? tr(
-                "Локальная служба 127.0.0.1. У моделей могут быть общие данные, объёмы не складываются.",
-              )
-            : tr(
-                "Только диагностика. Размер кэша или виртуального диска не означает, что весь объём можно освободить.",
-              )}
+        {tr(
+          "Только диагностика. Размер кэша или виртуального диска не означает, что весь объём можно освободить.",
+        )}
       </small>
-      {working && !pending ? (
+      {working ? (
         <div className="empty analysisProgress">
           <Server size={32} />
           <b>{tr("Получаем сведения…")}</b>
@@ -181,7 +129,7 @@ export function ResourceScreen({
                   {(area.limited || area.skipped > 0) && (
                     <small className="warn">
                       {tr("Проверено частично")}
-                      {tr(" Пропущено: ")}
+                      {tr(" Пропущено ")}
                       {area.skipped}
                     </small>
                   )}
@@ -196,102 +144,9 @@ export function ResourceScreen({
                   </button>
                 </details>
               ))}
-              {models?.models.map((m) => (
-                <div key={m.name} className="line">
-                  <Boxes size={22} />
-                  <span className="text">
-                    <b>{m.name}</b>
-                    <small>
-                      {m.active
-                        ? tr("Используется или недоступна для удаления")
-                        : tr("На этом ПК")}
-                    </small>
-                  </span>
-                  <b>{size(m.size)}</b>
-                  <button
-                    className="soft"
-                    aria-label={tr("Удалить") + " " + m.name}
-                    disabled={m.active || working}
-                    onClick={() => ask(m)}
-                  >
-                    <Trash2 size={16} />
-                    {tr("Удалить")}
-                  </button>
-                </div>
-              ))}
-              {bins?.map((b) => (
-                <div key={b.source} className="line">
-                  <HardDrive size={21} />
-                  <span className="text">
-                    <b>{b.drive}</b>
-                    <small>
-                      {tr("Объектов: ")}
-                      {b.count.toLocaleString(locale())}
-                    </small>
-                  </span>
-                  <b>{size(b.bytes)}</b>
-                  <button
-                    className="soft"
-                    aria-label={tr("Очистить") + " " + b.drive}
-                    disabled={!b.count || working}
-                    onClick={() => ask(b)}
-                  >
-                    {tr("Очистить")}
-                  </button>
-                </div>
-              ))}
             </>
           )}
         </ScrollBox>
-      )}
-      {pending && (
-        <Sheet
-          title={
-            "digest" in pending
-              ? tr("Удалить локальную модель?")
-              : tr("Очистить корзину этого диска?")
-          }
-          busy={working}
-          close={() => ask(undefined)}
-          actions={
-            <>
-              <button
-                className="soft"
-                disabled={working}
-                onClick={() => ask(undefined)}
-              >
-                {tr("Отмена")}
-              </button>
-              <button className="soft danger" disabled={working} onClick={act}>
-                {working ? tr("Обработка…") : tr("Удалить навсегда")}
-              </button>
-            </>
-          }
-        >
-          {"digest" in pending ? (
-            <>
-              <div className="pathText">
-                {pending.name} {size(pending.size)}
-              </div>
-              <p>
-                {tr(
-                  "Ollama удалит выбранную модель. Локальные изменения могут быть потеряны. Для повторной загрузки может понадобиться интернет.",
-                )}
-              </p>
-            </>
-          ) : (
-            <>
-              <div className="pathText">
-                {pending.drive} {pending.count} {size(pending.bytes)}
-              </div>
-              <p>
-                {tr(
-                  "Windows запросит подтверждение очистки всей корзины этого диска. Действие нельзя отменить.",
-                )}
-              </p>
-            </>
-          )}
-        </Sheet>
       )}
     </>
   );

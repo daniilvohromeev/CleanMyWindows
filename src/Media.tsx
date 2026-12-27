@@ -22,7 +22,12 @@ import { Select, ScrollBox } from "./Controls";
 import { type ClockKey, type Grouping, types, fileDate } from "./fileFacts";
 import "./media.css";
 
-type Reference = { id: string; path: string; token?: string };
+type Reference = {
+  id: string;
+  path: string;
+  token?: string;
+  attachment?: boolean;
+};
 type Preview = {
   created?: number;
   accessed?: number;
@@ -103,11 +108,14 @@ function Viewer({ view, close }: { view: View; close: () => void }) {
     }
     const timer = setTimeout(
       () =>
-        void call<Preview>("preview_file", {
-          id: item.id,
-          token: item.token ?? null,
-          thumb: false,
-        })
+        void call<Preview>(
+          item.attachment ? "attachment_preview" : "preview_file",
+          {
+            id: item.id,
+            token: item.token ?? null,
+            thumb: false,
+          },
+        )
           .then((p) => {
             if (current) setData(p);
           })
@@ -542,11 +550,11 @@ export function Similar({
       </div>
       <small>
         <span>
-          {tr("Проверено файлов: ")}
+          {tr("Проверено файлов ")}
           {report.checked}
         </span>{" "}
         <span className="readout">
-          {tr("Пропущено: ")}
+          {tr("Пропущено ")}
           {report.skipped}
         </span>
         {report.limited
@@ -664,7 +672,7 @@ export function Similar({
                     <span className="readout">{size(sum(list))}</span>
                   </b>
                   <small>
-                    {tr("Выбрано: ")}
+                    {tr("Выбрано ")}
                     {assigned.length}{" "}
                     <span className="readout">{size(sum(assigned))}</span>
                   </small>
@@ -776,7 +784,7 @@ export function Similar({
       </ScrollBox>
       <footer>
         <b>
-          {tr("Выбрано: ")}
+          {tr("Выбрано ")}
           {selected.length}{" "}
           <span className="readout">{size(sum(selected))}</span>
         </b>

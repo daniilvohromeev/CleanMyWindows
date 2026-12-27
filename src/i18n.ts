@@ -93,12 +93,12 @@ const parts = [
   "файлов",
   "из",
   "Кэш DNS очищен",
-  "Найдено файлов:",
-  "Удалено:",
-  "Пропущено:",
-  "Удалено файлов:",
-  "Папок:",
-  "Дополнительно удалено:",
+  "Найдено файлов",
+  "Удалено",
+  "Пропущено",
+  "Удалено файлов",
+  "Папок",
+  "Дополнительно удалено",
   "Включить",
   "Отключить",
   "Убрать",
@@ -109,7 +109,9 @@ const parts = [
   "ТБ",
 ];
 export function historyDetail(detail: string) {
-  const clean = detail.replace(/\s*\u00b7\s*/gu, " ");
+  const clean = detail
+    .replace(/\s*\u00b7\s*/gu, " ")
+    .replace(/(\p{L}{3,}): (?=\d)/gu, "$1 ");
   const pos = clean.lastIndexOf(" ");
   if (
     pos >= 0 &&
@@ -117,7 +119,7 @@ export function historyDetail(detail: string) {
   )
     return clean.slice(0, pos + 1) + historyTitle(clean.slice(pos + 1));
   const split = clean.match(
-    /^(.*)( (?:Дополнительно удалено|Extra items removed): \d+)$/,
+    /^(.*)( (?:Дополнительно удалено|Extra items removed) \d+)$/,
   );
   let value = split?.[2] ?? clean;
   for (const k of parts) {

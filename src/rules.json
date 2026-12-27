@@ -1,5 +1,5 @@
 {
-  "version": "2026.12.1",
+  "version": "2026.12.2",
   "recognition": "Known directory layout and file types only. No inference from product version. Unknown variants are skipped.",
   "rules": [
     {
@@ -824,6 +824,325 @@
         ".db",
         ".sqlite",
         ".zip"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "lmstudio",
+      "folder": "LM Studio",
+      "owner": "LM Studio",
+      "process": "LM Studio.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "cherryStudio",
+      "folder": "CherryStudio",
+      "owner": "Cherry Studio",
+      "process": "Cherry Studio.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "zedCopilot",
+      "folder": "GitHub Copilot",
+      "owner": "GitHub Copilot",
+      "process": "GitHubCopilot.exe",
+      "layout": "electron",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "Cache",
+        "Code Cache",
+        "GPUCache",
+        "DawnCache"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "rotation_code",
+      "folder": "Code",
+      "owner": "Visual Studio Code",
+      "process": "Code.exe",
+      "layout": "logs",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "logs"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex",
+        "main.log",
+        "current.log",
+        "renderer.log"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "rotation_cursor",
+      "folder": "Cursor",
+      "owner": "Cursor",
+      "process": "Cursor.exe",
+      "layout": "logs",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "logs"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex",
+        "main.log",
+        "current.log",
+        "renderer.log"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "rotation_windsurf",
+      "folder": "Windsurf",
+      "owner": "Windsurf",
+      "process": "Windsurf.exe",
+      "layout": "logs",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "logs"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex",
+        "main.log",
+        "current.log",
+        "renderer.log"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "rotation_claude",
+      "folder": "Claude",
+      "owner": "Claude",
+      "process": "Claude.exe",
+      "layout": "logs",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "logs"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex",
+        "main.log",
+        "current.log",
+        "renderer.log"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "rotation_discord",
+      "folder": "discord",
+      "owner": "Discord",
+      "process": "Discord.exe",
+      "layout": "logs",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "logs"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex",
+        "main.log",
+        "current.log",
+        "renderer.log"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "rotation_slack",
+      "folder": "Slack",
+      "owner": "Slack",
+      "process": "slack.exe",
+      "layout": "logs",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "logs"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex",
+        "main.log",
+        "current.log",
+        "renderer.log"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "rotation_postman",
+      "folder": "Postman",
+      "owner": "Postman",
+      "process": "Postman.exe",
+      "layout": "logs",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "logs"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex",
+        "main.log",
+        "current.log",
+        "renderer.log"
+      ],
+      "schema": 1
+    },
+    {
+      "kind": "rotation_lmstudio",
+      "folder": "LM Studio",
+      "owner": "LM Studio",
+      "process": "LM Studio.exe",
+      "layout": "logs",
+      "base": "roaming",
+      "source": "https://www.electronjs.org/docs/latest/api/app#appgetpathname",
+      "children": [
+        "logs"
+      ],
+      "protected": [
+        "Local Storage",
+        "Session Storage",
+        "IndexedDB",
+        "User",
+        "Network",
+        "Partitions",
+        "Preferences",
+        "Local State",
+        "config.json",
+        "sql",
+        "attachments.noindex",
+        "main.log",
+        "current.log",
+        "renderer.log"
       ],
       "schema": 1
     }
