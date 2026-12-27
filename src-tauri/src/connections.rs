@@ -77,3 +77,53 @@ pub async fn online_trash(
 ) -> Result<()> {
     off_thread(app, move |r| r.drive_trash(&account, &ticket, &job)).await
 }
+use cleanmywindows::online::mail;
+#[tauri::command]
+pub async fn mail_read(
+    app: AppHandle,
+    account: String,
+    job: String,
+    more: bool,
+) -> Result<mail::Page> {
+    off_thread(app, move |r| r.mail_read(&account, &job, more)).await
+}
+#[tauri::command]
+pub async fn mail_preview(
+    app: AppHandle,
+    account: String,
+    key: String,
+    job: String,
+) -> Result<mail::Preview> {
+    off_thread(app, move |r| r.mail_preview(&account, &key, &job)).await
+}
+#[tauri::command]
+pub async fn mail_sizes(
+    app: AppHandle,
+    account: String,
+    keys: Vec<String>,
+    job: String,
+) -> Result<Vec<mail::Sizes>> {
+    off_thread(app, move |r| r.mail_sizes(&account, keys, &job)).await
+}
+#[tauri::command]
+pub async fn mail_subscriptions(app: AppHandle, account: String, key: String) -> Result<()> {
+    off_thread(app, move |r| r.mail_subscriptions(&account, &key)).await
+}
+#[tauri::command]
+pub fn mail_review(
+    state: tauri::State<Store>,
+    account: String,
+    keys: Vec<String>,
+    action: mail::Action,
+) -> Result<mail::Review> {
+    state.online.mail_review(&account, keys, action)
+}
+#[tauri::command]
+pub async fn mail_apply(
+    app: AppHandle,
+    account: String,
+    ticket: String,
+    job: String,
+) -> Result<Vec<mail::Outcome>> {
+    off_thread(app, move |r| r.mail_apply(&account, &ticket, &job)).await
+}

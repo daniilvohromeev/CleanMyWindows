@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
     "test:browser": "node tests/browser-care.mjs",
+    "test:mail": "node tests/mail-rules.mjs",
     "test:ui": "node tests/ui.mjs",
     "test:features": "node tests/features.mjs",
     "test:layout": "node tests/layout.mjs",

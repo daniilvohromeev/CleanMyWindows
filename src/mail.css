@@ -1,0 +1,143 @@
+.mailTabs .link {
+  margin-left: auto;
+  align-self: center;
+  color: var(--ice);
+}
+.mailTools > label:first-child {
+  flex: none;
+}
+.mailTools .iconKey.on {
+  background: var(--active);
+}
+.mailProgress,
+.mailFooter,
+.mailFooter > div {
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.mailProgress .link,
+.mailFooter .link {
+  align-self: center;
+}
+.mailProgress > small:first-child {
+  margin-right: auto;
+}
+.mailProgress > small:first-child b {
+  font-variant-numeric: tabular-nums;
+}
+.scroll .line.mailRow,
+.scroll .line.mailAuthor {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) 126px 82px 31px;
+  column-gap: 13px;
+  font-size: 14px;
+}
+.mailRow .launchDetail,
+.mailAuthorToggle {
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  text-align: left;
+  padding-block: 2px;
+}
+.mailRow .launchDetail {
+  flex-direction: column;
+}
+.mailRow .launchDetail small,
+.mailAuthorToggle .text small {
+  direction: ltr;
+}
+.mailRow .launchDetail b {
+  font-weight: 450;
+}
+.mailRow .launchDetail .newMail {
+  font-weight: 650;
+}
+.mailRow > b,
+.mailRow > small,
+.mailAuthor > b,
+.mailAuthor > small,
+.mailAuthor > .readout {
+  text-align: right;
+  font-size: 13px;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.mailRow > .plain,
+.mailAuthor > .plain {
+  width: 31px;
+  height: 31px;
+  grid-column: -2;
+}
+.mailAuthorToggle {
+  align-items: center;
+  gap: 9px;
+}
+.mailAuthorToggle .text {
+  min-width: 0;
+  align-items: stretch;
+}
+.mailAuthorToggle svg {
+  flex: none;
+}
+.mailAuthorToggle:hover b {
+  color: var(--ice);
+}
+.mailAuthor:has(> .link),
+.scroll .line.mailAuthor:has(> small),
+.scroll .line.mailAuthor:has(> .link) {
+  grid-template-columns: 18px minmax(0, 1fr) 98px 75px 96px 31px;
+}
+.mailAuthor > .link {
+  justify-self: end;
+}
+.scroll .line.nestedMail {
+  padding-left: calc(var(--inset) + 32px);
+  min-height: 46px;
+  padding-block: 9px;
+}
+.scroll .line.nestedMail:has(:checked) {
+  background: var(--highlight);
+}
+.scroll .line.draftMail {
+  grid-template-columns: minmax(0, 1fr) 126px 82px;
+}
+.mailBody {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  line-height: 1.55;
+  user-select: text;
+  direction: ltr;
+  unicode-bidi: plaintext;
+}
+.mailResult > small {
+  max-width: 48%;
+  text-align: right;
+  white-space: normal;
+}
+@media (max-width: 1050px) {
+  .mailTabs {
+    gap: 2px;
+  }
+  .mailTabs button {
+    padding-inline: 10px;
+  }
+  .mailProgress,
+  .mailFooter,
+  .mailFooter > div {
+    gap: 9px;
+  }
+  .mailTools .search input {
+    width: 140px;
+  }
+}
+.mailCounts {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+.mailCounts span {
+  white-space: nowrap;
+}

@@ -487,8 +487,10 @@ name = "cleanmywindows"
 version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
+ "chrono",
  "dirs",
  "getrandom 0.4.4",
+ "html5ever",
  "image",
  "plist",
  "reqwest",

@@ -939,7 +939,7 @@ export function AccountPage({
   return (
     <>
       <header>
-        <Gem name={mail ? "tools" : "cloud"} />
+        <Gem name={mail ? "mail" : "cloud"} />
         <div className="headingText">
           <h2>
             {current

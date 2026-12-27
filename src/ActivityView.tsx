@@ -126,6 +126,7 @@ export function ActivityReport({
   const type: Record<string, string> = {
     ...kinds,
     cloud: e.source?.provider || tr("Облако"),
+    mail: tr("Почта"),
     dns: tr("Кэш DNS"),
     updates: tr("Обновления WinGet"),
     removal: tr("Удаление программы"),

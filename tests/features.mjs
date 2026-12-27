@@ -458,6 +458,124 @@ async function media({ page, click, button, nav, sheet, snap, choice }) {
   assert.equal(await row("Games").count(), 1);
 }
 
+async function mailbox({ page, nav, click, snap, sheet, choice }) {
+  await page.goto(url + "/?mailError");
+  await nav("Мои инструменты");
+  await click("Открыть Gmail");
+  await click("Подключить Gmail");
+  await click("Открыть пример");
+  const rows = page.locator(".mailRow");
+  await rows.first().waitFor();
+  await snap("mail-inbox");
+  await click("Проверить все");
+  await page.getByText("Artists digest 5", { exact: true }).waitFor();
+  assert.equal(await rows.count(), 15);
+  const box = (name) => page.getByRole("checkbox", { name, exact: true });
+  assert.ok(await box("Project dates").isDisabled());
+  await click("Открыть Winter collection");
+  await click("Прочитать текст");
+  await sheet.locator(".mailBody").waitFor();
+  assert.equal(await sheet.locator("img").count(), 0);
+  await snap("mail-text");
+  await click("Готово");
+  await click("Подборки");
+  await snap("mail-collections");
+  assert.equal(await rows.filter({ hasText: "Winter collection" }).count(), 1);
+  await click("Отправители");
+  await box("Выбрать отправителя news@studio.test").check();
+  await click("Письма отправителя news@studio.test");
+  assert.equal(await page.locator(".nestedMail input:checked").count(), 3);
+  await snap("mail-sender");
+  assert.equal(await page.locator(".nestedMail .plain").count(), 0);
+  assert.equal(await page.locator(".nestedMail .text small").count(), 0);
+  assert.equal(
+    await page.locator(".mailAuthor").filter({ hasText: "3 письма" }).count(),
+    1,
+  );
+  const sender = page
+    .locator(".mailAuthor")
+    .filter({ hasText: "news@studio.test" });
+  await sender
+    .getByRole("button", { name: "Защитить отправителя news@studio.test" })
+    .click();
+  assert.equal(await page.locator(".nestedMail input:checked").count(), 0);
+  await sender
+    .getByRole("button", { name: "Снять защиту отправителя news@studio.test" })
+    .click();
+  await click("Письма");
+  await box("Winter collection").check();
+  await box("New workshop").check();
+  const search = page.getByPlaceholder("Тема или отправитель");
+  await search.fill("Winter");
+  await page.locator(".mailFooter .danger").click();
+  assert.match(await sheet.innerText(), /Winter collection/);
+  assert.doesNotMatch(await sheet.innerText(), /New workshop/);
+  await snap("mail-hidden");
+  await click("Отмена");
+  await search.fill("");
+  await page.locator(".mailFooter .soft").first().click();
+  await sheet.locator(".reviewConsent input").check();
+  await sheet.locator(".buttons .soft.accent").click();
+  await sheet.getByText(/лимит сервиса/i).waitFor();
+  await snap("mail-retry");
+  await click(/Проверить повторно 1/);
+  await sheet.locator(".reviewConsent input").check();
+  await sheet.locator(".buttons .soft.accent").click();
+  await sheet.getByText("Выполнено").waitFor();
+  await click("Готово");
+  await click("Размеры вложений");
+  await click(/Проверить размеры/);
+  await page.getByText(/Размеры вложений проверены/).waitFor();
+  await click("Фильтры писем");
+  await choice("Размеры вложений", "От 10 МБ");
+  await snap("mail-attachment-filter");
+  await click("Применить");
+  assert.equal(await rows.count(), 2);
+  await click("Черновики");
+  assert.equal(await rows.count(), 1);
+  assert.equal(await rows.locator("input").count(), 0);
+  await snap("mail-drafts");
+  await click("Спам");
+  assert.equal(await rows.count(), 1);
+  await box("Prize").check();
+  await page.locator(".mailFooter .danger").click();
+  await click("Отмена");
+  await click("Снять выбор");
+  await click("Подписки");
+  await snap("mail-subscriptions");
+  await sender.getByRole("button", { name: "Отписка", exact: true }).click();
+  await sheet.getByRole("checkbox").first().check();
+  await sheet.getByRole("checkbox").last().check();
+  await click("Открыть в Gmail");
+  await sheet.getByText(/Отписка ожидает/).waitFor();
+  await snap("mail-subscription-review");
+  await click("Готово");
+  await nav("История");
+  const history = await page.locator("body").innerText();
+  assert.doesNotMatch(
+    history,
+    /studio.test|Winter collection|alex1@|New workshop|<img/,
+  );
+  assert.ok(
+    (await page.locator(".activityRow").filter({ hasText: "Gmail" }).count()) >
+      0,
+  );
+}
+async function mailEnglish({ page, nav, click, snap }) {
+  await nav("Settings");
+  await click("Manage accounts");
+  await click("Connect Gmail");
+  await click("Open example");
+  await page.locator(".mailRow").first().waitFor();
+  await click("Subscriptions");
+  await snap("mail-subscriptions-en");
+  await click("Mail filters");
+  await snap("mail-filters-en");
+  assert.ok(
+    !/[а-яё]/i.test(await page.locator("body").innerText()),
+    await page.locator("body").innerText(),
+  );
+}
 async function onlineDrive({ page, nav, click, button, snap, sheet, choice }) {
   await nav("Облако");
   await click("Через интернет");
@@ -1467,6 +1585,8 @@ async function international({ page, nav, click, snap, choice }) {
 }
 
 const scenarios = [
+  mailbox,
+  mailEnglish,
   onlineDrive,
   cloudSources,
   upkeep,
@@ -1501,7 +1621,8 @@ try {
   for (const s of scenarios) {
     if (process.argv.length > 2 && !process.argv.slice(2).includes(s.name))
       continue;
-    const lang = s === widget || s === international ? "en" : "ru";
+    const lang =
+      s === widget || s === international || s === mailEnglish ? "en" : "ru";
     await Promise.all([
       run(960, 640, "light", s, lang),
       run(1160, 760, "dark", s, lang),

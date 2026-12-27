@@ -216,6 +216,7 @@ export const paint: Record<string, string[]> = {
   apps: ["#80e7ff", "#008dea", "#0425a6"],
   files: ["#9ffff9", "#12cfbc", "#00515b"],
   space: ["#b8cbff", "#756aff", "#351587"],
+  mail: ["#bceaff", "#238ff0", "#12378c"],
   tools: ["#d4cfff", "#895ad1", "#491286"],
 };
 const silhouettes: Record<string, string> = {
@@ -234,6 +235,13 @@ const silhouettes: Record<string, string> = {
     "M15 49Q15 15 49 15H151Q185 15 185 49V151Q185 185 151 185H49Q15 185 15 151Z",
 };
 const glyphs: Record<string, React.ReactNode> = {
+  mail: (
+    <path
+      fillRule="evenodd"
+      d="M56 59H144Q159 59 159 74V126Q159 141 144 141H56Q41 141 41 126V74Q41 59 56 59ZM47 72L92 103Q100 109 108 103L153 72V83L110 113Q100 120 90 113L47 83Z"
+    />
+  ),
+
   cloud: (
     <path d="M66 138C25 137 24 83 63 81C76 32 148 45 144 95C177 98 174 138 144 138Z" />
   ),

@@ -42,3 +42,19 @@ A network failure during a change leaves the result unconfirmed. Check the provi
 ## Verification boundary
 
 Tests use simulated provider responses and isolated browser contexts. Windows builds are compiled separately. Live account consent, enterprise policies, real sync clients, provider recovery and actual cross-device effects require disposable test accounts and a Windows host. Do not use valuable data for acceptance testing.
+
+## Gmail
+
+Open **My Tools → Gmail** or **Settings → Manage accounts**. Choose a Google desktop client with the Gmail API enabled. The installed app opens Google sign-in. In demo mode all messages and provider responses are fixtures.
+
+The first page requests [message metadata](https://developers.google.com/workspace/gmail/api/reference/rest/v1/Format). Continue by page or stop between messages. The session retains up to 20,000 headers per mailbox. Remaining counts are estimates. Results are grouped by sender address. Unknown addresses stay separate. Protecting a sender lasts for the current mailbox view. Important, starred, sent, draft and trashed messages are excluded from bulk actions. Spam is isolated by its existing Gmail label.
+
+The five collections use the loaded headers. They show promotions older than six calendar months, automated mail older than a month, unread mail older than three months, archived mail and frequent senders. Frequent means at least five messages in the last 30 days. The automatic-mail check uses the Auto-Submitted header or common sender patterns. No collection is selected by default. Overlapping matches share a single ID.
+
+Attachment sizes require a separate read-only grant. The app requests [partial metadata](https://developers.google.com/workspace/gmail/api/guides/performance) for the MIME parts without their contents. An unknown size is distinct from a measured absence of attachments. A text preview uses another read grant, retrieves the message in memory and shows only plain text. The reader does not open embedded URLs or retrieve external images. It does not write attachments to disk. Unsupported, unusually nested or oversized messages may have no preview.
+
+Archive removes the [Inbox label](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/modify). Trash uses the provider's [trash action](https://developers.google.com/workspace/gmail/api/reference/rest/v1/users.messages/trash). Neither permanently deletes messages. The app reviews up to 100 visible messages, checks for changes, applies the confirmed action individually and verifies the resulting labels. Hidden items stay out of the review. Unconfirmed writes must be checked before further action. Retryable errors have a separate review. History stores counts and outcomes, excluding senders, subjects and body text.
+
+The subscription manager identifies list headers and bulk senders. **Open in Gmail** leads to the message at Gmail, where the user can review [Google's unsubscribe options](https://support.google.com/mail/answer/15621070?hl=en). No sender-provided URL is opened and no message is sent. The app cannot verify completion in Gmail. Optional archive and trash operations have their own confirmation and result.
+
+For local checks use Node 22.18 or later and run `npm run test:mail`. Run the app scenarios with `npm run test:features -- mailbox mailEnglish onlineDrive cloudSources onedrive`. All of these tests are offline.

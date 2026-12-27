@@ -4,6 +4,7 @@
 mod auth;
 pub mod drive;
 mod http;
+pub mod mail;
 use auth::{Access, ClientId};
 use http::{Client, Network, Request};
 use serde::{Deserialize, Serialize};
@@ -178,6 +179,7 @@ struct Session {
     access: Access,
     closed: AtomicBool,
     drive: Mutex<drive::Inventory>,
+    inbox: Mutex<mail::Inbox>,
 }
 impl Session {
     fn check(&self) -> Result<()> {
@@ -309,6 +311,7 @@ impl Registry {
             access,
             closed: AtomicBool::new(false),
             drive: Mutex::default(),
+            inbox: Mutex::default(),
         };
         if let Some(old) = accounts.insert(profile.id.clone(), Arc::new(entry)) {
             old.closed.store(true, Ordering::Release)

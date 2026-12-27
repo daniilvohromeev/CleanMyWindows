@@ -809,6 +809,103 @@ function changes() {
   };
 }
 
+import { adjustable, type Letter, type MailAction } from "./mailRules";
+function fixtureMail(account: string): Letter[] {
+  const list: [string, string, string, number, string[], number][] = [
+    [
+      "Studio",
+      "news@studio.test",
+      "Winter collection",
+      210,
+      ["INBOX", "UNREAD", "CATEGORY_PROMOTIONS"],
+      950,
+    ],
+    [
+      "Studio",
+      "news@studio.test",
+      "New workshop",
+      9,
+      ["INBOX", "CATEGORY_PROMOTIONS"],
+      481,
+    ],
+    [
+      "Studio",
+      "hello@studio.test",
+      "Project dates",
+      4,
+      ["INBOX", "STARRED"],
+      63,
+    ],
+    [
+      "Office",
+      "no-reply@office.test",
+      "Export ready",
+      80,
+      ["INBOX", "CATEGORY_UPDATES"],
+      120,
+    ],
+    ["Studio", "news@studio.test", "Monthly digest", 80, ["INBOX"], 220],
+    ["Team", "team@work.test", "Planning notes", 50, [], 192],
+    [
+      "Events",
+      "events@media.test",
+      "Festival invitation",
+      210,
+      ["INBOX", "UNREAD", "CATEGORY_PROMOTIONS"],
+      12350,
+    ],
+    [
+      "Lab",
+      "no-reply@lab.test",
+      "Research bulletin",
+      44,
+      ["INBOX", "UNREAD"],
+      2056,
+    ],
+    [
+      "Camera Club",
+      "club@photo.test",
+      "Prints and exhibition plans for the next season including dates and registration forms",
+      21,
+      ["INBOX"],
+      10800,
+    ],
+    ["Studio", "news@studio.test", "Unfinished draft", 1, ["DRAFT"], 17],
+    ["Contest", "spam@contest.test", "Prize", 30, ["SPAM", "UNREAD"], 342],
+    ["Office", "boss@office.test", "Follow up", 4, ["INBOX", "IMPORTANT"], 19],
+    ...Array.from(
+      { length: 5 },
+      (_, i): [string, string, string, number, string[], number] => [
+        "Community",
+        "newsletter@community.test",
+        "Artists digest " + (i + 1),
+        i + 2,
+        ["INBOX", "UNREAD"],
+        200 + i,
+      ],
+    ),
+  ];
+  return list.map(([sender, address, subject, days, labels, kb], i) => ({
+    key: account + "_" + i,
+    sender,
+    address,
+    subject,
+    labels,
+    date: Date.now() - days * 86400000,
+    size: kb * 1024,
+    automated: address.startsWith("no-reply"),
+    subscription: [0, 1, 4, 6].includes(i) || i >= 12,
+    bulk: i >= 12,
+    unsubscribe: [0, 1, 4].includes(i) || i >= 12,
+    verified: true,
+  }));
+}
+const demoMail = new Map<string, Letter[]>(),
+  reviews = new Map<
+    string,
+    { account: string; action: MailAction; keys: string[] }
+  >();
+let fixtureAccount = 0;
 const demoOnline = new Map<string, import("./Online").Profile>();
 const trashedOnline = new Set<string>();
 let demoApproval: { account: string; ticket: string; key: string } | undefined;
@@ -836,11 +933,11 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
   if (cmd === "online_profiles") return [...demoOnline.values()];
   if (cmd === "online_connect") {
     const provider = data.provider as import("./Online").Provider;
-    const id = provider + demoOnline.size;
+    const id = provider + fixtureAccount++;
     const profile = {
       id,
       provider,
-      label: "alex" + (demoOnline.size + 1) + "@example.test",
+      label: "alex" + fixtureAccount + "@example.test",
       used: 35 * 1024 * mb,
       total: 100 * 1024 * mb,
       checked: Date.now(),
@@ -848,7 +945,70 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       expired: false,
     };
     demoOnline.set(id, profile);
+    if (provider === "gmail") demoMail.set(id, fixtureMail(id));
     return profile;
+  }
+  if (cmd.startsWith("mail_")) {
+    const account = String(data.account);
+    const messages = demoMail.get(account);
+    if (!messages) throw "account";
+    const get = (k: string) => messages.find((m) => m.key === k);
+    const keys = data.keys as string[];
+    if (cmd === "mail_read")
+      return {
+        account,
+        total: messages.length,
+        count: data.more ? messages.length : Math.min(11, messages.length),
+        skipped: 0,
+        more: !data.more && messages.length > 11,
+        items: data.more ? messages.slice(10) : messages.slice(0, 11),
+        stopped: false,
+        checked: Date.now(),
+      };
+    if (cmd === "mail_preview")
+      return {
+        body: "This is a test message.\n\nNo external resources are loaded. <img src='https://invalid.test'>",
+        truncated: false,
+      };
+    if (cmd === "mail_sizes")
+      return keys.map((key) => {
+        const message = get(key);
+        const n = message?.size ?? 0;
+        return { key, bytes: n > 1024 * 1024 ? n - 12000 : 0, size: n };
+      });
+    if (cmd === "mail_subscriptions") {
+      if (!get(String(data.key))?.unsubscribe) throw "unsupported";
+      return;
+    }
+    if (cmd === "mail_review") {
+      const action = data.action as MailAction;
+      if (
+        !keys.length ||
+        keys.some((k) => !get(k) || !adjustable(get(k)!, action))
+      )
+        throw "forbidden";
+      const ticket = crypto.randomUUID();
+      reviews.set(ticket, { account, keys, action });
+      return { keys, action, ticket, until: Date.now() + 300000 };
+    }
+    if (cmd === "mail_apply") {
+      const review = reviews.get(String(data.ticket));
+      if (!review || review.account !== account) throw "changed";
+      reviews.delete(String(data.ticket));
+      return review.keys.map((key, i) => {
+        const m = get(key);
+        if (!m || !adjustable(m, review.action))
+          return { key, error: "changed" };
+        if (new URLSearchParams(location.search).has("mailError") && i === 1)
+          return { key, error: "quota" };
+        if (review.action === "archive") {
+          m.labels = m.labels.filter((t) => t !== "INBOX");
+          return { key, updated: m };
+        }
+        messages.splice(messages.indexOf(m), 1);
+        return { key };
+      });
+    }
   }
   if (cmd === "online_cancel") return;
   if (cmd.startsWith("online_")) {
@@ -857,6 +1017,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     const list = demoObjects(account);
     if (cmd === "online_forget") {
       demoOnline.delete(account);
+      demoMail.delete(account);
       demoApproval = undefined;
       return;
     }

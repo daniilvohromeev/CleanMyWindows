@@ -180,7 +180,7 @@ import {
   type DiskPage,
   type Mode,
 } from "./Workspace";
-import { GlyphLibrary } from "./Glyphs";
+import { GlyphLibrary, Mail } from "./Glyphs";
 import "./materials.css";
 
 const iconTint = (color: string) =>
@@ -316,6 +316,7 @@ function labels() {
   };
   return { pages, names, msg, details };
 }
+const Gmail = React.lazy(() => import("./Mail"));
 const AccountPage = React.lazy(() => import("./Online"));
 function App() {
   const language = useLanguage();
@@ -417,6 +418,12 @@ function App() {
   const activity = useActivity();
   const measurements = useMeasurements();
   const { log, record } = activity;
+  const logOnline: import("./Online").LogRemote = (
+    source,
+    title,
+    detail,
+    rows,
+  ) => record(title, detail, 0, 0, rows, undefined, undefined, source);
   const receipts = useCloudReceipts(activity.revise, setReport, (detail) => {
     setDisk(undefined);
     setToast(detail);
@@ -1117,11 +1124,13 @@ function App() {
               {names[section]}
               <ChevronRight size={17} />
             </button>
+          ) : section === "tools" && diagnostic ? (
+            subtitle
           ) : (
             names[section]
           )}
         </h2>
-        <p>{subtitle}</p>
+        {!(section === "tools" && diagnostic) && <p>{subtitle}</p>}
       </div>
       {refreshFn &&
         report &&
@@ -2665,6 +2674,11 @@ function App() {
     );
   }
   function shortcutAction(id: string) {
+    if (id === "gmail") {
+      go("tools");
+      connect(true);
+      return;
+    }
     if (
       ["resources", "bins", "models", "assets", "mail", "build"].includes(id)
     ) {
@@ -2747,6 +2761,7 @@ function App() {
       "bins",
       "assets",
       "mail",
+      "gmail",
       "build",
       "dns",
     ];
@@ -2819,6 +2834,7 @@ function App() {
         tr("Системные данные"),
         tr("Миниатюры, настройки, профили, резервные копии и история версий"),
       ],
+      ["gmail", Mail, "Gmail", tr("Подборки писем, отправители и подписки")],
       [
         "mail",
         FileText,
@@ -3105,6 +3121,19 @@ function App() {
             />,
           )}
           {line(
+            Mail,
+            "Gmail",
+            tr("Подключения к почте на время сеанса"),
+            <button
+              className="link"
+              disabled={busy || scanning}
+              onClick={() => shortcutAction("gmail")}
+            >
+              {tr("Управлять аккаунтами")}
+              <ChevronRight size={16} />
+            </button>,
+          )}
+          {line(
             Clock3,
             tr("Возраст временных файлов"),
             tr("Для кэша браузеров, отчётов и временных данных"),
@@ -3386,7 +3415,9 @@ function App() {
                     {preferences
                       ? tr("Назад")
                       : online
-                        ? tr("К локальным файлам")
+                        ? page === "tools"
+                          ? tr("Мои инструменты")
+                          : tr("К локальным файлам")
                         : page === "tools" && diagnostic
                           ? tr("Мои инструменты")
                           : mapView
@@ -3405,7 +3436,7 @@ function App() {
                   </button>
                 )}
                 {preview && <small>{tr("Деморежим")}</small>}
-                {(preferences || !hero || board) && (
+                {!preferences && board && (
                   <span className="caption">{names[visiblePage]}</span>
                 )}
                 <button
@@ -3454,21 +3485,11 @@ function App() {
                         </div>
                       }
                     >
-                      <AccountPage
-                        mail={false}
-                        log={(source, title, detail, rows) =>
-                          record(
-                            title,
-                            detail,
-                            0,
-                            0,
-                            rows,
-                            undefined,
-                            undefined,
-                            source,
-                          )
-                        }
-                      />
+                      {page === "tools" ? (
+                        <Gmail log={logOnline} />
+                      ) : (
+                        <AccountPage mail={false} log={logOnline} />
+                      )}
                     </React.Suspense>
                   ) : page === "space" ? (
                     <DiskView
