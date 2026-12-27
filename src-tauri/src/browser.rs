@@ -134,13 +134,60 @@ fn writer(root: &Path) -> Result<File, String> {
     mutex.try_lock().map_err(|_| INVALID)?;
     Ok(mutex)
 }
+const STATE_FILES: [&str; 4] = ["pair.json", "summary.json", "downloads.json", "host.json"];
+fn matches_shape<T: for<'de> Deserialize<'de> + Serialize>(data: &Value) -> bool {
+    serde_json::from_value::<T>(data.clone())
+        .ok()
+        .and_then(|t| serde_json::to_value(t).ok())
+        .as_ref()
+        == Some(data)
+}
+fn owned_state(root: &Path, name: &str) -> bool {
+    let Some(data) = read::<Value>(&root.join(name)) else {
+        return false;
+    };
+    match name {
+        "pair.json" => matches_shape::<Pair>(&data),
+        "summary.json" => matches_shape::<Status>(&data),
+        "downloads.json" => {
+            matches_shape::<Receipts>(&data)
+                && data.as_object().is_some_and(|o| {
+                    o.keys()
+                        .all(|k| k.len() == 64 && k.bytes().all(|b| b.is_ascii_hexdigit()))
+                })
+        }
+        "host.json" => {
+            data["path"].is_string()
+                && data
+                    == json!({"name":HOST,"description":"CleanMyWindows","path":data["path"],"type":"stdio","allowed_origins":[ORIGIN]})
+        }
+        _ => false,
+    }
+}
+// The caller holds the writer lock. Unknown or newer formats remain untouched.
+fn remove_state(root: &Path, all: bool) -> u32 {
+    let mut skipped = 0;
+    for name in STATE_FILES {
+        if !all && name != "downloads.json" {
+            continue;
+        }
+        let path = root.join(name);
+        if matches!(fs::symlink_metadata(&path),Err(e) if e.kind()==std::io::ErrorKind::NotFound) {
+            continue;
+        }
+        if !owned_state(root, name) || fs::remove_file(&path).is_err() {
+            skipped += 1;
+        }
+    }
+    skipped
+}
 impl Bridge {
     pub fn start(&mut self) -> Result<(), String> {
         if self.lease.is_some() {
             return Ok(());
         }
         let root = base()?;
-        if !valid(&root) || !valid(&root.join("host.json")) {
+        if !valid(&root) || !owned_state(&root, "host.json") {
             return Err(INVALID.into());
         }
         let lock = handle(&root.join("alive"))?;
@@ -152,7 +199,7 @@ impl Bridge {
         let root = base()?;
         let info = read::<Pair>(&root.join("pair.json")).unwrap_or_default();
         let mut state = read::<Status>(&root.join("summary.json")).unwrap_or_default();
-        state.installed = valid(&root.join("host.json")) && registered(&root.join("host.json"));
+        state.installed = owned_state(&root, "host.json") && registered(&root.join("host.json"));
         state.path = root.join("extension");
         state.paired = state.installed && !info.key.is_empty();
         if state.paired {
@@ -168,6 +215,51 @@ impl Bridge {
         state.code = (state.installed && !info.code.is_empty() && info.valid_until > time())
             .then_some(info.code);
         Ok(state)
+    }
+    pub fn clear_profile(&mut self, all: bool) -> Result<u32, String> {
+        let root = base()?;
+        if all {
+            self.lease = None;
+            #[cfg(windows)]
+            registration(&root.join("host.json"), false)?;
+        }
+        if !root.try_exists().map_err(|_| ERROR)? {
+            return Ok(0);
+        }
+        if !valid(&root) {
+            return Ok(1);
+        }
+        let mut skipped = {
+            let _guard = writer(&root)?;
+            remove_state(&root, all)
+        };
+        if !all {
+            return Ok(skipped);
+        }
+        let assets = root.join("extension");
+        for (name, data) in ASSETS {
+            let p = assets.join(name);
+            if valid(&p)
+                && p.metadata()
+                    .is_ok_and(|m| m.is_file() && m.len() == data.len() as u64)
+                && fs::read(&p).is_ok_and(|bytes| bytes == data.as_bytes())
+            {
+                fs::remove_file(p).map_err(|_| ERROR)?
+            } else if fs::symlink_metadata(&p).is_ok() {
+                skipped += 1;
+            }
+        }
+        for name in ["writer", "alive"] {
+            let p = root.join(name);
+            if valid(&p) && p.metadata().is_ok_and(|m| m.is_file() && m.len() == 0) {
+                let _ = fs::remove_file(p);
+            }
+        }
+        if valid(&assets) {
+            let _ = fs::remove_dir(&assets);
+        }
+        let _ = fs::remove_dir(root);
+        Ok(skipped)
     }
     pub fn configure(&mut self, operation: &str) -> Result<Status, String> {
         let root = base()?;
@@ -193,6 +285,11 @@ impl Bridge {
                     return Err(ERROR.into());
                 }
                 let _writing = writer(&root)?;
+                if STATE_FILES.iter().any(|name| {
+                    fs::symlink_metadata(root.join(name)).is_ok() && !owned_state(&root, name)
+                }) {
+                    return Err(ERROR.into());
+                }
                 let extension = root.join("extension");
                 if !extension.exists() {
                     fs::create_dir(&extension).map_err(|_| ERROR)?
@@ -227,12 +324,7 @@ impl Bridge {
                 if valid(&root) {
                     let _writing = writer(&root)?;
                     self.lease = None;
-                    for name in ["pair.json", "summary.json", "downloads.json", "host.json"] {
-                        let p = root.join(name);
-                        if valid(&p) {
-                            fs::remove_file(p).map_err(|_| ERROR)?
-                        }
-                    }
+                    remove_state(&root, true);
                 }
                 registration(&manifest, false)?;
             }
@@ -285,10 +377,29 @@ fn registration(path: &Path, enable: bool) -> Result<(), String> {
                 return Err(ERROR.into());
             }
             let (k, _) = winreg::HKCU.create_subkey(&key).map_err(|_| ERROR)?;
+            let exe = std::env::current_exe().map_err(|_| ERROR)?;
+            k.set_value("CMWOwner", &exe.to_string_lossy().to_string())
+                .map_err(|_| ERROR)?;
             k.set_value("", &path.to_string_lossy().to_string())
                 .map_err(|_| ERROR)?;
         } else if existing.as_ref().is_some_and(|v| Path::new(v) == path) {
-            winreg::HKCU.delete_subkey(&key).map_err(|_| ERROR)?;
+            use winreg::enums::{KEY_READ, KEY_SET_VALUE};
+            let k = winreg::HKCU
+                .open_subkey_with_flags(&key, KEY_READ | KEY_SET_VALUE)
+                .map_err(|_| ERROR)?;
+            if k.get_value::<String, _>("")
+                .is_ok_and(|v| Path::new(&v) == path)
+            {
+                k.delete_value("").map_err(|_| ERROR)?;
+                if k.get_value::<String, _>("CMWOwner").is_ok_and(|owner| {
+                    std::env::current_exe().is_ok_and(|exe| Path::new(&owner) == exe)
+                }) {
+                    let _ = k.delete_value("CMWOwner");
+                }
+                if k.enum_keys().next().is_none() && k.enum_values().next().is_none() {
+                    winreg::HKCU.delete_subkey(&key).map_err(|_| ERROR)?;
+                }
+            }
         }
     }
     Ok(())
@@ -463,6 +574,24 @@ fn exchange(mut input: impl Read, mut output: impl Write) -> std::io::Result<()>
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn browser_reset_preserves_foreign_files_with_matching_names() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().canonicalize().unwrap();
+        store(
+            &dir.join("host.json"),
+            &json!({"name":"other","path":"other.exe"}),
+        )
+        .unwrap();
+        store(&dir.join("pair.json"), &Pair::default()).unwrap();
+        store(&dir.join("summary.json"), &json!({"status":"personal"})).unwrap();
+        store(&dir.join("downloads.json"), &Receipts::default()).unwrap();
+        assert_eq!(remove_state(&dir, false), 0);
+        assert!(dir.join("pair.json").exists() && !dir.join("downloads.json").exists());
+        assert_eq!(remove_state(&dir, true), 2);
+        assert!(dir.join("host.json").exists() && dir.join("summary.json").exists());
+        assert!(!dir.join("pair.json").exists());
+    }
     #[test]
     fn wrong_version_unpaired_and_closed_remain_distinct() {
         let temp = tempfile::tempdir().unwrap();

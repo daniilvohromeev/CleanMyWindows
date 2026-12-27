@@ -1,3 +1,4 @@
+import { HelpLink } from "./Help";
 import { FolderGlyph, DriveGlyph } from "./StorageArt";
 import { useEffect, useState } from "react";
 import {
@@ -376,7 +377,7 @@ export function Libraries({
   const [source, filter] = useState("all");
   const [picked, inspect] = useState<Software>();
   const [remove, forget] = useState<{ id: string; root: string }>();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(true);
   const [error, warn] = useState("");
   const [limit, more] = useState(80);
   const [manage, settings] = useState(false);
@@ -499,9 +500,13 @@ export function Libraries({
       )}
       <ScrollBox label={title} key={query + source}>
         {busy ? (
-          <div className="empty">
+          <div className="empty" role="status">
             <RefreshCw className="spin" />
             {tr("Проверяем библиотеки и пакеты Windows…")}
+          </div>
+        ) : error && !data ? (
+          <div className="empty">
+            <HelpLink />
           </div>
         ) : !filtered.length ? (
           <div className="empty">{tr("Нет совпадений")}</div>

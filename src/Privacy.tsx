@@ -1,3 +1,4 @@
+import { HelpLink } from "./Help";
 import { useEffect, useRef, useState } from "react";
 import { call, date } from "./api";
 import { tr, locale } from "./i18n";
@@ -124,7 +125,7 @@ export function PrivacyPanel({
   const [filter, pick] = useState(tab === "access" ? "camera" : "all");
   const [query, search] = useState("");
   const [pending, ask] = useState<Entry>();
-  const [working, lock] = useState(false),
+  const [working, lock] = useState(true),
     [error, warn] = useState("");
   const [watch, toggle] = useState(
     () => localStorage.getItem(historyKey) !== null,
@@ -318,7 +319,11 @@ export function PrivacyPanel({
           )}
         </>
       )}
-      {error && <small className="warn">{error}</small>}
+      {error && (
+        <small className="warn" role="alert">
+          {error} <HelpLink />
+        </small>
+      )}
       {tab === "networks" && wifi?.denied && (
         <small className="warn">
           {tr(
@@ -328,7 +333,9 @@ export function PrivacyPanel({
       )}
       <ScrollBox label={privacyTabs()[tab]}>
         {working ? (
-          <div className="empty">{tr("Получаем сведения…")}</div>
+          <div className="empty" role="status">
+            {tr("Получаем сведения…")}
+          </div>
         ) : error ? (
           <div className="empty">{tr("Нет данных")}</div>
         ) : tab === "networks" ? (

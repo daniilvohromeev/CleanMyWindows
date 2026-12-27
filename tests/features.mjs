@@ -92,7 +92,7 @@ async function run(width, height, scheme, scenario, lang = "ru") {
     await page.getByRole("option", { name: option, exact: true }).click();
   };
   try {
-    await page.goto(url);
+    await page.goto(scenario === preferences ? url + "/?missing=1" : url);
     await page.locator(".computer").waitFor();
     await scenario({
       page,
@@ -1672,9 +1672,9 @@ async function tray({ page, nav, click, choice, snap }) {
     await toggle(name).check();
     await page.waitForFunction(
       () =>
-        ![...document.querySelectorAll("input[role=switch]")].some(
-          (s) => s.disabled,
-        ),
+        ![
+          ...document.querySelectorAll(".monitorSettings input[role=switch]"),
+        ].some((s) => s.disabled),
     );
   };
   assert.ok(!(await toggle("Монитор в трее").isChecked()));
@@ -1760,6 +1760,65 @@ async function growth({ page, nav, click, snap, sheet }) {
   );
 }
 
+async function preferences({ page, nav, click, snap, sheet, choice }) {
+  await sheet.getByText("WinGet", { exact: true }).waitFor();
+  await snap("availability");
+  await click("Готово");
+  await nav("Мои файлы");
+  await page.keyboard.press("Control+,");
+  const q = page.getByPlaceholder("Поиск по настройкам");
+  await q.waitFor();
+  assert.ok(await q.evaluate((el) => document.activeElement === el));
+  await snap("settings-groups");
+  await q.fill("исключения");
+  await page.getByRole("button", { name: "Исключить путь" }).waitFor();
+  await snap("settings-find-exclusion");
+  await q.fill("трей");
+  await page
+    .getByRole("switch", { name: "Монитор в трее", exact: true })
+    .waitFor();
+  await snap("settings-find-tray");
+  assert.equal(
+    await page.locator(".settingsGroup:visible .line:visible").count(),
+    1,
+  );
+  await page.keyboard.press("Escape");
+  await page.locator(".welcome").waitFor();
+  await nav("Настройки");
+  await choice("Раздел настроек", "Подключения и Проводник");
+  const menu = page.getByRole("switch", { name: "Команда в Проводнике" });
+  await menu.click();
+  await snap("explorer-command");
+  await click("Отмена");
+  assert.equal(await menu.isChecked(), false);
+  await menu.click();
+  await sheet.locator(".accent").click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector('[aria-label="Команда в Проводнике"]')?.checked,
+  );
+  await menu.click();
+  await choice("Раздел настроек", "Помощь");
+  await click(/Системная очистка/);
+  await sheet.locator(".accent").click();
+  await sheet.getByText("Запрос прав отменён").waitFor();
+  await snap("system-elevation");
+  await click("Отмена");
+  await choice("Раздел настроек", "Данные приложения");
+  await click("Проверить данные");
+  assert.equal(await sheet.locator(".danger").isDisabled(), true);
+  await click("Полный сброс");
+  await snap("profile-reset");
+  await click("Отмена");
+  await page.goto(url + "/?review=exe");
+  await sheet.getByText(/Unfamiliar.exe/).waitFor();
+  await snap("explorer-file");
+  assert.equal(await sheet.locator(".danger").count(), 0);
+  await page.goto(url + "/?review=folder");
+  await click("Открыть обзор папки");
+  await page.locator(".driveRow").filter({ hasText: "Game library" }).click();
+  await page.locator(".driveRow").filter({ hasText: "Notes.log" }).waitFor();
+}
 async function advisor({ page, nav, click, snap, sheet }) {
   await nav("Помощник");
   const broken = page
@@ -1886,7 +1945,7 @@ async function widget({ page, snap, width }) {
   await snap("tray-widget-result");
   await page.setViewportSize({ width, height: 760 });
   await page.locator(".widgetTop button[aria-label=Settings]").click();
-  await page.getByRole("combobox", { name: "Language" }).waitFor();
+  await page.getByRole("switch", { name: "Tray monitor" }).waitFor();
 }
 
 async function international({ page, nav, click, snap, choice }) {
@@ -1911,7 +1970,217 @@ async function international({ page, nav, click, snap, choice }) {
   assert.ok(!/[а-яё]/i.test(untranslated), untranslated);
 }
 
+async function pendingProviders({ page, nav, click, snap }) {
+  await page.goto(url + "/?delayed");
+  const release = async () => {
+    await page.waitForFunction(
+      () => !!document.documentElement.dataset.waitingFixture,
+    );
+    await page.evaluate(() => window.dispatchEvent(new Event("fixture-ready")));
+  };
+  await nav("Быстродействие");
+  const pending = async () => {
+    await page
+      .getByText("Получаем сведения…", { exact: true })
+      .first()
+      .waitFor();
+    assert.doesNotMatch(
+      await page.locator("section").first().innerText(),
+      /Нет записей|Нет совпадений/,
+    );
+    await release();
+    await page
+      .getByText("Получаем сведения…", { exact: true })
+      .first()
+      .waitFor({ state: "detached" });
+  };
+  await click("Автозагрузка");
+  await pending();
+  await click("Фоновые элементы");
+  await pending();
+  await nav("Приватность");
+  await click("Управление приватностью");
+  await pending();
+  await nav("Приложения");
+  await click("Игры и библиотеки");
+  await page.getByText("Проверяем библиотеки и пакеты Windows…").waitFor();
+  await snap("waiting-games");
+  await release();
+  await page.locator(".drivePick").first().waitFor();
+}
+async function contextualHelp({ page, click, nav, sheet, choice, snap }) {
+  await nav("Мои файлы");
+  await click("Найти потеряшки");
+  await click("Начать поиск");
+  await page.getByPlaceholder("Программа или путь").fill("Private test name");
+  await page.keyboard.press("F1");
+  await sheet.getByText(/Почему папка пропущена/).waitFor();
+  await snap("lost-help");
+  await click("Обратная связь");
+  const box = sheet.getByRole("combobox", { name: "Тема обращения" });
+  await box.waitFor();
+  assert.match(await box.innerText(), /потеряшках/);
+  const text = await sheet.locator(".feedbackDetails").innerText();
+  assert.deepEqual(await sheet.locator(".feedbackDetails dt").allInnerTexts(), [
+    "Версия",
+    "Язык",
+    "Раздел",
+    "Размер окна",
+  ]);
+  assert.ok(
+    !text.includes("Private") &&
+      !text.includes("Users") &&
+      !text.includes("AppData"),
+  );
+  await choice("Тема обращения", "Уязвимость");
+  await sheet.getByText("Закрытая форма GitHub").waitFor();
+  await snap("private-feedback");
+  await click("Закрытая форма GitHub");
+  await sheet.getByText(/ссылка на GitHub отключена/).waitFor();
+  await page.keyboard.press("Escape");
+  assert.equal(
+    await page.getByPlaceholder("Программа или путь").inputValue(),
+    "Private test name",
+  );
+  await nav("Облако");
+  await click("Справка");
+  await sheet.getByText(/Оригинал остаётся в OneDrive/).waitFor();
+  await snap("cloud-help");
+}
+async function helpEnglish({ page, nav, click, snap, sheet }) {
+  await nav("My Files");
+  await page.keyboard.press("F1");
+  await sheet.getByText(/Recycle Bin/).waitFor();
+  await click("Feedback");
+  await sheet.locator(".feedbackDetails").waitFor();
+  await snap("feedback-en");
+  assert.ok(!/[а-яё]/i.test(await sheet.innerText()));
+}
+async function monitorRecovery({ page, nav, click, button, snap }) {
+  await page.goto(url + "/?power=absent");
+  await nav("Быстродействие");
+  await click("Состояние ПК");
+  await page.getByText("Windows не обнаружила батарею").waitFor();
+  assert.equal(await button("Повторить замер").count(), 0);
+  await page.evaluate(() =>
+    history.replaceState(null, "", "/?power=unavailable"),
+  );
+  await page.getByText(/Служба сведений о питании/).waitFor();
+  await page.evaluate(() => history.replaceState(null, "", "/?monitorError"));
+  await click("Повторить замер");
+  await page
+    .getByText(/Последний успешный замер/)
+    .first()
+    .waitFor();
+  await snap("monitor-recovery");
+  await click("Что делать");
+  await page.getByText(/При сбое проверьте доступность/).waitFor();
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => history.replaceState(null, "", "/"));
+  await click("Повторить замер");
+  await page.locator(".monitorIssue").first().waitFor({ state: "detached" });
+  await page.locator(".metricLink").filter({ hasText: "81%" }).waitFor();
+}
+async function shortcuts({ page, nav, click, snap, button }) {
+  await nav("Мои инструменты");
+  const search = page.getByPlaceholder("Поиск инструментов");
+  await search.fill("давние");
+  await click("К проверке Давние файлы");
+  await page.locator(".welcome").getByText("Давние").waitFor();
+  await click("Сканировать");
+  await page.locator(".personalTabs .on").getByText("Давние").waitFor();
+  await page.locator("time.scanTime").waitFor();
+  await snap("tool-files");
+  await click("К инструментам");
+  assert.equal(await search.inputValue(), "давние");
+  assert.ok(
+    await button("Открыть Давние файлы").evaluate(
+      (el) => el === document.activeElement,
+    ),
+  );
+  await search.fill("Фоновые");
+  await click("Открыть Фоновые элементы");
+  await page.locator(".tabs .on").getByText("Фоновые элементы").waitFor();
+  await click("К инструментам");
+  assert.equal(await search.inputValue(), "Фоновые");
+  await search.fill("");
+  const end = page.locator("[data-tool=updatesConfig]");
+  await end.scrollIntoViewIfNeeded();
+  const top = await end.evaluate((el) => el.closest(".scroll").scrollTop);
+  await end.click();
+  await page.locator(".settingsGroup:visible").first().waitFor();
+  await page.keyboard.press("Escape");
+  await end.waitFor();
+  await page.waitForTimeout(300);
+  assert.ok(await end.evaluate((el) => el === document.activeElement));
+  assert.ok(
+    Math.abs(
+      (await end.evaluate((el) => el.closest(".scroll").scrollTop)) - top,
+    ) < 5,
+  );
+  await search.fill("Windows");
+  await button("В Windows Центр обновления Windows").waitFor();
+  await snap("tool-search");
+}
+async function keyboard({ page, nav, click, sheet, button, snap }) {
+  await nav("Мои файлы");
+  await click("Сканировать");
+  await click("Дубликаты");
+  const tree = page.getByRole("tree");
+  const branch = tree.locator(".treeGroup").first();
+  const heading = branch.locator(".branchToggle").first();
+  await heading.focus();
+  const press = (key) => page.keyboard.press(key);
+  await press("ArrowLeft");
+  assert.equal(await branch.getAttribute("aria-expanded"), "false");
+  await press("ArrowRight");
+  assert.equal(await branch.getAttribute("aria-expanded"), "true");
+  await press("ArrowRight");
+  assert.ok(
+    await branch
+      .locator(".treeLeaf")
+      .first()
+      .evaluate((el) => el.contains(document.activeElement)),
+  );
+  await press("ArrowLeft");
+  assert.ok(await heading.evaluate((el) => document.activeElement === el));
+  await press("End");
+  assert.ok(
+    await tree
+      .locator(".treeLeaf,.treeBranch")
+      .last()
+      .evaluate((el) => el.contains(document.activeElement)),
+  );
+  await press("Home");
+  await press("ArrowDown");
+  await press("ArrowDown");
+  await press("Control+Space");
+  assert.equal(await tree.locator(".treeLeaf input:checked").count(), 1);
+  await snap("keyboard-selection");
+  const remove = button("Удалить");
+  for (
+    let i = 0;
+    i < 60 && !(await remove.evaluate((el) => document.activeElement === el));
+    i++
+  )
+    await press("Tab");
+  assert.ok(await remove.evaluate((el) => document.activeElement === el));
+  await press("Enter");
+  await sheet.getByText("Удалить выбранные файлы?").waitFor();
+  await press("Escape");
+  await sheet.waitFor({ state: "detached" });
+  assert.equal(await tree.locator(".treeLeaf input:checked").count(), 1);
+  assert.ok(await remove.evaluate((el) => document.activeElement === el));
+}
+
 const scenarios = [
+  pendingProviders,
+  contextualHelp,
+  helpEnglish,
+  monitorRecovery,
+  shortcuts,
+  keyboard,
+  preferences,
   advisor,
   smartTray,
   externalDrive,
@@ -1954,7 +2223,12 @@ try {
     if (process.argv.length > 2 && !process.argv.slice(2).includes(s.name))
       continue;
     const lang =
-      s === widget || s === international || s === mailEnglish ? "en" : "ru";
+      s === helpEnglish ||
+      s === widget ||
+      s === international ||
+      s === mailEnglish
+        ? "en"
+        : "ru";
     await Promise.all([
       run(960, 640, "light", s, lang),
       run(1160, 760, "dark", s, lang),

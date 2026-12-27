@@ -107,6 +107,39 @@ Section
     Exec '"$INSTDIR\CleanMyWindows.exe"'
   ${EndIf}
 SectionEnd
+!macro DeleteEmpty key
+  ${If} HKCU ${RegKeyIsEmpty} "${key}"
+    DeleteRegKey /ifempty HKCU "${key}"
+  ${EndIf}
+!macroend
+
+!macro UnregisterReview key
+  ReadRegStr $0 HKCU "${key}" "CMWOwner"
+  ReadRegStr $1 HKCU "${key}\command" ""
+  ${If} $0 == "$INSTDIR\CleanMyWindows.exe"
+  ${AndIf} $1 S== '"$INSTDIR\CleanMyWindows.exe" --review "%1"'
+    DeleteRegValue HKCU "${key}\command" ""
+    !insertmacro DeleteEmpty "${key}\command"
+    DeleteRegValue HKCU "${key}" "Icon"
+    DeleteRegValue HKCU "${key}" "MUIVerb"
+    DeleteRegValue HKCU "${key}" "MultiSelectModel"
+    DeleteRegValue HKCU "${key}" "NeverDefault"
+    DeleteRegValue HKCU "${key}" "CMWOwner"
+    !insertmacro DeleteEmpty "${key}"
+  ${EndIf}
+!macroend
+
+!macro UnregisterHost key
+  ReadRegStr $0 HKCU "${key}" "CMWOwner"
+  ReadRegStr $1 HKCU "${key}" ""
+  ${If} $0 == "$INSTDIR\CleanMyWindows.exe"
+  ${AndIf} $1 == "$LOCALAPPDATA\CleanMyWindows\BrowserCare\host.json"
+    DeleteRegValue HKCU "${key}" ""
+    DeleteRegValue HKCU "${key}" "CMWOwner"
+    !insertmacro DeleteEmpty "${key}"
+  ${EndIf}
+!macroend
+
 Section "Uninstall"
   SetShellVarContext current
   retryUninstall:
@@ -123,6 +156,11 @@ Section "Uninstall"
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "CleanMyWindows Monitor"
   StrCmp $0 '"$INSTDIR\CleanMyWindows.exe" --tray' 0 +2
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "CleanMyWindows Monitor"
+  !insertmacro UnregisterReview "Software\Classes\Directory\shell\CleanMyWindows.Review"
+  !insertmacro UnregisterReview "Software\Classes\SystemFileAssociations\.exe\shell\CleanMyWindows.Review"
+  !insertmacro UnregisterHost "Software\Google\Chrome\NativeMessagingHosts\app.cleanmywindows.browser"
+  !insertmacro UnregisterHost "Software\Microsoft\Edge\NativeMessagingHosts\app.cleanmywindows.browser"
+  System::Call 'shell32::SHChangeNotify(i 0x08000000, i 0, p 0, p 0)'
   SetRegView 32
   Delete "$SMPROGRAMS\CleanMyWindows.lnk"
   Delete "$INSTDIR\Uninstall.exe"

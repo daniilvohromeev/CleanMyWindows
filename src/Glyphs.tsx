@@ -492,6 +492,12 @@ const symbols = {
   ),
   LoaderCircle: bar("M27 15A11 11 0 1 1 15 4", 4, "steel"),
   File: page(),
+  Volume2: (
+    <>
+      {form("M3 11H9L16 5Q18 4 18 7V25Q18 27 16 26L9 20H3Z", "cobalt")}
+      {bar("M22 10Q27 16 22 22M26 6Q34 16 26 26", 2.4, "steel")}
+    </>
+  ),
   Mail: (
     <>
       {form(panel(2, 6, 28, 19, 4), "cobalt")}
@@ -945,6 +951,7 @@ export const FileClock = glyph("FileClock");
 export const FileImage = glyph("FileImage");
 export const FileText = glyph("FileText");
 export const Mail = glyph("Mail");
+export const Volume2 = glyph("Volume2");
 export const FileVideo = glyph("FileVideo");
 export const Files = glyph("Files");
 export const FolderDown = glyph("FolderDown");

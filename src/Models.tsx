@@ -1,3 +1,4 @@
+import { HelpLink } from "./Help";
 import { useEffect, useState } from "react";
 import { call, size } from "./api";
 import { tr, locale } from "./i18n";
@@ -63,7 +64,7 @@ export function Models({ lock, done, notify }: ToolProps) {
     [error, warn] = useState("");
   const [query, search] = useState(""),
     [order, sort] = useState("size");
-  const [busy, work] = useState(false),
+  const [busy, work] = useState(true),
     [info, inspect] = useState<Entry>();
   const [hidden, hide] = useState<string[]>(loadHidden);
   const [selected, select] = useState(new Set<string>());
@@ -247,12 +248,13 @@ export function Models({ lock, done, notify }: ToolProps) {
       )}
       <ScrollBox label={title}>
         {!rows.length && (
-          <div className="empty visualScan">
+          <div className="empty visualScan" role={error ? "alert" : "status"}>
             <BrainCircuit size={44} />
             <p>
               {error ||
                 (busy ? tr("Получаем сведения…") : tr("Нет совпадений"))}
             </p>
+            {error && <HelpLink />}
           </div>
         )}
         {rows.slice(0, limit).map((m) => (

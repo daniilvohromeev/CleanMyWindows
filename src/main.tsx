@@ -1,3 +1,13 @@
+import {
+  Preferences,
+  ExplorerSetting,
+  ProfileReset,
+  SystemTools,
+  useSystemUI,
+  type Destination,
+} from "./Preferences";
+import { Help, ErrorHelp } from "./Help";
+import { migrate } from "./profile";
 import { CloudSources, accountName, type CloudAccount } from "./CloudSources";
 import { Upkeep } from "./Upkeep";
 import { LaunchItems } from "./LaunchItems";
@@ -153,6 +163,12 @@ import {
   Wind,
   Wrench,
   Pin,
+  Thermometer,
+  Network,
+  NotebookTabs,
+  FileClock,
+  Bell,
+  PackageMinus,
   type Glyph,
 } from "./Glyphs";
 import {
@@ -188,7 +204,7 @@ import {
   type DiskPage,
   type Mode,
 } from "./Workspace";
-import { GlyphLibrary, Mail } from "./Glyphs";
+import { GlyphLibrary, Mail, Volume2 } from "./Glyphs";
 import "./materials.css";
 
 const iconTint = (color: string) =>
@@ -378,6 +394,11 @@ function App() {
   const [profile, filterProfile] = useState("all");
   const [diagnostic, setDiagnostic] = useState<Diagnostic>();
   const [selectedBin, binSource] = useState<string>();
+  const [toolSource, returnToTool] = useState<{
+    id: string;
+    query: string;
+    top: number;
+  }>();
   const [fileShortcut, shortcut] = useState("");
   const [systemError, infoError] = useState("");
   const [appTab, setAppTab] = useState("installed");
@@ -410,7 +431,14 @@ function App() {
   const [favs, setFavs] = useState<string[]>(() =>
     read("favorites", ["dns", "startup", "task"]),
   );
+  const [support, help] = useState<"guide" | "feedback" | "failure">();
   const [preferences, showPreferences] = useState(false);
+  const [settingsDestination, destination] = useState<Destination>("all");
+  const [sounds, setSounds] = useState(() => read("cmw.sound", false));
+  const focusBeforeSettings = useRef<HTMLElement | null>(null);
+  function signal(failed = false) {
+    if (sounds) void call("feedback_sound", { failed }).catch(() => {});
+  }
   const [page, setPage] = useState("smart"),
     [rawReport, setReport] = useState<Report>(),
     [scope, setScope] = useState(""),
@@ -452,6 +480,11 @@ function App() {
   const last = log.find((e) => historyTitle(e.title) === names.smart);
   const modal = useRef<HTMLDialogElement>(null);
   const notify = (x: unknown) => setToast(String(x));
+  const systemUi = useSystemUI((s) => {
+    go("space");
+    setDisk(undefined);
+    setInitialSource(s);
+  }, notify);
   const updates = useUpdates(notify);
   const guard = useProtectionManager(notify);
   const packages = usePackages(guard.rules);
@@ -524,6 +557,11 @@ function App() {
         setHome(!(rawReport && scope === "smart"));
         setOverview(true);
       } else requestScan(true);
+      return;
+    }
+    if (target === "settings" || target === "monitor") {
+      go("settings");
+      destination("monitor");
       return;
     }
     if (target === "quit") {
@@ -675,6 +713,9 @@ function App() {
     if (scanning || busy) return;
     setToast("");
     if (k === "settings") {
+      if (!preferences)
+        focusBeforeSettings.current = document.activeElement as HTMLElement;
+      destination("all");
       showPreferences(true);
       return;
     }
@@ -682,6 +723,7 @@ function App() {
       showPreferences(false);
       if (k === page) return;
     }
+    returnToTool(undefined);
     reset();
     setPage(k);
     focusPackage("");
@@ -778,6 +820,7 @@ function App() {
       setSeries(undefined);
       setReport(result);
       markScan(Date.now());
+      signal();
       setMapView(showMap);
       setScope(page);
       setHome(false);
@@ -800,6 +843,7 @@ function App() {
         },
       );
     } catch (e) {
+      if (!String(e).includes(tr("Проверка остановлена"))) signal(true);
       notify(e);
     } finally {
       setScanning(false);
@@ -1212,6 +1256,7 @@ function App() {
           ),
         });
       } else if (action === "restore") setReport(undefined);
+      signal(!!result.failed);
       if (result.failed) setOutcome({ outcome: result, entries: picked });
       if (single || hiddenCount || result.failed) {
         select(
@@ -1380,7 +1425,12 @@ function App() {
   function orb(kind: string, label: string, callback: () => void) {
     return (
       <div className="orbWrap">
-        <button className={"orb " + kind} aria-label={label} onClick={callback}>
+        <button
+          type="button"
+          className={"orb " + kind}
+          aria-label={label}
+          onClick={callback}
+        >
           <span>{label}</span>
         </button>
       </div>
@@ -1588,7 +1638,18 @@ function App() {
               ? tr("Проверка приостановлена")
               : tr("Проверка завершена")}
         </h2>
-        <small>
+        <small
+          role={scanning ? "progressbar" : "status"}
+          aria-label={scanning ? tr("Умная проверка") : undefined}
+          aria-valuetext={
+            scanning
+              ? (names[progress[1]] || tr("Подготовка")) +
+                " " +
+                tr("Проверено файлов ") +
+                checked.toLocaleString(locale())
+              : undefined
+          }
+        >
           {scanning
             ? (names[progress[1]] || tr("Подготовка")) + " "
             : report?.quick
@@ -1607,6 +1668,7 @@ function App() {
             return (
               <div
                 role="group"
+                aria-label={names[k]}
                 key={k}
                 className={"module " + mode}
                 style={
@@ -2809,7 +2871,61 @@ function App() {
       />
     );
   }
+  const fileTools = [
+    "duplicates",
+    "photos",
+    "large",
+    "old",
+    "downloads",
+    "installers",
+  ];
+  const fileReady = !!report && (scope === "files" || scope === "smart");
+  const windowsTools = [
+    "camera",
+    "microphone",
+    "location",
+    "storage",
+    "updates",
+    "windows",
+  ];
+  function openTool(id: string, el: HTMLElement) {
+    if (windowsTools.includes(id) || id === "dns") {
+      shortcutAction(id);
+      return;
+    }
+    const source = { id, query, top: el.closest(".scroll")?.scrollTop ?? 0 };
+    shortcutAction(id);
+    returnToTool(source);
+  }
   function shortcutAction(id: string) {
+    if (id === "messages") {
+      go("assistant");
+      showAdvice("messages");
+      return;
+    }
+    if (["rules", "monitor", "updatesConfig"].includes(id)) {
+      go("settings");
+      destination(id === "updatesConfig" ? "updates" : (id as Destination));
+      return;
+    }
+    if (id === "online") {
+      go("cloud");
+      connect(true);
+      return;
+    }
+    if (["smart", "clean", "cloud", "history"].includes(id)) {
+      go(id);
+      return;
+    }
+    if (id === "browserCache") {
+      go("privacy");
+      return;
+    }
+    if (["networks", "sites", "recent"].includes(id)) {
+      go("privacy");
+      changePrivacy(id as PrivacyTab);
+      return;
+    }
     if (id === "gmail") {
       go("tools");
       connect(true);
@@ -2829,7 +2945,7 @@ function App() {
       changePrivacy("access");
       return;
     }
-    if (["packages", "libraries"].includes(id)) {
+    if (["packages", "libraries", "components", "installed"].includes(id)) {
       go("apps");
       setAppTab(id);
       return;
@@ -2838,10 +2954,9 @@ function App() {
       go("space");
       return;
     }
-    if (["lost", "duplicates", "photos"].includes(id)) {
+    if (id === "lost" || fileTools.includes(id)) {
       go("files");
-      if (id === "lost" || (report && (scope === "smart" || scope === "files")))
-        setFilter(id);
+      if (id === "lost" || fileReady) setFilter(id);
       else shortcut(id);
       return;
     }
@@ -2849,11 +2964,11 @@ function App() {
       confirm("dns");
       return;
     }
-    if (id === "startup" || id === "task") {
-      manage(id);
+    if (["startup", "task", "health", "upkeep", "background"].includes(id)) {
+      manage(id as Mode);
       return;
     }
-    void launch(id);
+    if (windowsTools.includes(id)) void launch(id);
   }
   function toolbox() {
     if (diagnostic)
@@ -2884,26 +2999,22 @@ function App() {
           />
         </>
       );
-    const internal = [
-      "privacy",
-      "startup",
-      "task",
-      "packages",
-      "lost",
-      "space",
-      "duplicates",
-      "photos",
-      "libraries",
-      "resources",
-      "models",
-      "bins",
-      "assets",
-      "mail",
-      "gmail",
-      "build",
-      "dns",
-    ];
-
+    function toolAction(id: string) {
+      if (id === "dns") return tr("Очистить");
+      if (windowsTools.includes(id)) return tr("В Windows");
+      if (
+        (fileTools.includes(id) && !fileReady) ||
+        (id === "space" && !disk) ||
+        id === "lost" ||
+        (id === "cloud" && !(report && scope === "cloud")) ||
+        (id === "clean" &&
+          !(report && (scope === "clean" || scope === "smart"))) ||
+        (id === "browserCache" &&
+          !(report && (scope === "privacy" || scope === "smart")))
+      )
+        return tr("К проверке");
+      return tr("Открыть");
+    }
     const entries: [string, Glyph, string, string][] = [
       [
         "camera",
@@ -2923,6 +3034,30 @@ function App() {
         tr("Геолокация"),
         tr("Доступ приложений к расположению"),
       ],
+      [
+        "networks",
+        Network,
+        "Wi-Fi",
+        tr("Сохранённые профили беспроводных сетей"),
+      ],
+      [
+        "sites",
+        NotebookTabs,
+        tr("Данные браузера"),
+        tr("Вкладки, сайты и расширения Chrome и Edge"),
+      ],
+      [
+        "browserCache",
+        LockKeyhole,
+        tr("Кэш браузеров"),
+        tr("Локальные временные файлы браузеров"),
+      ],
+      [
+        "recent",
+        History,
+        tr("Недавние"),
+        tr("Недавние документы и ярлыки Проводника"),
+      ],
       ["dns", Wind, tr("Кэш DNS"), tr("Очистить кэш сетевых адресов")],
       [
         "startup",
@@ -2930,6 +3065,19 @@ function App() {
         tr("Автозагрузка"),
         tr("Управление запуском программ"),
       ],
+      [
+        "background",
+        Boxes,
+        tr("Фоновые элементы"),
+        tr("Запланированные задачи, службы и драйверы"),
+      ],
+      [
+        "health",
+        Thermometer,
+        tr("Состояние ПК"),
+        tr("Память, диски, сеть и аккумулятор"),
+      ],
+      ["upkeep", Wrench, tr("Обслуживание"), tr("Задачи обслуживания Windows")],
       ["task", Cpu, tr("Диспетчер задач"), tr("Просмотр процессов и нагрузки")],
       [
         "storage",
@@ -2944,9 +3092,69 @@ function App() {
         tr("Обновления WinGet"),
         tr("Доступные версии и установка по одной"),
       ],
+      [
+        "installed",
+        PackageMinus,
+        tr("Приложения"),
+        tr("Деинсталляция и поиск связанных данных"),
+      ],
+      [
+        "components",
+        Blocks,
+        tr("Компоненты"),
+        tr("Дополнения и компоненты приложений"),
+      ],
+      [
+        "smart",
+        ScanSearch,
+        tr("Умная проверка"),
+        tr("Быстрая или полная проверка компьютера"),
+      ],
+      [
+        "clean",
+        BrushCleaning,
+        tr("Очистка"),
+        tr("Временные файлы, журналы и кэш"),
+      ],
       ["lost", ScanSearch, tr("Потеряшки"), tr("Найти остатки программ и игр")],
       ["space", HardDrive, tr("Анализ диска"), tr("Выбрать диск или папку")],
       ["duplicates", Copy, tr("Дубликаты"), tr("Сравнить содержимое файлов")],
+      [
+        "large",
+        HardDrive,
+        tr("Большие файлы"),
+        tr("Распределение файлов по размеру"),
+      ],
+      [
+        "old",
+        FileClock,
+        tr("Давние файлы"),
+        tr("Поиск по дате изменения или доступа"),
+      ],
+      [
+        "downloads",
+        Download,
+        tr("Загрузки"),
+        tr("Файлы из интернета по приложению"),
+      ],
+      [
+        "installers",
+        FileArchive,
+        tr("Установщики"),
+        tr("Пакеты программ и образы дисков"),
+      ],
+      [
+        "cloud",
+        Cloud,
+        tr("Облако"),
+        tr("Папки синхронизации и локальные копии"),
+      ],
+      [
+        "online",
+        Cloud,
+        tr("Через интернет"),
+        tr("Файлы на Google Drive, OneDrive и Dropbox"),
+      ],
       ["photos", Images, tr("Похожие снимки"), tr("Сравнить фотографии")],
       [
         "libraries",
@@ -3003,9 +3211,39 @@ function App() {
         tr("Конфиденциальность"),
         tr("Разрешения и параметры Windows"),
       ],
+      [
+        "history",
+        History,
+        tr("История"),
+        tr("Журнал операций и отчёты за месяц"),
+      ],
+      [
+        "messages",
+        Bell,
+        tr("Уведомления"),
+        tr("Сообщения помощника и монитора"),
+      ],
+      [
+        "rules",
+        ShieldCheck,
+        tr("Защита файлов"),
+        tr("Исключения из проверки и очистки"),
+      ],
+      [
+        "monitor",
+        Monitor,
+        tr("Монитор в трее"),
+        tr("Предупреждения и настройки трея"),
+      ],
+      [
+        "updatesConfig",
+        RefreshCw,
+        tr("Обновления CleanMyWindows"),
+        tr("Канал и частота проверок"),
+      ],
     ];
     const tools = entries.filter(([, , name, hint]) =>
-      (name + " " + hint).toLowerCase().includes(query.toLowerCase()),
+      (name + " " + hint).toLowerCase().includes(query.trim().toLowerCase()),
     );
     return (
       <>
@@ -3035,15 +3273,12 @@ function App() {
                     <>
                       <button
                         className="link"
-                        aria-label={
-                          (id === "dns" ? tr("Очистить") : tr("Открыть")) +
-                          " " +
-                          label
-                        }
-                        onClick={() => shortcutAction(id)}
+                        data-tool={id}
+                        aria-label={toolAction(id) + " " + label}
+                        onClick={(e) => openTool(id, e.currentTarget)}
                       >
-                        {id === "dns" ? tr("Очистить") : tr("Открыть")}
-                        {internal.includes(id) ? (
+                        {toolAction(id)}
+                        {!windowsTools.includes(id) ? (
                           <ChevronRight size={16} />
                         ) : (
                           <ArrowUpRight size={16} />
@@ -3264,166 +3499,236 @@ function App() {
       </>
     ) : (
       <>
-        {title(tr("Параметры проверки и интерфейса"), undefined, "settings")}
-        <ScrollBox label={names.settings}>
-          {line(
-            Monitor,
-            tr("Тема оформления"),
-            tr("Системная, светлая или тёмная"),
-            <Select
-              label={tr("Тема оформления")}
-              value={theme.preference}
-              change={theme.choose}
-              options={themes}
-            />,
-          )}
-          {line(
-            Languages,
-            tr("Язык"),
-            tr("Язык интерфейса"),
-            <Select
-              label={tr("Язык")}
-              value={language.value}
-              change={language.choose}
-              options={{
-                system: tr("Как в Windows"),
-                ru: "Русский",
-                en: "English",
-              }}
-            />,
-          )}
-          {line(
-            Mail,
-            "Gmail",
-            tr("Подключения к почте на время сеанса"),
-            <button
-              className="link"
-              disabled={busy || scanning}
-              onClick={() => shortcutAction("gmail")}
-            >
-              {tr("Управлять аккаунтами")}
-              <ChevronRight size={16} />
-            </button>,
-          )}
-          {line(
-            Clock3,
-            tr("Возраст временных файлов"),
-            tr("Для кэша браузеров, отчётов и временных данных"),
-            <Select
-              label={tr("Возраст")}
-              value={String(days)}
-              change={(value) => {
-                setDays(+value);
-                save("days", +value);
-                setReport(undefined);
-                reset();
-                setMapView(false);
-              }}
-              options={Object.fromEntries(
-                [1, 3, 7, 14, 30].map((n) => [
-                  n,
-                  n + (n === 1 ? tr(" день") : tr(" дн.")),
-                ]),
-              )}
-            />,
-          )}
-          {line(
-            Play,
-            tr("Анимации"),
-            tr("Движение иллюстрации и переходы"),
-            <input
-              type="checkbox"
-              role="switch"
-              aria-label={tr("Анимации")}
-              checked={motion}
-              onChange={() => {
-                save("motion", !motion);
-                setMotion(!motion);
-              }}
-            />,
-            colors[1],
-          )}
-          {vault.length > 0 &&
-            line(
-              ShieldCheck,
-              tr("Файлы из прошлых версий"),
-              tr("Восстановить или удалить ранее перемещённые файлы"),
-              <button className="link" onClick={() => go("vault")}>
-                {size(sum(vault))}
-                <ChevronRight size={16} />
-              </button>,
-              colors[2],
-            )}
-          {line(
-            History,
-            tr("История"),
-            tr("Только на этом компьютере"),
-            <button className="link" onClick={() => go("history")}>
-              {tr("Открыть")}
-              <ChevronRight size={16} />
-            </button>,
-          )}
-          {line(
-            ScanSearch,
-            tr("Быстрая проверка"),
-            tr(
-              "Только загрузки для поиска дубликатов. Очистка и кэш остаются в проверке.",
+        <Preferences
+          destination={settingsDestination}
+          sections={{
+            interface: (
+              <>
+                {" "}
+                {line(
+                  Monitor,
+                  tr("Тема оформления"),
+                  tr("Системная, светлая или тёмная"),
+                  <Select
+                    label={tr("Тема оформления")}
+                    value={theme.preference}
+                    change={theme.choose}
+                    options={themes}
+                  />,
+                )}
+                {line(
+                  Languages,
+                  tr("Язык"),
+                  tr("Язык интерфейса"),
+                  <Select
+                    label={tr("Язык")}
+                    value={language.value}
+                    change={language.choose}
+                    options={{
+                      system: tr("Как в Windows"),
+                      ru: "Русский",
+                      en: "English",
+                    }}
+                  />,
+                )}
+                {line(
+                  Play,
+                  tr("Анимации"),
+                  tr("Движение иллюстрации и переходы"),
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label={tr("Анимации")}
+                    checked={motion}
+                    onChange={() => {
+                      save("motion", !motion);
+                      setMotion(!motion);
+                    }}
+                  />,
+                  colors[1],
+                )}
+                {line(
+                  Volume2,
+                  tr("Системные звуки"),
+                  tr("Короткий сигнал после проверки, очистки или ошибки"),
+                  <input
+                    role="switch"
+                    type="checkbox"
+                    aria-label={tr("Системные звуки")}
+                    checked={sounds}
+                    onChange={() => {
+                      save("cmw.sound", !sounds);
+                      setSounds(!sounds);
+                    }}
+                  />,
+                )}
+              </>
             ),
-            <input
-              type="checkbox"
-              role="switch"
-              aria-label={tr("Быстрая проверка")}
-              checked={quick}
-              onChange={() => {
-                toggleQuick();
-              }}
-            />,
-          )}
-          {line(
-            ListChecks,
-            tr("Состав проверки"),
-            quick ? tr("Быстрая проверка") : tr("Полная проверка"),
-            <button className="link" onClick={() => configure(true)}>
-              {tr("Настроить")}
-              <ChevronRight size={16} />
-            </button>,
-          )}
-          {line(
-            PackageSearch,
-            tr("Обновления WinGet"),
-            tr(
-              "Запрашивать обновления у источника winget во время умной проверки.",
+            scan: (
+              <>
+                {" "}
+                {line(
+                  Clock3,
+                  tr("Возраст временных файлов"),
+                  tr("Для кэша браузеров, отчётов и временных данных"),
+                  <Select
+                    label={tr("Возраст")}
+                    value={String(days)}
+                    change={(value) => {
+                      setDays(+value);
+                      save("days", +value);
+                      setReport(undefined);
+                      reset();
+                      setMapView(false);
+                    }}
+                    options={Object.fromEntries(
+                      [1, 3, 7, 14, 30].map((n) => [
+                        n,
+                        n + (n === 1 ? tr(" день") : tr(" дн.")),
+                      ]),
+                    )}
+                  />,
+                )}
+                {line(
+                  ScanSearch,
+                  tr("Быстрая проверка"),
+                  tr(
+                    "Только загрузки для поиска дубликатов. Очистка и кэш остаются в проверке.",
+                  ),
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label={tr("Быстрая проверка")}
+                    checked={quick}
+                    onChange={() => {
+                      toggleQuick();
+                    }}
+                  />,
+                )}
+                {line(
+                  ListChecks,
+                  tr("Состав проверки"),
+                  quick ? tr("Быстрая проверка") : tr("Полная проверка"),
+                  <button className="link" onClick={() => configure(true)}>
+                    {tr("Настроить")}
+                    <ChevronRight size={16} />
+                  </button>,
+                )}
+                {line(
+                  PackageSearch,
+                  tr("Обновления WinGet"),
+                  tr(
+                    "Запрашивать обновления у источника winget во время умной проверки.",
+                  ),
+                  <input
+                    type="checkbox"
+                    role="switch"
+                    aria-label={tr("Обновления WinGet")}
+                    checked={checkUpdates}
+                    onChange={() => {
+                      changeWinget(!checkUpdates);
+                    }}
+                  />,
+                )}
+              </>
             ),
-            <input
-              type="checkbox"
-              role="switch"
-              aria-label={tr("Обновления WinGet")}
-              checked={checkUpdates}
-              onChange={() => {
-                changeWinget(!checkUpdates);
-              }}
-            />,
-          )}
-          <AdvicePreference enabled={ai} change={adviceEnabled} />
-          <MonitorSettings
-            monitor={monitor}
-            notify={notify}
-            health={() => route("health")}
-            showWidget={() => previewWidget(true)}
-          />
-          {guard.settings}
-          <UsageSettings usage={usage} />
-          {packageAlerts}
-          <Diagnostics log={log} meter={measurements} />
-          {updates.rows}
-          <h3>{tr("О программе")}</h3>
-          <p>CleanMyWindows 1.0.0 Rust + Tauri</p>
-          <p>
-            {tr(
-              "Карта диска охватывает весь системный том. В быстрой проверке анализируем до 100 000 файлов в личных папках, кэше и временных данных. Большие файлы занимают от 100 МБ, давние не менялись более 180 дней. Дубликаты определяем по размеру и SHA-256.",
-            )}
-          </p>
-        </ScrollBox>
+            clients: (
+              <>
+                {" "}
+                {line(
+                  Mail,
+                  "Gmail",
+                  tr("Подключения к почте на время сеанса"),
+                  <button
+                    className="link"
+                    disabled={busy || scanning}
+                    onClick={() => shortcutAction("gmail")}
+                  >
+                    {tr("Управлять аккаунтами")}
+                    <ChevronRight size={16} />
+                  </button>,
+                )}
+                <ExplorerSetting />{" "}
+                <AdvicePreference enabled={ai} change={adviceEnabled} />
+              </>
+            ),
+            monitor: (
+              <>
+                {" "}
+                <MonitorSettings
+                  monitor={monitor}
+                  notify={notify}
+                  health={() => route("health")}
+                  showWidget={() => previewWidget(true)}
+                />
+              </>
+            ),
+            rules: <> {guard.settings}</>,
+            updates: (
+              <>
+                {" "}
+                {updates.rows}
+                {packageAlerts}
+              </>
+            ),
+            privacy: (
+              <>
+                {" "}
+                {vault.length > 0 &&
+                  line(
+                    ShieldCheck,
+                    tr("Файлы из прошлых версий"),
+                    tr("Восстановить или удалить ранее перемещённые файлы"),
+                    <button className="link" onClick={() => go("vault")}>
+                      {size(sum(vault))}
+                      <ChevronRight size={16} />
+                    </button>,
+                    colors[2],
+                  )}
+                {line(
+                  History,
+                  tr("История"),
+                  tr("Только на этом компьютере"),
+                  <button className="link" onClick={() => go("history")}>
+                    {tr("Открыть")}
+                    <ChevronRight size={16} />
+                  </button>,
+                )}
+                <UsageSettings usage={usage} />
+                <ProfileReset blocked={scanning || busy} vault={vault.length} />
+              </>
+            ),
+            support: (
+              <>
+                <SystemTools
+                  check={systemUi.checks}
+                  cleanup={systemUi.elevate}
+                />{" "}
+                <button
+                  className="line systemLink"
+                  onClick={() => help("feedback")}
+                >
+                  <CircleHelp size={21} />
+                  <span className="text">
+                    <b>{tr("Обратная связь")}</b>
+                    <small>
+                      {tr("Сообщить о проблеме или предложить улучшение")}
+                    </small>
+                  </span>
+                  <ChevronRight size={16} />
+                </button>
+                <Diagnostics log={log} meter={measurements} />
+                <h3>{tr("О программе")}</h3>
+                <p>CleanMyWindows 1.0.0 Rust + Tauri</p>
+                <p>
+                  {tr(
+                    "Карта диска охватывает весь системный том. В быстрой проверке анализируем до 100 000 файлов в личных папках, кэше и временных данных. Большие файлы занимают от 100 МБ, давние не менялись более 180 дней. Дубликаты определяем по размеру и SHA-256.",
+                  )}
+                </p>
+              </>
+            ),
+          }}
+        />
       </>
     );
   }
@@ -3439,8 +3744,47 @@ function App() {
         filter !== "lost" &&
         !!details[page]);
   const hasSummary = !scanning && scope === "smart" && !!report;
+  const stamp =
+    preferences || scanning || online
+      ? undefined
+      : page === "space" && disk
+        ? disk.checkedAt
+        : page === "files" && filter === "lost"
+          ? log.find((e) => historyTitle(e.title) === names.lost)?.t
+          : known &&
+              (!board || !home) &&
+              ["files", "clean", "privacy", "cloud"].includes(page) &&
+              (page !== "privacy" || privacyTab === "cache")
+            ? analyzed
+            : undefined;
+  const restoreTool = useRef<typeof toolSource>(undefined);
+  React.useLayoutEffect(() => {
+    const source = restoreTool.current;
+    if (!source || preferences || page !== "tools" || diagnostic || online)
+      return;
+    restoreTool.current = undefined;
+    const trigger = document.querySelector<HTMLElement>(
+      '[data-tool="' + source.id + '"]',
+    );
+    const pane = trigger?.closest(".scroll");
+    if (pane) pane.scrollTop = source.top;
+    trigger?.focus({ preventScroll: true });
+    trigger?.scrollIntoView({ block: "nearest" });
+  }, [toolSource, preferences, page, diagnostic, online]);
   const back = () => {
-    if (busy) return;
+    if (busy || scanning) return;
+    if (
+      toolSource &&
+      (!preferences ||
+        ["rules", "monitor", "updatesConfig"].includes(toolSource.id))
+    ) {
+      if (preferences) showPreferences(false);
+      go("tools");
+      returnToTool(undefined);
+      setQuery(toolSource.query);
+      restoreTool.current = toolSource;
+      return;
+    }
     if (preferences) {
       showPreferences(false);
       return;
@@ -3485,6 +3829,44 @@ function App() {
       setOverview(true);
     } else go("smart");
   };
+  useEffect(() => {
+    function key(e: KeyboardEvent) {
+      if (
+        e.defaultPrevented ||
+        document.querySelector("dialog[open], [role=listbox], [role=menu]")
+      )
+        return;
+      if (e.key === "F1") {
+        e.preventDefault();
+        help("guide");
+        return;
+      }
+      if (
+        e.ctrlKey &&
+        !e.altKey &&
+        !e.metaKey &&
+        (e.code === "Comma" || e.key === ",")
+      ) {
+        e.preventDefault();
+        if (!preferences) go("settings");
+        destination("search");
+        requestAnimationFrame(() =>
+          document
+            .querySelector<HTMLInputElement>(".settingsHeader input")
+            ?.focus(),
+        );
+      }
+      if (e.key === "Escape" && preferences) {
+        e.preventDefault();
+        back();
+        requestAnimationFrame(() =>
+          focusBeforeSettings.current?.focus({ preventScroll: true }),
+        );
+      }
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
   const texts: Record<string, string[]> = {
     release: [
       tr("Оставить файлы только в OneDrive?"),
@@ -3513,12 +3895,6 @@ function App() {
     history: [
       tr("Очистить историю?"),
       tr("Записи и сводки по месяцам будут удалены. Файлы останутся на месте."),
-    ],
-    help: [
-      tr("Как работает проверка"),
-      tr(
-        "Нажмите «Удалить» и сверьте пути. После подтверждения файлы удаляются без корзины. Для удаления программы откройте «Приложения» и проверьте список связанных данных.",
-      ),
     ],
   };
   return (
@@ -3577,157 +3953,174 @@ function App() {
                 </small>
               </button>
             </aside>
-            <main>
-              <div
-                className="top"
-                data-tauri-drag-region
-                onDoubleClick={(e) => {
-                  if (e.target === e.currentTarget) desk?.toggleMaximize();
-                }}
-              >
-                {(preferences ||
-                  !hero ||
-                  (adviceSource && !scanning) ||
-                  (board && !scanning)) && (
-                  <button className="plain" disabled={busy} onClick={back}>
-                    <ArrowLeft size={16} />
-                    {preferences
-                      ? tr("Назад")
-                      : adviceSource && page !== "assistant"
-                        ? tr("К помощнику")
-                        : online
-                          ? page === "tools"
-                            ? tr("Мои инструменты")
-                            : tr("К локальным файлам")
-                          : page === "tools" && diagnostic
-                            ? tr("Мои инструменты")
-                            : mapView
-                              ? tr("К списку")
-                              : page === "speed" && mode !== "overview"
-                                ? tr("К обзору")
-                                : filter === "lost"
-                                  ? tr("К файлам")
-                                  : inVault
-                                    ? tr("К настройкам")
-                                    : board
-                                      ? tr("Начать заново")
-                                      : hasSummary
-                                        ? tr("К сводке")
-                                        : tr("На главную")}
+            <ErrorHelp.Provider value={() => help("failure")}>
+              <main>
+                <div
+                  className="top"
+                  data-tauri-drag-region
+                  onDoubleClick={(e) => {
+                    if (e.target === e.currentTarget) desk?.toggleMaximize();
+                  }}
+                >
+                  {(preferences ||
+                    !hero ||
+                    ((adviceSource || toolSource) && !scanning) ||
+                    (board && !scanning)) && (
+                    <button className="plain" disabled={busy} onClick={back}>
+                      <ArrowLeft size={16} />
+                      {toolSource && !preferences
+                        ? tr("К инструментам")
+                        : preferences
+                          ? tr("Назад")
+                          : adviceSource && page !== "assistant"
+                            ? tr("К помощнику")
+                            : online
+                              ? page === "tools"
+                                ? tr("Мои инструменты")
+                                : tr("К локальным файлам")
+                              : page === "tools" && diagnostic
+                                ? tr("Мои инструменты")
+                                : mapView
+                                  ? tr("К списку")
+                                  : page === "speed" && mode !== "overview"
+                                    ? tr("К обзору")
+                                    : filter === "lost"
+                                      ? tr("К файлам")
+                                      : inVault
+                                        ? tr("К настройкам")
+                                        : board
+                                          ? tr("Начать заново")
+                                          : hasSummary
+                                            ? tr("К сводке")
+                                            : tr("На главную")}
+                    </button>
+                  )}
+                  {preview && <small>{tr("Деморежим")}</small>}
+                  {stamp ? (
+                    <time
+                      className="caption scanTime"
+                      dateTime={new Date(stamp).toISOString()}
+                    >
+                      {tr("Последняя проверка ")}
+                      {date(stamp)}
+                    </time>
+                  ) : null}
+                  {!preferences && board && (
+                    <span className="caption">{names[visiblePage]}</span>
+                  )}
+                  <button
+                    className="help"
+                    aria-label={tr("Справка")}
+                    aria-keyshortcuts="F1"
+                    onClick={() => help("guide")}
+                  >
+                    <CircleHelp size={18} />
                   </button>
-                )}
-                {preview && <small>{tr("Деморежим")}</small>}
-                {!preferences && board && (
-                  <span className="caption">{names[visiblePage]}</span>
-                )}
-                <button
-                  className="help"
-                  aria-label={tr("Справка")}
-                  onClick={() => confirm("help")}
-                >
-                  <CircleHelp size={18} />
-                </button>
-                <button
-                  aria-label={tr("Свернуть")}
-                  onClick={() => desk?.minimize()}
-                >
-                  <Minus size={16} />
-                </button>
-                <button
-                  aria-label={tr("Развернуть")}
-                  onClick={() => desk?.toggleMaximize()}
-                >
-                  <Square size={14} />
-                </button>
-                <button
-                  aria-label={tr("Закрыть")}
-                  disabled={busy || monitor.pending}
-                  onClick={() => desk?.close()}
-                >
-                  <X size={18} />
-                </button>
-              </div>
-              <React.Activity mode={preferences ? "hidden" : "visible"}>
-                <section
-                  key={page + (board ? "board" : hero ? "hero" : "panel")}
-                  className={hero ? "stage" : "panel"}
-                >
-                  {hero ? (
-                    board ? (
-                      dashboard()
+                  <button
+                    aria-label={tr("Свернуть")}
+                    onClick={() => desk?.minimize()}
+                  >
+                    <Minus size={16} />
+                  </button>
+                  <button
+                    aria-label={tr("Развернуть")}
+                    onClick={() => desk?.toggleMaximize()}
+                  >
+                    <Square size={14} />
+                  </button>
+                  <button
+                    aria-label={tr("Закрыть")}
+                    disabled={busy || monitor.pending}
+                    onClick={() => desk?.close()}
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+                <React.Activity mode={preferences ? "hidden" : "visible"}>
+                  <section
+                    key={page + (board ? "board" : hero ? "hero" : "panel")}
+                    className={hero ? "stage" : "panel"}
+                  >
+                    {hero ? (
+                      board ? (
+                        dashboard()
+                      ) : (
+                        intro()
+                      )
+                    ) : online ? (
+                      <React.Suspense
+                        fallback={
+                          <div className="empty" role="status">
+                            {tr("Получаем сведения…")}
+                          </div>
+                        }
+                      >
+                        {page === "tools" ? (
+                          <Gmail log={logOnline} />
+                        ) : (
+                          <AccountPage mail={false} log={logOnline} />
+                        )}
+                      </React.Suspense>
+                    ) : page === "space" ? (
+                      <DiskView
+                        key={initialSource?.id}
+                        cloud={() => go("cloud")}
+                        sys={sys}
+                        onDiskChanged={() => {
+                          setReport(undefined);
+                          select(new Set());
+                          void info();
+                        }}
+                        snapshot={disk}
+                        initialSource={initialSource}
+                        save={setDisk}
+                        progress={progress}
+                        clearProgress={clearProgress}
+                        notify={notify}
+                        record={record}
+                        lock={setBusy}
+                        motion={motion}
+                        openFiles={() => {
+                          go("files");
+                          if (
+                            report &&
+                            (scope === "smart" || scope === "files")
+                          )
+                            setMapView(true);
+                        }}
+                      />
+                    ) : page === "assistant" ? (
+                      assistant()
+                    ) : page === "tools" ? (
+                      toolbox()
+                    ) : ["apps", "speed"].includes(page) ? (
+                      system()
+                    ) : page === "history" ? (
+                      settings("history")
+                    ) : known ||
+                      filter === "lost" ||
+                      (page === "privacy" && privacyTab !== "cache") ? (
+                      results()
                     ) : (
                       intro()
-                    )
-                  ) : online ? (
-                    <React.Suspense
-                      fallback={
-                        <div className="empty" role="status">
-                          {tr("Получаем сведения…")}
-                        </div>
-                      }
-                    >
-                      {page === "tools" ? (
-                        <Gmail log={logOnline} />
-                      ) : (
-                        <AccountPage mail={false} log={logOnline} />
-                      )}
-                    </React.Suspense>
-                  ) : page === "space" ? (
-                    <DiskView
-                      key={initialSource?.id}
-                      cloud={() => go("cloud")}
-                      sys={sys}
-                      onDiskChanged={() => {
-                        setReport(undefined);
-                        select(new Set());
-                        void info();
-                      }}
-                      snapshot={disk}
-                      initialSource={initialSource}
-                      save={setDisk}
-                      progress={progress}
-                      clearProgress={clearProgress}
-                      notify={notify}
-                      record={record}
-                      lock={setBusy}
-                      motion={motion}
-                      openFiles={() => {
-                        go("files");
-                        if (report && (scope === "smart" || scope === "files"))
-                          setMapView(true);
-                      }}
-                    />
-                  ) : page === "assistant" ? (
-                    assistant()
-                  ) : page === "tools" ? (
-                    toolbox()
-                  ) : ["apps", "speed"].includes(page) ? (
-                    system()
-                  ) : page === "history" ? (
-                    settings("history")
-                  ) : known ||
-                    filter === "lost" ||
-                    (page === "privacy" && privacyTab !== "cache") ? (
-                    results()
-                  ) : (
-                    intro()
-                  )}
-                </section>
-              </React.Activity>
-              {preferences && (
-                <section className="panel">{settings("settings")}</section>
-              )}
-              {toast && (
-                <button
-                  role="status"
-                  className="toast"
-                  onClick={() => setToast("")}
-                >
-                  {toast}
-                  <X size={16} />
-                </button>
-              )}
-            </main>
+                    )}
+                  </section>
+                </React.Activity>
+                {preferences && (
+                  <section className="panel">{settings("settings")}</section>
+                )}
+                {toast && (
+                  <button
+                    role="status"
+                    className="toast"
+                    onClick={() => setToast("")}
+                  >
+                    {toast}
+                    <X size={16} />
+                  </button>
+                )}
+              </main>
+            </ErrorHelp.Provider>
             {insights && (
               <FileSummary
                 items={personal}
@@ -3849,6 +4242,34 @@ function App() {
                 }}
               />
             )}
+            {support && (
+              <Help
+                close={() => help(undefined)}
+                feedback={support === "feedback"}
+                page={visiblePage}
+                title={names[visiblePage]}
+                failure={
+                  support === "failure" ||
+                  !!(
+                    (readings.issue && page === "speed") ||
+                    (systemError && (page === "apps" || page === "speed"))
+                  )
+                }
+                tab={
+                  page === "files"
+                    ? fileShortcut || filter
+                    : page === "privacy"
+                      ? privacyTab
+                      : page === "speed"
+                        ? mode
+                        : page === "apps"
+                          ? appTab
+                          : diagnostic
+                }
+                online={!preferences && online}
+              />
+            )}
+            {systemUi.modal}
             {updates.modal}
             {uninstall && (
               <Uninstall
@@ -3860,9 +4281,14 @@ function App() {
                 complete={(result) => appRemoved(uninstall, result)}
               />
             )}
-            <dialog ref={modal} onCancel={() => confirm("")}>
-              <h2>{texts[dialog]?.[0]}</h2>
-              <p>{texts[dialog]?.[1]}</p>
+            <dialog
+              ref={modal}
+              onCancel={() => confirm("")}
+              aria-labelledby="confirm-title"
+              aria-describedby="confirm-copy"
+            >
+              <h2 id="confirm-title">{texts[dialog]?.[0]}</h2>
+              <p id="confirm-copy">{texts[dialog]?.[1]}</p>
               {msg[dialog] && (
                 <>
                   <b>
@@ -3903,9 +4329,9 @@ function App() {
               )}
               <div className="buttons">
                 <button className="soft" autoFocus onClick={() => confirm("")}>
-                  {dialog === "help" ? tr("Понятно") : tr("Отмена")}
+                  {tr("Отмена")}
                 </button>
-                {dialog !== "help" && (
+                {dialog && (
                   <button
                     className={
                       "soft " +
@@ -3937,6 +4363,11 @@ const tray = preview
   ? new URLSearchParams(location.search).has("tray")
   : getCurrentWindow().label === "monitor";
 if (tray) document.documentElement.dataset.widget = "true";
+else {
+  try {
+    migrate(localStorage);
+  } catch {}
+}
 createRoot(document.getElementById("root")!).render(
   <>
     <GlyphLibrary />

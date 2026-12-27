@@ -32,8 +32,29 @@ pub struct Sample {
     pub rx: Option<u64>,
     pub tx: Option<u64>,
     pub battery: Option<Power>,
+    pub power_state: PowerState,
     pub uptime: Option<u64>,
     pub timestamp: u64,
+}
+
+#[derive(Clone, Copy, Default, PartialEq, Eq, Debug, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum PowerState {
+    Present,
+    Absent,
+    Unknown,
+    #[default]
+    Unavailable,
+}
+
+#[cfg(any(windows, test))]
+fn power_state(flag: Option<u8>) -> PowerState {
+    match flag {
+        None => PowerState::Unavailable,
+        Some(255) => PowerState::Unknown,
+        Some(n) if n & 128 != 0 => PowerState::Absent,
+        _ => PowerState::Present,
+    }
 }
 
 #[derive(Default)]
@@ -188,10 +209,9 @@ mod platform {
                 s.available = Some(m.ullAvailPhys)
             }
             let mut power: SYSTEM_POWER_STATUS = zeroed();
-            if GetSystemPowerStatus(&mut power) != 0
-                && power.BatteryFlag != 255
-                && power.BatteryFlag & 128 == 0
-            {
+            s.power_state =
+                power_state((GetSystemPowerStatus(&mut power) != 0).then_some(power.BatteryFlag));
+            if s.power_state == PowerState::Present {
                 s.battery = Some(Power {
                     percent: (power.BatteryLifePercent <= 100).then_some(power.BatteryLifePercent),
                     charging: power.BatteryFlag & 8 != 0,
@@ -405,6 +425,16 @@ mod platform {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn distinguishes_no_battery_from_failure_and_unknown() {
+        assert_eq!(power_state(Some(128)), PowerState::Absent);
+        assert_eq!(power_state(Some(255)), PowerState::Unknown);
+        assert_eq!(power_state(None), PowerState::Unavailable);
+        for flags in [0, 1, 2, 4, 8, 9] {
+            assert_eq!(power_state(Some(flags)), PowerState::Present);
+        }
+    }
+
     #[cfg(windows)]
     #[test]
     fn native_sample_allows_missing_counters_and_reuses_recent_data() {

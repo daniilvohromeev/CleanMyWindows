@@ -1,0 +1,128 @@
+.settingsHeader {
+  align-items: center;
+  min-height: 48px;
+}
+.settingsHeader h2 {
+  flex: 1;
+}
+.settingsHeader .search,
+.settingsHeader .choice {
+  height: 39px;
+}
+.settingsHeader .choice {
+  min-width: 220px;
+  white-space: nowrap;
+}
+.settingsHeader .search {
+  max-width: 38%;
+  min-width: 180px;
+  padding: 4px 11px;
+}
+.settingsHeader .search input {
+  width: 195px;
+  max-width: calc(100% - 35px);
+}
+.settingsHeader .search .plain {
+  flex: none;
+  padding: 0;
+  width: 24px;
+  height: 24px;
+  display: grid;
+  place-items: center;
+}
+.settingsGroup[hidden],
+.settingsGroup .line[hidden] {
+  display: none;
+}
+.settingsGroup > h3:first-child {
+  margin: 20px var(--inset) 7px;
+  font-size: 16px;
+  line-height: 1.4;
+  color: var(--text);
+}
+.settingsGroup > .line .text,
+.settingsGroup .updateSettings .line .text {
+  min-width: 0;
+}
+.settingsGroup > .line .text small,
+.settingsGroup .line .text small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  direction: ltr;
+}
+.settingsGroup .systemLink {
+  font-size: 14px;
+  width: 100%;
+  text-align: left;
+}
+.settingsGroup .systemLink:hover {
+  background: var(--hover);
+}
+.settingsGroup .systemLink .text {
+  align-items: stretch;
+}
+.settingsGroup > .line > svg,
+.settingsGroup .line > .plain,
+.settingsGroup .line > .soft,
+.settingsGroup .line > .choice {
+  flex: none;
+}
+.settingsGroup .updateSettings .choice {
+  min-width: 200px;
+  white-space: nowrap;
+}
+.explorerTarget {
+  overflow-wrap: anywhere;
+  direction: ltr;
+}
+.sheetContent .capability > .text small {
+  direction: ltr;
+  white-space: normal;
+}
+.sheetContent .capability > b {
+  min-width: 100px;
+  text-align: right;
+}
+.sheetContent .line.dataPoint > b {
+  max-width: 64%;
+  overflow-wrap: anywhere;
+  white-space: normal;
+  text-align: right;
+}
+.sheetContent .line.dataPoint > b:first-child {
+  text-align: left;
+}
+.releaseChanges {
+  max-height: 24vh;
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+.line.monitorIssue .text :is(small, b) {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.helpLine {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.feedbackDetails {
+  margin: 12px 0;
+  user-select: text;
+}
+.feedbackDetails > div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  padding: 4px 0;
+  gap: 20px;
+}
+.feedbackDetails dt {
+  color: var(--muted);
+}
+.feedbackDetails dd {
+  margin: 0;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}

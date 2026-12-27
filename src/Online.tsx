@@ -1,3 +1,4 @@
+import { HelpLink } from "./Help";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { call, date, size, preview } from "./api";
 import { tr, locale } from "./i18n";
@@ -701,7 +702,7 @@ function Drive({
       ) : null}
       {error && (
         <small role="alert" className="warn">
-          {error}
+          {error} <HelpLink />
         </small>
       )}
       {notice && <small role="status">{notice}</small>}

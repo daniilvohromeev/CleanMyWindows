@@ -2244,4 +2244,200 @@ export const en: Record<string, string> = {
   "Пока окно скрыто, можно получать уведомления о новых версиях. После выхода проверки прекращаются.":
     "While hidden, check for new versions and notify only. Checks stop when the app quits.",
   "Что нового": "What's new",
+  Интерфейс: "Interface",
+  Обновления: "Updates",
+  "Объект недоступен для проверки в Проводнике":
+    "The Explorer item is unavailable for review",
+  "Не удалось изменить команду Проводника":
+    "Unable to change the File Explorer command",
+  "Запрос прав отменён": "Elevation was cancelled",
+  "Не удалось очистить данные приложения": "Could not clear app data",
+  "Системная очистка недоступна на этом компьютере":
+    "Windows Disk Cleanup is unavailable on this computer",
+  "Список исключений изменяется в другом окне":
+    "Exclusions are being changed in another window",
+  "Системные звуки": "System sounds",
+  "Короткий сигнал после проверки, очистки или ошибки":
+    "Play a short sound after a scan, cleanup or error",
+  "Проверка и очистка": "Scan and cleanup",
+  "Подключения и Проводник": "Connections and Explorer",
+  "Монитор и уведомления": "Monitor and notifications",
+  "Защита файлов": "File protection",
+  "Данные приложения": "App data",
+  Помощь: "Help",
+  "Поиск по настройкам": "Search settings",
+  "Раздел настроек": "Settings section",
+  "Из Проводника": "From File Explorer",
+  "Открыть обзор папки": "Review folder",
+  "Откроется карта этой папки. Ничего не будет удалено.":
+    "Open the folder map for review. No files will be deleted.",
+  "Просмотр сведений без запуска программы.":
+    "File details only. The program was not started.",
+  "Доступность функций": "Feature availability",
+  "Это проверка доступности без запроса дополнительных прав. Остальные функции продолжат работать независимо.":
+    "This check asks for no extra permissions. You can continue with the features available on this PC.",
+  "Сведения об оборудовании и фоновых задачах":
+    "Hardware and background task details",
+  "Локальная папка синхронизации": "Local sync folder",
+  "Дубликаты, загрузки и большие файлы":
+    "Duplicates, downloads and large files",
+  "Помощник работает и без системных уведомлений":
+    "Assistant works without system notifications",
+  "Системная очистка": "Windows Disk Cleanup",
+  "Открывается отдельно по запросу": "Opens only on request",
+  "Открыть системную очистку?": "Open Windows Disk Cleanup?",
+  "Windows запросит права только для cleanmgr.exe. Диск и файлы нужно будет выбрать в отдельном окне Windows. CleanMyWindows продолжит работу с обычными правами.":
+    "Only cleanmgr.exe will request administrator privileges. Choose the drive and files separately in Windows. CleanMyWindows keeps its normal privileges.",
+  "Команда в Проводнике": "File Explorer command",
+  "Команда зарегистрирована частично. Выключите и включите её снова.":
+    "Partially registered. Turn the command off and on again.",
+  "Открывать обзор папки или EXE из контекстного меню":
+    "Review folders or EXE files from their context menu",
+  "Добавить команду в Проводник?": "Add a File Explorer command?",
+  "Команда «Проверить в CleanMyWindows» появится в меню папок и EXE текущего пользователя. В Windows 11 она может находиться в «Показать дополнительные параметры». Файлы не запускаются и не удаляются.":
+    "Review in CleanMyWindows appears for this user’s folders and EXE files. On Windows 11, look under Show more options. No file is run or removed.",
+  "Сброс данных CleanMyWindows": "Reset CleanMyWindows data",
+  "Можно сохранить настройки и исключения":
+    "Choose whether to keep settings and exclusions",
+  "Проверить данные": "Review data",
+  "Удалить и перезапустить": "Clear and reload",
+  "Оставить настройки": "Keep settings",
+  "Полный сброс": "Full reset",
+  "Удалятся история действий, сводки, уведомления, снимки датчиков и дисков, локальные наблюдения и отпечатки загрузок.":
+    "This clears activity, totals, messages, sensor and disk history, local observations and download fingerprints.",
+  "Также удалятся настройки, исключения и список библиотек. Подключения приложения будут завершены. Команды Проводника и запуск монитора будут отключены. Расширение нужно удалить в браузере.":
+    "Also clears settings, exclusions and the library list, signs out of local sessions, and disables the Explorer command and monitor auto-start. Remove the extension in the browser.",
+  "Документы, файлы старого хранилища и данные у провайдеров сохранятся.":
+    "Documents, files in the legacy recovery area and provider data will remain.",
+  "Удалить выбранные локальные данные приложения без возможности отмены":
+    "Permanently remove the selected local app data",
+  "Источники Windows и ограничения доступа":
+    "Windows sources and access limits",
+  "Отдельное окно Windows с запросом прав":
+    "Separate Windows window with an elevation prompt",
+  "Дерево файлов": "File tree",
+  "В Windows": "Open in Windows",
+  "К проверке": "Review scan",
+  "Сохранённые профили беспроводных сетей": "Saved wireless network profiles",
+  "Вкладки, сайты и расширения Chrome и Edge":
+    "Tabs, sites and extensions in Chrome and Edge",
+  "Локальные временные файлы браузеров": "Local temporary browser files",
+  "Недавние документы и ярлыки Проводника":
+    "Recent documents and Explorer shortcuts",
+  "Запланированные задачи, службы и драйверы":
+    "Scheduled tasks, services and drivers",
+  "Память, диски, сеть и аккумулятор": "Memory, drives, network and battery",
+  "Задачи обслуживания Windows": "Windows maintenance tasks",
+  "Деинсталляция и поиск связанных данных": "Uninstall and review related data",
+  "Дополнения и компоненты приложений": "Add-ons and application components",
+  "Быстрая или полная проверка компьютера": "Quick or full computer scan",
+  "Временные файлы, журналы и кэш": "Temporary files, logs and caches",
+  "Распределение файлов по размеру": "Explore files by size",
+  "Давние файлы": "Old files",
+  "Поиск по дате изменения или доступа":
+    "Find files by modification or access date",
+  "Файлы из интернета по приложению": "Downloaded files by application",
+  "Пакеты программ и образы дисков": "Application packages and disk images",
+  "Папки синхронизации и локальные копии": "Sync folders and local copies",
+  "Файлы на Google Drive, OneDrive и Dropbox":
+    "Files on Google Drive, OneDrive and Dropbox",
+  "Журнал операций и отчёты за месяц": "Activity log and monthly reports",
+  "Сообщения помощника и монитора": "Assistant and monitor messages",
+  "Исключения из проверки и очистки": "Scan and cleanup exclusions",
+  "Предупреждения и настройки трея": "Alerts and tray settings",
+  "Обновления CleanMyWindows": "CleanMyWindows updates",
+  "Канал и частота проверок": "Channel and check frequency",
+  Питание: "Power",
+  Накопители: "Drives",
+  "Повторить замер": "Retry reading",
+  "Windows не передала часть данных": "Windows could not provide all readings",
+  "Соответствие дисков и томов": "Disk to volume mapping",
+  "Повторите чтение датчиков.": "Try reading the sensors again.",
+  "Не удалось получить список дисков": "Could not read the drive list",
+  "Не удалось обновить показатели": "Could not update readings",
+  "Последний успешный замер": "Last successful reading",
+  "Успешных замеров ещё нет": "No successful readings yet",
+  "Windows не обнаружила батарею": "Windows detected no battery",
+  "Windows не определила состояние батареи":
+    "Windows could not determine the battery status",
+  "Служба сведений о питании недоступна":
+    "The Windows power status service is unavailable",
+  "Повторить чтение": "Retry reading",
+  "Не удалось прочитать датчики": "Could not read the sensors",
+  "Не удалось связаться с монитором Windows":
+    "The Windows monitor could not be reached",
+  "Обратная связь": "Feedback",
+  "Сообщить о проблеме или предложить улучшение":
+    "Report an issue or suggest an improvement",
+  "Фильтры и предварительный просмотр читают почту только после подключения. Архив убирает письма из входящих. Для отписки откроется Gmail.":
+    "Filters and previews read mail only after you connect. Archiving takes a message out of the inbox. Manage subscriptions in Gmail.",
+  "Локальная копия или облачный файл": "Local copy or cloud file",
+  "«Только в облаке» освобождает место на этом ПК. Оригинал остаётся в OneDrive. Если Windows не подтвердила синхронизацию, копию пропускаем. Удаление через интернет меняет файлы в аккаунте и на связанных устройствах.":
+    "Online only frees space on this PC. The original stays in OneDrive. We skip copies if Windows cannot confirm sync. Deleting online affects the account and synced devices.",
+  "Ищем следы удалённых программ в папках данных и игровых библиотеках. Пропускаем файлы, связанные с установленными приложениями, службами и работающими процессами. Откройте «Область проверки» и выберите «Почему папка пропущена?».":
+    "We look for remnants of uninstalled apps in data folders and game libraries. We skip files linked to installed apps, services and running processes. Open scan coverage to check why a folder was skipped.",
+  "В каждой группе оставляем хотя бы одну копию. Щит закрепляет нужную. Стрелками переходите между строками. Ctrl+Пробел меняет выбор, а Esc отменяет подтверждение.":
+    "At least one copy stays in each group. Use the shield to keep a specific copy. Arrow keys move between rows. Ctrl+Space changes selection. Escape cancels the confirmation.",
+  "Откройте группу и сравните снимки перед выбором. Визуально похожие кадры могут различаться качеством и содержанием.":
+    "Open a group and compare the photos before selecting them. Similar shots may differ in quality and content.",
+  "Сверьте издателя и версию установленной программы. Образы и файлы без подтверждённой связи стоит проверить вручную.":
+    "Check the publisher and installed version. Review disk images and files without a verified match manually.",
+  "Выберите личные папки, том или отдельную папку. Стрелки раскрывают ветви дерева. Перед удалением сверьте пути. Файлы удаляются навсегда без корзины.":
+    "Choose your folders, a volume or a single folder. Use arrow keys to expand the tree. Check paths before confirming. Files are permanently deleted without using the Recycle Bin.",
+  "Если график остановился, проверьте время последнего замера и повторите чтение. Некоторые ПК не передают температуру и износ диска. Доступные показатели продолжат обновляться.":
+    "If a graph stops, check the last reading and retry. Some PCs do not report temperature or drive wear. Other readings can still update.",
+  "Сначала отключите лишний запуск. Удаление записи автозагрузки оставляет программу на диске. Службы, драйверы и защищённые задачи доступны для просмотра.":
+    "Disable unwanted startup items first. Removing an entry leaves the app installed. Services, drivers and protected tasks are read-only.",
+  "Откройте диспетчер задач, чтобы найти источник нагрузки. Сохраните изменения перед завершением программы.":
+    "Open Task Manager to identify busy processes. Save your work before quitting an app.",
+  "Перед удалением проверьте выбранную программу и список связанных файлов, записей реестра и ярлыков. Профиль может содержать личные данные. После деинсталляции связи проверяются повторно.":
+    "Review the application, files, registry entries and shortcuts before uninstalling. Profiles can contain personal data. We check ownership again after the uninstaller finishes.",
+  "Перед проверкой кэша закройте браузер. Данные сайтов, история и расширения требуют отдельного доступа. Удаление данных сайта может завершить сеанс на этом сайте.":
+    "Close the browser before scanning cache. Site data, history and extensions require separate access. Clearing site data can sign you out.",
+  "Круги показывают размер папок и файлов. Наведите указатель для просмотра пути. Нажмите правой кнопкой или Shift+F10, чтобы открыть меню. Перед удалением папки проверьте её содержимое.":
+    "Circle sizes show how much space files and folders take. Hover for the path. Right-click or press Shift+F10 to open the menu. Check folder contents before deleting.",
+  "В «Области проверки» видны недоступные и пропущенные источники. Закройте занятые программы и повторите проверку. Очистка после подтверждения необратима.":
+    "Scan coverage lists inaccessible and skipped sources. Close busy applications and scan again. Confirmed cleanup is permanent.",
+  "Выберите операцию, чтобы сверить результат и пропуски. Перед сохранением обезличенного отчёта вы увидите его содержимое.":
+    "Choose an operation to review results and skipped items. You can preview the anonymized report before saving it.",
+  "Откройте рекомендацию, чтобы проверить источник и дату замера. В настройках монитора можно отключить уведомления.":
+    "Open a recommendation to review its source and reading time. You can turn off notifications in monitor settings.",
+  "Ctrl+, открывает поиск настроек. В разделе помощи проверьте доступность компонентов Windows. Esc возвращает на предыдущий экран.":
+    "Ctrl+, opens settings search. Check Windows components under Help. Escape takes you back to the previous screen.",
+  "Закрепите нужные инструменты. Стрелка наружу открывает окно Windows. Кнопка возврата восстанавливает поиск и позицию в списке.":
+    "Pin the tools you use. An outward arrow opens a Windows window. Go back to restore the search and your position in the list.",
+  "Здесь доступны файлы, перемещённые прежними версиями. Для восстановления нужен свободный исходный путь. Новая очистка удаляет файлы навсегда.":
+    "This view lists files moved by older versions. Restore requires a free original path. New cleanups delete files permanently.",
+  "Выберите состав проверки и запустите сканирование. Откройте план действий, проверьте файлы и снимите ненужные отметки. Удаление начинается только после подтверждения.":
+    "Choose scan sources and run the scan. Review the action plan, inspect files and clear any unwanted selections. Deletion starts only after confirmation.",
+  "Сбой приложения": "App issue",
+  "Ошибка в потеряшках": "Incorrect leftovers",
+  Предложение: "Suggestion",
+  Уязвимость: "Security issue",
+  "В деморежиме ссылка на GitHub отключена.":
+    "GitHub links are disabled in demo mode.",
+  "Закрытая форма GitHub": "Private GitHub form",
+  "Форма GitHub": "GitHub form",
+  "Тип обращения": "Topic",
+  "Тема обращения": "Feedback topic",
+  "Откроется закрытый канал для уязвимостей. Не прикладывайте токены, личные данные и исходные журналы.":
+    "A private vulnerability form will open. Leave out tokens, personal information and raw logs.",
+  "Обращение на GitHub будет публичным. Для уязвимости выберите закрытую форму. Вы сами решаете, что вставить и отправить.":
+    "GitHub issues are public. Use the private form for a security issue. You choose what to paste and submit.",
+  "Данные для отзыва": "Feedback details",
+  "Выделите и скопируйте данные вручную.":
+    "Select and copy the details manually.",
+  Скопировать: "Copy",
+  "В форму ничего не передаётся автоматически.":
+    "Nothing is attached to the form automatically.",
+  "При сбое проверьте доступность компонентов в настройках. Перед повторной попыткой сверьте выполненные операции в истории.":
+    "If a step fails, check component availability in settings. Review completed operations in History before retrying.",
+  "Подключение браузера": "Connect a browser",
+  "Подключение аккаунта": "Connect an account",
+  "Руководство на GitHub": "Guide on GitHub",
+  Раздел: "Section",
+  "Размер окна": "Window size",
+  "Что делать": "Get help",
+  "Сброс завершён. Неизвестные или недоступные файлы сохранены. Пропущено":
+    "Reset complete. Unknown or inaccessible files were kept. Skipped",
 };

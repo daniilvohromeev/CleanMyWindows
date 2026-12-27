@@ -1,3 +1,4 @@
+import { HelpLink } from "./Help";
 import { useContext, useEffect, useState } from "react";
 import { ScrollBox, Select } from "./Controls";
 import { call, date, size, type Outcome } from "./api";
@@ -270,10 +271,11 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
       <ScrollBox label={assetNames()[group]} key={group}>
         {error ? (
           <div className="empty">
-            <p>{error}</p>
+            <p role="alert">{error}</p>
+            <HelpLink />
           </div>
-        ) : busy ? (
-          <div className="empty">
+        ) : busy || (!data && (group !== "build" || project)) ? (
+          <div className="empty" role="status">
             {tr("Получаем сведения…")}
             <button className="soft" onClick={() => call("stop").catch(notify)}>
               {tr("Остановить")}

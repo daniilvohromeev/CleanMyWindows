@@ -408,6 +408,7 @@ export type Sample = {
   available?: number | null;
   rx?: number | null;
   tx?: number | null;
+  power_state?: "absent" | "present" | "unknown" | "unavailable";
   battery?: {
     percent: number | null;
     charging: boolean;
@@ -432,6 +433,8 @@ export function useSamples(enabled = true) {
   const [values, set] = useState<Sample[]>([]);
   const [drives, volumes] = useState<Source[]>();
   const [issue, warn] = useState("");
+  const [failedSource, source] = useState<"drives" | "sample">("sample");
+  const [volumesAt, checked] = useState(0);
   const [retry, update] = useState(0);
   useEffect(() => {
     if (!enabled) return;
@@ -441,6 +444,7 @@ export function useSamples(enabled = true) {
     async function read() {
       if (document.hidden || running || !live) return;
       running = true;
+      let kind: "sample" | "drives" = "sample";
       try {
         const data = await call<Sample>("monitor_sample");
         if (!live) return;
@@ -450,14 +454,19 @@ export function useSamples(enabled = true) {
             : [...old.slice(-29), data],
         );
         if (refresh <= Date.now()) {
+          kind = "drives";
           const list = await call<Source[]>("storage_sources");
           if (!live) return;
           volumes(list);
+          checked(Date.now());
           refresh = Date.now() + 30000;
         }
         warn("");
       } catch (e) {
-        if (live) warn(String(e));
+        if (live) {
+          source(kind);
+          warn(String(e));
+        }
       } finally {
         running = false;
       }
@@ -476,6 +485,8 @@ export function useSamples(enabled = true) {
     sample: values.at(-1),
     drives,
     issue,
+    failedSource,
+    successAt: failedSource === "drives" ? volumesAt : values.at(-1)?.timestamp,
     retry: () => update((v) => v + 1),
   };
 }

@@ -203,6 +203,10 @@ export function useApplications(registry: Product[], revision: number) {
     record({});
     merge(undefined);
     show([]);
+    let pending = 2;
+    const finish = () => {
+      if (current && --pending === 0) wait(false);
+    };
     call<Catalog>("app_catalog")
       .then((c) => {
         if (current) merge(c);
@@ -210,12 +214,10 @@ export function useApplications(registry: Product[], revision: number) {
       .catch((e) => {
         if (current) warn(String(e));
       })
-      .finally(() => {
-        if (current) wait(false);
-      });
+      .finally(finish);
     async function read() {
       try {
-        const apps = await call<Software[]>("registered_apps");
+        const apps = await call<Software[]>("registered_apps").finally(finish);
         if (!current) return;
         show(apps);
         meter(true);

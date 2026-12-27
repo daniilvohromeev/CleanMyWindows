@@ -1,3 +1,4 @@
+import { HelpLink } from "./Help";
 import { HistoryPrefs, storeSnapshot } from "./Growth";
 import { SourcePicker, type Source } from "./Storage";
 import { Sheet } from "./Safety";
@@ -180,6 +181,7 @@ export function DiskView({
       const data = await call<DiskPage>("analyze_disk", {
         target: next?.id ?? page?.source?.id ?? null,
       });
+      data.checkedAt = Date.now();
       setPage(data);
       save(data);
       if (history?.opts.growth) await storeSnapshot(data.token).catch(notify);
@@ -238,7 +240,9 @@ export function DiskView({
       <>
         {title}
         {error ? (
-          <div className="empty">{error}</div>
+          <div className="empty" role="alert">
+            {error} <HelpLink />
+          </div>
         ) : (
           <Working title={tr("Анализируем весь том")} progress={progress} />
         )}
@@ -262,6 +266,7 @@ export function DiskView({
           call("disk_show", { token: page.token, id: row.id }).catch(notify)
         }
         onDeleted={(result) => {
+          result.root.checkedAt = page.checkedAt;
           setPage(result.root);
           save(result.root);
           const detail =
@@ -897,7 +902,11 @@ export function Performance({
           <RefreshCw size={17} />
         </button>
       </div>
-      {error && <p className="warn">{error}</p>}
+      {error && (
+        <p className="warn" role="alert">
+          {error} <HelpLink />
+        </p>
+      )}
       <ScrollBox label={tr("Процессы")}>
         {!ready && !error && (
           <div className="empty">{tr("Читаем данные Windows…")}</div>

@@ -11,7 +11,7 @@ import {
 import { InspectButton, Keep, Look, Thumbnail, typeOf } from "./Media";
 import { useContext } from "react";
 import { Protect } from "./Safety";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useId, type KeyboardEvent } from "react";
 import { ChevronRight, Copy, File, LockKeyhole } from "./Glyphs";
 import { kinds, size, sum, type Item } from "./api";
 import { locale, tr } from "./i18n";
@@ -203,6 +203,7 @@ function TreeLevel<T extends Entry>({
   depth?: number;
 }) {
   const { files, selected, mark, blocked, reveal, busy, searching } = options;
+  const prefix = useId();
   const openFile = useContext(Look);
   const [limit, more] = useState(batch);
   const [changes, setChanges] = useState(new Map<string, boolean>());
@@ -224,7 +225,8 @@ function TreeLevel<T extends Entry>({
   const indent = { marginInlineStart: Math.min(depth, 6) * 17 };
   return (
     <>
-      {rows.slice(0, limit).map((g) => {
+      {rows.slice(0, limit).map((g, position) => {
+        const childId = prefix + "-items-" + position;
         const checked = g.files.filter((f) => selected.has(f.id)).length;
         const available = g.files.some(
           (f) => !selected.has(f.id) && !blocked?.(f),
@@ -267,7 +269,15 @@ function TreeLevel<T extends Entry>({
             ? tr("Расположений ") + new Set(g.files.map((f) => base(f))).size
             : g.path;
         return (
-          <div key={g.key} className="treeGroup">
+          <div
+            key={g.key}
+            className="treeGroup"
+            role="treeitem"
+            aria-level={depth + 1}
+            aria-expanded={!!open}
+            aria-label={g.name}
+            aria-checked={some ? "mixed" : all}
+          >
             <div
               className={
                 "line treeBranch" +
@@ -289,6 +299,7 @@ function TreeLevel<T extends Entry>({
               <button
                 className="branchToggle"
                 aria-expanded={!!open}
+                aria-controls={open ? childId : undefined}
                 aria-label={g.name}
                 title={description}
                 onClick={toggle}
@@ -369,7 +380,9 @@ function TreeLevel<T extends Entry>({
               )}
             </div>
             {open && (
-              <TreeLevel options={options} parent={g} depth={depth + 1} />
+              <div id={childId} role="group">
+                <TreeLevel options={options} parent={g} depth={depth + 1} />
+              </div>
             )}
           </div>
         );
@@ -390,7 +403,11 @@ function TreeLevel<T extends Entry>({
         return (
           <div
             key={f.id}
-            tabIndex={"kind" in f && f.kind !== "cloud" ? 0 : undefined}
+            role="treeitem"
+            aria-level={depth + 1}
+            aria-label={f.path}
+            aria-checked={selected.has(f.id)}
+            tabIndex={0}
             onContextMenu={(e) => {
               if ("kind" in f)
                 options.menu?.(e, f, parent?.files as Item[] | undefined);
@@ -400,6 +417,9 @@ function TreeLevel<T extends Entry>({
                 options.menu?.(e, f, parent?.files as Item[] | undefined);
               if (
                 e.key === " " &&
+                !e.ctrlKey &&
+                !e.metaKey &&
+                !e.altKey &&
                 e.currentTarget === e.target &&
                 "kind" in f &&
                 f.kind !== "cloud"
@@ -467,10 +487,60 @@ function TreeLevel<T extends Entry>({
   );
 }
 
+function navigate(e: KeyboardEvent<HTMLDivElement>) {
+  if (
+    e.defaultPrevented ||
+    e.metaKey ||
+    e.altKey ||
+    !(e.target instanceof HTMLElement)
+  )
+    return;
+  const item = e.target.closest<HTMLElement>(".treeLeaf,.treeBranch");
+  if (!item || !e.currentTarget.contains(item)) return;
+  const rows = Array.from(
+    e.currentTarget.querySelectorAll<HTMLElement>(".treeLeaf,.treeBranch"),
+  );
+  const index = rows.indexOf(item);
+  const toggle = item.querySelector<HTMLButtonElement>(".branchToggle");
+  let target: HTMLElement | undefined;
+  if (e.key === "ArrowDown") target = rows[index + 1];
+  else if (e.key === "ArrowUp") target = rows[index - 1];
+  else if (e.key === "Home") target = rows[0];
+  else if (e.key === "End") target = rows.at(-1);
+  else if (e.key === "ArrowRight" && toggle) {
+    if (toggle.getAttribute("aria-expanded") === "false") toggle.click();
+    else target = rows[index + 1];
+  } else if (e.key === "ArrowLeft") {
+    if (toggle?.getAttribute("aria-expanded") === "true") toggle.click();
+    else
+      target =
+        item.parentElement
+          ?.closest('[role="group"]')
+          ?.parentElement?.querySelector<HTMLElement>(":scope > .treeBranch") ??
+        undefined;
+  } else if (e.key === " " && e.ctrlKey) {
+    item
+      .querySelector<HTMLInputElement>('input[type="checkbox"]:enabled')
+      ?.click();
+  } else return;
+  e.preventDefault();
+  const destination =
+    target?.querySelector<HTMLElement>(".branchToggle") ??
+    target?.querySelector<HTMLElement>('input[type="checkbox"]:enabled') ??
+    target;
+  destination?.focus({ preventScroll: true });
+  destination?.scrollIntoView({ block: "nearest" });
+}
 const num = (n: number) => n.toLocaleString(locale());
 export function FileTree<T extends Entry>(props: Options<T>) {
   return (
-    <div className="fileTree">
+    <div
+      className="fileTree"
+      role="tree"
+      aria-multiselectable="true"
+      aria-label={tr("Дерево файлов")}
+      onKeyDown={navigate}
+    >
       <TreeLevel options={props} />
     </div>
   );

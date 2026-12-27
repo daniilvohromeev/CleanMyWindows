@@ -1,3 +1,4 @@
+import { HelpLink } from "./Help";
 import { useEffect, useRef, useState } from "react";
 import { call } from "./api";
 import { tr, locale } from "./i18n";
@@ -228,7 +229,7 @@ export function LaunchItems({ startup, refresh, record, brokenOnly }: Props) {
     [order, sort] = useState("name"),
     [expanded, expand] = useState(false);
   const [selected, select] = useState(new Set<string>()),
-    [loading, load] = useState(false),
+    [loading, load] = useState(true),
     [error, warn] = useState(""),
     [detail, show] = useState<Row>(),
     [coverage, explain] = useState(false),
@@ -419,7 +420,7 @@ export function LaunchItems({ startup, refresh, record, brokenOnly }: Props) {
             aria-label={tr("Выбрать доступные записи")}
           />
           {startup ? tr("Записи входа") : tr("Фоновые элементы")}
-          <span className="quantity">{rows.length}</span>
+          {data && <span className="quantity">{rows.length}</span>}
         </label>
         <label className="search">
           <Search size={16} />
@@ -506,7 +507,7 @@ export function LaunchItems({ startup, refresh, record, brokenOnly }: Props) {
       )}
       {error && (
         <small role="alert" className="warn">
-          {error}
+          {error} <HelpLink />
         </small>
       )}
       {!!data?.issues.length && (

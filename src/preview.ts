@@ -769,6 +769,7 @@ const demoHistory = new Map<
   { run: number; time: number; prior?: number }
 >();
 let loginAtSignIn = false;
+let demoShell = false;
 let reading = 0;
 function changes() {
   const last = demoHistory.get(demoRoot.id);
@@ -931,6 +932,26 @@ function demoObjects(account: string) {
     .filter((f) => !trashedOnline.has(f.key));
 }
 export async function mock(cmd: string, data: Record<string, unknown>) {
+  if (
+    location.search.includes("delayed") &&
+    [
+      "startup_list",
+      "background_items",
+      "app_catalog",
+      "permissions_list",
+    ].includes(cmd)
+  )
+    await new Promise<void>((resolve) => {
+      document.documentElement.dataset.waitingFixture = cmd;
+      window.addEventListener(
+        "fixture-ready",
+        () => {
+          delete document.documentElement.dataset.waitingFixture;
+          resolve();
+        },
+        { once: true },
+      );
+    });
   if (cmd === "online_profiles") return [...demoOnline.values()];
   if (cmd === "online_connect") {
     const provider = data.provider as import("./Online").Provider;
@@ -1076,6 +1097,33 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     }
   }
 
+  if (cmd === "shell_request") {
+    const kind = new URLSearchParams(location.search).get("review");
+    if (kind === "exe")
+      return {
+        path: "C:\\Users\\Alex\\App\\Unfamiliar.exe",
+        size: 140207,
+        modified: Date.now(),
+      };
+    if (kind === "folder") return { path: sources[3].root, source: sources[3] };
+    return null;
+  }
+  if (cmd === "shell_menu") {
+    if (typeof data.enabled === "boolean") demoShell = data.enabled;
+    return { active: demoShell, available: true, partial: false };
+  }
+  if (cmd === "pc_ready")
+    return {
+      powershell: true,
+      winget: !new URLSearchParams(location.search).has("missing"),
+      cleanmgr: true,
+      personal: 6,
+      onedrive: true,
+      notifications: null,
+    };
+  if (cmd === "system_cleanup") throw "Запрос прав отменён";
+  if (cmd === "feedback_sound") return;
+  if (cmd === "clear_profile") return { removed: 0, skipped: 0 };
   if (cmd === "monitor_login") {
     if (typeof data.enabled === "boolean") loginAtSignIn = data.enabled;
     return {
@@ -1160,6 +1208,10 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
   }
   if (cmd === "monitor_sample") {
     const i = reading++;
+    const power_state =
+      new URLSearchParams(location.search).get("power") || "present";
+    if (location.search.includes("monitorError") && i > 0)
+      throw "Не удалось связаться с монитором Windows";
     return {
       cpu: [24, 36, 21, 29, 18, 33][i % 6],
       utilization: {
@@ -1195,7 +1247,11 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       tx: 73800 + i * 50,
       uptime: 84311 + i * 2,
       timestamp: Date.now(),
-      battery: { percent: 81, charging: true, ac: true, remaining: null },
+      power_state,
+      battery:
+        power_state === "present"
+          ? { percent: 81, charging: true, ac: true, remaining: null }
+          : null,
     };
   }
   if (cmd === "clear_readings") return;

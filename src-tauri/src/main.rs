@@ -5,6 +5,7 @@ mod diagnostics;
 mod drives;
 mod maintenance;
 mod privacy_commands;
+mod system;
 mod tray;
 mod updates;
 use cleanmywindows::*;
@@ -28,6 +29,8 @@ struct LeftoverScan {
 #[derive(Default)]
 struct Store {
     hardware: Mutex<()>,
+    review_request: Mutex<Option<Result<shell::Review, String>>>,
+    integration: Mutex<()>,
     external: Mutex<removable::Review>,
     peripherals: Mutex<()>,
     background: Mutex<background::Inventory>,
@@ -1206,6 +1209,7 @@ fn support_link(topic: String, version: Option<String>) -> Result<(), String> {
         "idea" => String::from("issues/new?template=03-feature.yml"),
         "private" => String::from("security/advisories/new"),
         "guide" => String::from("blob/main/docs/GUIDE.ru.md"),
+        "guide_en" => String::from("blob/main/README.en.md"),
         "online" => String::from("blob/main/docs/ONLINE.md"),
         "browser" => String::from("blob/main/docs/BROWSER-CARE.md"),
         "project" => String::new(),
@@ -1250,10 +1254,10 @@ fn main() {
     let builder = tauri::Builder::default();
     #[cfg(windows)]
     let builder = builder
-        // Keep the existing review and any pending selection intact. A second
-        // launch only restores the window and cannot pass in an operation.
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            tray::restore(app, "")
+        // Second launches may request a single read-only Explorer review.
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            tray::restore(app, "");
+            system::review(app, args)
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_notification::init());
@@ -1264,6 +1268,12 @@ fn main() {
         .on_tray_icon_event(tray::click)
         .on_menu_event(tray::menu_action)
         .setup(move |app| {
+            system::review(
+                app.handle(),
+                std::env::args_os()
+                    .map(|s| s.to_string_lossy().to_string())
+                    .collect(),
+            );
             if let Ok(mut bridge) = app.state::<Store>().browser.try_lock() {
                 let _ = bridge.start();
             }
@@ -1338,6 +1348,12 @@ fn main() {
             exclusion_remove,
             exclusion_reset,
             support_link,
+            system::shell_request,
+            system::shell_menu,
+            system::pc_ready,
+            system::system_cleanup,
+            system::feedback_sound,
+            system::clear_profile,
             updates::check_update,
             updates::install_update,
             analyze_disk,

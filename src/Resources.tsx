@@ -1,3 +1,4 @@
+import { HelpLink } from "./Help";
 import { FolderGlyph } from "./StorageArt";
 import { useEffect, useState } from "react";
 import { AssetReview } from "./AssetReview";
@@ -72,8 +73,8 @@ function Inventory({ tool, progress, lock, notify }: ToolProps) {
     <>
       <div className="tools">
         <b>
-          {title}
-          {rows ? " " + rows.length : ""}
+          {tr("Источники")}
+          {rows && <span className="quantity">{rows.length}</span>}
         </b>
         <button className="soft" disabled={working} onClick={scan}>
           <RefreshCw size={16} />
@@ -85,8 +86,8 @@ function Inventory({ tool, progress, lock, notify }: ToolProps) {
           "Только диагностика. Размер кэша или виртуального диска не означает, что весь объём можно освободить.",
         )}
       </small>
-      {working ? (
-        <div className="empty analysisProgress">
+      {working || (!areas && !error) ? (
+        <div className="empty analysisProgress" role="status">
           <Server size={32} />
           <b>{tr("Получаем сведения…")}</b>
           {tool === "resources" && (
@@ -104,7 +105,8 @@ function Inventory({ tool, progress, lock, notify }: ToolProps) {
         <ScrollBox label={title}>
           {error ? (
             <div className="empty">
-              <p>{error}</p>
+              <p role="alert">{error}</p>
+              <HelpLink />
             </div>
           ) : !rows?.length ? (
             <div className="empty">{tr("Нет записей")}</div>

@@ -101,6 +101,7 @@ export function Sheet({
   }, []);
   return (
     <dialog
+      aria-busy={busy}
       className={"sheet" + (wide ? " wideSheet" : "")}
       ref={ref}
       aria-label={title}

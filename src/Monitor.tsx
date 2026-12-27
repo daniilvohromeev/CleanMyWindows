@@ -1,3 +1,4 @@
+import { HelpLink } from "./Help";
 import { VolumeWidget, Removable } from "./Volumes";
 import { healthStatus } from "./signalText";
 import type { Assessment } from "./assessment";
@@ -105,9 +106,11 @@ function Trace({ values }: { values: Point[] }) {
 function Usage({
   values,
   compact = false,
+  stale = false,
   inspect,
 }: {
   values: Sample[];
+  stale?: boolean;
   inspect: (key: Reading) => void;
   compact?: boolean;
 }) {
@@ -121,8 +124,11 @@ function Usage({
     <div className={"loadGraphs" + (compact ? " mini" : "")}>
       {fields.map(([id, label, Icon, get]) => {
         const v = data ? get(data) : null;
-        const hint =
-          v == null
+        const hint = stale
+          ? data
+            ? tr("Последний замер")
+            : tr("Нет данных")
+          : v == null
             ? values.length < 2
               ? tr("Получаем данные…")
               : tr("Нет данных")
@@ -142,6 +148,7 @@ function Usage({
             key={id}
             title={hint}
             aria-label={label}
+            aria-description={pct(v) + " " + hint}
             onClick={() => inspect(id)}
           >
             <div>
@@ -267,7 +274,7 @@ export function TrayWidget({
   const opts = readOptions();
   const [detail, inspect] = useState<Reading | "disk">(),
     [volume, chooseDisk] = useState("");
-  const { values, sample, issue, drives } = useSamples();
+  const { values, sample, issue, drives, retry } = useSamples();
   type SmartRun = {
     id: string;
     active: boolean;
@@ -472,7 +479,7 @@ export function TrayWidget({
       ) : (
         <>
           <div className="widgetBody">
-            <Usage compact values={values} inspect={inspect} />
+            <Usage compact values={values} stale={!!issue} inspect={inspect} />
             {disk ? (
               <Capacity d={disk} opts={opts} open={() => inspect("disk")} />
             ) : (
@@ -503,7 +510,15 @@ export function TrayWidget({
               {alert?.text || tr("Состояние компьютера")}
               <ChevronRight size={16} />
             </button>
-            {(error || issue) && <small role="alert">{error || issue}</small>}
+            {error ? (
+              <small role="alert">{error}</small>
+            ) : (
+              issue && (
+                <button className="link" onClick={retry} title={issue}>
+                  {tr("Повторить замер")}
+                </button>
+              )
+            )}
           </div>
           <div className="widgetBottom">
             {smart && (shared?.active || requested) ? (
@@ -582,6 +597,7 @@ export type Hardware = {
   checked?: number;
   batteries?: Battery[];
   storageError?: string;
+  issues?: string[];
   temperatures: (Track & { source?: string; value: number })[];
   batteryHealth: number | null;
 };
@@ -613,6 +629,26 @@ function HardwareData({
       {data.checked && (
         <p className="sensorTime">
           {tr("Показания получены")} {date(data.checked)}
+        </p>
+      )}
+      {!!data.issues?.length && (
+        <p className="sensorTime" role="status">
+          {tr("Windows не передала часть данных")}{" "}
+          {data.issues
+            .map(
+              (key) =>
+                (
+                  ({
+                    gpu: tr("Видеоадаптер"),
+                    disks: tr("Накопители"),
+                    mapping: tr("Соответствие дисков и томов"),
+                    battery: tr("Ёмкость батареи"),
+                  }) as Record<string, string>
+                )[key],
+            )
+            .filter(Boolean)
+            .join(", ")}
+          . {tr("Повторите чтение датчиков.")}
         </p>
       )}
       {data.disks.some((d) => /^(warning|unhealthy)$/i.test(d.health)) && (
@@ -704,7 +740,7 @@ function HardwareData({
           </span>
         </div>
       )}
-      {!data.disks.length && (
+      {!data.disks.length && !data.issues?.includes("disks") && (
         <div className="line">
           <HardDrive size={19} />
           {tr("Windows не передала состояние накопителей")}
@@ -809,7 +845,11 @@ export function Health({
           <small>{tr("Время работы ") + elapsed(sample.uptime)}</small>
         )}
       </div>
-      <Usage values={values} inspect={inspect} />
+      <Usage
+        values={values}
+        stale={!!issue && readings.failedSource === "sample"}
+        inspect={inspect}
+      />
       {readingKind && (
         <ReadingSheet
           kind={readingKind}
@@ -820,8 +860,25 @@ export function Health({
       )}
       <ScrollBox label={tr("Показатели компьютера")}>
         {issue && (
-          <div className="line warn" role="alert">
-            {issue}
+          <div className="line monitorIssue" role="alert">
+            <div className="text">
+              <b>
+                {readings.failedSource === "drives"
+                  ? tr("Не удалось получить список дисков")
+                  : tr("Не удалось обновить показатели")}
+              </b>
+              <small>
+                {issue} <HelpLink />
+              </small>
+              <small>
+                {readings.successAt
+                  ? tr("Последний успешный замер ") + date(readings.successAt)
+                  : tr("Успешных замеров ещё нет")}
+              </small>
+            </div>
+            <button className="soft" onClick={readings.retry}>
+              {tr("Повторить замер")}
+            </button>
           </div>
         )}
         <button className="line metricLink" onClick={() => inspect("network")}>
@@ -839,6 +896,29 @@ export function Health({
             <ChevronRight size={16} />
           </button>
         )}
+        {sample &&
+          !sample.battery &&
+          sample.power_state &&
+          sample.power_state !== "present" && (
+            <div className="line monitorIssue">
+              <Plug size={20} />
+              <div className="text">
+                <b>{tr("Питание")}</b>
+                <small>
+                  {sample.power_state === "absent"
+                    ? tr("Windows не обнаружила батарею")
+                    : sample.power_state === "unknown"
+                      ? tr("Windows не определила состояние батареи")
+                      : tr("Служба сведений о питании недоступна")}
+                </small>
+              </div>
+              {sample.power_state !== "absent" && !issue && (
+                <button className="soft" onClick={readings.retry}>
+                  {tr("Повторить замер")}
+                </button>
+              )}
+            </div>
+          )}
         {drives
           ?.filter((d) => d.id !== ejected)
           .map((d) => (
@@ -872,14 +952,25 @@ export function Health({
             <RefreshCw size={16} />
             {reading
               ? tr("Чтение…")
-              : details
-                ? tr("Обновить")
-                : tr("Прочитать датчики")}
+              : failed
+                ? tr("Повторить чтение")
+                : details
+                  ? tr("Обновить")
+                  : tr("Прочитать датчики")}
           </button>
         </div>
         {failed && (
-          <div className="line warn" role="alert">
-            {failed}
+          <div className="line monitorIssue" role="alert">
+            <div className="text">
+              <b>{tr("Не удалось прочитать датчики")}</b>
+              <small>{failed}</small>
+              {details?.checked && (
+                <small>
+                  {tr("Последний успешный замер ")}
+                  {date(details.checked)}
+                </small>
+              )}
+            </div>
           </div>
         )}
         {details && <HardwareData data={details} monitor={monitor} />}

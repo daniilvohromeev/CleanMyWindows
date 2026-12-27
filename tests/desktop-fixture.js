@@ -46,6 +46,9 @@ mockIPC(
       }
       case "install_update":
         throw window.install;
+      case "pc_ready":return {powershell:true,winget:true,personal:6,notifications:null,cleanmgr:true,onedrive:false};
+      case "shell_request":return null;
+      case "shell_menu":return {active:false,available:false,partial:false};
       case "monitor_login":
         return {registered:false,available:false,enabled:false};
       case "hidden_memory":return null;

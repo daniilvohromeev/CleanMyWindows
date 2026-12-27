@@ -42,7 +42,7 @@ export function Recycle({
 }) {
   const [items, set] = useState<Review>();
   const [drives, volumes] = useState<Bin[]>([]);
-  const [busy, work] = useState(false);
+  const [busy, work] = useState(true);
   const [mode, show] = useState<"drives" | "items">("drives");
   const [selected, select] = useState(new Set<string>());
   const [pending, ask] = useState<(Bin | Deleted)[]>();

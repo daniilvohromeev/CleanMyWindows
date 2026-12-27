@@ -318,6 +318,19 @@ impl Registry {
         }
         Ok(profile)
     }
+    pub fn end_sessions(&self) {
+        if let Ok(mut live) = self.accounts.lock() {
+            for s in live.values() {
+                s.closed.store(true, Ordering::Release)
+            }
+            live.clear()
+        }
+        if let Ok(p) = self.flow.lock() {
+            if let Some(flow) = p.as_ref() {
+                flow.cancel.store(true, Ordering::Release)
+            }
+        }
+    }
     pub fn disconnect(&self, id: &str) -> Result<()> {
         let old = self
             .accounts

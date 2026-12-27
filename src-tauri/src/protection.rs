@@ -223,6 +223,28 @@ impl Rules {
         rules.extend(self.entries.iter().filter(|r| r.session).cloned());
         Ok(Self::build(rules))
     }
+    /// Serialize changes from the GUI and CLI. Always reload the latest
+    /// persisted rules inside this lease before computing an update.
+    pub fn edit_guard(path: &Path) -> Result<fs::File, String> {
+        let parent = path.parent().ok_or(WRITE)?;
+        if !parent.exists() {
+            fs::create_dir_all(parent).map_err(|_| WRITE)?
+        }
+        let lock = path.with_extension("lock");
+        if !valid(parent) || lock.try_exists().unwrap_or(true) && (!valid(&lock) || !lock.is_file())
+        {
+            return Err(WRITE.into());
+        }
+        let file = fs::File::options()
+            .create(true)
+            .append(true)
+            .read(true)
+            .open(lock)
+            .map_err(|_| WRITE)?;
+        file.try_lock()
+            .map_err(|_| "Список исключений изменяется в другом окне")?;
+        Ok(file)
+    }
     fn persist(path: &Path, entries: &[Rule]) -> Result<(), String> {
         let parent = path.parent().ok_or(WRITE)?;
         if !parent.exists() {
@@ -259,6 +281,7 @@ impl Rules {
         if items.is_empty() || items.len() > MAX {
             return Err(INVALID.into());
         }
+        let _guard = Self::edit_guard(path)?;
         let mut entries = self.current(path)?.entries;
         let mut persist = false;
         for mut new in items {
@@ -294,6 +317,7 @@ impl Rules {
         Ok(())
     }
     pub fn reset(&mut self, path: &Path, ids: &HashSet<String>) -> Result<(), String> {
+        let _guard = Self::edit_guard(path)?;
         let mut entries = self.current(path)?.entries;
         if ids.is_empty() || entries.iter().filter(|e| ids.contains(&e.id)).count() != ids.len() {
             return Err("Обновите список исключений".into());
@@ -307,6 +331,7 @@ impl Rules {
         Ok(())
     }
     pub fn remove(&mut self, path: &Path, id: &str) -> Result<(), String> {
+        let _guard = Self::edit_guard(path)?;
         let mut entries = self.current(path)?.entries;
         let i = entries
             .iter()
@@ -368,6 +393,25 @@ mod tests {
         assert!(rules.covers_kind("edge", &base));
         assert_eq!(rules.list().len(), 2);
         assert_eq!(Rules::read(&file).unwrap().list().len(), 1);
+    }
+    #[test]
+    fn accepts_legacy_rules_and_serializes_competing_writers() {
+        let d = tempfile::tempdir().unwrap();
+        let base = d.path().canonicalize().unwrap();
+        let p = base.join("exclusions.json");
+        let value = serde_json::json!([{"id":"prior","label":"Earlier","paths":[base],"product":null,"session":false}]);
+        fs::write(&p, value.to_string()).unwrap();
+        let mut a = Rules::read(&p).unwrap();
+        let mut b = Rules::read(&p).unwrap();
+        assert!(a.covers_kind("downloads", &base.join("data")));
+        let guard = Rules::edit_guard(&p).unwrap();
+        assert!(a.add(&p, Rule::app("app", "Code", vec![], false)).is_err());
+        assert_eq!(fs::read_to_string(&p).unwrap(), value.to_string());
+        drop(guard);
+        a.add(&p, Rule::app("app", "Code", vec![], false)).unwrap();
+        b.add(&p, Rule::app("tool", "Studio", vec![], false))
+            .unwrap();
+        assert_eq!(Rules::read(&p).unwrap().list().len(), 3);
     }
     #[test]
     fn reject_relative_or_parent_paths() {

@@ -14,6 +14,7 @@ export type Row = {
   file?: Item;
 };
 export type DiskPage = {
+  checkedAt?: number;
   source?: import("./Storage").Source;
   token: string;
   path: string;

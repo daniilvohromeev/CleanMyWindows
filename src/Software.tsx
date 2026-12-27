@@ -350,7 +350,10 @@ export function Applications({
       </div>
       <div className="appCaption">
         <b>
-          {tr("Программы")} <span className="quantity">{displayed.length}</span>
+          {tr("Программы")}{" "}
+          {(!roster.loading || displayed.length > 0) && (
+            <span className="quantity">{displayed.length}</span>
+          )}
         </b>
         <small>
           {roster.loading
