@@ -1,15 +1,9 @@
+import { FolderGlyph } from "./StorageArt";
 import { InspectButton, Keep, Look } from "./Media";
 import { useContext } from "react";
 import { Protect } from "./Safety";
 import { useMemo, useState } from "react";
-import {
-  ChevronRight,
-  Copy,
-  File,
-  Folder,
-  FolderOpen,
-  LockKeyhole,
-} from "lucide-react";
+import { ChevronRight, Copy, File, LockKeyhole } from "lucide-react";
 import { kinds, size, sum, type Item } from "./api";
 import { locale, tr } from "./i18n";
 import "./fileTree.css";
@@ -187,7 +181,6 @@ function TreeLevel<T extends Entry>({
           lost &&
           depth === 0 &&
           g.files.some((f) => "keep_root" in f && f.keep_root);
-        const Icon = g.duplicate ? Copy : open ? FolderOpen : Folder;
         const description = g.duplicate
           ? tr("Группа копий ") + (first as Item).group
           : g.multiple
@@ -230,7 +223,11 @@ function TreeLevel<T extends Entry>({
                 }}
               >
                 <ChevronRight className="branchArrow" size={16} />
-                <Icon className="treeFolder" size={20} />
+                {g.duplicate ? (
+                  <Copy className="treeFolder" size={20} />
+                ) : (
+                  <FolderGlyph open={!!open} size={22} />
+                )}
                 <span className="text">
                   <b>{g.name}</b>
                   {depth === 0 && <small>{description}</small>}
@@ -321,7 +318,7 @@ function TreeLevel<T extends Entry>({
                 aria-label={tr("Открыть папку") + " · " + f.path}
                 onClick={() => reveal(f)}
               >
-                <FolderOpen size={17} />
+                <FolderGlyph open size={17} />
               </button>
             )}
           </div>

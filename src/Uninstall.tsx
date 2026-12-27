@@ -1,9 +1,9 @@
+import { FolderGlyph } from "./StorageArt";
 import { tr } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import {
   ChevronRight,
   CheckCircle2,
-  Folder,
   Link2,
   Database,
   LoaderCircle,
@@ -228,7 +228,7 @@ export function Uninstall({
                         ) : section(g) === tr("Связи") ? (
                           <Link2 size={20} />
                         ) : (
-                          <Folder size={20} />
+                          <FolderGlyph size={20} />
                         )}
                         <span className="text">
                           <b>{tr(g.kind)}</b>

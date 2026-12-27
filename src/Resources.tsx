@@ -1,12 +1,6 @@
+import { FolderGlyph } from "./StorageArt";
 import { useEffect, useState } from "react";
-import {
-  FolderOpen,
-  HardDrive,
-  Trash2,
-  Boxes,
-  Server,
-  RefreshCw,
-} from "lucide-react";
+import { HardDrive, Trash2, Boxes, Server, RefreshCw } from "lucide-react";
 import { call, size } from "./api";
 import { Sheet } from "./Safety";
 import { ScrollBox } from "./Controls";
@@ -197,7 +191,7 @@ export function ResourceScreen({
                       call("show_resource", { index }).catch(notify)
                     }
                   >
-                    <FolderOpen size={16} />
+                    <FolderGlyph open size={16} />
                     {tr("Открыть папку")}
                   </button>
                 </details>

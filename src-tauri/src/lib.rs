@@ -2,6 +2,7 @@ pub mod catalog;
 pub mod cleanup;
 pub mod media;
 pub mod models;
+pub mod monitor;
 pub mod resources;
 pub mod volumes;
 pub mod winget;

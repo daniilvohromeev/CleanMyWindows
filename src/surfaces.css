@@ -1,0 +1,261 @@
+:root {
+  --folder-top: #6ce4ff;
+  --folder-blue: #2c9dfa;
+  --folder-base: #2161d9;
+  --floating-pane: linear-gradient(145deg, #2c517acf, #142f54e8 67%), #1027469e;
+  --floating-stroke: #a9d8ff3b;
+  --floating-shade:
+    0 15px 40px #0213305c, 0 3px 8px #020e2233, inset 0 1px #e4faff21;
+  --floating-lit: linear-gradient(110deg, #5bb4ff38, #649eff2f);
+  --floating-active: linear-gradient(116deg, #1685e6, #1266cb);
+  --folder-rim: #d6f1ff33;
+}
+:root[data-theme="light"] {
+  --folder-top: #56d4ff;
+  --folder-blue: #258af2;
+  --folder-base: #1959cb;
+  --floating-pane: linear-gradient(145deg, #fffffff0, #eaf5ffe3 82%), #e4f0ff87;
+  --floating-stroke: #ffffffed;
+  --floating-shade:
+    0 12px 32px #1a528d30, 0 2px 6px #1d427123, inset 0 1px #fff;
+  --floating-lit: linear-gradient(112deg, #bbdfff9c, #bfdeff77);
+  --floating-active: linear-gradient(115deg, #0976de, #075fc8);
+  --folder-rim: #ffffffa8;
+}
+.folderGlyph,
+.driveGlyph {
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+.folderPaper,
+.folderCover {
+  transform-box: fill-box;
+  transform-origin: center bottom;
+  transition: transform 0.24s cubic-bezier(0.15, 0.83, 0.3, 1);
+}
+:is(
+    .folderGlyph[data-open],
+    :is(.volumeBubble.lit, .driveRow.lit, .drivePick:hover, .branchToggle:hover)
+      .folderGlyph
+  )
+  .folderPaper {
+  transform: translateY(-8%);
+}
+:is(
+    .folderGlyph[data-open],
+    :is(.volumeBubble.lit, .driveRow.lit, .drivePick:hover, .branchToggle:hover)
+      .folderGlyph
+  )
+  .folderCover {
+  transform: scale(1.045, 0.85);
+}
+/* All transient menus share the same light source and row rhythm. */
+.popupSurface {
+  position: fixed;
+  color: var(--text);
+  background: var(--floating-pane);
+  border: 1px solid var(--floating-stroke);
+  padding: 7px;
+  border-radius: 17px;
+  box-shadow: var(--floating-shade);
+  backdrop-filter: blur(24px) saturate(135%);
+  overflow: auto;
+  overscroll-behavior: contain;
+  transform-origin: center top;
+  animation: menuIn 0.165s cubic-bezier(0.18, 0.85, 0.35, 1);
+}
+.popupSurface[data-above] {
+  transform-origin: center bottom;
+}
+@keyframes menuIn {
+  from {
+    opacity: 0;
+    transform: scale(0.976);
+  }
+}
+.lensMenu {
+  display: grid;
+}
+.choices {
+  z-index: 100;
+}
+.popupSurface :is(button, [role="option"]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 10px;
+  padding: 0 11px;
+  height: 37px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.popupSurface button {
+  justify-content: flex-start;
+}
+.popupSurface button:disabled {
+  cursor: default;
+}
+.popupSurface [role="option"] {
+  justify-content: space-between;
+}
+.popupSurface
+  :where(
+    [role="option"].highlight,
+    button:enabled:hover,
+    button:focus-visible
+  ) {
+  background: var(--floating-lit);
+  color: var(--text);
+}
+.popupSurface [role="option"][aria-selected="true"] {
+  background: var(--floating-active);
+  box-shadow:
+    inset 0 1px #ffffff38,
+    0 2px 5px #0065ad24;
+  font-weight: 550;
+  color: white;
+}
+.popupSurface [role="option"][aria-selected="true"] svg {
+  stroke-width: 2.6px;
+}
+.popupSurface button svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.popupSurface .diskRemove:enabled:hover {
+  background: #ff617925;
+}
+.popupSurface .menuName {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 9px;
+  margin: 2px 7px 5px;
+  padding: 4px 3px 10px;
+  border-bottom: 1px solid var(--rule);
+}
+.menuName > svg {
+  width: 24px;
+  height: 24px;
+}
+.menuName > .lensFile {
+  color: var(--ice);
+}
+.menuName > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+.menuName > small {
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: 12px;
+}
+.sheetContent .line.drivePick {
+  padding: 13px 15px;
+  border: 0;
+  border-radius: 13px;
+  box-shadow: none;
+  gap: 14px;
+}
+.sheetContent .drivePick:hover {
+  background: var(--floating-lit);
+}
+.sheetContent .drivePick[aria-pressed="true"],
+.tabs button.on {
+  background: var(--floating-lit);
+  box-shadow:
+    inset 0 1px var(--folder-rim),
+    inset 0 0 0 1px var(--rule);
+  color: var(--text);
+}
+.tabs button.on {
+  font-weight: 550;
+}
+.sheetContent .drivePick[aria-pressed="true"] > svg:last-child {
+  color: var(--ice);
+}
+.sheetContent .drivePick + .drivePick {
+  margin-top: 3px;
+}
+.sheetContent .drivePick .bar {
+  max-width: none;
+}
+.choice,
+.sourceChoice {
+  border-radius: 11px;
+  box-shadow: inset 0 1px var(--folder-rim);
+}
+.choice[aria-expanded="true"] {
+  box-shadow:
+    0 0 0 3px #139bff20,
+    inset 0 1px var(--folder-rim);
+}
+.nav.chosen {
+  box-shadow:
+    inset 0 1px 1px var(--folder-rim),
+    inset 0 0 0 1px #bde8ff21,
+    0 4px 13px #082a5317;
+}
+body:has(.shell.still) .popupSurface,
+body:has(.shell.still) .popupSurface * {
+  transition: none;
+  animation: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .popupSurface,
+  .folderPaper,
+  .folderCover {
+    animation: none;
+    transition: none;
+  }
+}
+/* A setting takes effect immediately, unlike a marked item in a file list. */
+input[type="checkbox"][role="switch"] {
+  appearance: none;
+  width: 40px;
+  height: 23px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  border-radius: 15px;
+  background: color-mix(in srgb, var(--muted) 30%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--stroke),
+    inset 0 1px 3px #0e2f561f;
+  transition: background 0.16s;
+}
+input[role="switch"]::after {
+  content: "";
+  margin-left: 3px;
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: linear-gradient(150deg, #fff, #e3f0ff);
+  box-shadow:
+    0 1px 4px #0c264d66,
+    inset 0 1px 1px white;
+  transition: transform 0.19s cubic-bezier(0.16, 0.76, 0.29, 1.08);
+}
+input[type="checkbox"][role="switch"]:checked {
+  background: var(--floating-active);
+}
+input[role="switch"]:checked:after {
+  transform: translateX(17px);
+}
+input[role="switch"]:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+@media (forced-colors: active) {
+  input[type="checkbox"][role="switch"] {
+    appearance: auto;
+  }
+  input[role="switch"]:after {
+    display: none;
+  }
+}

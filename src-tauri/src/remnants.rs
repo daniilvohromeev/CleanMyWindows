@@ -36,6 +36,18 @@ fn read_history() -> HashSet<String> {
         .and_then(|v| serde_json::from_slice(&v).ok())
         .unwrap_or_default()
 }
+/// Forget only the local, fixed product-fingerprint file.
+pub fn forget() -> Result<(), String> {
+    let error = "Не удалось очистить историю приложений";
+    let p = history().ok_or(error)?;
+    if matches!(p.try_exists(), Ok(false)) {
+        return Ok(());
+    }
+    if !valid(&p) || !p.is_file() {
+        return Err(error.into());
+    }
+    fs::remove_file(p).map_err(|_| error.into())
+}
 pub fn remember(apps: &[crate::removal::Product]) {
     let Some(path) = history() else { return };
     let Some(parent) = path.parent() else { return };

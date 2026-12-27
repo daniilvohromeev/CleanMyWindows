@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.10.0"><img alt="0.10.0 Preview" src="https://img.shields.io/badge/preview-v0.10.0-0969da?style=flat-square"></a>
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.11.0"><img alt="0.11.0 Preview" src="https://img.shields.io/badge/preview-v0.11.0-0969da?style=flat-square"></a>
   <img alt="Windows 10 and 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-227ce6?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-core-d26c43?style=flat-square&amp;logo=rust">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-218e9b?style=flat-square&amp;logo=tauri">
@@ -17,8 +17,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.10.0/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.10.0/CleanMyWindows-x64.exe">Без установки</a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.11.0/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.11.0/CleanMyWindows-x64.exe">Без установки</a> &nbsp; · &nbsp;
   <a href="CHANGELOG.md">Что нового</a> &nbsp; · &nbsp;
   <a href="docs/GUIDE.ru.md#gallery">Галерея</a> &nbsp; · &nbsp;
   <a href="CONTRIBUTING.md">Разработка</a>
@@ -46,7 +46,15 @@
 | [Быстродействие](docs/images/startup-light.png) | Управлять автозагрузкой и просматривать нагрузку процессов |
 | [OneDrive](docs/images/cloud.png) | Освободить место на компьютере, сохранив синхронизированные файлы в облаке |
 
-## Дерево файлов в 0.10.0
+## Монитор и история дисков
+
+В **Быстродействие → Состояние ПК** проверьте нагрузку, доступную память и состояние накопителей. Чтобы видеть сводку из области уведомлений, включите **Монитор в трее**. Для сравнения папок откройте **Анализ диска → Изменения на диске**, сохраните первый снимок и повторите анализ позже. Показания датчиков зависят от оборудования. История дисков и фоновое наблюдение по умолчанию выключены.
+
+| Монитор в трее | Изменения после повторного анализа |
+| :-: | :-: |
+| [![Виджет монитора](docs/images/tray.png)](docs/images/tray.png) | [![Изменения размеров папок](docs/images/growth-light.png)](docs/images/growth-light.png) |
+
+## Дерево файлов
 
 Откройте **Мои файлы** и раскройте папку по стрелке. Галочка выбирает все доступные файлы в ветке, включая свёрнутые подпапки. Минус означает частичный выбор. При поиске в выбор попадают только совпадения. В «Дубликатах» одинаковые файлы собраны в группы, последняя копия защищена.
 

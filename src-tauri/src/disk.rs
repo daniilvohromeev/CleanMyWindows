@@ -1,3 +1,4 @@
+pub mod history;
 // Only one level at a time crosses IPC.
 mod delete;
 mod walk;

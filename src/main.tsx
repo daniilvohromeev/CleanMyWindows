@@ -1,3 +1,14 @@
+import { MonitorSettings } from "./MonitorSettings";
+import { useMonitor } from "./monitoring";
+import {
+  TrayWidget,
+  Health,
+  Background,
+  Hints,
+  WidgetPreview,
+} from "./Monitor";
+import { HistoryPrefs } from "./Growth";
+import { FolderGlyph, StoragePaint } from "./StorageArt";
 import { CarePlan, Explain, candidates, scopeLabel } from "./Care";
 import { usePackages, PackageScreen } from "./Packages";
 import { ResourceScreen, type Diagnostic } from "./Resources";
@@ -61,7 +72,6 @@ import {
   ChevronRight,
   RefreshCw,
   Search,
-  Folder,
   Trash2,
   ArrowLeft,
   Check,
@@ -106,10 +116,12 @@ import { type Product } from "./api";
 import { PersonalLens } from "./Lens";
 import "./style.css";
 import "./controls.css";
+import "./surfaces.css";
 import {
   DiskView,
   Remnants,
   Performance,
+  PerformanceTabs,
   type DiskPage,
   type Mode,
 } from "./Workspace";
@@ -266,6 +278,9 @@ function App() {
   const [appTab, setAppTab] = useState("installed");
   const [mapView, setMapView] = useState(false);
   const [disk, setDisk] = useState<DiskPage>();
+  const [initialSource, setInitialSource] = useState<Source>();
+  const [period, choosePeriod] = useState("all");
+  const [widget, previewWidget] = useState(false);
   const [mode, setMode] = useState<Mode>("overview");
   function manage(tab: Mode) {
     go("speed");
@@ -316,6 +331,33 @@ function App() {
   const notify = (x: unknown) => setToast(String(x));
   const updates = useUpdates(notify);
   const guard = useProtectionManager(notify);
+  const monitor = useMonitor(last?.t ?? 0, route, notify);
+  function route(target: string) {
+    previewWidget(false);
+    if (
+      scanning ||
+      busy ||
+      document.querySelector("dialog[open]:not(.widgetPreview)")
+    ) {
+      notify(tr("Дождитесь завершения операции"));
+      return;
+    }
+    if (target === "quit") {
+      void call("monitor_quit").catch(notify);
+      return;
+    }
+    if (target === "health" || target === "startup") manage(target);
+    else if (target === "tasks") manage("task");
+    else if (target === "leftovers") shortcutAction("lost");
+    else if (["settings", "space", "clean", "smart"].includes(target))
+      go(target);
+  }
+  useEffect(() => {
+    if (preview) {
+      const target = new URLSearchParams(location.search).get("screen");
+      if (target) route(target);
+    }
+  }, []);
   const [onlySelected, viewSelected] = useState(false);
   const [outcome, setOutcome] = useState<{
     outcome: Outcome;
@@ -354,7 +396,9 @@ function App() {
   async function info() {
     setRefresh(true);
     try {
-      setSys(await call<Info>("system_info"));
+      setSys(
+        await call<Info>("system_info", { observe: monitor.opts.observe }),
+      );
       infoError("");
     } catch (e) {
       infoError(String(e));
@@ -421,6 +465,7 @@ function App() {
     }
     reset();
     setPage(k);
+    setInitialSource(undefined);
     setDiagnostic(undefined);
     shortcut("");
     setAppTab("installed");
@@ -1581,7 +1626,7 @@ function App() {
                             title={tr("Открыть папку")}
                             onClick={() => launch("show", i.id)}
                           >
-                            <Folder size={18} />
+                            <FolderGlyph size={18} />
                           </button>
                         )}
                       </div>
@@ -1662,6 +1707,30 @@ function App() {
     );
   }
   function system() {
+    if (page === "speed" && (mode === "health" || mode === "background"))
+      return (
+        <>
+          {title(
+            mode === "health"
+              ? tr("Показатели в реальном времени")
+              : tr("Службы и задания вне папки Windows"),
+          )}
+          <PerformanceTabs mode={mode} open={setMode} />
+          {mode === "background" ? (
+            <Background />
+          ) : (
+            <Health
+              opts={monitor.opts}
+              manage={route}
+              disk={(d) => {
+                go("space");
+                setDisk(undefined);
+                setInitialSource(d);
+              }}
+            />
+          )}
+        </>
+      );
     if (page === "speed" && mode !== "overview")
       return (
         <>
@@ -1719,17 +1788,7 @@ function App() {
             </button>
           </div>
         )}
-        {page === "speed" && (
-          <div className="tabs">
-            <button className="on">{tr("Обзор")}</button>
-            <button onClick={() => setMode("startup")}>
-              {tr("Автозагрузка")}
-            </button>
-            <button onClick={() => setMode("task")}>
-              {tr("Диспетчер задач")}
-            </button>
-          </div>
-        )}
+        {page === "speed" && <PerformanceTabs mode="overview" open={setMode} />}
         {page === "apps" && appTab === "packages" ? (
           <PackageScreen
             packages={packages}
@@ -1887,6 +1946,7 @@ function App() {
           </div>
         )}
         <ScrollBox label={tr("Рекомендации")}>
+          <Hints sys={sys} monitor={monitor} open={route} />
           {line(
             Sparkles,
             tr("Умная проверка"),
@@ -2187,19 +2247,41 @@ function App() {
     );
   }
   function settings(section: string) {
+    const visibleLog =
+      period === "all"
+        ? log
+        : log.filter((e) => e.t >= Date.now() - Number(period) * 86400000);
     return section === "history" ? (
       <>
-        {title(tr("Последние 100 действий на этом компьютере"))}
+        <header className="historyTitle">
+          <span className="headingText">
+            <h2>{tr("История")}</h2>
+            <p>{tr("Последние 100 действий на этом компьютере")}</p>
+          </span>
+          <Select
+            label={tr("Период")}
+            value={period}
+            change={choosePeriod}
+            options={{
+              all: tr("Все действия"),
+              7: tr("За 7 дней"),
+              30: tr("За 30 дней"),
+            }}
+          />
+        </header>
         <div className="summary activity">
           {[
             [
               tr("Удалено данных"),
-              size(log.reduce((n, e) => n + (e.bytes || 0), 0)),
+              size(visibleLog.reduce((n, e) => n + (e.bytes || 0), 0)),
             ],
-            [tr("Удалено файлов"), log.reduce((n, e) => n + (e.files || 0), 0)],
+            [
+              tr("Удалено файлов"),
+              visibleLog.reduce((n, e) => n + (e.files || 0), 0),
+            ],
             [
               tr("Удалено программ"),
-              log.filter(
+              visibleLog.filter(
                 (e) => historyTitle(e.title) === tr("Удаление программы"),
               ).length,
             ],
@@ -2211,7 +2293,7 @@ function App() {
           ))}
         </div>
         <ScrollBox label={names[page]}>
-          {log.map((e, i) => (
+          {visibleLog.map((e, i) => (
             <div className="line" key={e.t + "-" + i}>
               <Clock3 size={20} />
               <div className="text">
@@ -2221,10 +2303,12 @@ function App() {
               <small>{date(e.t)}</small>
             </div>
           ))}
-          {!log.length && (
+          {!visibleLog.length && (
             <div className="empty">
               <History />
-              {tr("Здесь появятся результаты проверок")}
+              {log.length
+                ? tr("За этот период действий нет")
+                : tr("Здесь появятся результаты проверок")}
             </div>
           )}
         </ScrollBox>
@@ -2356,10 +2440,16 @@ function App() {
               }}
             />,
           )}
+          <MonitorSettings
+            monitor={monitor}
+            notify={notify}
+            health={() => route("health")}
+            showWidget={() => previewWidget(true)}
+          />
           {guard.settings}
           {updates.rows}
           <h3>{tr("О программе")}</h3>
-          <p>CleanMyWindows 0.10.0 · Rust + Tauri</p>
+          <p>CleanMyWindows 0.11.0 · Rust + Tauri</p>
           <p>
             {tr(
               "Карта диска охватывает весь системный том. В быстрой проверке анализируем до 100 000 файлов в личных папках, кэше и временных данных. Большие файлы занимают от 100 МБ, давние не менялись более 180 дней. Дубликаты определяем по размеру и SHA-256.",
@@ -2447,323 +2537,347 @@ function App() {
     ],
   };
   return (
-    <Look.Provider value={quickLook.open}>
-      <Protections.Provider value={guard}>
-        <div
-          className={
-            "shell " +
-            (!preferences && hero && !board ? "wide " : "compact ") +
-            (!motion ? "still" : "")
-          }
-          data-page={visiblePage}
-          style={
-            {
-              "--tone": paint[visiblePage]?.[1] || "#e100dc",
-            } as React.CSSProperties
-          }
-        >
-          <aside>
-            <div className="brand" data-tauri-drag-region>
-              <span>CleanMyWindows</span>
-            </div>
-            <nav>{Object.keys(pages).slice(0, 9).map(nav)}</nav>
-            <div className="lower">
-              {nav("assistant")}
-              {nav("history")}
-              {nav("settings")}
-            </div>
-            <button
-              className="disk"
-              disabled={scanning || busy}
-              onClick={() => go("space")}
-            >
-              <b>
-                <HardDrive size={18} />
-                {tr("Диск ")}
-                {sys?.disk || "Windows"}
-                <ChevronRight size={16} />
-              </b>
-              <div className="bar">
-                <i
-                  style={{
-                    width: sys?.total
-                      ? (1 - sys.free / sys.total) * 100 + "%"
-                      : "0%",
-                  }}
-                />
+    <HistoryPrefs.Provider value={monitor}>
+      <Look.Provider value={quickLook.open}>
+        <Protections.Provider value={guard}>
+          <div
+            className={
+              "shell " +
+              (!preferences && hero && !board ? "wide " : "compact ") +
+              (!motion ? "still" : "")
+            }
+            data-page={visiblePage}
+            style={
+              {
+                "--tone": paint[visiblePage]?.[1] || "#e100dc",
+              } as React.CSSProperties
+            }
+          >
+            <aside>
+              <div className="brand" data-tauri-drag-region>
+                <span>CleanMyWindows</span>
               </div>
-              <small>
-                {sys?.total
-                  ? size(sys.free) + tr(" свободно из ") + size(sys.total)
-                  : refresh
-                    ? tr("Загрузка…")
-                    : tr("Нет данных")}
-              </small>
-            </button>
-          </aside>
-          <main>
-            <div
-              className="top"
-              data-tauri-drag-region
-              onDoubleClick={(e) => {
-                if (e.target === e.currentTarget) desk?.toggleMaximize();
-              }}
-            >
-              {(preferences || !hero || (board && !scanning)) && (
-                <button className="plain" disabled={busy} onClick={back}>
-                  <ArrowLeft size={16} />
-                  {preferences
-                    ? tr("Назад")
-                    : page === "tools" && diagnostic
-                      ? tr("Мои инструменты")
-                      : mapView
-                        ? tr("К списку")
-                        : page === "speed" && mode !== "overview"
-                          ? tr("К обзору")
-                          : filter === "lost"
-                            ? tr("К файлам")
-                            : inVault
-                              ? tr("К настройкам")
-                              : board
-                                ? tr("Начать заново")
-                                : hasSummary
-                                  ? tr("К сводке")
-                                  : tr("На главную")}
-                </button>
-              )}
-              {preview && <small>{tr("Деморежим")}</small>}
-              {(preferences || !hero || board) && (
-                <span className="caption">{names[visiblePage]}</span>
-              )}
+              <nav>{Object.keys(pages).slice(0, 9).map(nav)}</nav>
+              <div className="lower">
+                {nav("assistant")}
+                {nav("history")}
+                {nav("settings")}
+              </div>
               <button
-                className="help"
-                aria-label={tr("Справка")}
-                onClick={() => confirm("help")}
+                className="disk"
+                disabled={scanning || busy}
+                onClick={() => go("space")}
               >
-                <CircleHelp size={18} />
-              </button>
-              <button
-                aria-label={tr("Свернуть")}
-                onClick={() => desk?.minimize()}
-              >
-                <Minus size={16} />
-              </button>
-              <button
-                aria-label={tr("Развернуть")}
-                onClick={() => desk?.toggleMaximize()}
-              >
-                <Square size={14} />
-              </button>
-              <button aria-label={tr("Закрыть")} onClick={() => desk?.close()}>
-                <X size={18} />
-              </button>
-            </div>
-            <React.Activity mode={preferences ? "hidden" : "visible"}>
-              <section
-                key={page + (board ? "board" : hero ? "hero" : "panel")}
-                className={hero ? "stage" : "panel"}
-              >
-                {hero ? (
-                  board ? (
-                    dashboard()
-                  ) : (
-                    intro()
-                  )
-                ) : page === "space" ? (
-                  <DiskView
-                    sys={sys}
-                    onDiskChanged={() => {
-                      setReport(undefined);
-                      select(new Set());
-                      void info();
-                    }}
-                    snapshot={disk}
-                    save={setDisk}
-                    progress={progress}
-                    clearProgress={clearProgress}
-                    notify={notify}
-                    record={record}
-                    lock={setBusy}
-                    motion={motion}
-                    openFiles={() => {
-                      go("files");
-                      if (report && (scope === "smart" || scope === "files"))
-                        setMapView(true);
+                <b>
+                  <HardDrive size={18} />
+                  {tr("Диск ")}
+                  {sys?.disk || "Windows"}
+                  <ChevronRight size={16} />
+                </b>
+                <div className="bar">
+                  <i
+                    style={{
+                      width: sys?.total
+                        ? (1 - sys.free / sys.total) * 100 + "%"
+                        : "0%",
                     }}
                   />
-                ) : page === "assistant" ? (
-                  assistant()
-                ) : page === "tools" ? (
-                  toolbox()
-                ) : ["apps", "speed"].includes(page) ? (
-                  system()
-                ) : page === "history" ? (
-                  settings("history")
-                ) : known || filter === "lost" ? (
-                  results()
-                ) : (
-                  intro()
-                )}
-              </section>
-            </React.Activity>
-            {preferences && (
-              <section className="panel">{settings("settings")}</section>
-            )}
-            {toast && (
-              <button
-                role="status"
-                className="toast"
-                onClick={() => setToast("")}
+                </div>
+                <small>
+                  {sys?.total
+                    ? size(sys.free) + tr(" свободно из ") + size(sys.total)
+                    : refresh
+                      ? tr("Загрузка…")
+                      : tr("Нет данных")}
+                </small>
+              </button>
+            </aside>
+            <main>
+              <div
+                className="top"
+                data-tauri-drag-region
+                onDoubleClick={(e) => {
+                  if (e.target === e.currentTarget) desk?.toggleMaximize();
+                }}
               >
-                {toast}
-                <X size={16} />
-              </button>
-            )}
-          </main>
-          {quickLook.modal}
-          {plan && report && (
-            <CarePlan
-              chosen={include}
-              packages={packages}
-              names={names}
-              report={report}
-              lock={setBusy}
-              close={() => showPlan(false)}
-              done={(result, entries, detail) => {
-                const done = new Set(result?.success);
-                const bytes = sum(entries.filter((i) => done.has(i.id)));
-                if (done.size) {
-                  const files = report.files.filter((i) => !done.has(i.id));
-                  const groups = new Map<number, number>();
-                  for (const i of files)
-                    if (i.group)
-                      groups.set(i.group, (groups.get(i.group) ?? 0) + 1);
-                  setReport({
-                    ...report,
-                    files: files.map((i) =>
-                      i.group && groups.get(i.group) === 1
-                        ? { ...i, group: null }
-                        : i,
-                    ),
-                  });
-                  setDisk(undefined);
-                  select(new Set());
-                }
-                record(tr("План действий"), detail, bytes, done.size);
-                void info();
-              }}
-            />
-          )}
-          {guard.prompt}
-          {outcome && (
-            <OperationResult
-              {...outcome}
-              close={() => setOutcome(undefined)}
-              retry={() => {
-                const done = new Set(outcome.outcome.success);
-                select(
-                  new Set(
-                    outcome.entries
-                      .filter((i) => !done.has(i.id))
-                      .map((i) => i.id),
-                  ),
-                );
-                seeSelection();
-                setOutcome(undefined);
-              }}
-            />
-          )}
-          {updates.modal}
-          {uninstall && (
-            <Uninstall
-              app={uninstall}
-              close={() => {
-                setUninstall(undefined);
-                info();
-              }}
-              complete={(result) => {
-                setSys((current) =>
-                  current
-                    ? {
-                        ...current,
-                        apps: current.apps.filter((a) => a.id !== uninstall.id),
-                      }
-                    : current,
-                );
-                setDisk(undefined);
-                setReport(undefined);
-                record(
-                  tr("Удаление программы"),
-                  uninstall.name +
-                    tr(" · Дополнительно удалено: ") +
-                    result.removed,
-                );
-              }}
-            />
-          )}
-          <dialog ref={modal} onCancel={() => confirm("")}>
-            <h2>{texts[dialog]?.[0]}</h2>
-            <p>{texts[dialog]?.[1]}</p>
-            {msg[dialog] && (
-              <>
-                <b>
-                  {tr("Выбрано: ")}
-                  {picked.length} · {size(sum(picked))}
-                </b>
-                {dialog === "delete" &&
-                  picked.some((i) => category(i) === "files") && (
-                    <p className="warn">
-                      {tr("Вы выбрали личные файлы. Проверьте список.")}
-                    </p>
-                  )}
-                {page === "files" ? (
-                  <>
-                    {picked.length >
-                      visible.filter((i) => selected.has(i.id)).length && (
-                      <p className="warn">
-                        {tr("Есть выбранные файлы за пределами фильтра.")}
-                      </p>
-                    )}
-                    <ReviewTree files={picked} folders={report?.folders} />
-                  </>
-                ) : (
-                  <div className="review">
-                    {picked.map((i) => (
-                      <small key={i.id}>{i.path}</small>
-                    ))}
-                  </div>
+                {(preferences || !hero || (board && !scanning)) && (
+                  <button className="plain" disabled={busy} onClick={back}>
+                    <ArrowLeft size={16} />
+                    {preferences
+                      ? tr("Назад")
+                      : page === "tools" && diagnostic
+                        ? tr("Мои инструменты")
+                        : mapView
+                          ? tr("К списку")
+                          : page === "speed" && mode !== "overview"
+                            ? tr("К обзору")
+                            : filter === "lost"
+                              ? tr("К файлам")
+                              : inVault
+                                ? tr("К настройкам")
+                                : board
+                                  ? tr("Начать заново")
+                                  : hasSummary
+                                    ? tr("К сводке")
+                                    : tr("На главную")}
+                  </button>
                 )}
-              </>
-            )}
-            <div className="buttons">
-              <button className="soft" autoFocus onClick={() => confirm("")}>
-                {dialog === "help" ? tr("Понятно") : tr("Отмена")}
-              </button>
-              {dialog !== "help" && (
+                {preview && <small>{tr("Деморежим")}</small>}
+                {(preferences || !hero || board) && (
+                  <span className="caption">{names[visiblePage]}</span>
+                )}
                 <button
-                  className={
-                    "soft " +
-                    (dialog === "purge" || dialog === "delete"
-                      ? "danger"
-                      : "accent")
-                  }
-                  onClick={() => {
-                    if (msg[dialog]) return apply();
-                    if (dialog === "history") {
-                      save("history", []);
-                      setLog([]);
-                    } else launch("dns");
-                    confirm("");
-                  }}
+                  className="help"
+                  aria-label={tr("Справка")}
+                  onClick={() => confirm("help")}
                 >
-                  {msg[dialog] || tr("Очистить")}
+                  <CircleHelp size={18} />
+                </button>
+                <button
+                  aria-label={tr("Свернуть")}
+                  onClick={() => desk?.minimize()}
+                >
+                  <Minus size={16} />
+                </button>
+                <button
+                  aria-label={tr("Развернуть")}
+                  onClick={() => desk?.toggleMaximize()}
+                >
+                  <Square size={14} />
+                </button>
+                <button
+                  aria-label={tr("Закрыть")}
+                  disabled={busy || monitor.pending}
+                  onClick={() => desk?.close()}
+                >
+                  <X size={18} />
+                </button>
+              </div>
+              <React.Activity mode={preferences ? "hidden" : "visible"}>
+                <section
+                  key={page + (board ? "board" : hero ? "hero" : "panel")}
+                  className={hero ? "stage" : "panel"}
+                >
+                  {hero ? (
+                    board ? (
+                      dashboard()
+                    ) : (
+                      intro()
+                    )
+                  ) : page === "space" ? (
+                    <DiskView
+                      sys={sys}
+                      onDiskChanged={() => {
+                        setReport(undefined);
+                        select(new Set());
+                        void info();
+                      }}
+                      snapshot={disk}
+                      initialSource={initialSource}
+                      save={setDisk}
+                      progress={progress}
+                      clearProgress={clearProgress}
+                      notify={notify}
+                      record={record}
+                      lock={setBusy}
+                      motion={motion}
+                      openFiles={() => {
+                        go("files");
+                        if (report && (scope === "smart" || scope === "files"))
+                          setMapView(true);
+                      }}
+                    />
+                  ) : page === "assistant" ? (
+                    assistant()
+                  ) : page === "tools" ? (
+                    toolbox()
+                  ) : ["apps", "speed"].includes(page) ? (
+                    system()
+                  ) : page === "history" ? (
+                    settings("history")
+                  ) : known || filter === "lost" ? (
+                    results()
+                  ) : (
+                    intro()
+                  )}
+                </section>
+              </React.Activity>
+              {preferences && (
+                <section className="panel">{settings("settings")}</section>
+              )}
+              {toast && (
+                <button
+                  role="status"
+                  className="toast"
+                  onClick={() => setToast("")}
+                >
+                  {toast}
+                  <X size={16} />
                 </button>
               )}
-            </div>
-          </dialog>
-        </div>
-      </Protections.Provider>
-    </Look.Provider>
+            </main>
+            {quickLook.modal}
+            {preview && widget && (
+              <WidgetPreview
+                dismiss={() => previewWidget(false)}
+                open={route}
+              />
+            )}
+            {plan && report && (
+              <CarePlan
+                chosen={include}
+                packages={packages}
+                names={names}
+                report={report}
+                lock={setBusy}
+                close={() => showPlan(false)}
+                done={(result, entries, detail) => {
+                  const done = new Set(result?.success);
+                  const bytes = sum(entries.filter((i) => done.has(i.id)));
+                  if (done.size) {
+                    const files = report.files.filter((i) => !done.has(i.id));
+                    const groups = new Map<number, number>();
+                    for (const i of files)
+                      if (i.group)
+                        groups.set(i.group, (groups.get(i.group) ?? 0) + 1);
+                    setReport({
+                      ...report,
+                      files: files.map((i) =>
+                        i.group && groups.get(i.group) === 1
+                          ? { ...i, group: null }
+                          : i,
+                      ),
+                    });
+                    setDisk(undefined);
+                    select(new Set());
+                  }
+                  record(tr("План действий"), detail, bytes, done.size);
+                  void info();
+                }}
+              />
+            )}
+            {guard.prompt}
+            {outcome && (
+              <OperationResult
+                {...outcome}
+                close={() => setOutcome(undefined)}
+                retry={() => {
+                  const done = new Set(outcome.outcome.success);
+                  select(
+                    new Set(
+                      outcome.entries
+                        .filter((i) => !done.has(i.id))
+                        .map((i) => i.id),
+                    ),
+                  );
+                  seeSelection();
+                  setOutcome(undefined);
+                }}
+              />
+            )}
+            {updates.modal}
+            {uninstall && (
+              <Uninstall
+                app={uninstall}
+                close={() => {
+                  setUninstall(undefined);
+                  info();
+                }}
+                complete={(result) => {
+                  setSys((current) =>
+                    current
+                      ? {
+                          ...current,
+                          apps: current.apps.filter(
+                            (a) => a.id !== uninstall.id,
+                          ),
+                        }
+                      : current,
+                  );
+                  setDisk(undefined);
+                  setReport(undefined);
+                  record(
+                    tr("Удаление программы"),
+                    uninstall.name +
+                      tr(" · Дополнительно удалено: ") +
+                      result.removed,
+                  );
+                }}
+              />
+            )}
+            <dialog ref={modal} onCancel={() => confirm("")}>
+              <h2>{texts[dialog]?.[0]}</h2>
+              <p>{texts[dialog]?.[1]}</p>
+              {msg[dialog] && (
+                <>
+                  <b>
+                    {tr("Выбрано: ")}
+                    {picked.length} · {size(sum(picked))}
+                  </b>
+                  {dialog === "delete" &&
+                    picked.some((i) => category(i) === "files") && (
+                      <p className="warn">
+                        {tr("Вы выбрали личные файлы. Проверьте список.")}
+                      </p>
+                    )}
+                  {page === "files" ? (
+                    <>
+                      {picked.length >
+                        visible.filter((i) => selected.has(i.id)).length && (
+                        <p className="warn">
+                          {tr("Есть выбранные файлы за пределами фильтра.")}
+                        </p>
+                      )}
+                      <ReviewTree files={picked} folders={report?.folders} />
+                    </>
+                  ) : (
+                    <div className="review">
+                      {picked.map((i) => (
+                        <small key={i.id}>{i.path}</small>
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+              <div className="buttons">
+                <button className="soft" autoFocus onClick={() => confirm("")}>
+                  {dialog === "help" ? tr("Понятно") : tr("Отмена")}
+                </button>
+                {dialog !== "help" && (
+                  <button
+                    className={
+                      "soft " +
+                      (dialog === "purge" || dialog === "delete"
+                        ? "danger"
+                        : "accent")
+                    }
+                    onClick={() => {
+                      if (msg[dialog]) return apply();
+                      if (dialog === "history") {
+                        save("history", []);
+                        setLog([]);
+                      } else launch("dns");
+                      confirm("");
+                    }}
+                  >
+                    {msg[dialog] || tr("Очистить")}
+                  </button>
+                )}
+              </div>
+            </dialog>
+          </div>
+        </Protections.Provider>
+      </Look.Provider>
+    </HistoryPrefs.Provider>
   );
 }
-createRoot(document.getElementById("root")!).render(<App />);
+const tray = preview
+  ? new URLSearchParams(location.search).has("tray")
+  : getCurrentWindow().label === "monitor";
+if (tray) document.documentElement.dataset.widget = "true";
+createRoot(document.getElementById("root")!).render(
+  <>
+    <StoragePaint />
+    {tray ? <TrayWidget /> : <App />}
+  </>,
+);

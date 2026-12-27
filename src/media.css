@@ -115,15 +115,7 @@
 .treeLeaf label input {
   flex-shrink: 0;
 }
-.lensEntry .driveRow {
-  padding-left: 41px;
-}
 .diskCheck {
-  position: absolute;
-  z-index: 1;
-  left: 11px;
-  top: 50%;
-  translate: 0 -50%;
   width: 17px;
   height: 17px;
   appearance: none;

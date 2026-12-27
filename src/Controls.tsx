@@ -61,14 +61,15 @@ export function Select({
         );
       }
       const width = Math.min(
-        Math.max(166, r.width, Math.ceil(textWidth) + 65),
+        Math.max(166, r.width, Math.ceil(textWidth) + 74),
         innerWidth - 24,
       );
       const below = innerHeight - r.bottom - 15,
         above = r.top - 15;
-      const h = entries.length * 37 + 12;
+      const h = menu.current!.scrollHeight + 2;
       const flip = below < h && above > below;
       const maxHeight = Math.max(60, flip ? above : below);
+      menu.current?.toggleAttribute("data-above", flip);
       setPosition({
         left: Math.max(12, Math.min(innerWidth - width - 12, r.right - width)),
         width,
@@ -173,7 +174,7 @@ export function Select({
       {open &&
         createPortal(
           <div
-            className="choices"
+            className="choices popupSurface"
             ref={menu}
             role="listbox"
             aria-label={label}
@@ -196,7 +197,7 @@ export function Select({
               </div>
             ))}
           </div>,
-          document.body,
+          ref.current?.closest("dialog") ?? document.body,
         )}
     </>
   );

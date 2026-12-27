@@ -1,3 +1,4 @@
+import { FolderGlyph } from "./StorageArt";
 import {
   createContext,
   useEffect,
@@ -9,7 +10,6 @@ import {
   ShieldCheck,
   ShieldPlus,
   ShieldX,
-  FolderClosed,
   ClipboardList,
   X,
   RotateCcw,
@@ -197,7 +197,7 @@ export function useProtectionManager(notify: (s: unknown) => void) {
       {error && !target && !remove && <p className="warn">{error}</p>}
       {rules.map((r) => (
         <div key={r.id} className="line">
-          <FolderClosed size={18} />
+          <FolderGlyph size={18} />
           <div className="text">
             <b title={r.label}>{r.label}</b>
             <small>

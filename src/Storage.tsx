@@ -1,15 +1,13 @@
+import { FolderGlyph, DriveGlyph } from "./StorageArt";
 import { useEffect, useState } from "react";
 import {
   Check,
   ChevronDown,
   ChevronRight,
-  FolderOpen,
   Gamepad2,
-  HardDrive,
   FolderPlus,
   Search,
   Trash2,
-  Usb,
   AlertTriangle,
   Package,
   RefreshCw,
@@ -97,7 +95,11 @@ export function SourcePicker({
           list();
         }}
       >
-        {value?.folder ? <FolderOpen size={16} /> : <HardDrive size={16} />}{" "}
+        {value?.folder || (personal && !value) ? (
+          <FolderGlyph open size={16} />
+        ) : (
+          <DriveGlyph size={18} removable={value?.removable} />
+        )}{" "}
         <span>{text}</span>
         <ChevronDown size={14} />
       </button>
@@ -125,7 +127,7 @@ export function SourcePicker({
                 {tr("Отмена")}
               </button>
               <button className="soft accent" disabled={busy} onClick={browse}>
-                <FolderOpen size={16} />
+                <FolderGlyph open size={16} />
                 {tr("Выбрать папку")}
               </button>
             </>
@@ -134,10 +136,11 @@ export function SourcePicker({
           {personal && (
             <button
               className="line drivePick"
+              aria-pressed={!value}
               disabled={busy}
               onClick={() => choose()}
             >
-              <FolderOpen size={22} />
+              <FolderGlyph open size={35} />
               <span className="text">
                 <b>{tr("Личные папки")}</b>
                 <small>
@@ -154,10 +157,11 @@ export function SourcePicker({
             <button
               key={s.id}
               className="line drivePick"
+              aria-pressed={value?.id === s.id}
               disabled={busy}
               onClick={() => choose(s)}
             >
-              {s.removable ? <Usb size={22} /> : <HardDrive size={22} />}
+              <DriveGlyph size={35} removable={s.removable} />
               <span className="text">
                 <b>
                   {s.drive} {s.name || (s.system ? "Windows" : tr("Диск"))}
@@ -184,8 +188,12 @@ export function SourcePicker({
             </button>
           ))}
           {value?.folder && (
-            <button className="line drivePick" onClick={() => choose(value)}>
-              <FolderOpen size={20} />
+            <button
+              className="line drivePick"
+              aria-pressed="true"
+              onClick={() => choose(value)}
+            >
+              <FolderGlyph open size={35} />
               <span className="text">
                 <b>{value.root}</b>
               </span>
@@ -317,7 +325,7 @@ export function DiskSearch({
                       jump(h.item, h.parent);
                     }}
                   >
-                    <FolderOpen size={17} />
+                    <FolderGlyph open size={17} />
                     <span className="text">
                       <b>{h.item.name}</b>
                       <small>{h.path}</small>

@@ -1,0 +1,375 @@
+/* Live readings sit on one plane, with the same inset as the list below. */
+.healthCaption,
+.growthHeading,
+.widgetTop,
+.widgetLine,
+.bandwidth,
+.bandwidth > span,
+.powerLine,
+.loadSeries > div,
+.meterContent > span:first-child,
+.loadSeries,
+.widgetBody,
+.trayWidget,
+.widgetBottom {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.healthCaption {
+  padding: 0 var(--inset);
+}
+.healthCaption > small,
+.powerLine > b,
+.widgetLine > svg:last-child,
+.widgetLine .bandwidth {
+  margin-left: auto;
+}
+.healthCaption > svg,
+.monitorSettings .line > svg,
+.widgetLine > svg:first-child,
+.powerLine > svg,
+.bandwidth svg {
+  color: var(--ice);
+}
+.loadGraphs {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  flex: none;
+  padding: 17px 0;
+  background: var(--surface);
+  border-radius: 17px;
+  box-shadow: inset 0 1px var(--folder-rim);
+}
+.loadSeries {
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  padding: 0 var(--inset);
+  --trace: #60d7ff;
+}
+.loadSeries.ram {
+  --trace: #b9a2ff;
+}
+.loadSeries.gpu {
+  --trace: #5ee8c8;
+}
+:root[data-theme="light"] .loadSeries.cpu {
+  --trace: #0876da;
+}
+:root[data-theme="light"] .loadSeries.ram {
+  --trace: #7951d4;
+}
+:root[data-theme="light"] .loadSeries.gpu {
+  --trace: #028474;
+}
+.loadSeries + .loadSeries {
+  border-left: 1px solid var(--rule);
+}
+.loadSeries > div {
+  font-weight: 550;
+  gap: 7px;
+}
+.loadSeries > div > svg,
+.loadSeries .trend {
+  color: var(--trace);
+}
+.loadSeries > b {
+  font-size: clamp(23px, 3.8vh, 38px);
+  font-weight: 550;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+}
+.loadSeries .trend {
+  width: 53%;
+  height: 44%;
+  position: absolute;
+  right: var(--inset);
+  top: 27%;
+  overflow: visible;
+}
+.loadSeries > small {
+  font-size: 12px;
+  line-height: 1.28;
+}
+.driveCapacity {
+  gap: 14px;
+  min-height: 60px;
+  padding: 12px var(--inset);
+  width: 100%;
+  text-align: left;
+  border-bottom: 1px solid var(--rule);
+}
+.driveCapacity:hover,
+button.widgetLine:hover {
+  background: var(--hover);
+}
+.driveCapacity:focus-visible,
+button.widgetLine:focus-visible {
+  outline-offset: -3px;
+}
+.meterContent {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+}
+.meterContent > span:first-child {
+  justify-content: space-between;
+}
+.meterContent b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.meterContent small {
+  white-space: nowrap;
+}
+.meterContent .bar {
+  width: 100%;
+  display: block;
+}
+.lowSpace {
+  color: var(--danger-text);
+}
+.bar .lowFill {
+  background: #ff617b;
+}
+.powerLine {
+  width: 100%;
+}
+.bandwidth {
+  gap: 24px;
+  white-space: nowrap;
+}
+.bandwidth > span {
+  gap: 4px;
+}
+.healthFooter {
+  padding-top: 12px;
+}
+.healthFooter small,
+.backgroundNote {
+  white-space: normal;
+  line-height: 1.45;
+}
+.backgroundNote {
+  padding-inline: var(--inset);
+}
+.bgItem > b {
+  min-width: 130px;
+  text-align: right;
+}
+.bgItem > small {
+  text-align: right;
+}
+.bgItem .text,
+.monitorSettings .text,
+.historyTitle .headingText {
+  min-width: 0;
+}
+.scroll .monitorSettings .text small {
+  white-space: normal;
+  line-height: 1.38;
+  direction: ltr;
+  overflow-wrap: anywhere;
+}
+.monitorSettings .line > button {
+  flex: none;
+}
+.growthHeading {
+  justify-content: space-between;
+  color: var(--muted);
+  margin: 2px 0 12px;
+}
+.growthTabs {
+  margin-top: 14px;
+}
+.sheetContent:has(.growthHeading) .drivePick {
+  padding-block: 9px;
+}
+.sheetContent p.growthNote {
+  margin-bottom: 2px;
+  white-space: normal;
+}
+.growthNote {
+  color: var(--muted);
+  font-size: 13px;
+}
+.growthDelta {
+  white-space: nowrap;
+}
+html[data-widget],
+html[data-widget] body,
+html[data-widget] #root {
+  min-width: 0;
+  min-height: 0;
+  margin: 0;
+  width: 100%;
+  height: 100%;
+}
+dialog.widgetPreview[open] {
+  width: 386px;
+  height: 530px;
+  overflow: hidden;
+  padding: 0;
+  background: var(--results);
+  border-radius: 20px;
+}
+.trayWidget {
+  color: var(--text);
+  background: var(--results);
+  height: 100%;
+  width: 100%;
+  overflow: auto;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 14px 18px 17px;
+  --inset: 12px;
+}
+.widgetTop {
+  flex: none;
+  gap: 7px;
+}
+.widgetTop strong {
+  margin-right: auto;
+  letter-spacing: -0.025em;
+  font-size: 16px;
+}
+.widgetTop .plain {
+  display: grid;
+  place-items: center;
+  gap: 0;
+  padding: 0;
+  width: 31px;
+  height: 31px;
+}
+.widgetBody {
+  gap: 0;
+  flex: 1 0 auto;
+  flex-direction: column;
+  align-items: stretch;
+}
+.widgetBody .loadGraphs {
+  padding: 16px 0;
+  margin-bottom: 8px;
+}
+.widgetBody .loadSeries {
+  padding: 0;
+  align-items: center;
+  gap: 9px;
+}
+.widgetBody .loadSeries > div {
+  font-size: 13px;
+  gap: 5px;
+}
+.loadSeries .loadRing {
+  width: 76px;
+  height: 76px;
+  position: relative;
+  justify-content: center;
+  isolation: isolate;
+}
+.loadRing svg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.loadRing circle {
+  stroke: var(--rule);
+  stroke-width: 6;
+  fill: none;
+}
+.loadRing circle + circle {
+  stroke: var(--trace);
+  stroke-linecap: round;
+  transition: stroke-dasharray 0.5s ease;
+}
+.loadRing b {
+  font-size: 19px;
+  letter-spacing: -0.02em;
+}
+.widgetLine,
+.widgetBody .powerLine {
+  min-height: 39px;
+  padding: 0 var(--inset);
+  width: 100%;
+  justify-content: flex-start;
+  flex: 1;
+  gap: 9px;
+}
+.widgetBody button {
+  border-radius: 10px;
+}
+.widgetBody .driveCapacity {
+  border: 0;
+  gap: 10px;
+}
+.widgetBody .bandwidth {
+  font-size: 12px;
+  gap: 9px;
+}
+.widgetBody .powerLine {
+  border-bottom: 1px solid var(--rule);
+}
+.widgetBottom {
+  flex: none;
+  flex-direction: column;
+  gap: 9px;
+}
+.widgetBottom .soft {
+  width: 100%;
+  min-height: 39px;
+}
+.widgetBottom > small {
+  text-align: center;
+}
+.widgetBody small[role="alert"] {
+  padding: 6px;
+  line-height: 1.4;
+  color: var(--danger-text);
+}
+@media (max-height: 700px) {
+  .panel:has(.loadGraphs) {
+    gap: 10px;
+  }
+  .healthFooter {
+    padding-top: 9px;
+  }
+  .loadGraphs {
+    padding-block: 12px;
+  }
+}
+@media (max-width: 1050px) {
+  .loadSeries .trend {
+    width: 45%;
+  }
+  .healthFooter small {
+    font-size: 12px;
+  }
+}
+@media (max-width: 355px) {
+  .trayWidget {
+    padding-inline: 9px;
+    --inset: 7px;
+  }
+  .widgetBody .loadSeries > div > svg {
+    display: none;
+  }
+  .widgetBody .bandwidth {
+    gap: 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loadRing circle + circle,
+  .trayWidget * {
+    transition: none;
+  }
+}

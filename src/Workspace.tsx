@@ -1,3 +1,4 @@
+import { HistoryPrefs, storeSnapshot } from "./Growth";
 import { SourcePicker, type Source } from "./Storage";
 import { Sheet } from "./Safety";
 import { Protections, covers, canonical } from "./Safety";
@@ -154,6 +155,7 @@ function Working({ progress, title }: { progress: Progress; title: string }) {
 export function DiskView({
   sys,
   snapshot,
+  initialSource,
   save,
   progress,
   lock,
@@ -166,6 +168,7 @@ export function DiskView({
 }: Common & {
   sys?: Info;
   snapshot?: DiskPage;
+  initialSource?: Source;
   save: (v: DiskPage) => void;
   lock: (v: boolean) => void;
   progress: Progress;
@@ -174,6 +177,7 @@ export function DiskView({
   onDiskChanged: () => void;
   motion: boolean;
 }) {
+  const history = useContext(HistoryPrefs);
   const [page, setPage] = useState(snapshot);
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState("");
@@ -189,6 +193,7 @@ export function DiskView({
       });
       setPage(data);
       save(data);
+      if (history?.opts.growth) await storeSnapshot(data.token).catch(notify);
       record(
         tr("Анализ диска"),
         data.path + " · " + num(data.current.files) + tr(" файлов"),
@@ -202,7 +207,7 @@ export function DiskView({
     }
   }
   useEffect(() => {
-    if (!mounted.current && !snapshot) void scan();
+    if (!mounted.current && !snapshot) void scan(initialSource);
     mounted.current = true;
   }, []);
   const source = page?.source;
@@ -715,7 +720,36 @@ export function Remnants({
   );
 }
 
-export type Mode = "overview" | "startup" | "task";
+export type Mode = "overview" | "startup" | "task" | "health" | "background";
+export function PerformanceTabs({
+  mode,
+  open,
+}: {
+  mode: Mode;
+  open: (m: Mode) => void;
+}) {
+  return (
+    <div className="tabs">
+      {(
+        [
+          ["overview", tr("Обзор")],
+          ["startup", tr("Автозагрузка")],
+          ["task", tr("Диспетчер задач")],
+          ["health", tr("Состояние ПК")],
+          ["background", tr("Фоновые элементы")],
+        ] as const
+      ).map(([m, label]) => (
+        <button
+          key={m}
+          className={mode === m ? "on" : ""}
+          onClick={() => open(m)}
+        >
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+}
 export function Performance({
   mode,
   open,
@@ -816,23 +850,7 @@ export function Performance({
   );
   return (
     <>
-      <div className="tabs">
-        {(
-          [
-            ["overview", tr("Обзор")],
-            ["startup", tr("Автозагрузка")],
-            ["task", tr("Диспетчер задач")],
-          ] as const
-        ).map(([m, label]) => (
-          <button
-            key={m}
-            className={mode === m ? "on" : ""}
-            onClick={() => open(m)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
+      <PerformanceTabs mode={mode} open={open} />
       <div className="tools">
         <b>
           {mode === "startup"

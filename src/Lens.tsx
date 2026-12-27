@@ -1,3 +1,5 @@
+import { FolderGlyph, DriveGlyph } from "./StorageArt";
+import { GrowthButton } from "./Growth";
 import { Look } from "./Media";
 import { Eye } from "lucide-react";
 import { DiskSearch } from "./Storage";
@@ -21,10 +23,8 @@ import {
   ChevronRight,
   ChevronLeft,
   ArrowUp,
-  HardDrive,
+  ExternalLink,
   Search,
-  Folder,
-  FolderOpen,
   Copy,
   File,
   FileArchive,
@@ -83,29 +83,7 @@ function Glyph({ row }: { row: Row }) {
             : File;
     return <I className="lensFile" />;
   }
-  return (
-    <svg viewBox="0 0 48 40" className="lensFolder" aria-hidden="true">
-      <path
-        fill="#4a8ee7"
-        d="M2 8a5 5 0 0 1 5-5h11l5 4h18a5 5 0 0 1 5 5v21a5 5 0 0 1-5 5H7a5 5 0 0 1-5-5Z"
-      />
-      <path
-        fill="#87eaff"
-        d="M2 8a5 5 0 0 1 5-5h11l5 4h18a5 5 0 0 1 5 5v3H2Z"
-      />
-      <path fill="#2096e6" d="M2 9h15l5 4h24v7H2Z" />
-      <rect
-        x="2"
-        y="13"
-        width="44"
-        height="24"
-        rx="4"
-        fill="url(#lens-folder-blue)"
-        stroke="#82e2ff"
-        strokeWidth=".7"
-      />
-    </svg>
-  );
+  return <FolderGlyph className="lensFolder" />;
 }
 
 function useMeasure() {
@@ -464,10 +442,22 @@ export function Lens({
   useLayoutEffect(() => {
     const box = popup.current;
     if (!menu || !box) return;
+    const inset = 12;
+    const clamp = (n: number, edge: number) =>
+      Math.max(inset, Math.min(edge - inset, n));
+    const { offsetWidth: w, offsetHeight: h } = box;
+    const left = menu.x + w + inset + 5 > innerWidth;
+    const above = menu.y + h + inset > innerHeight && menu.y > innerHeight / 2;
     box.style.left =
-      Math.max(8, Math.min(innerWidth - box.offsetWidth - 8, menu.x)) + "px";
-    box.style.top =
-      Math.max(8, Math.min(innerHeight - box.offsetHeight - 8, menu.y)) + "px";
+      clamp(left ? menu.x - w - 5 : menu.x + 5, innerWidth - w) + "px";
+    // Keep the entire triggering row readable when there is space above/below.
+    const row = trigger.current?.closest(".lensEntry")?.getBoundingClientRect();
+    const targetY = above
+      ? (row?.top ?? menu.y) - h - 4
+      : (row?.bottom ?? menu.y) + 4;
+    box.style.top = clamp(targetY, innerHeight - h) + "px";
+    box.style.transformOrigin =
+      (left ? "right " : "left ") + (above ? "bottom" : "top");
     const dismiss = (e: Event) => {
       if (!box.contains(e.target as Node)) setMenu(undefined);
     };
@@ -576,19 +566,11 @@ export function Lens({
         }
       }}
     >
-      <svg aria-hidden className="lensDefs">
-        <defs>
-          <linearGradient id="lens-folder-blue" x2="0" y2="1">
-            <stop stopColor="#67deff" />
-            <stop offset="1" stopColor="#1998ec" />
-          </linearGradient>
-        </defs>
-      </svg>
       <div className="lensSplit">
         <div className="lensSide">
           <div className="lensCapacity">
             <div>
-              <HardDrive size={17} />
+              <DriveGlyph size={21} />
               <b>{context}</b>
               <small>
                 {selection
@@ -770,6 +752,9 @@ export function Lens({
                 ))}
             </div>
             {!selection && (
+              <GrowthButton token={root.token} jump={(id) => go(id)} />
+            )}
+            {!selection && (
               <DiskSearch
                 token={root.token}
                 jump={(row, parent) =>
@@ -786,7 +771,7 @@ export function Lens({
                 title={tr("Открыть в Проводнике")}
                 onClick={() => reveal(current)}
               >
-                <FolderOpen size={17} />
+                <FolderGlyph open size={17} />
               </button>
             )}
           </div>
@@ -861,7 +846,7 @@ export function Lens({
             </div>
             {!rows.length && (
               <div className="empty">
-                <FolderOpen />
+                <FolderGlyph open />
                 {query ? tr("Нет совпадений") : tr("Нет доступных файлов")}
               </div>
             )}
@@ -956,14 +941,15 @@ export function Lens({
       {menu &&
         createPortal(
           <div
-            className="lensMenu"
+            className="lensMenu popupSurface"
             role="group"
             aria-label={menu.row.name}
             ref={popup}
             style={{ left: menu.x, top: menu.y }}
           >
             <div className="menuName" title={menu.row.name}>
-              {menu.row.name}
+              <Glyph row={menu.row} /> <span>{menu.row.name}</span>
+              <small>{size(menu.row.bytes)}</small>
             </div>
             {onDeleted && (
               <button
@@ -982,7 +968,7 @@ export function Lens({
             )}
             {menu.row.folder && (
               <button onClick={() => hit(menu.row)}>
-                <Folder size={16} />
+                <FolderGlyph size={18} />
                 {tr("Открыть папку")}
               </button>
             )}
@@ -993,7 +979,7 @@ export function Lens({
                   setMenu(undefined);
                 }}
               >
-                <FolderOpen size={16} />
+                <ExternalLink size={17} />
                 {tr("В Проводнике")}
               </button>
             )}
@@ -1141,7 +1127,7 @@ export function PersonalLens({
             disabled={!selection.selected.size || selection.busy}
             onClick={remove}
           >
-            {cloud ? <FolderOpen size={16} /> : <Trash2 size={16} />}
+            {cloud ? <FolderGlyph open size={16} /> : <Trash2 size={16} />}
             {cloud ? tr("Только в облаке") : tr("Удалить")}
           </button>
         </footer>

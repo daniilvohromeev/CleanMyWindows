@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.11.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.11.0)
+
+- Inspect CPU, GPU, memory, network, battery and storage readings. Review third-party services and tasks without modifying them.
+- Enable the tray monitor, close-to-tray option, resource warnings, scan reminders and app removal hints independently. The widget only estimates cleanup candidates.
+- Compare local folder-size snapshots, visit changed folders on the map and filter activity by date. Disk snapshots and app-name history are opt-in.
+- Unify vector folders, dropdowns and command menus. Give disk checkboxes their own column and verify tray and list alignment in both themes.
+
 ## [0.10.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.10.0)
 
 - Build and confirm a Smart Scan action plan, switch between quick and full scans and inspect app-specific cleanup rules.

@@ -73,3 +73,79 @@ export async function assertCloudColumns(page) {
     "rows, one line per status, aligned",
   );
 }
+
+// A check box, artwork, name, size and overflow button each own a column.
+export async function assertStorageRows(page) {
+  const rows = await page.locator(".lensEntry").evaluateAll((els) =>
+    els.map((el) => {
+      const rect = (selector) =>
+        el.querySelector(selector).getBoundingClientRect();
+      const a = rect(".diskCheck"),
+        b = rect(".driveRow > svg:first-child"),
+        c = rect(".driveRow > span"),
+        d = rect(".driveRow > b"),
+        e = rect(".rowMore");
+      return {
+        name: el.innerText,
+        gaps: [
+          b.left - a.right,
+          c.left - b.right,
+          d.left - c.right,
+          e.left - d.right,
+        ],
+        offset: Math.max(
+          ...[a, b, c, d].map((r) =>
+            Math.abs((r.top + r.bottom - e.top - e.bottom) / 2),
+          ),
+        ),
+      };
+    }),
+  );
+  assert.ok(rows.length > 1);
+  for (const row of rows)
+    assert.ok(
+      row.gaps.every((x) => x >= 4) && row.offset < 0.7,
+      JSON.stringify(row),
+    );
+}
+
+export async function assertTray(page) {
+  const layout = await page.locator(".trayWidget").evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const button = el
+      .querySelector(".widgetBottom > button")
+      .getBoundingClientRect();
+    return {
+      overflow: [
+        el.scrollWidth - el.clientWidth,
+        el.scrollHeight - el.clientHeight,
+      ],
+      insets: [
+        button.left - r.left,
+        r.right - button.right,
+        r.bottom - button.bottom,
+      ],
+      rings: [...el.querySelectorAll(".loadRing")].map((ring) => {
+        const icon = ring.querySelector("svg").getBoundingClientRect();
+        const text = ring.querySelector("b").getBoundingClientRect();
+        return [
+          (icon.left + icon.right - text.left - text.right) / 2,
+          (icon.top + icon.bottom - text.top - text.bottom) / 2,
+        ];
+      }),
+    };
+  });
+  assert.ok(
+    layout.overflow.every((i) => i <= 1) && layout.insets.every((i) => i >= 12),
+    JSON.stringify(layout),
+  );
+  assert.ok(
+    Math.abs(layout.insets[0] - layout.insets[1]) < 0.2,
+    JSON.stringify(layout),
+  );
+  assert.ok(
+    layout.rings.length === 3 &&
+      layout.rings.flat().every((i) => Math.abs(i) <= 0.2),
+    JSON.stringify(layout),
+  );
+}

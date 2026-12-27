@@ -600,7 +600,139 @@ let demoBins = [
   { source: "drive0", drive: "C:\\", count: 14, bytes: 2345 * mb },
   { source: "drive1", drive: "D:\\", count: 0, bytes: 0 },
 ];
+let demoRun = 0;
+const demoHistory = new Map<
+  number,
+  { run: number; time: number; prior?: number }
+>();
+let reading = 0;
+function changes() {
+  const last = demoHistory.get(demoRoot.id);
+  const saved =
+    last?.run === demoRun
+      ? last
+      : { run: demoRun, time: Date.now(), prior: last?.time };
+  demoHistory.set(demoRoot.id, saved);
+  const chosen = nodes.filter(
+    (n) =>
+      belongs(n) &&
+      ["Videos", "Projects", "Photos", "Pictures", "Game library"].includes(
+        n.name,
+      ),
+  );
+  const changes = saved.prior
+    ? chosen.map((d, i) => {
+        const delta = [1540, -375, 720][i % 3] * mb;
+        const after = d.bytes;
+        return {
+          id: d.id,
+          path: diskPage(d.id, "", 0).path,
+          after,
+          before: Math.max(0, after - delta),
+          delta: Math.min(after, delta),
+        };
+      })
+    : [];
+  const free = sources[demoDrives.indexOf(demoRoot)].free;
+  return {
+    current: saved.time,
+    previous: saved.prior ?? null,
+    free,
+    old_free: last ? free + changes.reduce((n, c) => n + c.delta, 0) : null,
+    tracked: demoRoot.children.length + chosen.length,
+    omitted: 1,
+    partial: true,
+    changes,
+  };
+}
+
 export async function mock(cmd: string, data: Record<string, unknown>) {
+  if (cmd === "monitor_configure" || cmd === "clear_observed") return;
+  if (cmd === "clear_growth") {
+    demoHistory.clear();
+    return;
+  }
+  if (cmd === "disk_growth") return changes();
+  if (cmd === "monitor_quick") {
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    return { bytes: 1260 * mb, count: 278, partial: false };
+  }
+  if (cmd === "monitor_sample") {
+    const i = reading++;
+    return {
+      cpu: [24, 36, 21, 29, 18, 33][i % 6],
+      gpu: [14, 21, 17, 26, 12][i % 5],
+      total: 16 * 1024 * mb,
+      available: (6100 + (i % 6) * 70) * mb,
+      rx: Math.round((2.3 + (i % 3) * 0.4) * mb),
+      tx: 73800 + i * 50,
+      uptime: 84311 + i * 2,
+      timestamp: Date.now(),
+      battery: { percent: 81, charging: true, ac: true, remaining: null },
+    };
+  }
+  if (cmd === "hardware_info")
+    return {
+      gpus: ["Intel Iris Xe Graphics", "NVIDIA GeForce RTX 4060"],
+      disks: [
+        {
+          name: "NVMe 512 GB",
+          type: "SSD",
+          health: "Healthy",
+          temp: 38,
+          wear: 4,
+          bytes: 512 * 1024 * mb,
+        },
+        {
+          name: "Media",
+          type: "SSD",
+          health: "Healthy",
+          temp: null,
+          wear: null,
+          bytes: 512 * 1024 * mb,
+        },
+      ],
+      temperatures: [
+        { name: "CPU Package", value: 49 },
+        { name: "GPU Core", value: 44 },
+      ],
+      batteryHealth: 91,
+    };
+  if (cmd === "background_items")
+    return {
+      issues: [],
+      items: [
+        {
+          kind: "service",
+          name: "Steam Client Service",
+          state: "Stopped",
+          path: String.raw`C:\Program Files (x86)\Common Files\Steam\steamservice.exe`,
+          start: "Manual",
+        },
+        {
+          kind: "service",
+          name: "NVIDIA Display Container",
+          state: "Running",
+          path: String.raw`C:\Program Files\NVIDIA Corporation\Display.NvContainer.exe`,
+          start: "Auto",
+        },
+        {
+          kind: "task",
+          name: "OneDrive Standalone Update",
+          state: "Ready",
+          path: String.raw`C:\Users\Alex\AppData\Local\Microsoft\OneDrive\OneDriveStandaloneUpdater.exe`,
+          start: "OneDrive",
+        },
+        {
+          kind: "task",
+          name: "Google Updater",
+          state: "Ready",
+          path: String.raw`C:\Program Files\Google\GoogleUpdater\updater.exe`,
+          start: "Google",
+        },
+      ],
+    };
+
   if (cmd === "package_list") {
     await new Promise((r) => setTimeout(r, 200));
     return { token: "demo", packages: [...demoPackages], skipped: 1 };
@@ -738,6 +870,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     };
   }
   if (cmd === "analyze_disk") {
+    demoRun++;
     await scanDemo();
     demoRoot =
       demoDrives[sources.findIndex((s) => data.target === s.id)] ?? drive;

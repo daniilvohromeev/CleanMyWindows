@@ -1,4 +1,9 @@
-import { assertCenteredIcons, assertCloudColumns } from "./geometry.mjs";
+import {
+  assertStorageRows,
+  assertCenteredIcons,
+  assertCloudColumns,
+  assertTray,
+} from "./geometry.mjs";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import assert from "node:assert/strict";
@@ -35,6 +40,20 @@ async function run(width, height, scheme, scenario, lang = "ru") {
   const snap = async (name) => {
     await page.waitForTimeout(460);
     const icons = await assertCenteredIcons(page, name);
+    if (
+      name === "tray" ||
+      name === "tray-result" ||
+      name === "tray-widget" ||
+      name === "tray-widget-result"
+    )
+      await assertTray(page);
+    if (name === "growth") {
+      const pane = page.locator(".sheetContent");
+      assert.ok(
+        await pane.evaluate((el) => el.clientHeight >= el.scrollHeight - 1),
+        "demo comparison must fit the dialog",
+      );
+    }
     if (name === "keep") {
       const shields = icons.filter((r) => r.id.includes("Оставить эту копию"));
       assert.ok(shields.length >= 2);
@@ -257,6 +276,7 @@ async function media({ page, click, button, nav, sheet, snap, choice }) {
   await sheet.locator(".look img").waitFor();
   await page.keyboard.press("Escape");
   await click("Дубликаты");
+  await snap("duplicates");
   await choice("Какую копию оставить", "Оставить в документах");
   assert.equal(await page.locator(".keepButton.active").count(), 2);
   const keep = page.locator(".keepButton").filter({ visible: true }).first();
@@ -443,12 +463,235 @@ async function careTools({ page, nav, click, sheet, snap, choice }) {
   await snap("packages");
 }
 
-const scenarios = [care, careTools, safety, drives, media, onedrive];
+async function surfaces({ page, nav, click, field, snap }) {
+  await nav("Анализ диска");
+  const projects = page.locator(".driveRow").filter({ hasText: "Projects" });
+  await projects.waitFor();
+  await page
+    .getByRole("checkbox", { name: "Выбрать ветку · Projects" })
+    .check();
+  await assertStorageRows(page);
+  await projects.click({ button: "right" });
+  await snap("folder-menu");
+  const checkMenu = async () => {
+    const bounds = await page.locator(".popupSurface").evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [
+        r.left,
+        r.top,
+        innerWidth - r.right,
+        innerHeight - r.bottom,
+        ...Array.from(
+          el.querySelectorAll("button,[role=option]"),
+          (item) => item.clientWidth - item.scrollWidth + 8,
+        ),
+      ];
+    });
+    assert.ok(
+      bounds.every((x) => x >= 7),
+      JSON.stringify(bounds),
+    );
+  };
+  await checkMenu();
+  const r = await projects.boundingBox();
+  const m = await page.locator(".lensMenu").boundingBox();
+  assert.ok(m.y + m.height <= r.y || m.y >= r.y + r.height);
+  await page.keyboard.press("ArrowDown");
+  assert.ok(await page.locator(".lensMenu button:focus").count());
+  await page.keyboard.press("Escape");
+  assert.ok(await projects.evaluate((el) => el === document.activeElement));
+  await click("Выбрать диск или папку");
+  await snap("source-picker");
+  await click("Отмена");
+  await nav("Настройки");
+  await field("Тема оформления").click();
+  await snap("theme-menu");
+  await checkMenu();
+  await page.keyboard.press("End");
+  assert.equal(await page.locator(".choices .highlight").innerText(), "Тёмная");
+  await page.keyboard.press("Escape");
+  await page.getByRole("switch", { name: "Анимации" }).uncheck();
+  await field("Тема оформления").click();
+  await checkMenu();
+  assert.equal(
+    await page
+      .locator(".choices")
+      .evaluate((el) => getComputedStyle(el).animationName),
+    "none",
+  );
+  await page.keyboard.press("Escape");
+  await nav("Мои файлы");
+  await click("Сканировать");
+  const tree = page
+    .locator(".branchToggle")
+    .filter({ has: page.locator(".folderGlyph") })
+    .first();
+  await tree.click();
+  await tree.locator(".folderGlyph[data-open]").waitFor();
+  await snap("folder-tree");
+}
+
+async function health({ nav, page, click, snap, choice }) {
+  await nav("Быстродействие");
+  await click("Состояние ПК");
+  await page.locator(".loadSeries").last().waitFor();
+  await page.locator(".driveCapacity").first().waitFor();
+  await snap("health");
+  await click("Прочитать датчики");
+  await page.getByText("CPU Package").scrollIntoViewIfNeeded();
+  await snap("sensors");
+  assert.match(await page.locator("body").innerText(), /Износ 4%/);
+  await click("Фоновые элементы");
+  await page.locator(".bgItem").first().waitFor();
+  await snap("background");
+  await choice("Тип запуска", "Задания");
+  assert.equal(await page.locator(".bgItem").count(), 2);
+  await page.getByPlaceholder("Имя или путь").fill("OneDrive");
+  assert.equal(await page.locator(".bgItem").count(), 1);
+  await click("Состояние ПК");
+  await page.locator(".driveCapacity").filter({ hasText: "Media" }).click();
+  await page.locator(".driveRow").filter({ hasText: "Photos" }).waitFor();
+  await nav("Помощник");
+  await snap("suggestions");
+  await nav("История");
+  await choice("Период", "За 7 дней");
+  await snap("history-filtered");
+}
+
+async function tray({ page, nav, click, choice, snap }) {
+  await nav("Настройки");
+  const toggle = (name) => page.getByRole("switch", { name, exact: true });
+  const enable = async (name) => {
+    await toggle(name).check();
+    await page.waitForFunction(
+      () =>
+        ![...document.querySelectorAll("input[role=switch]")].some(
+          (s) => s.disabled,
+        ),
+    );
+  };
+  assert.ok(!(await toggle("Монитор в трее").isChecked()));
+  await enable("Монитор в трее");
+  await enable("Оставлять в трее при закрытии");
+  await enable("Уведомления Windows");
+  await choice("Порог памяти", "85%");
+  await choice("Порог диска", "20 ГБ");
+  await enable("Замечать удалённые программы");
+  await toggle("Монитор в трее").scrollIntoViewIfNeeded();
+  await snap("monitor-settings");
+  await click("Показать виджет");
+  await page.locator(".trayWidget .driveCapacity").waitFor();
+  await snap("tray");
+  await page.locator(".trayWidget .accent").click();
+  await page.getByText("Посмотреть файлы").waitFor();
+  await snap("tray-result");
+  await page
+    .locator(".trayWidget .widgetLine")
+    .filter({ hasText: "Диспетчер задач" })
+    .click();
+  await page.getByPlaceholder("Имя или PID").waitFor();
+  await page.reload();
+  await nav("Настройки");
+  assert.ok(await toggle("Монитор в трее").isChecked());
+  assert.equal(
+    await page.getByRole("combobox", { name: "Порог памяти" }).innerText(),
+    "85%",
+  );
+  await toggle("Монитор в трее").uncheck();
+  await toggle("Оставлять в трее при закрытии").waitFor({ state: "detached" });
+  assert.ok(
+    !JSON.parse(
+      await page.evaluate(() => localStorage.getItem("monitoring-v1")),
+    ).minimize,
+  );
+}
+
+async function growth({ page, nav, click, snap, sheet }) {
+  await nav("Анализ диска");
+  await click("Изменения на диске");
+  await snap("growth-consent");
+  await click("Включить и сохранить снимок");
+  await sheet.getByText(/Первый снимок готов/).waitFor();
+  await click("Готово");
+  await click("Проверить снова");
+  await click("Изменения на диске");
+  await sheet.locator(".growthDelta").first().waitFor();
+  await snap("growth");
+  await click("Заняли меньше");
+  assert.ok(
+    (await sheet.locator(".growthDelta").first().innerText()).startsWith("−"),
+  );
+  await click("Все изменения");
+  await sheet.locator(".drivePick").filter({ hasText: "Projects" }).click();
+  await page.locator(".lensHeading").filter({ hasText: "Projects" }).waitFor();
+  await nav("Настройки");
+  await click("Очистить снимки дисков");
+  await snap("growth-clear");
+  await click("Очистить и выключить");
+  await page.locator("dialog[open]").waitFor({ state: "detached" });
+  assert.ok(
+    !(await page.getByRole("switch", { name: "История дисков" }).isChecked()),
+  );
+}
+
+async function widget({ page, snap, width }) {
+  await page.setViewportSize({ width: 386, height: 530 });
+  await page.goto(url + "/?tray");
+  await page.locator(".trayWidget .driveCapacity").waitFor();
+  await snap("tray-widget");
+  await page.locator(".trayWidget .accent").click();
+  await page.getByText("Review files").waitFor();
+  await snap("tray-widget-result");
+  await page.setViewportSize({ width, height: 760 });
+  await page.locator(".widgetTop button[aria-label=Settings]").click();
+  await page.getByRole("combobox", { name: "Language" }).waitFor();
+}
+
+async function international({ page, nav, click, snap, choice }) {
+  await nav("Performance");
+  await click("PC health");
+  await click("Read sensors");
+  await page.getByText("CPU Package").waitFor();
+  await snap("pc-health-en");
+  await click("Background items");
+  await choice("Launch type", "Services");
+  await snap("services-en");
+  await nav("Disk Analysis");
+  await click("Disk changes");
+  await click("Enable and save snapshot");
+  await page.getByText(/first snapshot is ready/i).waitFor();
+  await click("Done");
+  await nav("Settings");
+  await page.getByRole("switch", { name: "Tray monitor" }).check();
+  await page.getByRole("switch", { name: "Windows notifications" }).check();
+  await snap("monitor-en");
+  const untranslated = await page.locator("body").innerText();
+  assert.ok(!/[а-яё]/i.test(untranslated), untranslated);
+}
+
+const scenarios = [
+  widget,
+  international,
+  health,
+  tray,
+  growth,
+  surfaces,
+  care,
+  careTools,
+  safety,
+  drives,
+  media,
+  onedrive,
+];
 try {
   for (const s of scenarios) {
     if (process.argv.length > 2 && !process.argv.slice(2).includes(s.name))
       continue;
-    await Promise.all([run(960, 640, "light", s), run(1160, 760, "dark", s)]);
+    const lang = s === widget || s === international ? "en" : "ru";
+    await Promise.all([
+      run(960, 640, "light", s, lang),
+      run(1160, 760, "dark", s, lang),
+    ]);
   }
 } finally {
   await browser.close();

@@ -1,4 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+mod diagnostics;
+mod tray;
 mod updates;
 use cleanmywindows::*;
 use serde_json::Value;
@@ -20,6 +22,9 @@ struct LeftoverScan {
 }
 #[derive(Default)]
 struct Store {
+    hardware: Mutex<()>,
+    background: Mutex<()>,
+    products: Mutex<()>,
     files: Mutex<Vec<Item>>,
     stop: AtomicBool,
     review: Mutex<Option<removal::Plan>>,
@@ -416,21 +421,15 @@ fn win(exe: &str) -> Command {
     cmd
 }
 #[tauri::command]
-async fn system_info() -> Result<Value, String> {
-    tauri::async_runtime::spawn_blocking(|| {
-        let data = win("System32/WindowsPowerShell/v1.0/powershell.exe")
-            .args([
-                "-NonInteractive",
-                "-NoProfile",
-                "-Command",
-                include_str!("system.ps1"),
-            ])
-            .output()
-            .map_err(|_| "PowerShell недоступен")?;
-        let mut info: Value = serde_json::from_slice(&data.stdout)
-            .map_err(|_| "Не удалось получить данные Windows. Обновите сводку.".to_string())?;
+async fn system_info(app: tauri::AppHandle, observe: Option<bool>) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut info = diagnostics::query(include_str!("system.ps1"), 22)?;
+        let state = app.state::<Store>();
+        let _products = state.products.try_lock().map_err(|_| busy())?;
         let apps = removal::inventory()?;
-        remnants::remember(&apps);
+        if observe.unwrap_or(false) {
+            remnants::remember(&apps);
+        }
         info["apps"] = serde_json::to_value(apps).map_err(|e| e.to_string())?;
         let entries = startup::list()?;
         info["broken"] = serde_json::to_value(
@@ -822,18 +821,56 @@ fn system_locale() -> Option<String> {
     None
 }
 
+fn restricted(
+    handler: impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sync + Send + 'static,
+) -> impl Fn(tauri::ipc::Invoke<tauri::Wry>) -> bool + Sync + Send + 'static {
+    move |invoke| {
+        // The mini window can only inspect a limited set of read-only data
+        // and navigate back to the main window. It cannot change files.
+        if invoke.message.webview().label() != "main"
+            && !matches!(
+                invoke.message.command(),
+                "system_locale"
+                    | "monitor_open"
+                    | "monitor_sample"
+                    | "monitor_quick"
+                    | "storage_sources"
+            )
+        {
+            invoke.resolver.reject("Access denied");
+            return true;
+        }
+        handler(invoke)
+    }
+}
 fn main() {
     let builder = tauri::Builder::default();
     #[cfg(windows)]
-    let builder = builder.plugin(tauri_plugin_updater::Builder::new().build());
+    let builder = builder
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .plugin(tauri_plugin_notification::init());
     builder
         .manage(Store::default())
+        .manage(tray::Runtime::default())
+        .on_window_event(tray::window_event)
+        .on_tray_icon_event(tray::click)
+        .on_menu_event(tray::menu_action)
         .setup(|app| {
             let window = app.get_webview_window("main").ok_or("Нет главного окна")?;
             window.set_min_size(Some(tauri::LogicalSize::new(960.0, 640.0)))?;
             Ok(())
         })
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(restricted(tauri::generate_handler![
+            tray::monitor_configure,
+            tray::monitor_sample,
+            tray::monitor_quick,
+            tray::monitor_open,
+            tray::monitor_quit,
+            diagnostics::disk_growth,
+            diagnostics::clear_growth,
+            diagnostics::hardware_info,
+            diagnostics::background_items,
+            diagnostics::clear_observed,
             analyze,
             system_locale,
             exclusion_list,
@@ -875,7 +912,7 @@ fn main() {
             app_review,
             uninstall,
             launch
-        ])
+        ]))
         .run(tauri::generate_context!())
         .expect("Tauri");
 }

@@ -1,6 +1,6 @@
 [package]
 name = "cleanmywindows"
-version = "0.10.0"
+version = "0.11.0"
 edition = "2021"
 build = "build.rs"
 
@@ -8,7 +8,7 @@ build = "build.rs"
 tauri-build = "2.8"
 
 [dependencies]
-tauri = "2.13"
+tauri = {version="2.13",features=["tray-icon"]}
 serde = {version = "1", features = ["derive"]}
 serde_json = "1"
 dirs = "7"
@@ -28,7 +28,8 @@ strip = true
 
 [target.'cfg(windows)'.dependencies]
 winreg = "0.56"
-windows-sys = { version = "0.61", features=["Win32_Foundation","Win32_Globalization","Win32_UI_Shell","Win32_Storage_FileSystem","Win32_Storage_Packaging_Appx","Win32_System_Diagnostics_ToolHelp","Win32_System_ProcessStatus","Win32_System_Threading","Win32_System_LibraryLoader","Win32_System_RemoteDesktop","Win32_Security","Win32_UI_WindowsAndMessaging"] }
+windows-sys = { version = "0.61", features=["Win32_Foundation","Win32_Globalization","Win32_UI_Shell","Win32_Storage_FileSystem","Win32_Storage_Packaging_Appx","Win32_System_Diagnostics_ToolHelp","Win32_System_ProcessStatus","Win32_System_Threading","Win32_System_Performance","Win32_System_SystemInformation","Win32_System_Power","Win32_NetworkManagement_IpHelper","Win32_NetworkManagement_Ndis","Win32_Networking_WinSock","Win32_System_LibraryLoader","Win32_System_RemoteDesktop","Win32_Security","Win32_UI_WindowsAndMessaging"] }
 tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls"] }
 rfd = { version = "0.15", default-features = false }
 reqwest = {version="0.13", default-features=false}
+tauri-plugin-notification = "2"
