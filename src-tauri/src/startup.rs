@@ -8,6 +8,7 @@ pub struct Entry {
     pub location: String,
     pub enabled: Option<bool>,
     pub editable: bool,
+    pub broken: bool,
     #[cfg(windows)]
     #[serde(skip)]
     target: platform::Target,
@@ -130,7 +131,16 @@ mod platform {
             .iter()
             .any(|k| check.contains(k));
             let editable = !machine && !protected && enabled.is_some() && !name.trim().is_empty();
+            let path = std::path::Path::new(&location);
+            let broken = matches!(&self, Self::Run(..))
+                && crate::protection::local_path(path)
+                && path
+                    .extension()
+                    .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
+                && crate::volumes::anchor(path).is_dir()
+                && matches!(path.try_exists(), Ok(false));
             Entry {
+                broken,
                 id: self.identity(),
                 name,
                 source,

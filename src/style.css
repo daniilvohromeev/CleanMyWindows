@@ -569,9 +569,6 @@ dialog .review small {
   .summary button {
     gap: 5px;
   }
-  .file small:not(.text small) {
-    max-width: 100px;
-  }
   .search input {
     width: 112px;
   }
@@ -1170,7 +1167,7 @@ main {
   animation: move 1.3s linear infinite;
 }
 .module:not(:disabled):hover {
-  transform: translateY(-4px);
+  transform: none;
   box-shadow:
     inset 0 0 0 1px #e7f4ff66,
     0 14px 26px #0e022844;

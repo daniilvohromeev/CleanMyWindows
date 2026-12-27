@@ -1,3 +1,4 @@
+import { assertCenteredIcons, assertCloudColumns } from "./geometry.mjs";
 import { chromium } from "playwright";
 import { createServer } from "vite";
 import assert from "node:assert/strict";
@@ -33,6 +34,16 @@ async function run(width, height, scheme, scenario, lang = "ru") {
   const sheet = page.locator("dialog[open]").last();
   const snap = async (name) => {
     await page.waitForTimeout(460);
+    const icons = await assertCenteredIcons(page, name);
+    if (name === "keep") {
+      const shields = icons.filter((r) => r.id.includes("Оставить эту копию"));
+      assert.ok(shields.length >= 2);
+      console.log(
+        "Shield centers",
+        width,
+        shields.map(({ dx, dy }) => [dx, dy]),
+      );
+    }
     const overflow = await page.evaluate(() =>
       [
         ...document.querySelectorAll(
@@ -251,6 +262,15 @@ async function media({ page, click, button, nav, sheet, snap, choice }) {
   const keep = page.locator(".keepButton").filter({ visible: true }).first();
   await keep.click();
   await snap("keep");
+  await page.locator(".keepButton.active").first().hover();
+  await assertCenteredIcons(page, "keep-hover");
+  if (shots)
+    await page
+      .locator(".treeGroup")
+      .first()
+      .screenshot({
+        path: shots + "/shield-" + page.viewportSize().width + ".png",
+      });
   await click("Похожие");
   await click("Сравнить фотографии");
   await page.locator(".thumb img").last().waitFor();
@@ -295,6 +315,23 @@ async function onedrive({ page, nav, click, button, choice, snap }) {
   await choice("Состояние OneDrive", "Все файлы · 6");
   assert.equal(await page.locator(".file input:disabled").count(), 3);
   await snap("onedrive-status");
+  await assertCloudColumns(page);
+  if (shots)
+    await page
+      .locator(".line.file:has(.cloudStatus)")
+      .filter({ hasText: "Не подтверждено" })
+      .screenshot({
+        path: shots + "/status-" + page.viewportSize().width + ".png",
+      });
+  await page.getByRole("combobox", { name: "Состояние OneDrive" }).click();
+  assert.ok(
+    await page
+      .locator(".choices [role=option]")
+      .evaluateAll((rows) =>
+        rows.every((r) => r.scrollWidth <= r.clientWidth + 1),
+      ),
+  );
+  await page.keyboard.press("Escape");
   await page.locator(".tools input[type=checkbox]").first().check();
   assert.equal(await page.locator(".file input:checked").count(), 3);
   await click("Снять выбор");
@@ -317,7 +354,96 @@ async function onedrive({ page, nav, click, button, choice, snap }) {
   assert.equal(await page.locator(".file input:checked").count(), 1);
 }
 
-const scenarios = [safety, drives, media, onedrive];
+async function care({ page, nav, click, sheet, snap, choice }) {
+  await nav("Настройки");
+  await page.getByRole("switch", { name: "Обновления WinGet" }).check();
+  await nav("Умная проверка");
+  await click("Сканировать");
+  await page.locator(".complete .planCheck").last().waitFor();
+  assert.equal(await page.locator(".planCheck:checked").count(), 2);
+  assert.match(await page.locator(".module").nth(3).innerText(), /2/);
+  await page
+    .getByRole("checkbox", { name: /Добавить в план · Приложения/ })
+    .check();
+  await page
+    .getByRole("checkbox", { name: /Добавить в план · Мои файлы/ })
+    .check();
+  await snap("action-plan");
+  await click(/План действий ·/);
+  assert.equal(await sheet.locator(".versionPair").count(), 2);
+  assert.equal(
+    await sheet.locator(".planBlock:last-child input:checked").count(),
+    0,
+  );
+  await sheet.locator("summary").filter({ hasText: "Дубликаты" }).click();
+  assert.equal(
+    await sheet.locator("details input[aria-label*=Downloads]:checked").count(),
+    0,
+  );
+  await sheet.locator(".planBlock:last-child input").first().check();
+  await snap("plan-edit");
+  await click("Проверить выбор");
+  assert.match(await sheet.innerText(), /Example.Editor/);
+  assert.doesNotMatch(
+    await sheet.innerText(),
+    /Glacier|Путешествия|Example.Viewer|discord/,
+  );
+  await snap("plan-confirm");
+  await click("Выполнить план");
+  await sheet.getByText("Итоги плана").waitFor();
+  await click("Готово");
+  await page.locator(".module").nth(3).click();
+  assert.equal(await page.locator(".versionPair").count(), 1);
+  await click("Обновить Example Viewer");
+  await snap("package-confirm");
+  await click("Отмена");
+  await nav("Умная проверка");
+  await click("Полная проверка");
+  await click("Сканировать");
+  await page.locator(".complete .planCheck").last().waitFor();
+  await page.locator(".module").last().click();
+  await page.getByText(/Проверены только загрузки/).waitFor();
+}
+async function careTools({ page, nav, click, sheet, snap, choice }) {
+  await nav("Приватность");
+  await click("Сканировать");
+  await choice("Профиль браузера", "Google Chrome · Profile 1");
+  assert.equal(await page.locator(".file").count(), 1);
+  await snap("profiles");
+  await click(/Что это за данные/);
+  assert.match(await sheet.innerText(), /Пароли/);
+  await click("Готово");
+  await nav("Очистка");
+  await click("Сканировать");
+  await page.locator(".file").first().waitFor();
+  const locked = page.locator(".file").filter({ hasText: "discord" });
+  assert.ok(await locked.locator("input").isDisabled());
+  await snap("cleanup-rules");
+  await nav("Мои инструменты");
+  await click("Открыть · Среды разработки и ИИ");
+  await page.locator(".resourceDetail summary").first().click();
+  await snap("resources");
+  await nav("Мои инструменты");
+  await click("Открыть · Модели Ollama");
+  const active = page.getByRole("button", { name: "Удалить sample-chat:7b" });
+  await active.waitFor();
+  assert.ok(await active.isDisabled());
+  await click("Удалить sample-code:3b");
+  await snap("model-review");
+  await click("Отмена");
+  await nav("Мои инструменты");
+  await click("Открыть · Корзина Windows");
+  await click(/Очистить C:/);
+  assert.match(await sheet.innerText(), /Windows запросит/);
+  await click("Отмена");
+  await nav("Мои инструменты");
+  await click("Открыть · Обновления WinGet");
+  await click("Проверить");
+  await page.locator(".versionPair").first().waitFor();
+  await snap("packages");
+}
+
+const scenarios = [care, careTools, safety, drives, media, onedrive];
 try {
   for (const s of scenarios) {
     if (process.argv.length > 2 && !process.argv.slice(2).includes(s.name))

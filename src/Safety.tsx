@@ -288,6 +288,7 @@ export function CoverageButton({ report }: { report: Report }) {
   const rows = report.coverage ?? [];
   const states: Record<string, string> = {
     complete: tr("Проверено"),
+    deferred: tr("Не проверялось"),
     absent: tr("Папка отсутствует"),
     excluded: tr("Исключено"),
     partial: tr("Проверено частично"),
@@ -338,6 +339,7 @@ export function outcomeReason(code: string | undefined) {
     (
       {
         unsynced: tr("Не удалось подтвердить синхронизацию OneDrive"),
+        running: tr("Закройте программу и повторите проверку."),
         drive: tr("Диск или выбранная папка изменились. Повторите анализ."),
         changed: tr("Файл изменился или недоступен"),
         protected: tr("Защищено правилом исключения"),

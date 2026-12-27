@@ -195,6 +195,8 @@ pub fn list(stop: &AtomicBool, event: impl Fn(usize, &str)) -> Result<Report, St
             };
             if meta.len() > 0 {
                 out.files.push(Item {
+                    locked: false,
+                    profile: None,
                     cloud: Some(CloudInfo {
                         root: root.clone(),
                         status: status(attr).into(),

@@ -804,4 +804,131 @@ export const en: Record<string, string> = {
     "Only synced local copies can be released. Pinned files and items with an unverified status are protected.",
   "Не удалось подтвердить синхронизацию OneDrive":
     "OneDrive sync status could not be verified",
+  "Модели Ollama": "Ollama models",
+  "Среды разработки и ИИ": "Developer tools and AI",
+  "Корзина Windows": "Windows Recycle Bin",
+  "Виртуальный диск": "Virtual disk",
+  "Хранилище моделей": "Model storage",
+  "Кэш разработки": "Development cache",
+  "Содержимое уже в корзине. Обычная очистка не отправляет сюда файлы.":
+    "Items already in the Recycle Bin. Regular cleanup never moves files here.",
+  "Локальная служба 127.0.0.1. У моделей могут быть общие данные, объёмы не складываются.":
+    "Local service on 127.0.0.1. Models can share data, so their sizes are not additive.",
+  "Только диагностика. Размер кэша или виртуального диска не означает, что весь объём можно освободить.":
+    "Read-only inspection. The size of a cache or virtual disk does not indicate how much you can reclaim.",
+  "Используется или недоступна для удаления":
+    "In use or unavailable for removal",
+  "Удалить локальную модель?": "Delete local model?",
+  "Очистить корзину этого диска?": "Empty this drive’s Recycle Bin?",
+  "Ollama удалит выбранную модель. Локальные изменения могут быть потеряны. Для повторной загрузки может понадобиться интернет.":
+    "Ollama will remove this model. Local changes may be lost. Downloading it again may require internet access.",
+  "Windows запросит подтверждение очистки всей корзины этого диска. Действие нельзя отменить.":
+    "Windows will ask you to confirm emptying this drive’s entire Recycle Bin. This action cannot be undone.",
+  "Версия подтверждена": "Version verified",
+  "Установщик завершён. Повторите проверку версии.":
+    "Installer finished. Check the version again.",
+  "Обновления WinGet": "WinGet updates",
+  "Запрос к источнику winget. Показываем только однозначные совпадения с известной версией.":
+    "Checks the winget source. Only unambiguous matches with known versions are shown.",
+  "Подходящих обновлений не найдено": "No eligible updates found",
+  "Нажмите «Проверить», чтобы найти обновления программ через диспетчер пакетов Windows.":
+    "Click Check to find app updates through Windows Package Manager.",
+  "Обновить программу?": "Update application?",
+  "Устанавливаем…": "Installing…",
+  "Сохраните работу. После проверки ID и версии откроется установщик. Windows может запросить разрешение или перезапуск.":
+    "Save your work. The installer will start after checking the ID and version. Windows may request permission or a restart.",
+  "Проверим кэш, временные файлы и дубликаты в загрузках.":
+    "Check caches, temporary data and duplicate downloads.",
+  "Быстрая проверка": "Quick scan",
+  "Полная проверка": "Full scan",
+  "ошибок запуска": "startup issues",
+  "не проверялось": "not checked",
+  "доступно обновлений": "updates available",
+  "WinGet недоступен": "WinGet unavailable",
+  "Добавить в план ·": "Add to plan ·",
+  "План действий": "Action plan",
+  "Проверены только загрузки. Проверить все личные папки":
+    "Only downloads were scanned. Scan all personal folders",
+  "Профиль браузера": "Browser profile",
+  "Все профили": "All profiles",
+  "Кэш запущенных программ защищён. Для очистки закройте их и повторите проверку.":
+    "Caches of running apps are protected. Close them and scan again to clean up.",
+  "Категория очистки": "Cleanup category",
+  Занято: "In use",
+  "Диагностика этого компьютера": "Local diagnostics",
+  "Доступные версии и установка по одной":
+    "Check versions and update individual apps",
+  "Найти остатки программ и игр": "Find app and game leftovers",
+  "Сравнить содержимое файлов": "Compare file contents",
+  "Кэши, локальные модели, Docker и WSL":
+    "Caches, local models, Docker and WSL",
+  "Список моделей и удаление через локальный сервис":
+    "Review models and remove them through the local service",
+  "Проверить существующие корзины по дискам":
+    "Review existing Recycle Bins by drive",
+  "Только загрузки для поиска дубликатов. Очистка и кэш остаются в проверке.":
+    "Only scan Downloads for duplicates. Keep cleanup and browser caches in scope.",
+  "Запрашивать обновления у источника winget во время умной проверки.":
+    "Query the winget source for updates during Smart Scan.",
+  "Временные данные установщиков и программ. Закройте их перед очисткой. Файлы в этой папке могут быть ещё нужны.":
+    "Temporary program and installer data. Close these applications before cleanup. Some files may still be needed.",
+  "Диагностические отчёты и дампы. Сохраните их, если разбираете сбой вместе с поддержкой.":
+    "Diagnostic reports and dumps. Keep them if you are investigating a crash with support.",
+  "Кэш шейдеров. После удаления первая загрузка игры или графического приложения может занять больше времени.":
+    "Shader cache. The first launch of a game or graphics app may take longer after cleanup.",
+  "Кэш выбранного профиля браузера. Страницы могут загружаться дольше при первом посещении. Пароли, история и cookies исключены.":
+    "Browser profile cache. Pages may take longer to load on the first visit. Passwords, history and cookies are excluded.",
+  "Синхронизированную копию можно перевести в онлайн-режим. Для повторного открытия нужен интернет.":
+    "A synced local copy can be made online-only. You will need the internet to reopen it.",
+  "Личный файл. Проверьте содержимое и убедитесь, что у вас останется нужная копия.":
+    "Personal file. Check its contents and make sure you will keep the copy you need.",
+  "Кэш конкретной программы. Обычно создаётся заново при следующем запуске. Для очистки закройте программу.":
+    "Application cache. Usually recreated on next launch. Close the app before clearing its cache.",
+  "Что это за данные?": "What is this data?",
+  Изменено: "Modified",
+  "Итоги плана": "Plan results",
+  "Подтвердите действия": "Confirm actions",
+  "Выполняем план": "Running plan",
+  "Выполнено задач": "Tasks completed",
+  "Дождитесь завершения": "Wait for completion",
+  "Выполнить план": "Run plan",
+  "Если открылся установщик, проверьте его окно.":
+    "If an installer opened, check its window.",
+  "Других действий": "Other actions",
+  "Составьте план. Вы можете раскрыть каждую категорию. Для личных файлов и обновлений нужны отдельные отметки.":
+    "Customize the plan by expanding a category. Mark personal files and updates individually.",
+  "Проверить файлы": "Review files",
+  "Отключить запуск отсутствующего приложения": "Disable missing startup entry",
+  "Используйте только при проблемах с разрешением адресов.":
+    "Use only for name resolution problems.",
+  "Проверить через WinGet": "Check with WinGet",
+  "WinGet откроет установщики по очереди. Сохраните работу перед продолжением.":
+    "WinGet will start installers one at a time. Save your work before continuing.",
+  "Не проверялось": "Not scanned",
+  "Закройте программу и повторите проверку.": "Close the app and scan again.",
+  "Отчёты Windows": "Windows reports",
+  "Файл запуска не найден ·": "Startup file missing ·",
+  "WinGet недоступен. Проверьте установку App Installer.":
+    "WinGet is unavailable. Check your App Installer installation.",
+  "WinGet не смог проверить источник. Откройте WinGet для проверки настроек и условий источника.":
+    "Could not check the source. Open WinGet to review its settings and terms.",
+  "Формат ответа WinGet не распознан. Установка недоступна.":
+    "Could not read the WinGet response. Installation is disabled.",
+  "Обновление изменилось. Повторите поиск.":
+    "Update details changed. Check for updates again.",
+  "Установщик не завершил обновление. Проверьте запросы Windows и повторите поиск.":
+    "The installer did not complete the upgrade. Check Windows prompts and scan again.",
+  "Локальный сервис Ollama недоступен. Запустите Ollama и обновите список.":
+    "The local Ollama service is unavailable. Start it and refresh.",
+  "Модель изменилась или используется. Обновите список.":
+    "Model changed or in use. Refresh the list.",
+  "Ollama не подтвердила удаление модели": "Ollama could not confirm removal.",
+  "Содержимое корзины изменилось. Повторите проверку.":
+    "Recycle Bin contents changed. Check again.",
+  "Корзина не очищена": "Recycle Bin was not emptied",
+  "ошибка запуска": "startup issue",
+  "ошибки запуска": "startup issues",
+  обновление: "update",
+  обновления: "updates",
+  обновлений: "updates",
 };

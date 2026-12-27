@@ -2,6 +2,8 @@ import { tr, locale } from "./i18n";
 import { invoke, isTauri } from "@tauri-apps/api/core";
 export const preview = import.meta.env.DEV && !isTauri();
 export type Item = {
+  locked?: boolean;
+  profile?: string;
   cloud?: { root: string; status: string };
   id: string;
   path: string;
@@ -12,6 +14,7 @@ export type Item = {
   staged: number | null;
 };
 export type Info = {
+  broken?: string[];
   disk: string;
   total: number;
   free: number;
@@ -39,6 +42,7 @@ export type Coverage = {
   excluded: number;
 };
 export type Report = {
+  quick?: boolean;
   source?: import("./Storage").Source;
   coverage?: Coverage[];
   folders?: Record<string, string>;
@@ -80,6 +84,21 @@ export const kinds: Record<string, string> = {
   get graphics() {
     return tr("Кэш DirectX");
   },
+  code: "Visual Studio Code",
+  cursor: "Cursor",
+  vscodeInsiders: "VS Code Insiders",
+  windsurf: "Windsurf",
+  claude: "Claude",
+  discord: "Discord",
+  slack: "Slack",
+  notion: "Notion",
+  postman: "Postman",
+  figma: "Figma",
+  get reports() {
+    return tr("Отчёты Windows");
+  },
+  vivaldi: "Vivaldi",
+  opera: "Opera",
   chrome: "Google Chrome",
   edge: "Microsoft Edge",
   firefox: "Mozilla Firefox",
@@ -106,13 +125,28 @@ export const kinds: Record<string, string> = {
     return tr("Сравнение содержимого");
   },
 };
+export function groupFor(kind: string) {
+  if (kind === "cloud") return "cloud";
+  if (["chrome", "edge", "brave", "firefox", "opera", "vivaldi"].includes(kind))
+    return "privacy";
+  if (
+    [
+      "downloads",
+      "documents",
+      "desktop",
+      "pictures",
+      "videos",
+      "music",
+      "location",
+      "hash",
+      "photos",
+    ].includes(kind)
+  )
+    return "files";
+  return "clean";
+}
 export function category(i: Item) {
-  if (i.kind === "cloud") return "cloud";
-  return ["logs", "graphics", "temp"].includes(i.kind)
-    ? "clean"
-    : ["chrome", "edge", "firefox", "brave"].includes(i.kind)
-      ? "privacy"
-      : "files";
+  return groupFor(i.kind);
 }
 export const size = (n: number) => {
   if (!n) return tr("0 Б");

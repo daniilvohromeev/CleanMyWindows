@@ -1,6 +1,10 @@
 pub mod catalog;
+pub mod cleanup;
 pub mod media;
+pub mod models;
+pub mod resources;
 pub mod volumes;
+pub mod winget;
 use serde::{Deserialize, Serialize};
 pub mod cloud;
 pub mod protection;
@@ -25,27 +29,7 @@ use walkdir::WalkDir;
 pub struct Root(pub String, pub PathBuf);
 
 pub fn roots() -> Vec<Root> {
-    let mut list = vec![];
-    if let Some(local) = dirs::data_local_dir() {
-        for (k, p) in [
-            ("temp", "Temp"),
-            ("logs", "CrashDumps"),
-            ("graphics", "D3DSCache"),
-            ("chrome", "Google/Chrome/User Data/Default/Cache"),
-            ("edge", "Microsoft/Edge/User Data/Default/Cache"),
-            (
-                "brave",
-                "BraveSoftware/Brave-Browser/User Data/Default/Cache",
-            ),
-        ] {
-            list.push(Root(k.into(), local.join(p)));
-        }
-        if let Ok(profiles) = fs::read_dir(local.join("Mozilla/Firefox/Profiles")) {
-            for p in profiles.flatten() {
-                list.push(Root("firefox".into(), p.path().join("cache2")))
-            }
-        }
-    }
+    let mut list = cleanup::roots();
     for (k, p) in [
         ("downloads", dirs::download_dir()),
         ("desktop", dirs::desktop_dir()),
@@ -62,6 +46,10 @@ pub fn roots() -> Vec<Root> {
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Item {
+    #[serde(default)]
+    pub locked: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cloud: Option<cloud::CloudInfo>,
     pub id: String,
@@ -76,6 +64,7 @@ pub struct Item {
 }
 #[derive(Default, Serialize)]
 pub struct Report {
+    pub quick: bool,
     pub source: Option<volumes::Source>,
     pub folders: HashMap<String, PathBuf>,
     pub files: Vec<Item>,
@@ -209,6 +198,7 @@ pub fn scan_with(
 ) -> Result<Report, String> {
     let run = now();
     let mut out = Report::default();
+    let running = cleanup::running();
     let mut sizes = HashMap::<u64, Vec<usize>>::new();
     let mut seen = HashSet::new();
     let policy = disk::Policy::new();
@@ -304,6 +294,10 @@ pub fn scan_with(
                 row.skipped += 1;
                 continue;
             };
+            if !cleanup::allowed(k, e.path()) || (!personal(k) && m.permissions().readonly()) {
+                row.excluded += 1;
+                continue;
+            }
             if m.len() == 0 || e.path().to_str().is_none() {
                 continue;
             }
@@ -320,6 +314,8 @@ pub fn scan_with(
                 sizes.entry(m.len()).or_default().push(i)
             }
             out.files.push(Item {
+                locked: cleanup::locked(k, &running),
+                profile: cleanup::profile(k, base),
                 cloud: None,
                 id: format!("{run}-{i}"),
                 path: e.into_path(),
@@ -505,6 +501,7 @@ pub fn change_at(
     source: Option<&volumes::Source>,
 ) -> Outcome {
     let mut out = Outcome::default();
+    let running = cleanup::running();
     let policy = disk::Policy::new();
     let mut skipped = HashMap::<String, &'static str>::new();
     if action == "delete" {
@@ -553,7 +550,13 @@ pub fn change_at(
         if !ids.contains(&i.id) {
             return true;
         }
-        let err = if i.kind == "location"
+        let err = if action == "delete"
+            && (!cleanup::allowed(&i.kind, &i.path)
+                || i.locked
+                || cleanup::locked(&i.kind, &running))
+        {
+            Some("running")
+        } else if i.kind == "location"
             && !source.is_some_and(|s| i.path.starts_with(&s.root) && s.writable().is_ok())
         {
             Some("drive")

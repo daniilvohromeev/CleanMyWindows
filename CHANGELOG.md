@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.10.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.10.0)
+
+- Build and confirm a Smart Scan action plan, switch between quick and full scans and inspect app-specific cleanup rules.
+- Review multiple browser profiles and use explicit, verified WinGet updates. Inspect developer storage and manage local Ollama models.
+- Center icon buttons and align OneDrive statuses in both themes.
+
 ## [0.9.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.9.0)
 
 - Preview raster images and text locally. Filter by size, age and type, choose the copy to keep and review visually similar photos.

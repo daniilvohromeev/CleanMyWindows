@@ -188,10 +188,19 @@
 .trace .line:has(input:checked) {
   background: var(--highlight);
 }
-.line.file .plain {
-  padding: 6px 0 6px 10px;
+/* Icon-only row actions share a square hit area and a centered SVG. */
+.scroll .line > button.plain:has(> svg:only-child) {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 30px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  gap: 0;
 }
-.line.file .plain svg {
+.scroll .line > button.plain > svg:only-child {
+  display: block;
+  margin: 0;
   pointer-events: none;
 }
 .scroll .line.file:has(input:focus-visible),
@@ -238,9 +247,6 @@
   color: var(--danger-text);
   border-color: #dd4e6755;
   filter: none;
-}
-.scroll .line > .plain:last-child {
-  padding-inline: 6px;
 }
 .scroll a,
 .scroll button,
@@ -693,4 +699,27 @@ nav .nav {
 }
 .updateSettings .line > svg {
   color: var(--ice);
+}
+/* The status column fits both languages, including the longest OneDrive state. */
+.scroll .line.file > .fileStatus {
+  display: block;
+  flex: 0 0 152px;
+  text-align: right;
+  line-height: 1.4;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  overflow: hidden;
+}
+.scroll .line.file > .cloudStatus {
+  flex-basis: 160px;
+  font-variant-numeric: tabular-nums;
+}
+.cloudTools .choice {
+  min-width: 212px;
+}
+.scroll .line.file > label .text {
+  min-width: 0;
+}
+.scroll .line.file > label :is(input, svg) {
+  flex-shrink: 0;
 }

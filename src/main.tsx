@@ -1,3 +1,16 @@
+import { CarePlan, Explain, candidates, scopeLabel } from "./Care";
+import { usePackages, PackageScreen } from "./Packages";
+import { ResourceScreen, type Diagnostic } from "./Resources";
+import { groupFor } from "./api";
+import {
+  ListChecks,
+  Gamepad2,
+  Images,
+  PackageSearch,
+  Server,
+  BrainCircuit,
+  ArchiveX,
+} from "lucide-react";
 import {
   Look,
   useLook,
@@ -241,6 +254,15 @@ function App() {
   const [strategy, setStrategy] = useState("custom");
   const [cloudFilter, setCloudFilter] = useState("local");
   const [fileSource, setFileSource] = useState<Source>();
+  const packages = usePackages();
+  const [plan, showPlan] = useState(false);
+  const [include, addTask] = useState(new Set<string>());
+  const [quick, setQuick] = useState(() => read("quick", false));
+  const [checkUpdates, autoCheck] = useState(() => read("winget", false));
+  const [profile, filterProfile] = useState("all");
+  const [diagnostic, setDiagnostic] = useState<Diagnostic>();
+  const [fileShortcut, shortcut] = useState("");
+  const [systemError, infoError] = useState("");
   const [appTab, setAppTab] = useState("installed");
   const [mapView, setMapView] = useState(false);
   const [disk, setDisk] = useState<DiskPage>();
@@ -333,7 +355,9 @@ function App() {
     setRefresh(true);
     try {
       setSys(await call<Info>("system_info"));
+      infoError("");
     } catch (e) {
+      infoError(String(e));
       notify(e);
     } finally {
       setRefresh(false);
@@ -372,6 +396,7 @@ function App() {
     else modal.current?.close();
   }, [dialog]);
   function reset() {
+    filterProfile("all");
     setCloudFilter("local");
     setLimits(clearLimits);
     chooseCopy({});
@@ -396,6 +421,8 @@ function App() {
     }
     reset();
     setPage(k);
+    setDiagnostic(undefined);
+    shortcut("");
     setAppTab("installed");
     setMapView(false);
     setMode("overview");
@@ -412,15 +439,31 @@ function App() {
     setScanning(true);
     setProgress([0, ""]);
     setToast("");
-    if (page === "smart") info();
+    if (page === "smart") {
+      void info();
+      if (checkUpdates) void packages.scan();
+    }
     try {
       const result = await call<Report>("analyze", {
         days,
         scope: page,
+        quick: page === "smart" && quick,
         target: page === "files" ? location?.id : null,
       });
       if (page === "files" || page === "smart")
         setFileSource(result.source ?? undefined);
+      if (page === "smart")
+        addTask(
+          new Set(
+            ["clean", "privacy"].filter(
+              (k) => candidates(result.files, k).length > 0,
+            ),
+          ),
+        );
+      if (page === "files" && fileShortcut) {
+        setFilter(fileShortcut);
+        shortcut("");
+      }
       setOverview(page === "smart");
       setReport(result);
       setMapView(showMap);
@@ -509,6 +552,9 @@ function App() {
         (!isCloud ||
           cloudFilter === "all" ||
           i.cloud?.status === cloudFilter) &&
+        (page !== "privacy" ||
+          profile === "all" ||
+          scopeLabel(i) === profile) &&
         matches(i, filter) &&
         i.path.toLowerCase().includes(query.toLowerCase()),
     );
@@ -528,6 +574,7 @@ function App() {
     locale(),
     onlySelected,
     cloudFilter,
+    profile,
     onlySelected || limits.selected ? selected : null,
     limits,
   ]);
@@ -539,6 +586,7 @@ function App() {
   function seeSelection() {
     setMapView(false);
     setCloudFilter("local");
+    filterProfile("all");
     setFilter("all");
     setQuery("");
     setLimit(100);
@@ -554,12 +602,15 @@ function App() {
     if (item.group && !selected.has(item.id))
       remaining.set(item.group, (remaining.get(item.group) || 0) + 1);
   const protectedCopy = (item: Item) =>
-    item.kind === "cloud"
-      ? item.cloud?.status !== "local"
-      : !inVault &&
-        !!item.group &&
-        !selected.has(item.id) &&
-        (kept[item.group] === item.id || (remaining.get(item.group) || 0) <= 1);
+    item.locked
+      ? true
+      : item.kind === "cloud"
+        ? item.cloud?.status !== "local"
+        : !inVault &&
+          !!item.group &&
+          !selected.has(item.id) &&
+          (kept[item.group] === item.id ||
+            (remaining.get(item.group) || 0) <= 1);
   function keepExactly(file: Item) {
     if (!file.group) return;
     const next = { ...kept };
@@ -603,6 +654,7 @@ function App() {
     const next = new Set(selected);
     const available = new Map(remaining);
     for (const i of files) {
+      if (value && i.locked) continue;
       if (value && i.kind === "cloud" && i.cloud?.status !== "local") continue;
       if (value && i.group && kept[i.group] === i.id) continue;
       if (value && i.group && !inVault && !selected.has(i.id)) {
@@ -836,7 +888,13 @@ function App() {
           </div>
           <div className="copy">
             <h1>{names[page]}</h1>
-            <p>{description}</p>
+            <p>
+              {page === "smart" && quick
+                ? tr("Проверим кэш, временные файлы и дубликаты в загрузках.")
+                : page === "files" && fileShortcut
+                  ? names[fileShortcut]
+                  : description}
+            </p>
             {scanning ? (
               <div className="localScan" role="status">
                 <b>{names[progress[1]] || tr("Подготовка")}</b>
@@ -866,21 +924,33 @@ function App() {
         <div className="below">
           {!scanning &&
             (page === "smart" ? (
-              last && (
+              <div className="fileActions">
                 <button
                   className="hint"
                   onClick={() => {
-                    if (report && scope === "smart") {
-                      setOverview(true);
-                      setHome(false);
-                    } else go("history");
+                    save("quick", !quick);
+                    setQuick(!quick);
                   }}
                 >
-                  <History size={14} />
-                  {tr("Последняя проверка · ")}
-                  {date(last.t)}
+                  <ListChecks size={15} />
+                  {quick ? tr("Быстрая проверка") : tr("Полная проверка")}
                 </button>
-              )
+                {last && (
+                  <button
+                    className="hint"
+                    onClick={() => {
+                      if (report && scope === "smart") {
+                        setOverview(true);
+                        setHome(false);
+                      } else go("history");
+                    }}
+                  >
+                    <History size={14} />
+                    {tr("Последняя проверка · ")}
+                    {date(last.t)}
+                  </button>
+                )}
+              </div>
             ) : isCloud ? (
               action(tr("Открыть OneDrive"), "onedrive")
             ) : page === "privacy" ? (
@@ -908,28 +978,41 @@ function App() {
     );
   }
   function dashboard() {
-    const phase = ["temp", "logs", "graphics", ""].includes(progress[1])
-      ? "clean"
-      : ["chrome", "edge", "firefox", "brave"].includes(progress[1])
-        ? "privacy"
-        : "files";
+    const phase = groupFor(progress[1]);
     const checked = scanning ? progress[0] : report?.checked || 0;
     const sections = ["clean", "privacy", "speed", "apps", "files"];
     const duplicateCount =
       personal.filter((i) => i.group).length -
       new Set(personal.filter((i) => i.group).map((i) => i.group)).size;
-    const plural = new Intl.PluralRules(locale()).select(duplicateCount);
+    const plurals = new Intl.PluralRules(locale());
+    const plural = plurals.select(duplicateCount);
+    const broken = plurals.select(sys?.broken?.length ?? 0);
+    const updates = plurals.select(packages.list?.packages.length ?? 0);
     const values: Record<string, [string, string]> = {
-      clean: [
-        size(sum(tech.filter((i) => category(i) === "clean"))),
-        tr("временных данных"),
+      clean: [size(sum(candidates(tech, "clean"))), tr("временных данных")],
+      privacy: [size(sum(candidates(tech, "privacy"))), tr("кэша браузеров")],
+      speed: [
+        sys && !systemError ? String(sys.broken?.length ?? 0) : "—",
+        sys && !systemError
+          ? broken === "one"
+            ? tr("ошибка запуска")
+            : broken === "few"
+              ? tr("ошибки запуска")
+              : tr("ошибок запуска")
+          : tr("не проверялось"),
       ],
-      privacy: [
-        size(sum(tech.filter((i) => category(i) === "privacy"))),
-        tr("кэша браузеров"),
+      apps: [
+        packages.list ? String(packages.list.packages.length) : "—",
+        packages.list
+          ? updates === "one"
+            ? tr("обновление")
+            : updates === "few"
+              ? tr("обновления")
+              : tr("обновлений")
+          : packages.error
+            ? tr("WinGet недоступен")
+            : tr("не проверялось"),
       ],
-      speed: [sys ? String(sys.startup.length) : "—", tr("в автозагрузке")],
-      apps: [sys ? String(sys.apps.length) : "—", tr("установлено")],
       files: [
         String(duplicateCount),
         plural === "one"
@@ -940,7 +1023,7 @@ function App() {
       ],
     };
     const state = (k: string) =>
-      (k === "speed" || k === "apps") && refresh
+      (k === "speed" && refresh) || (k === "apps" && packages.checking)
         ? "reading"
         : !scanning
           ? "ready"
@@ -959,7 +1042,11 @@ function App() {
           {scanning ? tr("Проверяем компьютер…") : tr("Проверка завершена")}
         </h2>
         <small>
-          {scanning ? (names[progress[1]] || tr("Подготовка")) + " · " : ""}
+          {scanning
+            ? (names[progress[1]] || tr("Подготовка")) + " · "
+            : report?.quick
+              ? tr("Быстрая проверка") + " · "
+              : ""}
           {tr("Проверено файлов: ")}
           {checked.toLocaleString(locale())}
           {!scanning && report?.limited ? tr(" · Достигнут лимит") : ""}
@@ -971,20 +1058,52 @@ function App() {
           {sections.map((k, i) => {
             const mode = state(k);
             return (
-              <button
+              <div
+                role="group"
                 key={k}
                 className={"module " + mode}
                 style={
                   { "--tint": paint[k][1], "--i": i } as React.CSSProperties
                 }
-                disabled={scanning}
-                onClick={() => {
-                  go(k);
-                  if (k === "files" && duplicateCount) setFilter("duplicates");
-                }}
               >
+                <button
+                  className="moduleOpen"
+                  aria-label={tr("Обзор") + " · " + names[k]}
+                  disabled={scanning}
+                  onClick={() => {
+                    go(k);
+                    if (k === "files" && duplicateCount)
+                      setFilter("duplicates");
+                    if (k === "apps") setAppTab("packages");
+                    if (k === "speed" && sys?.broken?.length)
+                      setMode("startup");
+                  }}
+                />
                 <Gem name={k} card />
-                <span className="moduleTitle">{names[k]}</span>
+                <span className="moduleTitle">
+                  {!scanning && (
+                    <input
+                      className="planCheck"
+                      type="checkbox"
+                      checked={include.has(k)}
+                      disabled={
+                        k === "files"
+                          ? !duplicateCount
+                          : ["clean", "privacy"].includes(k)
+                            ? !candidates(tech, k).length
+                            : false
+                      }
+                      aria-label={tr("Добавить в план · ") + names[k]}
+                      onChange={(e) => {
+                        const next = new Set(include);
+                        if (e.target.checked) next.add(k);
+                        else next.delete(k);
+                        addTask(next);
+                      }}
+                    />
+                  )}
+                  {names[k]}
+                </span>
                 <div className="reading" key={mode}>
                   <strong>
                     {mode === "ready" ? (
@@ -1010,10 +1129,23 @@ function App() {
                   </span>
                 </div>
                 {!scanning && <span className="inspect">{tr("Обзор")}</span>}
-              </button>
+              </div>
             );
           })}
         </div>
+        {!scanning && report && (
+          <div className="planActions">
+            <CoverageButton report={report} />
+            <button
+              className="soft accent"
+              disabled={busy || !include.size}
+              onClick={() => showPlan(true)}
+            >
+              <ListChecks size={17} />
+              {tr("План действий")} · {include.size}
+            </button>
+          </div>
+        )}
         {scanning
           ? orb("stop", tr("Стоп"), () => call("stop").catch(notify))
           : orb("review", tr("Смотреть"), () => {
@@ -1109,14 +1241,37 @@ function App() {
               {report.skipped}
             </p>
           )}
+        {page === "files" && report?.quick && filter !== "lost" && (
+          <button className="link" onClick={() => scan()}>
+            {tr("Проверены только загрузки. Проверить все личные папки")}
+          </button>
+        )}
         {page === "privacy" && (
-          <div className="summary">
-            {action(tr("Разрешения"), "privacy")}
+          <div className="tools browserProfiles">
+            <Select
+              label={tr("Профиль браузера")}
+              options={{
+                all: tr("Все профили"),
+                ...Object.fromEntries(
+                  items.map((i) => [scopeLabel(i), scopeLabel(i)]),
+                ),
+              }}
+              value={profile}
+              change={filterProfile}
+            />
             {action(tr("Камера"), "camera")}
             {action(tr("Микрофон"), "microphone")}
             {action(tr("Геолокация"), "location")}
           </div>
         )}
+        {["smart", "clean", "privacy"].includes(page) &&
+          items.some((i) => i.locked) && (
+            <small className="warn">
+              {tr(
+                "Кэш запущенных программ защищён. Для очистки закройте их и повторите проверку.",
+              )}
+            </small>
+          )}
         {isCloud && (
           <>
             <div className="tools cloudTools">
@@ -1169,28 +1324,43 @@ function App() {
         )}
         {!isCloud && (items.length > 0 || page === "files") && (
           <div className={page === "files" ? "tabs personalTabs" : "tabs"}>
-            {tabs.map((k) => (
-              <button
-                key={k}
-                disabled={busy}
-                aria-pressed={filter === k}
-                className={filter === k ? "on" : ""}
-                onClick={() => {
-                  if (k === "lost" || filter === "lost") {
-                    reset();
-                    if (k !== "lost" && !known) {
-                      return;
-                    }
-                  }
+            {tabs.length > 7 && page !== "files" ? (
+              <Select
+                label={tr("Категория очистки")}
+                options={Object.fromEntries(
+                  tabs.map((k) => [k, names[k] || k]),
+                )}
+                value={filter}
+                change={(k) => {
                   viewSelected(false);
-                  setLimits(clearLimits);
                   setFilter(k);
                   setLimit(100);
                 }}
-              >
-                {names[k]}
-              </button>
-            ))}
+              />
+            ) : (
+              tabs.map((k) => (
+                <button
+                  key={k}
+                  disabled={busy}
+                  aria-pressed={filter === k}
+                  className={filter === k ? "on" : ""}
+                  onClick={() => {
+                    if (k === "lost" || filter === "lost") {
+                      reset();
+                      if (k !== "lost" && !known) {
+                        return;
+                      }
+                    }
+                    viewSelected(false);
+                    setLimits(clearLimits);
+                    setFilter(k);
+                    setLimit(100);
+                  }}
+                >
+                  {names[k]}
+                </button>
+              ))
+            )}
           </div>
         )}
         {filter === "photos" && page === "files" ? (
@@ -1354,11 +1524,13 @@ function App() {
                         }
                         key={i.id}
                         title={
-                          i.cloud
-                            ? cloudNames[i.cloud.status]
-                            : protectedCopy(i)
-                              ? tr("Эта копия останется")
-                              : undefined
+                          i.locked
+                            ? tr("Закройте программу и повторите проверку.")
+                            : i.cloud
+                              ? cloudNames[i.cloud.status]
+                              : protectedCopy(i)
+                                ? tr("Эта копия останется")
+                                : undefined
                         }
                       >
                         <label>
@@ -1378,20 +1550,29 @@ function App() {
                             <small title={i.path}>{i.path}</small>
                           </div>
                         </label>
-                        <small>
-                          {i.cloud
-                            ? cloudNames[i.cloud.status]
-                            : inVault
-                              ? date(i.staged! / 1e6)
-                              : i.group
-                                ? (protectedCopy(i)
-                                    ? tr("Останется · ")
-                                    : tr("Копии · ")) + i.group
-                                : names[i.kind]}
+                        <small
+                          className={
+                            i.cloud ? "fileStatus cloudStatus" : "fileStatus"
+                          }
+                        >
+                          {i.locked
+                            ? tr("Занято")
+                            : i.cloud
+                              ? cloudNames[i.cloud.status]
+                              : inVault
+                                ? date(i.staged! / 1e6)
+                                : i.group
+                                  ? (protectedCopy(i)
+                                      ? tr("Останется · ")
+                                      : tr("Копии · ")) + i.group
+                                  : scopeLabel(i)}
                         </small>
                         <b>{size(i.size)}</b>
                         {category(i) === "files" && !inVault && (
                           <InspectButton item={i} />
+                        )}
+                        {category(i) !== "files" && !inVault && !isCloud && (
+                          <Explain item={i} />
                         )}
                         {!inVault && !isCloud && <Protect path={i.path} />}
                         {!inVault && (
@@ -1529,6 +1710,13 @@ function App() {
             >
               {tr("Игры и библиотеки")}
             </button>
+            <button
+              disabled={busy}
+              className={appTab === "packages" ? "on" : ""}
+              onClick={() => setAppTab("packages")}
+            >
+              {tr("Обновления WinGet")}
+            </button>
           </div>
         )}
         {page === "speed" && (
@@ -1542,7 +1730,16 @@ function App() {
             </button>
           </div>
         )}
-        {page === "apps" && appTab === "libraries" ? (
+        {page === "apps" && appTab === "packages" ? (
+          <PackageScreen
+            packages={packages}
+            done={(p, s) => {
+              record(tr("Обновления WinGet"), p.name + " · " + s);
+              void info();
+            }}
+            lock={setBusy}
+          />
+        ) : page === "apps" && appTab === "libraries" ? (
           <Libraries apps={sys?.apps ?? []} review={setUninstall} />
         ) : !sys ? (
           <div className="empty">
@@ -1765,7 +1962,72 @@ function App() {
       </>
     );
   }
+  function shortcutAction(id: string) {
+    if (["resources", "bins", "models"].includes(id)) {
+      setDiagnostic(id as Diagnostic);
+      clearProgress();
+      return;
+    }
+    if (["packages", "libraries"].includes(id)) {
+      go("apps");
+      setAppTab(id);
+      return;
+    }
+    if (id === "space") {
+      go("space");
+      return;
+    }
+    if (["lost", "duplicates", "photos"].includes(id)) {
+      go("files");
+      if (id === "lost" || (report && (scope === "smart" || scope === "files")))
+        setFilter(id);
+      else shortcut(id);
+      return;
+    }
+    if (id === "dns") {
+      confirm("dns");
+      return;
+    }
+    if (id === "startup" || id === "task") {
+      manage(id);
+      return;
+    }
+    void launch(id);
+  }
   function toolbox() {
+    if (diagnostic)
+      return (
+        <>
+          {title(tr("Диагностика этого компьютера"))}
+          <ResourceScreen
+            tool={diagnostic}
+            progress={progress}
+            lock={setBusy}
+            done={(title, detail) => {
+              record(title, detail);
+              notify(tr("Готово"));
+              setDisk(undefined);
+              void info();
+            }}
+            notify={notify}
+          />
+        </>
+      );
+    const internal = [
+      "startup",
+      "task",
+      "packages",
+      "lost",
+      "space",
+      "duplicates",
+      "photos",
+      "libraries",
+      "resources",
+      "models",
+      "bins",
+      "dns",
+    ];
+
     const entries: [string, LucideIcon, string, string][] = [
       [
         "camera",
@@ -1800,6 +2062,40 @@ function App() {
         tr("Настройка контроля памяти Windows"),
       ],
       ["updates", Boxes, "Microsoft Store", tr("Обновления приложений")],
+      [
+        "packages",
+        PackageSearch,
+        tr("Обновления WinGet"),
+        tr("Доступные версии и установка по одной"),
+      ],
+      ["lost", ScanSearch, tr("Потеряшки"), tr("Найти остатки программ и игр")],
+      ["space", HardDrive, tr("Анализ диска"), tr("Выбрать диск или папку")],
+      ["duplicates", Copy, tr("Дубликаты"), tr("Сравнить содержимое файлов")],
+      ["photos", Images, tr("Похожие снимки"), tr("Сравнить фотографии")],
+      [
+        "libraries",
+        Gamepad2,
+        tr("Игры и библиотеки"),
+        tr("Источники приложений"),
+      ],
+      [
+        "resources",
+        Server,
+        tr("Среды разработки и ИИ"),
+        tr("Кэши, локальные модели, Docker и WSL"),
+      ],
+      [
+        "models",
+        BrainCircuit,
+        tr("Модели Ollama"),
+        tr("Список моделей и удаление через локальный сервис"),
+      ],
+      [
+        "bins",
+        ArchiveX,
+        tr("Корзина Windows"),
+        tr("Проверить существующие корзины по дискам"),
+      ],
       [
         "windows",
         RefreshCw,
@@ -1847,16 +2143,15 @@ function App() {
                     <>
                       <button
                         className="link"
-                        onClick={() =>
-                          id === "dns"
-                            ? confirm("dns")
-                            : id === "startup" || id === "task"
-                              ? manage(id)
-                              : launch(id)
+                        aria-label={
+                          (id === "dns" ? tr("Очистить") : tr("Открыть")) +
+                          " · " +
+                          label
                         }
+                        onClick={() => shortcutAction(id)}
                       >
                         {id === "dns" ? tr("Очистить") : tr("Открыть")}
-                        {id === "task" || id === "startup" ? (
+                        {internal.includes(id) ? (
                           <ChevronRight size={16} />
                         ) : (
                           <ArrowUpRight size={16} />
@@ -2027,10 +2322,44 @@ function App() {
               <ChevronRight size={16} />
             </button>,
           )}
+          {line(
+            ScanSearch,
+            tr("Быстрая проверка"),
+            tr(
+              "Только загрузки для поиска дубликатов. Очистка и кэш остаются в проверке.",
+            ),
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label={tr("Быстрая проверка")}
+              checked={quick}
+              onChange={() => {
+                save("quick", !quick);
+                setQuick(!quick);
+              }}
+            />,
+          )}
+          {line(
+            PackageSearch,
+            tr("Обновления WinGet"),
+            tr(
+              "Запрашивать обновления у источника winget во время умной проверки.",
+            ),
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label={tr("Обновления WinGet")}
+              checked={checkUpdates}
+              onChange={() => {
+                save("winget", !checkUpdates);
+                autoCheck(!checkUpdates);
+              }}
+            />,
+          )}
           {guard.settings}
           {updates.rows}
           <h3>{tr("О программе")}</h3>
-          <p>CleanMyWindows 0.9.0 · Rust + Tauri</p>
+          <p>CleanMyWindows 0.10.0 · Rust + Tauri</p>
           <p>
             {tr(
               "Карта диска охватывает весь системный том. В быстрой проверке анализируем до 100 000 файлов в личных папках, кэше и временных данных. Большие файлы занимают от 100 МБ, давние не менялись более 180 дней. Дубликаты определяем по размеру и SHA-256.",
@@ -2050,6 +2379,10 @@ function App() {
     if (busy) return;
     if (preferences) {
       showPreferences(false);
+      return;
+    }
+    if (page === "tools" && diagnostic) {
+      setDiagnostic(undefined);
       return;
     }
     if (mapView) {
@@ -2181,19 +2514,21 @@ function App() {
                   <ArrowLeft size={16} />
                   {preferences
                     ? tr("Назад")
-                    : mapView
-                      ? tr("К списку")
-                      : page === "speed" && mode !== "overview"
-                        ? tr("К обзору")
-                        : filter === "lost"
-                          ? tr("К файлам")
-                          : inVault
-                            ? tr("К настройкам")
-                            : board
-                              ? tr("Начать заново")
-                              : hasSummary
-                                ? tr("К сводке")
-                                : tr("На главную")}
+                    : page === "tools" && diagnostic
+                      ? tr("Мои инструменты")
+                      : mapView
+                        ? tr("К списку")
+                        : page === "speed" && mode !== "overview"
+                          ? tr("К обзору")
+                          : filter === "lost"
+                            ? tr("К файлам")
+                            : inVault
+                              ? tr("К настройкам")
+                              : board
+                                ? tr("Начать заново")
+                                : hasSummary
+                                  ? tr("К сводке")
+                                  : tr("На главную")}
                 </button>
               )}
               {preview && <small>{tr("Деморежим")}</small>}
@@ -2286,6 +2621,39 @@ function App() {
             )}
           </main>
           {quickLook.modal}
+          {plan && report && (
+            <CarePlan
+              chosen={include}
+              packages={packages}
+              names={names}
+              report={report}
+              lock={setBusy}
+              close={() => showPlan(false)}
+              done={(result, entries, detail) => {
+                const done = new Set(result?.success);
+                const bytes = sum(entries.filter((i) => done.has(i.id)));
+                if (done.size) {
+                  const files = report.files.filter((i) => !done.has(i.id));
+                  const groups = new Map<number, number>();
+                  for (const i of files)
+                    if (i.group)
+                      groups.set(i.group, (groups.get(i.group) ?? 0) + 1);
+                  setReport({
+                    ...report,
+                    files: files.map((i) =>
+                      i.group && groups.get(i.group) === 1
+                        ? { ...i, group: null }
+                        : i,
+                    ),
+                  });
+                  setDisk(undefined);
+                  select(new Set());
+                }
+                record(tr("План действий"), detail, bytes, done.size);
+                void info();
+              }}
+            />
+          )}
           {guard.prompt}
           {outcome && (
             <OperationResult

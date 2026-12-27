@@ -5,7 +5,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.9.0"><img alt="0.9.0 Preview" src="https://img.shields.io/badge/preview-v0.9.0-0969da?style=flat-square"></a>
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v0.10.0"><img alt="0.10.0 Preview" src="https://img.shields.io/badge/preview-v0.10.0-0969da?style=flat-square"></a>
   <img alt="Windows 10 and 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-227ce6?style=flat-square">
   <img alt="Rust" src="https://img.shields.io/badge/Rust-core-d26c43?style=flat-square&amp;logo=rust">
   <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-218e9b?style=flat-square&amp;logo=tauri">
@@ -17,8 +17,8 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.9.0/CleanMyWindows-Setup-x64.exe"><strong>Download installer</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.9.0/CleanMyWindows-x64.exe">Portable EXE</a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.10.0/CleanMyWindows-Setup-x64.exe"><strong>Download installer</strong></a> &nbsp; · &nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v0.10.0/CleanMyWindows-x64.exe">Portable EXE</a> &nbsp; · &nbsp;
   <a href="CHANGELOG.md">Changelog</a> &nbsp; · &nbsp;
   <a href="docs/GUIDE.ru.md#gallery">Gallery</a> &nbsp; · &nbsp;
   <a href="CONTRIBUTING.md">Contribute</a>
@@ -46,7 +46,7 @@ Open **Disk Analysis** and click a bubble to explore a folder. Hover over a smal
 | [Performance](docs/images/startup-light.png) | Manage startup items and see process memory and CPU usage |
 | [OneDrive](docs/images/cloud.png) | Free up local storage while keeping synced files online |
 
-## File trees in 0.9.0
+## File trees in 0.10.0
 
 In **My Files**, click a folder to expand it or check its box to select all eligible files in that branch. A dash means some files are selected. When searching, checking a folder selects only matching files. The Duplicates tab groups identical files and protects the last copy.
 

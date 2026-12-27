@@ -1,3 +1,4 @@
+import { assertCenteredIcons } from "./geometry.mjs";
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -65,6 +66,7 @@ async function run(width, height, theme) {
   };
   const snap = async (n) => {
     await wait(790);
+    await assertCenteredIcons(page, n);
     const back = page.locator(".top .plain");
     if (await back.count()) {
       const gaps = await back.evaluate((el) => {
@@ -709,7 +711,7 @@ async function updaterSettings() {
     await page.getByText("No new versions").waitFor();
     await select("Update channel", "Preview");
     await button("Check").click();
-    await page.getByText("Available version 0.8.0").waitFor();
+    await page.getByText("Available version 2.0.0").waitFor();
     await button("Install").click();
     await button("Cancel").click();
     await button("Install").click();

@@ -27,6 +27,10 @@ struct Store {
     lost: Mutex<LeftoverScan>,
     processes: Mutex<tasks::Monitor>,
     protections: Mutex<protection::Rules>,
+    packages: Mutex<winget::List>,
+    models: Mutex<models::Plan>,
+    bins: Mutex<Vec<resources::Bin>>,
+    areas: Mutex<Vec<resources::Area>>,
     folders: Mutex<Vec<volumes::Source>>,
     scope: Mutex<Option<volumes::Source>>,
 }
@@ -85,6 +89,120 @@ fn vault() -> Result<PathBuf, String> {
 }
 fn busy() -> String {
     "Дождитесь завершения операции".into()
+}
+#[tauri::command]
+async fn model_list(app: tauri::AppHandle) -> Result<models::Plan, String> {
+    let plan = models::list().await?;
+    let state = app.state::<Store>();
+    *state.models.try_lock().map_err(|_| busy())? = plan.clone();
+    Ok(plan)
+}
+#[tauri::command]
+async fn model_remove(
+    app: tauri::AppHandle,
+    token: String,
+    digest: String,
+    name: String,
+) -> Result<(), String> {
+    let state = app.state::<Store>();
+    let model = {
+        let mut plan = state.models.try_lock().map_err(|_| busy())?;
+        let entry = plan.approve(&token, &digest, &name)?;
+        plan.token.clear();
+        entry
+    };
+    let rules = state.exclusions()?.clone();
+    models::remove(&model, rules).await?;
+    *state.disk.try_lock().map_err(|_| busy())? = None;
+    Ok(())
+}
+#[tauri::command]
+async fn bin_list(app: tauri::AppHandle) -> Result<Vec<resources::Bin>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut bins = state.bins.try_lock().map_err(|_| busy())?;
+        *bins = resources::bins();
+        Ok(bins.clone())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn empty_bin(app: tauri::AppHandle, source: String) -> Result<resources::Bin, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut bins = state.bins.try_lock().map_err(|_| busy())?;
+        let rules = state.exclusions()?;
+        let item = bins
+            .iter_mut()
+            .find(|b| b.source == source)
+            .ok_or("Обновите список")?;
+        *item = resources::empty(item, &rules)?;
+        let result = item.clone();
+        if let Ok(mut disk) = state.disk.try_lock() {
+            *disk = None;
+        }
+        Ok(result)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn inspect_resources(app: tauri::AppHandle) -> Result<Vec<resources::Area>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut cache = state.areas.try_lock().map_err(|_| busy())?;
+        state.stop.store(false, Ordering::Relaxed);
+        *cache = resources::inspect(&state.stop, |n, kind| {
+            let _ = app.emit("progress", (n, kind));
+        })?;
+        Ok(cache.clone())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+fn show_resource(state: tauri::State<Store>, index: usize) -> Result<(), String> {
+    let cache = state.areas.try_lock().map_err(|_| busy())?;
+    let path = &cache.get(index).ok_or("Обновите список")?.path;
+    if !path.is_dir() {
+        return Err("Папка недоступна".into());
+    }
+    win("explorer.exe")
+        .arg(path)
+        .spawn()
+        .map_err(|_| "Не удалось открыть папку")?;
+    Ok(())
+}
+#[tauri::command]
+async fn package_list(app: tauri::AppHandle) -> Result<winget::List, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut cache = state.packages.try_lock().map_err(|_| busy())?;
+        *cache = winget::List::default();
+        let rules = state.exclusions()?.clone();
+        *cache = winget::check(&rules)?;
+        Ok(cache.clone())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+async fn upgrade_package(
+    app: tauri::AppHandle,
+    token: String,
+    id: String,
+) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut cache = state.packages.try_lock().map_err(|_| busy())?;
+        let rules = state.exclusions()?.clone();
+        let result = cache.install(&token, &id, &rules)?;
+        cache.packages.retain(|p| p.id != id);
+        Ok(result)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 async fn app_catalog() -> Result<catalog::Catalog, String> {
@@ -153,6 +271,7 @@ async fn analyze(
     app: tauri::AppHandle,
     days: u32,
     scope: String,
+    quick: Option<bool>,
     target: Option<String>,
 ) -> Result<Report, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -176,24 +295,40 @@ async fn analyze(
             Some(id) => Some(state.target(&id)?),
             None => None,
         };
+        let quick = scope == "smart" && quick.unwrap_or(false);
+        let mut deferred = Vec::new();
         let selected = if let Some(source) = &chosen {
             vec![Root("location".into(), source.root.clone())]
         } else {
             roots()
                 .into_iter()
                 .filter(|Root(k, _)| match scope.as_str() {
-                    "clean" => matches!(k.as_str(), "temp" | "logs" | "graphics"),
-                    "privacy" => {
-                        !personal(k) && !matches!(k.as_str(), "temp" | "logs" | "graphics")
-                    }
+                    "clean" => !personal(k) && !cleanup::browser(k),
+                    "privacy" => cleanup::browser(k),
+                    "smart" if quick && personal(k) && k != "downloads" => false,
                     "files" => personal(k),
                     _ => true,
                 })
                 .collect::<Vec<_>>()
         };
+        if quick {
+            for Root(kind, path) in roots()
+                .into_iter()
+                .filter(|Root(k, _)| personal(k) && k != "downloads")
+            {
+                deferred.push(Coverage {
+                    kind,
+                    path,
+                    status: "deferred",
+                    ..Default::default()
+                });
+            }
+        }
         let mut report = scan_with(&selected, days, &state.stop, &rules, |n, kind| {
             let _ = app.emit("progress", (n, kind));
         })?;
+        report.quick = quick;
+        report.coverage.extend(deferred);
         report.source = chosen.map(|s| s.refresh()).transpose()?;
         *state.scope.try_lock().map_err(|_| busy())? = report.source.clone();
         *current = report.files.clone();
@@ -298,6 +433,14 @@ async fn system_info() -> Result<Value, String> {
         remnants::remember(&apps);
         info["apps"] = serde_json::to_value(apps).map_err(|e| e.to_string())?;
         let entries = startup::list()?;
+        info["broken"] = serde_json::to_value(
+            entries
+                .iter()
+                .filter(|e| e.broken && e.editable)
+                .map(|e| &e.id)
+                .collect::<Vec<_>>(),
+        )
+        .map_err(|e| e.to_string())?;
         info["startup"] = serde_json::to_value(
             entries
                 .into_iter()
@@ -701,6 +844,14 @@ fn main() {
             analyze_disk,
             storage_sources,
             app_catalog,
+            package_list,
+            model_list,
+            model_remove,
+            bin_list,
+            empty_bin,
+            inspect_resources,
+            show_resource,
+            upgrade_package,
             library_change,
             pick_folder,
             disk_search,

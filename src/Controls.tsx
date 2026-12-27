@@ -48,7 +48,22 @@ export function Select({
     if (!open) return;
     function place() {
       const r = ref.current!.getBoundingClientRect();
-      const width = Math.min(Math.max(166, r.width), innerWidth - 24);
+      const ctx = document.createElement("canvas").getContext("2d");
+      let textWidth = 0;
+      if (ctx) {
+        const style = getComputedStyle(ref.current!);
+        ctx.font = "600 " + style.fontSize + " " + style.fontFamily;
+        textWidth = Math.max(
+          0,
+          ...Object.values(options).map(
+            (label) => ctx.measureText(label).width,
+          ),
+        );
+      }
+      const width = Math.min(
+        Math.max(166, r.width, Math.ceil(textWidth) + 65),
+        innerWidth - 24,
+      );
       const below = innerHeight - r.bottom - 15,
         above = r.top - 15;
       const h = entries.length * 37 + 12;
@@ -69,7 +84,19 @@ export function Select({
         close();
     }
     function scroll(e: Event) {
-      if (!menu.current?.contains(e.target as Node)) close();
+      if (menu.current?.contains(e.target as Node)) return;
+      // The settings pane may finish bringing the trigger into view after
+      // pointerdown. Keep the menu attached until its anchor leaves the pane.
+      const trigger = ref.current;
+      if (!trigger) return;
+      const r = trigger.getBoundingClientRect();
+      const pane = trigger.closest(".scroll")?.getBoundingClientRect();
+      if (
+        r.bottom <= (pane?.top ?? 0) ||
+        r.top >= (pane?.bottom ?? innerHeight)
+      )
+        close();
+      else place();
     }
     place();
     window.addEventListener("resize", place);

@@ -45,6 +45,7 @@ type Found = {
   limited: boolean;
 };
 type Login = {
+  broken?: boolean;
   id: string;
   name: string;
   location: string;
@@ -880,6 +881,7 @@ export function Performance({
                 <div className="text">
                   <b>{e.name}</b>
                   <small title={tr(e.location)}>
+                    {e.broken ? tr("Файл запуска не найден · ") : ""}
                     {tr(e.source)} · {tr(e.location)}
                   </small>
                 </div>

@@ -80,6 +80,13 @@ const list: [string, string, number, number?][] = [
   ["temp", "AppData/Local/Temp/session.tmp", 42],
   ["chrome", "AppData/Local/Google/Chrome/User Data/Default/Cache/data_1", 631],
   ["edge", "AppData/Local/Microsoft/Edge/User Data/Default/Cache/data_2", 245],
+  [
+    "chrome",
+    "AppData/Local/Google/Chrome/User Data/Profile 1/GPUCache/data_6",
+    182,
+  ],
+  ["code", "AppData/Roaming/Code/GPUCache/editor.cache", 214],
+  ["discord", "AppData/Roaming/discord/Cache/images.cache", 341],
   ["videos", "Videos/Путешествия/Исландия.mp4", 7420],
   ["downloads", "Downloads/Архивы/Архив.zip", 2813, 1],
   ["documents", "Documents/Проекты/Архив.zip", 2813, 1],
@@ -99,6 +106,10 @@ let files: Item[] = list.map(([kind, path, n, g], i) => ({
   size: n * mb,
   modified: (Date.now() - (i + 1) * 20 * 86400000) * 1e6,
   kind,
+  profile: ["chrome", "edge"].includes(kind)
+    ? path.split("User Data/")[1].split("/")[0]
+    : undefined,
+  locked: kind === "discord",
   cloud:
     kind === "cloud"
       ? {
@@ -122,6 +133,7 @@ const login = sys.startup.map((name, i) => ({
   location: "C:\\Program Files\\" + name + "\\" + name + ".exe",
   enabled: i !== 3,
   editable: i !== 5 && i !== 1,
+  broken: i === 4,
 }));
 const processes = [
   "Code",
@@ -564,7 +576,91 @@ import type { Rule } from "./Safety";
 let previewRules: Rule[] = JSON.parse(
   localStorage.getItem("cmw.demoRules") || "[]",
 );
+let demoPackages = [
+  {
+    id: "Example.Editor",
+    name: "Example Editor",
+    installed: "3.2.0",
+    available: "3.4.1",
+    source: "winget",
+  },
+  {
+    id: "Example.Viewer",
+    name: "Example Viewer",
+    installed: "1.18",
+    available: "1.21",
+    source: "winget",
+  },
+];
+let demoModels = [
+  { name: "sample-chat:7b", size: 4770 * mb, digest: "abc", active: true },
+  { name: "sample-code:3b", size: 1920 * mb, digest: "xyz", active: false },
+];
+let demoBins = [
+  { source: "drive0", drive: "C:\\", count: 14, bytes: 2345 * mb },
+  { source: "drive1", drive: "D:\\", count: 0, bytes: 0 },
+];
 export async function mock(cmd: string, data: Record<string, unknown>) {
+  if (cmd === "package_list") {
+    await new Promise((r) => setTimeout(r, 200));
+    return { token: "demo", packages: [...demoPackages], skipped: 1 };
+  }
+  if (cmd === "upgrade_package") {
+    if (data.token !== "demo" || !demoPackages.some((i) => i.id === data.id))
+      throw "Обновление изменилось. Повторите поиск.";
+    demoPackages = demoPackages.filter((i) => i.id !== data.id);
+    return "updated";
+  }
+  if (cmd === "bin_list") return [...demoBins];
+  if (cmd === "empty_bin") {
+    demoBins = demoBins.map((b) =>
+      b.source === data.source ? { ...b, count: 0, bytes: 0 } : b,
+    );
+    return demoBins.find((b) => b.source === data.source);
+  }
+  if (cmd === "model_list") return { models: demoModels, token: "models" };
+  if (cmd === "model_remove") {
+    if (
+      data.token !== "models" ||
+      !demoModels.some(
+        (m) => m.name === data.name && !m.active && m.digest === data.digest,
+      )
+    )
+      throw "Модель изменилась или используется. Обновите список.";
+    demoModels = demoModels.filter((m) => m.name !== data.name);
+    return;
+  }
+  if (cmd === "inspect_resources")
+    return [
+      {
+        name: "Docker Desktop",
+        path: "C:\\Users\\Alex\\AppData\\Local\\Docker\\wsl",
+        kind: "virtual",
+        bytes: 24800 * mb,
+        files: 1,
+        skipped: 0,
+        large: [{ name: "disk\\docker_data.vhdx", bytes: 24800 * mb }],
+      },
+      {
+        name: "Ollama",
+        path: "C:\\Users\\Alex\\.ollama\\models",
+        kind: "models",
+        bytes: 6690 * mb,
+        files: 12,
+        skipped: 0,
+        large: [],
+      },
+      {
+        name: "Gradle",
+        path: "C:\\Users\\Alex\\.gradle\\caches",
+        kind: "tools",
+        bytes: 3910 * mb,
+        files: 632,
+        skipped: 0,
+        large: [],
+      },
+    ];
+  if (cmd === "launch" && data.target === "dns") return;
   if (cmd === "exclusion_list") return previewRules;
   if (cmd === "exclusion_add" || cmd === "exclusion_remove") {
     if (cmd === "exclusion_remove")
@@ -595,7 +691,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     const available =
       data.channel === "preview" &&
       new URLSearchParams(location.search).has("demoUpdate");
-    return { version: available ? "0.8.0" : null, installed: true };
+    return { version: available ? "2.0.0" : null, installed: true };
   }
   if (cmd === "install_update") return;
   if (cmd === "startup_list") return [...login];
@@ -825,6 +921,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     return {
       ...sys,
       apps: [...apps],
+      broken: login.filter((i) => i.enabled && i.broken).map((i) => i.id),
       startup: login.filter((e) => e.enabled).map((e) => e.name),
       processes: [...processes],
     };
@@ -873,9 +970,11 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       };
     }
     return {
+      quick: !!data.quick,
       files: files.filter(
         (i) =>
           !i.staged &&
+          (!data.quick || category(i) !== "files" || i.kind === "downloads") &&
           ((data.scope === "smart" && i.kind !== "cloud") ||
             category(i) === data.scope),
       ),
@@ -897,7 +996,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         skipped: 0,
         excluded: 0,
       })),
-      checked: 24760,
+      checked: data.quick ? 8412 : 24760,
       limited: false,
       skipped: 0,
     };
