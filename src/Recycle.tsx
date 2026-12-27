@@ -35,7 +35,7 @@ export function Recycle({
   notify,
 }: {
   lock: (v: boolean) => void;
-  done: (title: string, detail: string) => void;
+  done: (title: string, detail: string, volumes?: Outcome["volumes"]) => void;
   notify: (msg: string) => void;
 }) {
   const [items, set] = useState<Review>();
@@ -91,12 +91,14 @@ export function Recycle({
     stop(false);
     halt.current = false;
     const results: Result[] = [];
+    let measurements: Outcome["volumes"];
     try {
       if (mode === "items") {
         const entries = pending as Deleted[];
         const response = await call<Outcome>("bin_remove", {
           ids: entries.map((f) => f.id),
         });
+        measurements = response.volumes;
         const removed = new Set(response.success);
         for (const entry of entries)
           results.push({
@@ -137,7 +139,7 @@ export function Recycle({
         (results.some((r) => r.error)
           ? ", " + tr("Пропущено ") + results.filter((r) => r.error).length
           : "");
-      done(title, detail);
+      done(title, detail, measurements);
       notify(detail);
       ask(undefined);
       report(results);

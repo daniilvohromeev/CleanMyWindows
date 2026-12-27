@@ -5,6 +5,10 @@ pub struct Entry {
     pub id: String,
     pub name: String,
     pub source: String,
+    pub origin: &'static str,
+    pub machine: bool,
+    pub product: Option<String>,
+    pub publisher: Option<String>,
     pub location: String,
     pub enabled: Option<bool>,
     pub editable: bool,
@@ -15,6 +19,26 @@ pub struct Entry {
     #[cfg(windows)]
     #[serde(skip)]
     target: platform::Target,
+}
+impl Entry {
+    pub fn check(&mut self, rules: &crate::protection::Rules) {
+        if self
+            .destination
+            .as_deref()
+            .is_some_and(|p| rules.covers(std::path::Path::new(p)))
+            || self.product.as_ref().is_some_and(|p| rules.product("", p))
+        {
+            self.editable = false;
+            self.restriction = "protected";
+        }
+    }
+    pub fn folder(&self) -> Option<&std::path::Path> {
+        let p = std::path::Path::new(self.destination.as_deref()?);
+        if !crate::protection::local_path(p) || !crate::valid(p) || !p.is_file() {
+            return None;
+        }
+        p.parent()
+    }
 }
 #[cfg(not(windows))]
 pub fn list() -> Result<Vec<Entry>, String> {
@@ -101,6 +125,56 @@ mod platform {
             _ => "unknown",
         }
     }
+    // Expose an executable only. Commands, switches and arguments may contain
+    // sensitive text. Expand a small allow-list of ordinary Windows paths.
+    fn program_path(command: &str) -> Option<String> {
+        let cmd = command.trim();
+        let executable = if let Some(rest) = cmd.strip_prefix('"') {
+            let (path, tail) = rest.split_once('"')?;
+            if !tail.is_empty() && !tail.starts_with(char::is_whitespace) {
+                return None;
+            }
+            path
+        } else {
+            let lower = cmd.to_ascii_lowercase();
+            let idx = lower
+                .match_indices(".exe")
+                .find(|(i, _)| {
+                    let tail = &cmd[i + 4..];
+                    tail.is_empty() || tail.starts_with(char::is_whitespace)
+                })?
+                .0;
+            &cmd[..idx + 4]
+        };
+        if !executable.to_ascii_lowercase().ends_with(".exe") || executable.contains('"') {
+            return None;
+        }
+        let path = if let Some(variable) = executable.strip_prefix('%') {
+            let (name, tail) = variable.split_once('%')?;
+            if ![
+                "programfiles",
+                "programfiles(x86)",
+                "appdata",
+                "localappdata",
+                "userprofile",
+                "systemroot",
+                "windir",
+                "programdata",
+            ]
+            .contains(&name.to_ascii_lowercase().as_str())
+                || !tail.starts_with('\\')
+            {
+                return None;
+            }
+            std::env::var(name).ok()? + tail
+        } else {
+            executable.to_owned()
+        };
+        (crate::protection::local_path(std::path::Path::new(&path))
+            && !path.contains(" -")
+            && !path.contains(" /"))
+        .then_some(path)
+    }
     impl Target {
         fn key(&self) -> (&'static RegKey, String, String) {
             let (machine, area, name) = match self {
@@ -149,12 +223,7 @@ mod platform {
         fn row(self) -> Entry {
             let (name, location, origin) = match &self {
                 Self::Run(_, k, n, cmd) => {
-                    let first = cmd.trim().trim_start_matches('"');
-                    let path = first
-                        .to_lowercase()
-                        .find(".exe")
-                        .and_then(|i| first.get(..i + 4))
-                        .unwrap_or("Запись реестра");
+                    let path = program_path(cmd).unwrap_or_else(|| "Запись реестра".into());
                     (
                         n.clone(),
                         path.to_string(),
@@ -199,6 +268,19 @@ mod platform {
                 "%systemroot%",
                 "msmpeng",
                 "отключение защиты",
+                "defender",
+                "crowdstrike",
+                "sentinelone",
+                "sophos",
+                "malwarebytes",
+                "eset",
+                "kaspersky",
+                "bitdefender",
+                "avast",
+                "symantec",
+                "mcafee",
+                "endpoint protection",
+                "falcon sensor",
             ]
             .iter()
             .any(|k| check.contains(k));
@@ -217,6 +299,10 @@ mod platform {
                 status,
                 destination,
                 restriction,
+                machine,
+                origin,
+                product: None,
+                publisher: None,
                 id: self.identity(),
                 name,
                 source,
@@ -261,6 +347,21 @@ mod platform {
                     && entry.metadata().is_ok_and(|m| m.len() <= 1024 * 1024)
                 {
                     out.push(Target::Shortcut(machine, p).row())
+                }
+            }
+        }
+        let products = crate::removal::inventory().unwrap_or_default();
+        for row in &mut out {
+            if let Some(app) = row
+                .destination
+                .as_deref()
+                .and_then(|s| crate::removal::product_for(std::path::Path::new(s), &products))
+            {
+                row.product = Some(app.name.clone());
+                row.publisher = (!app.publisher.is_empty()).then(|| app.publisher.clone());
+                if !app.block.is_empty() {
+                    row.editable = false;
+                    row.restriction = "protected";
                 }
             }
         }
@@ -334,6 +435,26 @@ mod platform {
     #[cfg(test)]
     mod tests {
         use super::*;
+        #[test]
+        fn program_names_never_show_switches() {
+            assert_eq!(
+                program_path(r#""C:\App Dir\tool.exe" --open "some.exe""#).as_deref(),
+                Some(r"C:\App Dir\tool.exe")
+            );
+            assert_eq!(
+                program_path(r"C:\App Dir\tool.Exe -another").as_deref(),
+                Some(r"C:\App Dir\tool.Exe")
+            );
+            for line in [
+                r"relative.exe",
+                r#"shell:AppsFolder --key=secret.exe"#,
+                r#"cmd --private C:\Test\hello.exe"#,
+                r#"C:\tool.exe.txt"#,
+                r#"\\server\test.exe"#,
+            ] {
+                assert!(program_path(line).is_none());
+            }
+        }
         #[test]
         fn target_status_does_not_conflate_missing_and_unavailable() {
             let tmp = tempfile::tempdir().unwrap();

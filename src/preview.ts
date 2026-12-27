@@ -146,7 +146,42 @@ const login = sys.startup.map((name, i) => ({
   enabled: i !== 3,
   editable: i !== 5 && i !== 1,
   broken: i === 4,
+  status:
+    i === 4
+      ? "missing"
+      : i === 1
+        ? "disconnected"
+        : i === 5
+          ? "unknown"
+          : "present",
+  product: i < 4 ? name : undefined,
+  publisher: i === 0 ? "Discord Inc." : undefined,
+  origin: i === 2 ? "Ярлык" : "Run",
+  machine: i === 1 || i === 5,
+  restriction: i === 1 ? "machine" : i === 5 ? "protected" : "",
+  destination:
+    i === 1
+      ? "F:\\Tools\\Edge.exe"
+      : i === 2
+        ? "C:\\Users\\Alex\\AppData\\Local\\OneDrive\\OneDrive.exe"
+        : undefined,
 }));
+const demoTasks = [
+  {
+    id: "daily",
+    name: "Studio Updates",
+    path: "C:\\Users\\Alex\\AppData\\Local\\Studio\\Update.exe",
+    product: "Studio",
+    enabled: true,
+  },
+  {
+    id: "weekly",
+    name: "Media Library",
+    path: "C:\\Program Files\\Media\\Library.exe",
+    product: "Media",
+    enabled: true,
+  },
+];
 const processes = [
   "Code",
   "msedge",
@@ -777,12 +812,65 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       ],
       batteryHealth: 91,
     };
+  if (cmd === "launch_folder") return;
+  if (cmd === "upkeep_status")
+    return {
+      search: "Running",
+      tasks: [
+        {
+          id: "drives",
+          name: "ScheduledDefrag",
+          last: Date.now() - 40000000,
+          state: "Ready",
+          result: 0,
+        },
+        { id: "components", name: "StartComponentCleanup", state: "Disabled" },
+        { id: "cleanup", name: "SilentCleanup", state: "unknown" },
+      ],
+    };
+  if (cmd === "upkeep_space") {
+    const picks = files.filter((i) => (data.ids as string[]).includes(i.id));
+    const groups: Record<string, number> = {};
+    for (const f of picks) {
+      const key = category(f);
+      groups[key] = (groups[key] || 0) + f.size;
+    }
+    return { groups: { "C:": groups }, skipped: 0 };
+  }
+  if (cmd === "background_change") {
+    const ids = data.ids as string[];
+    return Object.fromEntries(
+      ids.map((id) => {
+        const item = demoTasks.find((e) => e.id === id);
+        if (
+          !item ||
+          item.enabled === data.enable ||
+          (id === "weekly" && ids.length > 1)
+        )
+          return [id, "changed"];
+        item.enabled = Boolean(data.enable);
+        return [id, "ok"];
+      }),
+    );
+  }
   if (cmd === "background_items")
     return {
       issues: [],
+      excluded: { task: 80, service: 124 },
+      controls: true,
+      packages: true,
       items: [
+        ...demoTasks.map((t) => ({
+          ...t,
+          kind: "task",
+          state: t.enabled ? "Ready" : "Disabled",
+          start: "\\Studio\\",
+        })),
         {
           kind: "service",
+          service: "Steam Client Service",
+          dependencies: ["Remote Procedure Call"],
+          dependents: [],
           name: "Steam Client Service",
           state: "Stopped",
           path: String.raw`C:\Program Files (x86)\Common Files\Steam\steamservice.exe`,
@@ -1545,6 +1633,12 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
   }
   if (cmd === "apply") {
     const success = data.ids as string[];
+    const before = sys.free;
+    const after =
+      before +
+      files
+        .filter((f) => success.includes(f.id))
+        .reduce((n, f) => n + f.size, 0);
     if (data.action === "release") {
       files = files.map((i) =>
         success.includes(i.id) && i.cloud
@@ -1564,7 +1658,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       files = files.map((i) =>
         success.includes(i.id) ? { ...i, staged: null } : i,
       );
-    return { success, failed: 0 };
+    return { success, failed: 0, volumes: [{ drive: "C:", before, after }] };
   }
   if (cmd === "app_review") {
     const app = apps.find((a) => a.id === data.id)!;

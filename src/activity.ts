@@ -19,6 +19,7 @@ export type Detail = {
 export type Operation = {
   id?: string;
   t: number;
+  volumes?: Outcome["volumes"];
   title: string;
   detail: string;
   bytes?: number;
@@ -163,6 +164,7 @@ export function useActivity() {
     files = 0,
     rows: Detail[] = [],
     requested?: number,
+    volumes?: Outcome["volumes"],
   ) {
     const id = crypto.randomUUID();
     const entry: Operation = {
@@ -174,6 +176,7 @@ export function useActivity() {
       t: Date.now(),
       rows: compact(rows),
       requested,
+      volumes,
     };
     setLog((prev) => recent([entry, ...prev], days));
     return id;

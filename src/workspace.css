@@ -297,3 +297,137 @@
 .selectable {
   user-select: text;
 }
+.launchItem .launchDetail {
+  min-width: 0;
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0;
+  font-size: 14px;
+  text-align: left;
+}
+.launchDetail:hover b,
+.launchDetail:focus-visible b {
+  color: var(--ice);
+}
+.launchItem .launchState {
+  font-size: 13px;
+  white-space: nowrap;
+  min-width: 120px;
+  text-align: right;
+}
+.launchItem .readonly,
+.launchItem .launchChange,
+.loginRow.launchItem .readonly {
+  width: 128px;
+  justify-content: center;
+  flex: none;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.launchItem .launchChange {
+  padding: 7px 10px;
+}
+.launchItem > input,
+.launchItem > svg,
+.launchItem > .plain {
+  flex: none;
+}
+.launchItem > .plain {
+  width: 31px;
+  height: 31px;
+}
+.launchField {
+  display: grid;
+  grid-template-columns: minmax(112px, 30%) 1fr;
+  gap: 18px;
+  padding: 9px 0;
+  align-items: baseline;
+}
+.launchField b,
+.launchReview .text small {
+  overflow-wrap: anywhere;
+  white-space: normal;
+  direction: ltr;
+}
+.launchReview > small {
+  max-width: 40%;
+  text-align: right;
+  overflow-wrap: anywhere;
+}
+.launchNote .link,
+.launchFilters .link,
+.launchFooter .link,
+.launchFooter > div {
+  align-self: center;
+  align-items: center;
+}
+.launchTools .filterButton.on,
+.launchTools .iconKey.on {
+  background: var(--active);
+}
+.launchFilters {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.launchFilters .link {
+  margin-left: auto;
+}
+.launchFooter {
+  flex-wrap: wrap;
+}
+@media (max-width: 1030px) {
+  .launchItem {
+    gap: 10px;
+  }
+  .launchTools .search input {
+    width: 135px;
+  }
+  .launchFooter {
+    gap: 9px;
+  }
+  .launchFooter .soft {
+    padding-inline: 11px;
+  }
+}
+.launchIcon {
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+.driveMeasure {
+  display: grid;
+  grid-template-columns: minmax(42px, 0.5fr) 1fr 1fr;
+  align-items: baseline;
+}
+.driveMeasure span {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 12px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.driveMeasure b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+.driveMeasure span b {
+  white-space: nowrap;
+}
+.upkeepJob > .text:first-child {
+  flex: 1.2;
+}
+.upkeepJob > .text:last-child {
+  flex: 1.8;
+}
+.line.upkeepJob > .link {
+  width: 190px;
+  justify-content: flex-end;
+}
+.line.upkeepJob .text small,
+.line.upkeepTask .text small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

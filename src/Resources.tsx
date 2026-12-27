@@ -25,7 +25,11 @@ export type ToolProps = {
   tool: Diagnostic;
   progress: [number, string];
   lock: (on: boolean) => void;
-  done: (section: string, detail: string) => void;
+  done: (
+    section: string,
+    detail: string,
+    volumes?: import("./api").VolumeChange[],
+  ) => void;
   notify: (x: unknown) => void;
 };
 export function ResourceScreen(props: ToolProps) {

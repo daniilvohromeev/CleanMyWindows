@@ -1,5 +1,5 @@
 use super::{busy, win, Store};
-use cleanmywindows::{disk, remnants};
+use cleanmywindows::{background, disk, remnants, removal, startup};
 use serde_json::Value;
 use std::{
     io::Read,
@@ -89,11 +89,74 @@ pub async fn hardware_info(app: AppHandle) -> Result<Value, String> {
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
-pub async fn background_items(app: AppHandle) -> Result<Value, String> {
+pub async fn background_items(app: AppHandle) -> Result<background::Inventory, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
-        let _permit = state.background.try_lock().map_err(|_| busy())?;
-        query(include_str!("background.ps1"), 25)
+        let mut cache = state.background.try_lock().map_err(|_| busy())?;
+        let mut data: background::Inventory =
+            serde_json::from_value(query(include_str!("background.ps1"), 35)?)
+                .map_err(|_| FAILED)?;
+        data.bind(
+            &removal::inventory().unwrap_or_default(),
+            &state.exclusions()?.for_scope("apps"),
+        );
+        *cache = data.clone();
+        Ok(data)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn background_change(
+    app: AppHandle,
+    ids: Vec<String>,
+    enable: bool,
+) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let mut cache = state.background.try_lock().map_err(|_| busy())?;
+        let guard = state.exclusions()?;
+        let actions = cache.take_actions(&ids, enable, &guard.for_scope("apps"))?;
+        let bytes =
+            serde_json::to_vec(&serde_json::json!({"items":actions})).map_err(|_| FAILED)?;
+        let result = query_input(
+            concat!("$applyReviewed=$true\n", include_str!("background.ps1")),
+            60,
+            Some(bytes),
+        )?;
+        Ok(result["results"].clone())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn launch_folder(
+    app: AppHandle,
+    startup_id: Option<String>,
+    background_index: Option<usize>,
+) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let folder = match (startup_id, background_index) {
+            (Some(id), None) => startup::list()?
+                .iter()
+                .find(|r| r.id == id)
+                .and_then(|r| r.folder())
+                .ok_or(FAILED)?
+                .to_path_buf(),
+            (None, Some(i)) => app
+                .state::<Store>()
+                .background
+                .try_lock()
+                .map_err(|_| busy())?
+                .folder(i)?
+                .to_path_buf(),
+            _ => return Err(FAILED.into()),
+        };
+        win("explorer.exe")
+            .arg(folder)
+            .spawn()
+            .map_err(|_| FAILED)?;
+        Ok(())
     })
     .await
     .map_err(|e| e.to_string())?

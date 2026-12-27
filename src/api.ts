@@ -63,7 +63,9 @@ export type Report = {
   checked: number;
   limited: boolean;
 };
+export type VolumeChange = { drive: string; before: number; after: number };
 export type Outcome = {
+  volumes?: VolumeChange[];
   before?: number | null;
   after?: number | null;
   success: string[];

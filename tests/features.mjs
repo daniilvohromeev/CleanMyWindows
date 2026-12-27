@@ -1063,6 +1063,108 @@ async function surfaces({ page, nav, click, field, snap }) {
   await snap("folder-tree");
 }
 
+async function upkeep({ page, nav, click, snap, sheet }) {
+  await nav("Быстродействие");
+  await click("Обслуживание");
+  const scan = page
+    .locator(".upkeepTask")
+    .filter({ hasText: "Умная проверка" });
+  await scan.getByRole("button", { name: "Пропустить" }).click();
+  assert.equal(await scan.count(), 0);
+  await click(/Отложенные/);
+  await scan.getByRole("button", { name: "Вернуть" }).click();
+  await snap("upkeep-week");
+  await scan.getByRole("button", { name: "Открыть" }).click();
+  await click("Сканировать");
+  await page.locator(".complete").waitFor();
+  await nav("Быстродействие");
+  await click("Обслуживание");
+  await page.locator(".upkeepStorage").first().waitFor();
+  assert.equal(await scan.count(), 0);
+  assert.equal(await page.locator(".upkeepJob").count(), 3);
+  await snap("upkeep-space");
+  await click("Как перестроить индекс");
+  assert.match(await sheet.innerText(), /нагрузка на диск/);
+  await snap("indexing");
+  await click("Отмена");
+  await page.locator(".upkeepStorage").first().getByRole("button").click();
+  await page.locator(".file").first().waitFor();
+}
+async function launchItems({ page, nav, click, snap, choice, sheet }) {
+  await nav("Быстродействие");
+  await click("Автозагрузка");
+  await page.locator(".loginRow").first().waitFor();
+  const checkbox = (name) => page.getByRole("checkbox", { name, exact: true });
+  assert.equal(await checkbox("Windows Security").isDisabled(), true);
+  await checkbox("Discord").check();
+  await checkbox("OneDrive").check();
+  await click("Отбор и сортировка");
+  await choice("Сортировка", "В обратном порядке");
+  await choice("Область запуска", "Мой профиль");
+  await choice("Источник", "Run");
+  assert.ok(await checkbox("Discord").isChecked());
+  await snap("launch-filters");
+  await page.locator(".launchFooter .accent").click();
+  assert.equal(await sheet.locator(".launchReview").count(), 2);
+  assert.match(await sheet.innerText(), /скрыта фильтром/);
+  await click("Отмена");
+  await click("Сбросить");
+  await choice("Состояние", "Сломанные");
+  assert.equal(await page.locator(".loginRow").count(), 1);
+  assert.match(await page.locator(".loginRow").innerText(), /Steam/);
+  await choice("Состояние", "Не проверены");
+  assert.ok(await checkbox("Microsoft Edge").isDisabled());
+  await click("Сбросить");
+  await click("Подробнее Discord");
+  assert.match(await sheet.innerText(), /Discord Inc/);
+  await snap("launch-info");
+  await click("Готово");
+  await page.locator(".launchFooter .accent").click();
+  await sheet.locator(".accent").click();
+  await sheet.locator(".launchReview").first().getByText("Выполнено").waitFor();
+  await click("Готово");
+  assert.equal(
+    await page.locator(".launchState").filter({ hasText: "Отключено" }).count(),
+    3,
+  );
+  await click("Фоновые элементы");
+  await click("Подробнее Steam Client Service");
+  assert.match(await sheet.innerText(), /Remote Procedure Call/);
+  await snap("service-detail");
+  await click("Готово");
+  await click("Охват проверки");
+  await snap("service-coverage");
+  await click("Готово");
+  await choice("Тип запуска", "Мои задания");
+  await checkbox("Выбрать доступные записи").check();
+  await page.locator(".launchFooter .accent").click();
+  await sheet.locator(".accent").click();
+  await sheet.getByText("Задание изменилось").waitFor();
+  assert.equal(
+    await sheet
+      .locator(".launchReview")
+      .filter({ hasText: "Выполнено" })
+      .count(),
+    1,
+  );
+  await snap("service-result");
+  await click("Готово");
+  await page
+    .locator(".bgItem")
+    .filter({ hasText: "Studio Updates" })
+    .getByRole("button", { name: "Включить", exact: true })
+    .click();
+  await sheet.locator(".accent").click();
+  await sheet.getByText("Выполнено").waitFor();
+  await click("Готово");
+  assert.equal(
+    await page
+      .locator(".bgItem")
+      .filter({ hasText: "Готово к запуску" })
+      .count(),
+    2,
+  );
+}
 async function health({ nav, page, click, snap, choice }) {
   await nav("Быстродействие");
   await click("Состояние ПК");
@@ -1077,7 +1179,7 @@ async function health({ nav, page, click, snap, choice }) {
   await page.locator(".bgItem").first().waitFor();
   await snap("background");
   await choice("Тип запуска", "Задания");
-  assert.equal(await page.locator(".bgItem").count(), 2);
+  assert.equal(await page.locator(".bgItem").count(), 4);
   await page.getByPlaceholder("Имя или путь").fill("OneDrive");
   assert.equal(await page.locator(".bgItem").count(), 1);
   await click("Состояние ПК");
@@ -1202,6 +1304,8 @@ async function international({ page, nav, click, snap, choice }) {
 }
 
 const scenarios = [
+  upkeep,
+  launchItems,
   widget,
   international,
   health,

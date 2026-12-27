@@ -22,7 +22,8 @@ function Get-CimInstance {
     'BatteryFullChargedCapacity' { [pscustomobject]@{InstanceName='BAT0';FullChargedCapacity=75} }
     'BatteryStaticData' { [pscustomobject]@{InstanceName='BAT0';DesignedCapacity=100} }
     'Win32_Service' {
-      [pscustomobject]@{DisplayName='Fixture service';PathName='"C:\Fixture Service\Run.exe" --private=sensitive';State='Stopped';StartMode='Manual'}
+      if ($Filter -eq "Name='WSearch'") {return [pscustomobject]@{Name='WSearch';StartMode='Disabled';State='Stopped'}}
+      [pscustomobject]@{Name='FixtureLaunch';DisplayName='Fixture service';PathName='"C:\Fixture Service\Run.exe" --private=sensitive';State='Stopped';StartMode='Manual'}
       [pscustomobject]@{DisplayName='System';PathName=($env:SystemRoot+'\system32\svchost.exe -k test')}
       [pscustomobject]@{DisplayName='Network';PathName='\\server\share\game.exe'}
       [pscustomobject]@{DisplayName='Null';PathName=$null}
@@ -30,7 +31,21 @@ function Get-CimInstance {
     default { throw 'Unexpected class' }
   }
 }
+function Get-Service {
+  [pscustomobject]@{Name='FixtureLaunch'; ServicesDependedOn=@([pscustomobject]@{DisplayName='Remote Procedure Call'});DependentServices=@([pscustomobject]@{DisplayName='Print Studio'})}
+}
+function Get-ScheduledTaskInfo {
+  param($InputObject)
+  if ($InputObject.TaskName -eq 'ScheduledDefrag'){return [pscustomobject]@{LastRunTime=[DateTime]::new(2025,5,3);LastTaskResult=0}}
+  [pscustomobject]@{LastRunTime=[DateTime]::new(1899,12,30)}
+}
 function Get-ScheduledTask {
+  param($TaskName,$TaskPath)
+  if($TaskName){
+     if($TaskName -eq 'SilentCleanup'){throw 'Not available'}
+     return [pscustomobject]@{TaskName=$TaskName;TaskPath=$TaskPath;State='Ready'}
+  }
+  if ($fixtureTasksUnavailable) {throw 'No scheduler'}
   if ($fixtureProvidersUnavailable) { throw 'Fixture unavailable' }
   [pscustomobject]@{TaskName='Fixture task';TaskPath='\Fixture\';State='Ready';Actions=@(
       @{Execute='D:\Tools\Run.exe';Arguments='sensitive'},@{Execute=$null}
@@ -62,6 +77,8 @@ $fixtureProvidersUnavailable = $false
 $priorRoot = $env:SystemRoot
 try {
   if (!$env:SystemRoot) { $env:SystemRoot='C:\Windows' }
+  $care = & (Join-Path $Root 'upkeep.ps1') | ConvertFrom-Json
+  Assert-CleanMyWindowsFixture ($care.search -eq 'Disabled' -and $care.tasks[0].last -gt 0 -and $null -eq $care.tasks[1].last -and $care.tasks[2].state -eq 'unknown') 'disabled indexer, maintenance schedule and unavailable procedure'
   $hardware = & (Join-Path $Root 'hardware.ps1') | ConvertFrom-Json
   Assert-CleanMyWindowsFixture ($hardware.disks.Count -eq 1 -and $hardware.disks[0].wear -eq 0 -and $hardware.gpus[0] -eq 'Test GPU') 'drive wear of zero and graphics adapter'
   Assert-CleanMyWindowsFixture ($hardware.batteryHealth -eq 75 -and $hardware.temperatures.Count -eq 1 -and $hardware.temperatures[0].value -eq 47.6) 'battery and sensor validity'
@@ -69,6 +86,38 @@ try {
   $list = $json | ConvertFrom-Json
   Assert-CleanMyWindowsFixture ($list.issues.Count -eq 0 -and $list.items.Count -eq 2 -and $json -notmatch 'sensitive') 'local services and tasks omit arguments and Windows entries'
   Assert-CleanMyWindowsFixture ($list.items[0].path -eq 'C:\Fixture Service\Run.exe' -and $list.items[1].path -eq 'D:\Tools\Run.exe') 'quoted and unquoted executable paths'
+  Assert-CleanMyWindowsFixture ($list.items[0].dependencies[0] -eq 'Remote Procedure Call' -and $list.items[0].dependents[0] -eq 'Print Studio' -and $list.excluded.task -eq 1 -and $list.excluded.service -eq 3) 'service dependencies and exact exclusions'
+  $fixtureTasksUnavailable=$true
+  $partial = & (Join-Path $Root 'background.ps1') | ConvertFrom-Json
+  Assert-CleanMyWindowsFixture ($partial.issues[0] -eq 'task' -and $partial.items.Count -eq 1 -and $partial.items[0].kind -eq 'service') 'task provider failure preserves services'
+  $fixtureTasksUnavailable=$false
+  & {
+     # Load the control flow against fake COM objects. No scheduled task or
+     # service can be created or changed by this test.
+     $priorApps=$env:LOCALAPPDATA
+     try {
+        $env:LOCALAPPDATA='C:\Users\Fixture\AppData\Local'
+        $null=. (Join-Path $Root 'background.ps1')
+        Assert-CleanMyWindowsFixture (!(Test-TaskLocation '\Microsoft\Windows\' 'Windows' 'C:\Windows\tool.exe')) 'OS task path blocked'
+        $exe=$env:LOCALAPPDATA+'\Studio\Studio.exe'
+        Assert-CleanMyWindowsFixture (Test-TaskLocation '\Studio\' 'Studio' $exe) 'local user executable'
+        $script:fixtureProof='a'*64
+        $script:fixtureTask=[pscustomobject]@{Path='\Studio\Studio';Enabled=$true}
+        $folder=[pscustomobject]@{}
+        Add-Member -InputObject $folder -MemberType ScriptMethod -Name GetTask -Value {param($n) $script:fixtureTask}
+        $fake=[pscustomobject]@{Folder=$folder}
+        Add-Member -InputObject $fake -MemberType ScriptMethod -Name GetFolder -Value {param($n) $this.Folder}
+        function Get-TaskProof {param($task,$id,$area,$name,$path) if ($id -eq 'owner' -and $task.Path -eq ($area+$name)) {$script:fixtureProof} }
+        $r=@{id=$script:fixtureProof;folder='\Studio\';name='Studio';path=$exe;enable=$false}
+        Assert-CleanMyWindowsFixture ((Set-ReviewedTaskState $fake 'other' $r) -eq 'changed' -and $script:fixtureTask.Enabled) 'principal changes block update'
+        $script:fixtureProof='b'*64
+        Assert-CleanMyWindowsFixture ((Set-ReviewedTaskState $fake 'owner' $r) -eq 'changed' -and $script:fixtureTask.Enabled) 'changed task definition held'
+        $r.id=$script:fixtureProof
+        Assert-CleanMyWindowsFixture ((Set-ReviewedTaskState $fake 'owner' $r) -eq 'ok' -and !$script:fixtureTask.Enabled) 'reviewed state disabled'
+        $r.enable=$true
+        Assert-CleanMyWindowsFixture ((Set-ReviewedTaskState $fake 'owner' $r) -eq 'ok' -and $script:fixtureTask.Enabled) 'reviewed state restored'
+     } finally {$env:LOCALAPPDATA=$priorApps}
+  }
   $items = @(& (Join-Path $Root 'packages.ps1') | ConvertFrom-Json)
   Assert-CleanMyWindowsFixture ($items.Count -eq 3 -and $items[0].name -eq 'Тестовая игра' -and $items[0].source -eq 'Xbox' -and !$items[0].block -and $items[1].block -eq 'system' -and $items[2].block -eq 'framework') 'MSIX name, game source and protected package labels'
   $env:CMW_PACKAGE_FULL='game_1_abc'

@@ -61,6 +61,87 @@ pub struct Product {
     user: bool,
 }
 
+/// Match by registered executable or unique installation directory. Names,
+/// publisher strings, common roots and ambiguous matches are not evidence.
+pub fn product_for<'a>(exe: &Path, products: &'a [Product]) -> Option<&'a Product> {
+    if !crate::protection::local_path(exe) {
+        return None;
+    }
+    let path = PathBuf::from(exe.to_str()?.to_lowercase());
+    let mut matched = None;
+    let mut score = 0;
+    for app in products {
+        let rank = if !app.start.as_os_str().is_empty()
+            && path == Path::new(&app.start.to_string_lossy().to_lowercase())
+        {
+            usize::MAX
+        } else {
+            if !crate::protection::local_path(&app.install) {
+                continue;
+            }
+            let root = PathBuf::from(app.install.to_string_lossy().to_lowercase());
+            if !path.starts_with(&root) || root.components().count() < 4 {
+                continue;
+            }
+            let name = root.file_name()?.to_str()?;
+            if [
+                "windows",
+                "users",
+                "program files",
+                "program files (x86)",
+                "common files",
+                "appdata",
+                "local",
+                "roaming",
+                "programs",
+                "programdata",
+                "temp",
+                "desktop",
+                "downloads",
+            ]
+            .contains(&name)
+            {
+                continue;
+            }
+            root.components().count()
+        };
+        if rank > score {
+            matched = Some(app);
+            score = rank
+        } else if rank == score {
+            matched = None
+        }
+    }
+    matched
+}
+#[test]
+fn product_match_requires_unique_absolute_path() {
+    let dir = tempfile::tempdir().unwrap();
+    let folder = dir.path().join("Programs").join("Sample");
+    let file = folder.join("Run.exe");
+    let p = Product {
+        name: "App".into(),
+        install: folder,
+        ..Default::default()
+    };
+    assert_eq!(product_for(&file, std::slice::from_ref(&p)), Some(&p));
+    assert_eq!(
+        product_for(
+            &dir.path().join("Programs").join("Sample2").join("Run.exe"),
+            std::slice::from_ref(&p)
+        ),
+        None
+    );
+    let list = [p.clone(), p.clone()];
+    assert_eq!(product_for(&file, &list), None);
+    assert_eq!(product_for(Path::new("Run.exe"), &list), None);
+    let exact = Product {
+        start: file.clone(),
+        name: "Exact".into(),
+        ..Default::default()
+    };
+    assert_eq!(product_for(&file, &[p, exact]).unwrap().name, "Exact");
+}
 #[derive(Clone, Debug)]
 struct Entry {
     path: PathBuf,

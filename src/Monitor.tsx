@@ -5,7 +5,6 @@ import {
   ArrowUp,
   BatteryCharging,
   ChevronRight,
-  Clock3,
   Cpu,
   MemoryStick,
   Monitor as Display,
@@ -21,14 +20,13 @@ import {
   PackageMinus,
   Check,
   HardDrive,
-  Search,
 } from "./Glyphs";
 import { call, preview, size, date, type Info } from "./api";
 import { tr, locale, useLanguage } from "./i18n";
 import { useTheme } from "./theme";
 import { RailIcon } from "./Scene";
 import { DriveGlyph } from "./StorageArt";
-import { Select, ScrollBox } from "./Controls";
+import { ScrollBox } from "./Controls";
 import {
   memory,
   pct,
@@ -606,145 +604,6 @@ export function Health({
   );
 }
 
-type Item = {
-  kind: "service" | "task";
-  name: string;
-  path: string;
-  state: string;
-  start: string;
-};
-function serviceTerm(text: string) {
-  const labels: Record<string, string> = {
-    Running: tr("Работает"),
-    Stopped: tr("Остановлено"),
-    Paused: tr("Пауза"),
-    Disabled: tr("Отключено"),
-    Ready: tr("Готово к запуску"),
-    Queued: tr("В очереди"),
-    Unknown: tr("Неизвестно"),
-    Auto: tr("Автоматически"),
-    Manual: tr("Вручную"),
-  };
-  return labels[text] ?? text;
-}
-export function Background() {
-  const [list, set] = useState<{ items: Item[]; issues: string[] }>();
-  const [filter, select] = useState("all");
-  const [query, search] = useState("");
-  const [loading, busy] = useState(false);
-  const [failed, warn] = useState("");
-  async function scan() {
-    busy(true);
-    warn("");
-    try {
-      set(await call("background_items"));
-    } catch (e) {
-      warn(String(e));
-    } finally {
-      busy(false);
-    }
-  }
-  useEffect(() => {
-    void scan();
-  }, []);
-  const rows = (list?.items ?? [])
-    .filter(
-      (i) =>
-        (filter === "all" || i.kind === filter) &&
-        [i.name, i.path, serviceTerm(i.state)]
-          .join(" ")
-          .toLowerCase()
-          .includes(query.trim().toLowerCase()),
-    )
-    .sort((a, b) => a.name.localeCompare(b.name, locale()));
-  const source = (id: string) =>
-    id === "service" ? tr("Службы") : tr("Задания");
-  const hint = tr("Имя или путь");
-  return (
-    <>
-      <div className="tools">
-        <b>
-          {tr("Фоновые элементы")}{" "}
-          <span className="quantity">{rows.length}</span>
-        </b>
-        <label className="search">
-          <Search size={16} />
-          <input
-            aria-label={hint}
-            placeholder={hint}
-            value={query}
-            onChange={(e) => search(e.target.value)}
-          />
-        </label>
-        <Select
-          label={tr("Тип запуска")}
-          options={{
-            all: tr("Все типы"),
-            service: source("service"),
-            task: source("task"),
-          }}
-          change={select}
-          value={filter}
-        />
-        <button
-          className="plain"
-          disabled={loading}
-          onClick={scan}
-          aria-label={tr("Обновить список")}
-        >
-          <RefreshCw size={17} />
-        </button>
-      </div>
-      {failed && (
-        <div className="warn" role="alert">
-          {failed}
-        </div>
-      )}
-      {list && list.issues.length > 0 && (
-        <small>
-          {tr("Нет доступа к разделам") +
-            " " +
-            list.issues.map(source).join(", ")}
-        </small>
-      )}
-      <ScrollBox label={tr("Службы и задания")}>
-        {rows.map((entry, i) => (
-          <div className="line bgItem" key={i}>
-            {entry.kind === "task" ? (
-              <Clock3 size={20} />
-            ) : (
-              <Activity size={20} />
-            )}
-            <span className="text">
-              <b title={entry.name}>{entry.name}</b>
-              <small title={entry.path}>{entry.path}</small>
-            </span>
-            <small title={entry.start}>
-              {entry.kind === "service"
-                ? source(entry.kind) + " " + serviceTerm(entry.start)
-                : source(entry.kind)}
-            </small>
-            <b>{serviceTerm(entry.state)}</b>
-          </div>
-        ))}
-        {!rows.length && (
-          <div className="empty" role="status">
-            {loading
-              ? tr("Получаем сведения…")
-              : failed
-                ? tr("Попробуйте обновить список")
-                : tr("Нет записей")}
-          </div>
-        )}
-      </ScrollBox>
-      <small className="backgroundNote">
-        {tr(
-          "Только просмотр. Показаны службы и задания с EXE за пределами папки Windows.",
-        )}
-      </small>
-    </>
-  );
-}
 export function Hints({
   sys,
   monitor,

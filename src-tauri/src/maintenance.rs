@@ -1,8 +1,35 @@
 use super::{busy, diagnostics, Store};
-use cleanmywindows::{recycle, volumes, Outcome};
+use cleanmywindows::{recycle, upkeep, volumes, Outcome};
 use std::collections::HashSet;
 use tauri::{AppHandle, Manager};
 
+#[tauri::command]
+pub async fn upkeep_status() -> Result<serde_json::Value, String> {
+    tauri::async_runtime::spawn_blocking(|| diagnostics::query(include_str!("upkeep.ps1"), 20))
+        .await
+        .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn upkeep_space(
+    app: AppHandle,
+    ids: HashSet<String>,
+) -> Result<upkeep::Estimate, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let files = state
+            .files
+            .try_lock()
+            .map_err(|_| busy())?
+            .iter()
+            .filter(|i| ids.contains(&i.id))
+            .cloned()
+            .collect::<Vec<_>>();
+        let protections = state.exclusions()?.clone();
+        Ok(upkeep::estimate(&files, &ids, &protections))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
 fn shell_items(selected: &[recycle::Item]) -> Result<recycle::Review, String> {
     let input =
         serde_json::to_vec(&serde_json::json!({"selected":selected})).map_err(|_| busy())?;
@@ -36,8 +63,10 @@ pub async fn bin_remove(app: AppHandle, ids: HashSet<String>) -> Result<Outcome,
         let mut review = state.recycled.try_lock().map_err(|_| busy())?;
         let protection = state.exclusions()?;
         let selected = review.request(&ids, &protection.for_scope("resources"))?;
+        let snapshot = upkeep::Snapshot::capture(selected.iter().map(|r| r.location.as_path()));
         let response = shell_items(&selected)?;
-        let result = review.confirm(&selected, response.success);
+        let mut result = review.confirm(&selected, response.success);
+        result.volumes = snapshot.finish();
         if !result.success.is_empty() {
             if let Ok(mut disk) = state.disk.try_lock() {
                 *disk = None

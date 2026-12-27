@@ -186,6 +186,17 @@ export function ActivityReport({
         {e.id && " " + e.id}
       </small>
       <p>{activityDetail(e)}</p>
+      {e.volumes?.map((v) => (
+        <div className="line driveMeasure" key={v.drive}>
+          <b>{v.drive}</b>
+          <span>
+            {tr("Свободно до")} <b>{size(v.before)}</b>
+          </span>
+          <span>
+            {tr("После")} <b>{size(v.after)}</b>
+          </span>
+        </div>
+      ))}
       {!!rows.length && (
         <>
           <div className="line auditHead">
@@ -210,7 +221,7 @@ export function ActivityReport({
           {shown.slice(0, limit).map((r, i) => (
             <div key={i} className="line">
               <small>
-                #{r.ordinal}
+                {r.ordinal}
                 {(r.count ?? 1) > 1 ? "–" + (r.ordinal! + r.count! - 1) : ""}
               </small>
               <span className="text">

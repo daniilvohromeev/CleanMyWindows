@@ -1,3 +1,4 @@
+pub mod background;
 pub mod catalog;
 pub mod cleanup;
 pub mod library;
@@ -7,6 +8,7 @@ pub mod monitor;
 pub mod recycle;
 pub mod resources;
 pub mod software;
+pub mod upkeep;
 pub mod volumes;
 pub mod winget;
 use serde::{Deserialize, Serialize};
@@ -88,6 +90,7 @@ pub struct Report {
 }
 #[derive(Default, Serialize)]
 pub struct Outcome {
+    pub volumes: Vec<upkeep::Change>,
     pub before: Option<u64>,
     pub after: Option<u64>,
     pub success: Vec<String>,

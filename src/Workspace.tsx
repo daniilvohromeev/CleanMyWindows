@@ -20,7 +20,6 @@ import {
   RefreshCw,
   Trash2,
   X,
-  Layers,
   ScanSearch,
 } from "./Glyphs";
 import { call, size, sum, type Outcome, type Info } from "./api";
@@ -41,15 +40,6 @@ type Found = {
   excluded: { path: string; reason: string; proof?: string }[];
   skipped: number;
   limited: boolean;
-};
-type Login = {
-  broken?: boolean;
-  id: string;
-  name: string;
-  location: string;
-  source: string;
-  editable: boolean;
-  enabled: boolean | null;
 };
 type Task = {
   id: string;
@@ -770,7 +760,8 @@ export function Remnants({
   );
 }
 
-export type Mode = "overview" | "startup" | "task" | "health" | "background";
+export type Mode =
+  "overview" | "startup" | "task" | "health" | "background" | "upkeep";
 export function PerformanceTabs({
   mode,
   open,
@@ -787,6 +778,7 @@ export function PerformanceTabs({
           ["task", tr("Диспетчер задач")],
           ["health", tr("Состояние ПК")],
           ["background", tr("Фоновые элементы")],
+          ["upkeep", tr("Обслуживание")],
         ] as const
       ).map(([m, label]) => (
         <button
@@ -801,14 +793,10 @@ export function PerformanceTabs({
   );
 }
 export function Performance({
-  mode,
   open,
-  record,
   notify,
-  refresh,
-}: Common & { mode: Mode; open: (m: Mode) => void; refresh: () => void }) {
-  const [tasks, setTasks] = useState<Task[]>([]),
-    [entries, setEntries] = useState<Login[]>([]);
+}: Pick<Common, "notify"> & { open: (m: Mode) => void }) {
+  const [tasks, setTasks] = useState<Task[]>([]);
   const [query, search] = useState(""),
     [sort, order] = useState("ram");
   const [pending, ask] = useState<{
@@ -825,8 +813,7 @@ export function Performance({
     if (loading.current) return;
     loading.current = true;
     try {
-      if (mode === "startup") setEntries(await call<Login[]>("startup_list"));
-      else setTasks(await call<Task[]>("task_list"));
+      setTasks(await call<Task[]>("task_list"));
       setError("");
       setReady(true);
     } catch (e) {
@@ -837,13 +824,11 @@ export function Performance({
   }
   useEffect(() => {
     read();
-    if (mode === "task") {
-      const i = setInterval(() => {
-        if (!document.hidden) void read();
-      }, 3000);
-      return () => clearInterval(i);
-    }
-  }, [mode]);
+    const i = setInterval(() => {
+      if (!document.hidden) void read();
+    }, 3000);
+    return () => clearInterval(i);
+  }, []);
   const found = (text: string) =>
     text.toLowerCase().includes(query.trim().toLowerCase());
   const matching = tasks
@@ -855,29 +840,6 @@ export function Performance({
           ? (b.cpu ?? -1) - (a.cpu ?? -1)
           : (b.size ?? -1) - (a.size ?? -1),
     );
-  function login(e: Login, action: string) {
-    const remove = action === "remove",
-      verb = remove
-        ? tr("Убрать")
-        : action === "enable"
-          ? tr("Включить")
-          : tr("Отключить");
-    ask({
-      title: verb + " «" + e.name + "»?",
-      caption: remove ? tr("Убрать из автозагрузки") : verb,
-      info: remove
-        ? tr(
-            "Будет удалена только запись запуска или ярлык. Сама программа останется на компьютере. Отменить удаление записи нельзя.",
-          )
-        : tr("Изменение вступит в силу при следующем входе в Windows."),
-      act: async () => {
-        await call("startup_change", { id: e.id, action });
-        record(tr("Автозагрузка"), e.name + " " + verb);
-        refresh();
-        await read();
-      },
-    });
-  }
   function closeTask(t: Task) {
     ask({
       title: tr("Закрыть ") + t.name + "?",
@@ -895,35 +857,24 @@ export function Performance({
       },
     });
   }
-  const visible = entries.filter((e) =>
-    found(e.name + " " + tr(e.source) + " " + e.location),
-  );
   return (
     <>
-      <PerformanceTabs mode={mode} open={open} />
+      <PerformanceTabs mode="task" open={open} />
       <div className="tools">
         <b>
-          {mode === "startup"
-            ? tr("Записи входа ") + visible.length
-            : tr("Процессы ") + matching.length}
+          {tr("Процессы")} <span className="quantity">{matching.length}</span>
         </b>
-        <Find
-          query={query}
-          change={search}
-          hint={mode === "task" ? tr("Имя или PID") : tr("Найти запись")}
+        <Find query={query} change={search} hint={tr("Имя или PID")} />
+        <Select
+          label={tr("Сортировка")}
+          value={sort}
+          change={order}
+          options={{
+            ram: tr("По памяти"),
+            cpu: tr("По процессору"),
+            name: tr("По имени"),
+          }}
         />
-        {mode === "task" && (
-          <Select
-            label={tr("Сортировка")}
-            value={sort}
-            change={order}
-            options={{
-              ram: tr("По памяти"),
-              cpu: tr("По процессору"),
-              name: tr("По имени"),
-            }}
-          />
-        )}
         <button
           className="plain"
           aria-label={tr("Обновить список")}
@@ -933,98 +884,51 @@ export function Performance({
         </button>
       </div>
       {error && <p className="warn">{error}</p>}
-      <ScrollBox
-        label={mode === "startup" ? tr("Записи входа") : tr("Процессы")}
-      >
+      <ScrollBox label={tr("Процессы")}>
         {!ready && !error && (
           <div className="empty">{tr("Читаем данные Windows…")}</div>
         )}
-        {ready && !(mode === "startup" ? visible.length : matching.length) && (
+        {ready && !matching.length && (
           <div className="empty">{tr("Нет записей")}</div>
         )}
-        {mode === "startup"
-          ? visible.map((e) => (
-              <div key={e.id} className="line loginRow">
-                <Layers size={20} />
-                <div className="text">
-                  <b>{e.name}</b>
-                  <small title={tr(e.location)}>
-                    {e.broken ? tr("Файл запуска не найден ") : ""}
-                    {tr(e.source)} {tr(e.location)}
-                  </small>
-                </div>
-                <small>
-                  {e.enabled === null
-                    ? tr("Неизвестно")
-                    : e.enabled
-                      ? tr("Включено")
-                      : tr("Отключено")}
-                </small>
-                {e.editable ? (
-                  <>
-                    <button
-                      disabled={working}
-                      className="soft"
-                      onClick={() => login(e, e.enabled ? "disable" : "enable")}
-                    >
-                      {e.enabled ? tr("Отключить") : tr("Включить")}
-                    </button>
-                    <button
-                      className="plain"
-                      disabled={working}
-                      aria-label={tr("Убрать ") + e.name}
-                      title={tr("Убрать из автозагрузки")}
-                      onClick={() => login(e, "remove")}
-                    >
-                      <Trash2 size={17} />
-                    </button>
-                  </>
-                ) : (
-                  <span className="readonly">
-                    <LockKeyhole size={15} />
-                    {tr("Только чтение")}
-                  </span>
-                )}
-              </div>
-            ))
-          : matching.map((t) => (
-              <div key={t.id} className="line taskRow">
-                <div className="text">
-                  <b title={t.path}>{t.name}</b>
-                  <small>PID {t.pid}</small>
-                </div>
-                <small>
-                  CPU{" "}
-                  {t.cpu === null
-                    ? "—"
-                    : t.cpu.toLocaleString(locale(), {
-                        maximumFractionDigits: 1,
-                      }) + "%"}
-                </small>
-                <b>{t.size === null ? "—" : size(t.size)}</b>
-                {t.closable ? (
-                  <button className="soft" onClick={() => closeTask(t)}>
-                    {tr("Закрыть")}
-                  </button>
-                ) : (
-                  <span
-                    className="readonly"
-                    title={tr("Системный процесс или нет доступного окна")}
-                  >
-                    <LockKeyhole size={16} />
-                  </span>
-                )}
-              </div>
-            ))}
+        {matching.map((t) => (
+          <div key={t.id} className="line taskRow">
+            <div className="text">
+              <b title={t.path}>{t.name}</b>
+              <small>PID {t.pid}</small>
+            </div>
+            <small>
+              CPU{" "}
+              {t.cpu === null
+                ? "—"
+                : t.cpu.toLocaleString(locale(), {
+                    maximumFractionDigits: 1,
+                  }) + "%"}
+            </small>
+            <b>{t.size === null ? "—" : size(t.size)}</b>
+            {t.closable ? (
+              <button
+                disabled={working}
+                className="soft"
+                onClick={() => closeTask(t)}
+              >
+                {tr("Закрыть")}
+              </button>
+            ) : (
+              <span
+                className="readonly"
+                title={tr("Системный процесс или нет доступного окна")}
+              >
+                <LockKeyhole size={16} />
+              </span>
+            )}
+          </div>
+        ))}
       </ScrollBox>
       <small>
-        {mode === "startup"
-          ? tr(
-              "Личные записи Run и ярлыки. Общие и защищённые записи доступны только для просмотра.",
-            )
-          : tr(
-              "Обновление каждые 3 секунды. Закрыть можно свои приложения с окнами.",
-            )}
+        {tr(
+          "Обновление каждые 3 секунды. Закрыть можно свои приложения с окнами.",
+        )}
       </small>
       {pending && (
         <Confirm

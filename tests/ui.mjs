@@ -493,11 +493,17 @@ async function run(width, height, theme) {
     await click("Автозагрузка");
     await snap("startup");
     await click("Отключить");
-    await page.locator("dialog .danger").click();
+    await page
+      .getByRole("dialog", { name: "Отключить?", exact: true })
+      .getByRole("button", { name: "Отключить", exact: true })
+      .click();
     await wait(100);
     assert.equal(await page.getByText("Отключено", { exact: true }).count(), 2);
     await click("Включить");
-    await page.locator("dialog .danger").click();
+    await page
+      .getByRole("dialog", { name: "Включить?", exact: true })
+      .getByRole("button", { name: "Включить", exact: true })
+      .click();
     await click("Убрать Discord");
     await click("Убрать из автозагрузки");
     await button("Убрать Discord").waitFor({ state: "detached" });

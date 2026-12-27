@@ -1,3 +1,5 @@
+import { Upkeep } from "./Upkeep";
+import { LaunchItems } from "./LaunchItems";
 import {
   ScanOptions,
   ResetScan,
@@ -35,13 +37,7 @@ import {
 } from "./Privacy";
 import { MonitorSettings } from "./MonitorSettings";
 import { useMonitor } from "./monitoring";
-import {
-  TrayWidget,
-  Health,
-  Background,
-  Hints,
-  WidgetPreview,
-} from "./Monitor";
+import { TrayWidget, Health, Hints, WidgetPreview } from "./Monitor";
 import { HistoryPrefs } from "./Growth";
 import { FolderGlyph, StoragePaint } from "./StorageArt";
 import { CarePlan, Explain, scopeLabel } from "./Care";
@@ -945,6 +941,7 @@ function App() {
         deleting ? done.size : 0,
         fileResults(picked, result),
         action === "release" ? sum(picked) : undefined,
+        result.volumes,
       );
       if (action === "release")
         notify(cloudDetail(receipts.track(id, picked, result)));
@@ -2231,17 +2228,45 @@ function App() {
     );
   }
   function system() {
-    if (page === "speed" && (mode === "health" || mode === "background"))
+    if (page === "speed" && mode === "upkeep")
+      return (
+        <>
+          {title(tr("Обслуживание компьютера"))}
+          <PerformanceTabs mode={mode} open={setMode} />
+          <Upkeep
+            history={log}
+            sys={sys}
+            report={report}
+            launch={launch}
+            open={(key) => {
+              if (key === "startup") manage("startup");
+              else if (key === "bins") shortcutAction(key);
+              else go(key);
+            }}
+          />
+        </>
+      );
+    if (
+      page === "speed" &&
+      (mode === "health" || mode === "background" || mode === "startup")
+    )
       return (
         <>
           {title(
             mode === "health"
               ? tr("Показатели в реальном времени")
-              : tr("Службы и задания вне папки Windows"),
+              : mode === "startup"
+                ? tr("Управление запуском при входе в Windows")
+                : tr("Службы и задания вне папки Windows"),
           )}
           <PerformanceTabs mode={mode} open={setMode} />
-          {mode === "background" ? (
-            <Background />
+          {mode !== "health" ? (
+            <LaunchItems
+              key={mode}
+              startup={mode === "startup"}
+              refresh={info}
+              record={record}
+            />
           ) : (
             <Health
               opts={monitor.opts}
@@ -2258,19 +2283,8 @@ function App() {
     if (page === "speed" && mode !== "overview")
       return (
         <>
-          {title(
-            mode === "startup"
-              ? tr("Управление запуском при входе в Windows")
-              : tr("Использование памяти и процессора"),
-          )}
-          <Performance
-            key={mode}
-            mode={mode}
-            open={setMode}
-            refresh={info}
-            notify={notify}
-            record={record}
-          />
+          {title(tr("Использование памяти и процессора"))}
+          <Performance open={setMode} notify={notify} />
         </>
       );
     return (
@@ -2562,8 +2576,8 @@ function App() {
             tool={diagnostic}
             progress={progress}
             lock={setBusy}
-            done={(title, detail) => {
-              record(title, detail);
+            done={(title, detail, volumes) => {
+              record(title, detail, 0, 0, [], undefined, volumes);
               notify(tr("Готово"));
               setDisk(undefined);
               void info();
@@ -3327,10 +3341,15 @@ function App() {
                         new Set([...prev].filter((id) => !done.has(id))),
                     );
                   }
-                  record(tr("План действий"), detail, bytes, done.size, [
-                    ...fileResults(entries, result),
-                    ...extra,
-                  ]);
+                  record(
+                    tr("План действий"),
+                    detail,
+                    bytes,
+                    done.size,
+                    [...fileResults(entries, result), ...extra],
+                    undefined,
+                    result?.volumes,
+                  );
                   void info();
                 }}
               />

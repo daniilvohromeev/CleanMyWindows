@@ -1571,4 +1571,111 @@ export const en: Record<string, string> = {
     "Files remain on disk. Disable download confirmation in the extension to stop adding new fingerprints.",
   "Код сопряжения, локальные отпечатки загрузок и сводка будут удалены. Расширение можно отключить в самом браузере.":
     "This removes pairing data, local download fingerprints and the summary. Disable the extension itself in your browser.",
+  Состояние: "State",
+  Подробнее: "Details",
+  "Применяем…": "Applying…",
+  Издатель: "Publisher",
+  "Состав заданий изменился. Обновите список.":
+    "The scheduled tasks changed. Refresh the list.",
+  "Диск недоступен": "Drive unavailable",
+  "Путь не проверен": "Path unverified",
+  "Запись действует для всех пользователей.":
+    "This entry applies to all users.",
+  "Защищённая запись или исключение.": "Protected or excluded entry.",
+  "Принадлежность или состояние не подтверждены.":
+    "Ownership or state is unverified.",
+  "Связанная программа": "Associated app",
+  "Не удалось определить": "Could not identify",
+  "Файл запуска": "Launch file",
+  "Тип запуска службы": "Service startup",
+  "Требуются для работы": "Requires",
+  "Зависимостей нет": "No dependencies",
+  "Зависят от службы": "Dependent services",
+  "Других служб нет": "None",
+  "Остановка службы может прервать работу других программ. Изменения служб здесь недоступны.":
+    "Stopping a service can interrupt other apps. This view cannot change services.",
+  "Доступны только личные задания с одним проверенным файлом запуска и обычными правами.":
+    "Only your own tasks with one verified executable and standard privileges can be changed.",
+  "Задание изменилось": "Task changed",
+  "Все состояния": "All states",
+  Сломанные: "Broken",
+  "Не проверены": "Unverified",
+  "Мои задания": "My tasks",
+  "Выбрать доступные записи": "Select editable entries",
+  "Отбор и сортировка": "Filters and sorting",
+  "Область запуска": "Startup scope",
+  "Все владельцы": "All owners",
+  "В обратном порядке": "Reverse name order",
+  "Сначала включённые": "Enabled first",
+  "Скрыто фильтром": "Hidden by filters",
+  "Включить выбранные": "Enable selected",
+  "Отключить выбранные": "Disable selected",
+  "Личные записи можно отключить и вернуть. Выберите имя для просмотра источника.":
+    "Personal entries can be disabled and restored. Select a name to review its source.",
+  "Управляйте личными заданиями. Для служб доступны сведения о зависимостях.":
+    "Manage your tasks. Inspect services to see their dependencies.",
+  "Охват проверки": "Scan coverage",
+  "За один раз можно изменить до 100 записей.":
+    "Change up to 100 entries at a time.",
+  "Показываем службы и задания с локальным EXE вне папки Windows. Не включаем задания Microsoft и действия без понятного пути. У задания может быть несколько действий.":
+    "This list covers services and tasks with a local executable outside Windows. Microsoft tasks and actions without a clear path are omitted. Tasks may have multiple actions.",
+  "Не входят в список": "Omitted",
+  "Связи с пакетами Microsoft Store недоступны.":
+    "Microsoft Store package associations are unavailable.",
+  "Windows не предоставила доступ к изменению заданий.":
+    "Windows did not provide access to change tasks.",
+  "Изменить можно только состояние личного задания с обычными правами и одним проверенным файлом. Новые задачи не создаются.":
+    "Only your existing standard-privilege tasks with a single verified executable can change state. No tasks are created.",
+  "Результат изменений": "Results",
+  "Изменится состояние выбранных заданий планировщика. Запускать или останавливать программы не будем. Состояние можно вернуть здесь.":
+    "Only the selected scheduled tasks will change state. No app will be started or stopped. Restore the state here at any time.",
+  "Часть выбранных записей скрыта фильтром. Проверьте весь список.":
+    "Some selected entries are hidden by filters. Review the entire list.",
+  Вернуть: "Restore",
+  "К очистке": "Review cleanup",
+  "Обслуживание компьютера": "PC maintenance",
+  "Пропуск сохранён до закрытия страницы.":
+    "The skip lasts until this page is closed.",
+  "Снова проверить доступные источники": "Review available sources again",
+  "Не найдены файлы запуска": "Missing launch files",
+  "Оптимизация дисков": "Optimize drives",
+  "Очистка компонентов Windows": "Windows component cleanup",
+  "Очистка диска": "Disk cleanup",
+  "Рекомендации на неделю": "This week",
+  "Скрыть отложенные": "Hide postponed",
+  Отложенные: "Postponed",
+  Обслуживание: "Maintenance",
+  "Сейчас дополнительных действий не требуется.":
+    "No further tasks are due right now.",
+  Вернётся: "Returns",
+  "Нет записи в истории": "No history yet",
+  Пропустить: "Skip",
+  "Сколько места можно освободить": "Space you can free",
+  "Проверка покажет доступные временные файлы.":
+    "Scan to find temporary files that can be removed.",
+  "Оценка по занятому месту. Файлы с жёсткими ссылками, защищённые и изменившиеся файлы исключены.":
+    "Estimate based on disk allocation. Hard links, protected files and changed files are excluded.",
+  "Последний замер": "Last measurement",
+  "Свободно до": "Free before",
+  После: "After",
+  "На разницу могут влиять другие программы.":
+    "Other apps can affect this change.",
+  "По расписанию Windows": "Managed by Windows",
+  "Последний запуск": "Last run",
+  "Нет сведений о запуске": "No run time reported",
+  "Память Windows": "Windows storage",
+  "Индекс поиска": "Search index",
+  "Служба Windows Search отключена": "Windows Search is disabled",
+  "Как перестроить индекс": "How to rebuild",
+  "Расписание задаёт Windows. Приложение не создаёт фоновых заданий.":
+    "Windows sets the schedule. The app creates no background tasks.",
+  "Перестройка индекса": "Rebuild the search index",
+  "Открыть параметры индексации": "Open Indexing Options",
+  "Откройте «Дополнительно» в параметрах индексации Windows. Выберите «Перестроить», только если поиск перестал находить нужные файлы.":
+    "In Windows Indexing Options choose Advanced. Select Rebuild only if search no longer finds the files you need.",
+  "Во время перестройки может возрасти нагрузка на диск и процессор. Результаты поиска временно будут неполными.":
+    "Rebuilding may increase disk and CPU usage. Search results will be incomplete for a while.",
+  "Проверить файлы и программы": "Review files and apps",
+  "Записи без файла запуска": "Entries missing a launch file",
+  "Открыть в Windows": "Open in Windows",
 };

@@ -26,7 +26,8 @@ struct LeftoverScan {
 #[derive(Default)]
 struct Store {
     hardware: Mutex<()>,
-    background: Mutex<()>,
+    background: Mutex<background::Inventory>,
+    startup: Mutex<()>,
     recent: Mutex<Vec<privacy::Recent>>,
     browser: Mutex<browser::Bridge>,
     measurements: Mutex<software::Measurements>,
@@ -470,12 +471,12 @@ async fn apply(
         } else {
             Vec::new()
         };
-        let volume = source
-            .as_ref()
-            .map(|s| s.drive.clone())
-            .or_else(|| disk::system_root().ok());
-        let measure = || volume.as_deref().and_then(volumes::space).map(|a| a.0);
-        let before = measure();
+        let snapshot = upkeep::Snapshot::capture(
+            current
+                .iter()
+                .filter(|i| ids.contains(&i.id))
+                .map(|i| i.path.as_path()),
+        );
         let mut result = if action == "release" {
             state.receipts.try_lock().map_err(|_| busy())?.release(
                 &mut current,
@@ -500,8 +501,11 @@ async fn apply(
                 _ => return Err("Неизвестное действие".into()),
             }
         };
-        result.before = before;
-        result.after = measure();
+        result.volumes = snapshot.finish();
+        if let [v] = result.volumes.as_slice() {
+            result.before = Some(v.before);
+            result.after = Some(v.after);
+        }
         if !result.success.is_empty() {
             *disk = None;
         }
@@ -567,6 +571,17 @@ async fn launch(target: String, id: Option<String>, app: tauri::AppHandle) -> Re
             "updates" => "ms-windows-store://downloadsandupdates",
             "windows" => "ms-settings:windowsupdate",
             "storage" => "ms-settings:storagesense",
+            "indexing" => {
+                win("System32/control.exe")
+                    .args(["/name", "Microsoft.IndexingOptions"])
+                    .spawn()
+                    .map_err(|_| error)?;
+                return Ok(());
+            }
+            "optimize" => {
+                win("System32/dfrgui.exe").spawn().map_err(|_| error)?;
+                return Ok(());
+            }
             "temporary" => "ms-settings:storagesense",
             "privacy" => "ms-settings:privacy-general",
             "camera" => "ms-settings:privacy-webcam",
@@ -953,16 +968,36 @@ async fn delete_remnants(
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
-async fn startup_list() -> Result<Vec<startup::Entry>, String> {
-    tauri::async_runtime::spawn_blocking(startup::list)
-        .await
-        .map_err(|e| e.to_string())?
+async fn startup_list(app: tauri::AppHandle) -> Result<Vec<startup::Entry>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let mut entries = startup::list()?;
+        let rules = app.state::<Store>().exclusions()?.for_scope("apps");
+        for e in &mut entries {
+            e.check(&rules);
+        }
+        Ok(entries)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 #[tauri::command]
-async fn startup_change(id: String, action: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || startup::change(&id, &action))
-        .await
-        .map_err(|e| e.to_string())?
+async fn startup_change(app: tauri::AppHandle, id: String, action: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let _lock = state.startup.try_lock().map_err(|_| busy())?;
+        let guard = state.exclusions()?;
+        let mut entry = startup::list()?
+            .into_iter()
+            .find(|e| e.id == id)
+            .ok_or("Запись изменилась. Обновите список.")?;
+        entry.check(&guard.for_scope("apps"));
+        if !entry.editable {
+            return Err("Системная запись доступна только для просмотра".into());
+        }
+        startup::change(&id, &action)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 async fn task_list(app: tauri::AppHandle) -> Result<Vec<tasks::Task>, String> {
@@ -1066,7 +1101,11 @@ fn main() {
             diagnostics::disk_growth,
             diagnostics::clear_growth,
             diagnostics::hardware_info,
+            maintenance::upkeep_status,
+            maintenance::upkeep_space,
             diagnostics::background_items,
+            diagnostics::background_change,
+            diagnostics::launch_folder,
             diagnostics::clear_observed,
             applications::registered_apps,
             applications::app_observe,
