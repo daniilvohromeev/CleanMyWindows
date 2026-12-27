@@ -1,5 +1,6 @@
 import { VolumeWidget, Removable } from "./Volumes";
-import { NoticeList } from "./Notices";
+import { healthStatus } from "./signalText";
+import type { Assessment } from "./assessment";
 import { useEffect, useId, useState, useRef } from "react";
 import { Readings, readingTitle, ReadingSheet, type Reading } from "./Readings";
 import { listen } from "@tauri-apps/api/event";
@@ -30,11 +31,10 @@ import {
   X,
   AlertTriangle,
   Plug,
-  PackageMinus,
   Check,
   HardDrive,
 } from "./Glyphs";
-import { call, preview, size, date, type Info } from "./api";
+import { call, preview, size, date } from "./api";
 import { tr, locale, useLanguage } from "./i18n";
 import { useTheme } from "./theme";
 import { RailIcon } from "./Scene";
@@ -568,7 +568,7 @@ export function TrayWidget({
   );
 }
 
-type Hardware = {
+export type Hardware = {
   gpus: string[];
   disks: (Track & {
     volumes?: string[];
@@ -742,17 +742,24 @@ export function Health({
   monitor,
   initial,
   manage,
+  health,
+  details,
+  show,
+  readings,
   disk,
   changed,
 }: {
   monitor: MonitorController;
+  health: Assessment;
+  details?: Hardware;
+  show: (v: Hardware) => void;
+  readings: ReturnType<typeof useSamples>;
   initial?: Reading;
   manage: (r: string) => void;
   disk: (source: Source) => void;
   changed: (result?: import("./api").Outcome) => void;
 }) {
-  const { values, sample, issue, drives } = useSamples();
-  const [details, show] = useState<Hardware>();
+  const { values, sample, issue, drives } = readings;
   const [external, chooseDrive] = useState<Source>(),
     [ejected, forget] = useState("");
   const { opts } = monitor;
@@ -774,22 +781,8 @@ export function Health({
   }, []);
   const [reading, lock] = useState(false);
   const [failed, warn] = useState("");
-  const ram = memory(sample);
-  const low = drives?.filter((d) => spaceStatus(opts, d)) ?? [];
-  const high = ram != null && ram >= opts.memoryPercent;
-  const failing = details?.disks.some((d) =>
-    /^(warning|unhealthy)$/i.test(d.health),
-  );
-  const attention = high || low.length || failing;
-  const status = failing
-    ? tr("Проверьте состояние накопителя")
-    : low.length
-      ? tr("Мало свободного места")
-      : high
-        ? tr("Высокая загрузка памяти")
-        : !drives?.length || ram == null
-          ? tr("Недостаточно данных")
-          : tr("Памяти и места на диске достаточно");
+  const attention = health.state === "attention";
+  const status = healthStatus(health);
   async function query() {
     lock(true);
     warn("");
@@ -806,7 +799,7 @@ export function Health({
       <div className="healthCaption">
         {attention ? (
           <AlertTriangle size={18} />
-        ) : ram == null || !drives?.length ? (
+        ) : health.incomplete ? (
           <Activity size={18} />
         ) : (
           <Check size={18} />
@@ -901,86 +894,6 @@ export function Health({
           <ChevronRight size={16} />
         </button>
       </footer>
-    </>
-  );
-}
-
-export function Hints({
-  sys,
-  monitor,
-  open,
-}: {
-  sys?: Info;
-  monitor: MonitorController;
-  open: Route;
-}) {
-  const { opts } = monitor;
-  const low = !!sys?.total && sys.free < opts.freeGb * 1024 ** 3;
-  const memoryHigh =
-    !!sys?.ram && (1 - sys.available / sys.ram) * 100 >= opts.memoryPercent;
-  const broken = sys?.broken?.length || 0;
-  return (
-    <>
-      <NoticeList monitor={monitor} open={open} />
-      {low && (
-        <div className="line">
-          <DriveGlyph size={24} />
-          <span className="text">
-            <b>
-              {tr("Мало места на диске")} {sys.disk}
-            </b>
-            <small>
-              {size(sys.free) +
-                " " +
-                tr("Меньше заданного порога") +
-                " " +
-                opts.freeGb +
-                " " +
-                tr("ГБ")}
-            </small>
-          </span>
-          <button className="link" onClick={() => open("space")}>
-            {tr("Анализ диска")}
-          </button>
-        </div>
-      )}
-      {memoryHigh && (
-        <div className="line">
-          <MemoryStick size={20} />
-          <span className="text">
-            <b>{tr("Высокая загрузка памяти")}</b>
-            <small>{tr("Занято более") + " " + opts.memoryPercent + "%"}</small>
-          </span>
-          <button className="link" onClick={() => open("tasks")}>
-            {tr("Диспетчер задач")}
-          </button>
-        </div>
-      )}
-      {broken > 0 && (
-        <div className="line">
-          <PackageMinus size={20} />
-          <span className="text">
-            <b>{tr("Автозагрузка без программы")}</b>
-            <small>
-              {tr("Проверьте записи без найденного EXE") + " " + broken}
-            </small>
-          </span>
-          <button className="link" onClick={() => open("startup")}>
-            {tr("Проверить")}
-          </button>
-        </div>
-      )}
-      <div className="line">
-        <Activity size={20} />
-        <span className="text">
-          <b>{tr("Состояние компьютера")}</b>
-          <small>{tr("Нагрузка, сеть и состояние оборудования")}</small>
-        </span>
-        <button className="link" onClick={() => open("health")}>
-          {tr("Открыть")}
-          <ChevronRight size={16} />
-        </button>
-      </div>
     </>
   );
 }

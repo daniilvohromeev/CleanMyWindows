@@ -3,7 +3,17 @@ import { Select } from "./Controls";
 import { Sheet } from "./Safety";
 import { date } from "./api";
 import { tr } from "./i18n";
-import { Activity, X } from "./Glyphs";
+import {
+  Activity,
+  BatteryCharging,
+  HardDrive,
+  MemoryStick,
+  PackageMinus,
+  Plug,
+  Thermometer,
+  Trash2,
+  X,
+} from "./Glyphs";
 import { message, type MonitorController, type Notice } from "./monitoring";
 
 function specific(key: string) {
@@ -48,37 +58,78 @@ function target(n: Notice) {
 export function NoticeList({
   monitor,
   open,
+  all = false,
 }: {
   monitor: MonitorController;
+  all?: boolean;
   open: (key: string) => void;
 }) {
   const [active, choose] = useState<Notice>();
+  const icon = (kind: string) => {
+    const Icon =
+      kind === "accessory"
+        ? Plug
+        : kind === "temperature"
+          ? Thermometer
+          : kind === "battery"
+            ? BatteryCharging
+            : kind === "bin"
+              ? Trash2
+              : kind === "removed"
+                ? PackageMinus
+                : kind === "memory"
+                  ? MemoryStick
+                  : ["disk", "external", "externalLow", "driveHealth"].includes(
+                        kind,
+                      )
+                    ? HardDrive
+                    : Activity;
+    return <Icon size={20} />;
+  };
   return (
     <>
-      {monitor.notices.map((n) => (
-        <div key={n.id || n.kind} className="line noticeLine">
-          <Activity size={20} />
-          <span className="text">
-            <b>{message(n)}</b>
-            <small>{date(n.timestamp)}</small>
-          </span>
-          {n.id && (
-            <button className="link" onClick={() => choose(n)}>
-              {tr("Отложить")}
+      {monitor.notices
+        .filter((n) => all || (!n.resolved && !n.read))
+        .map((n) => (
+          <div key={n.uid} className="line noticeLine">
+            {icon(n.kind)}
+            <span className="text">
+              <b className={n.read ? "noticeRead" : undefined}>{message(n)}</b>
+              <small>
+                {date(n.timestamp)}{" "}
+                {n.resolved ? tr("Завершено") : n.read ? tr("Прочитано") : ""}
+              </small>
+            </span>
+            {all && !n.read && (
+              <button className="link" onClick={() => monitor.mark(n)}>
+                {tr("Прочитать")}
+              </button>
+            )}
+            {n.id && !n.resolved && (
+              <button className="link" onClick={() => choose(n)}>
+                {tr("Отложить")}
+              </button>
+            )}
+            {!n.resolved && (
+              <button
+                className="link"
+                onClick={() => {
+                  monitor.mark(n);
+                  open(target(n));
+                }}
+              >
+                {tr("Открыть")}
+              </button>
+            )}
+            <button
+              className="plain"
+              aria-label={tr("Скрыть предупреждение")}
+              onClick={() => monitor.dismiss(n)}
+            >
+              <X size={17} />
             </button>
-          )}
-          <button className="link" onClick={() => open(target(n))}>
-            {tr("Открыть")}
-          </button>
-          <button
-            className="plain"
-            aria-label={tr("Скрыть предупреждение")}
-            onClick={() => monitor.dismiss(n)}
-          >
-            <X size={17} />
-          </button>
-        </div>
-      ))}
+          </div>
+        ))}
       {active && (
         <Sheet
           title={tr("Отложить")}

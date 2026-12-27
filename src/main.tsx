@@ -37,8 +37,16 @@ import {
   type PrivacyTab,
 } from "./Privacy";
 import { MonitorSettings } from "./MonitorSettings";
-import { useMonitor } from "./monitoring";
-import { TrayWidget, Health, Hints, WidgetPreview } from "./Monitor";
+import { useMonitor, useSamples } from "./monitoring";
+import { assess } from "./assessment";
+import { healthStatus } from "./signalText";
+import Assistant, {
+  AdvicePreference,
+  aiKey,
+  type AdviceTab,
+} from "./Assistant";
+import Monthly from "./Monthly";
+import { TrayWidget, Health, type Hardware, WidgetPreview } from "./Monitor";
 import { HistoryPrefs } from "./Growth";
 import { FolderGlyph, StoragePaint } from "./StorageArt";
 import { CarePlan, Explain, scopeLabel } from "./Care";
@@ -379,6 +387,15 @@ function App() {
   const [period, choosePeriod] = useState("all");
   const [widget, previewWidget] = useState(false);
   const [scanRequest, requestScan] = useState(false);
+  const [monthly, showMonth] = useState(false),
+    [adviceTab, showAdvice] = useState<AdviceTab>("tips"),
+    [ai, enableAI] = useState(() => read(aiKey, false));
+  const [adviceSource, returnToAdvice] = useState(false),
+    [brokenOnly, filterBroken] = useState(false),
+    [packageId, focusPackage] = useState("");
+  const [analyzed, markScan] = useState(0),
+    [sysTime, checkedSystem] = useState(0),
+    [hardware, readHardware] = useState<Hardware>();
   const [mode, setMode] = useState<Mode>("overview");
   const [processId, focusProcess] = useState("");
   const [openPower, wantPower] = useState(false);
@@ -441,9 +458,52 @@ function App() {
   const packageAlerts = usePackageAlerts(guard.rules, (n) => {
     const message = tr("Новые версии программ") + " " + n;
     notify(message);
-    record(tr("Обновления WinGet"), message);
+    record(
+      tr("Обновления WinGet"),
+      message,
+      0,
+      0,
+      [],
+      undefined,
+      undefined,
+      undefined,
+      { code: "scan" },
+    );
   });
   const monitor = useMonitor(last?.t ?? 0, route, notify);
+  const readings = useSamples(
+    !preferences &&
+      (page === "assistant" ||
+        page === "history" ||
+        (page === "speed" && mode === "health")),
+  );
+  function adviceEnabled(enabled: boolean) {
+    void call("advice_enable", { enabled })
+      .then(() => {
+        save(aiKey, enabled);
+        enableAI(enabled);
+      })
+      .catch(notify);
+  }
+  useEffect(() => {
+    if (ai) adviceEnabled(true);
+  }, []);
+  function recommendation(target: string) {
+    if (target === "settings") {
+      go("settings");
+      return;
+    }
+    if (target === "history") go("history");
+    else if (target === "duplicates") shortcutAction(target);
+    else if (target === "broken") {
+      manage("startup");
+      filterBroken(true);
+    } else if (target.startsWith("package/")) {
+      shortcutAction("packages");
+      focusPackage(target.slice(8));
+    } else route(target);
+    returnToAdvice(true);
+  }
   function route(target: string) {
     previewWidget(false);
     if (
@@ -551,6 +611,7 @@ function App() {
       setSys(
         await call<Info>("system_info", { observe: monitor.opts.observe }),
       );
+      checkedSystem(Date.now());
       infoError("");
     } catch (e) {
       infoError(String(e));
@@ -623,6 +684,8 @@ function App() {
     }
     reset();
     setPage(k);
+    focusPackage("");
+    filterBroken(false);
     focusProcess("");
     wantPower(false);
     connect(false);
@@ -668,6 +731,7 @@ function App() {
           ? (report?.disabled ?? [])
           : (blocked[profileKey] ?? [])
         : [];
+    const start = performance.now();
     setScanning(true);
     setProgress([0, ""]);
     setToast("");
@@ -713,6 +777,7 @@ function App() {
       totalLost(undefined);
       setSeries(undefined);
       setReport(result);
+      markScan(Date.now());
       setMapView(showMap);
       setScope(page);
       setHome(false);
@@ -726,6 +791,13 @@ function App() {
           status: r.status,
           bytes: 0,
         })),
+        undefined,
+        undefined,
+        undefined,
+        {
+          code: page === "smart" ? "smart" : "scan",
+          elapsed: performance.now() - start,
+        },
       );
     } catch (e) {
       notify(e);
@@ -749,6 +821,17 @@ function App() {
     requestScan(false);
     if (!scanning && !busy) void scan();
   }, [scanRequest, page, preferences]);
+  const health = assess({
+    sample: readings.sample,
+    values: readings.values,
+    issue: readings.issue,
+    volumes: readings.drives,
+    options: monitor.opts,
+    hardware,
+    recycle: report?.recycle,
+    analyzed,
+    now: Date.now(),
+  });
   const all = report?.files || [];
   const tech = all.filter((i) => category(i) !== "files");
   const personal = React.useMemo(
@@ -1030,6 +1113,7 @@ function App() {
   }
   async function apply() {
     const action = dialog;
+    const start = performance.now();
     const chosen = new Set(picked.map((i) => i.id));
     if (!chosen.size || busy) return;
     confirm("");
@@ -1064,6 +1148,19 @@ function App() {
               action: "local",
             }
           : undefined,
+        {
+          elapsed: performance.now() - start,
+          code:
+            action === "release"
+              ? "release"
+              : action === "restore"
+                ? "settings"
+                : page === "files"
+                  ? "personal"
+                  : page === "privacy"
+                    ? "cache"
+                    : "cleanup",
+        },
       );
       if (action === "release")
         notify(cloudDetail(receipts.track(id, picked, result)));
@@ -1145,7 +1242,11 @@ function App() {
         className={"nav " + (visiblePage === k ? "chosen" : "")}
         aria-current={visiblePage === k ? "page" : undefined}
         disabled={scanning || busy}
-        onClick={() => go(k)}
+        onClick={() => {
+          if (k !== "settings") returnToAdvice(false);
+          if (k === "assistant") showAdvice("tips");
+          go(k);
+        }}
       >
         <Icon name={k} />
         <span className="navname">{label}</span>
@@ -2078,6 +2179,10 @@ function App() {
                 bytes,
                 done.size,
                 fileResults(entries, result),
+                undefined,
+                result.volumes,
+                undefined,
+                { code: "personal" },
               );
             }}
           />
@@ -2481,11 +2586,16 @@ function App() {
             <LaunchItems
               key={mode}
               startup={mode === "startup"}
+              brokenOnly={brokenOnly}
               refresh={info}
               record={record}
             />
           ) : (
             <Health
+              health={health}
+              readings={readings}
+              details={hardware}
+              show={readHardware}
               initial={openPower ? "power" : undefined}
               changed={(out) => {
                 setDisk(undefined);
@@ -2570,9 +2680,26 @@ function App() {
         {page === "speed" && <PerformanceTabs mode="overview" open={setMode} />}
         {page === "apps" && appTab === "packages" ? (
           <PackageScreen
+            initial={packageId}
             packages={packages}
-            done={(p, s) => {
-              record(tr("Обновления WinGet"), p.name + " " + s);
+            done={(p, s, success, elapsed) => {
+              record(
+                tr("Обновления WinGet"),
+                p.name + " " + s,
+                0,
+                0,
+                [
+                  {
+                    kind: "updates",
+                    status: success ? "ok" : "unconfirmed",
+                    bytes: 0,
+                  },
+                ],
+                undefined,
+                undefined,
+                undefined,
+                { code: "update", elapsed },
+              );
               void info();
             }}
             lock={setBusy}
@@ -2657,105 +2784,29 @@ function App() {
     );
   }
   function assistant() {
-    const large = personal.filter((i) => i.size >= 100 * 1024 ** 2);
-    const copies = personal.filter((i) => i.group);
     return (
-      <>
-        {title(
-          tr("Рекомендации по последней проверке и текущему состоянию Windows"),
-          info,
-        )}
-        {sys && (
-          <div className="meters">
-            {meter(
-              100 * (1 - sys.free / sys.total),
-              tr("Диск ") + sys.disk,
-              HardDrive,
-              colors[0],
-            )}
-            {meter(
-              100 * (1 - sys.available / sys.ram),
-              tr("Память"),
-              MemoryStick,
-              colors[1],
-            )}
-          </div>
-        )}
-        <ScrollBox label={tr("Рекомендации")}>
-          <Hints sys={sys} monitor={monitor} open={route} />
-          {line(
-            ScanSearch,
-            tr("Умная проверка"),
-            last
-              ? tr("Последняя проверка ") + date(last.t)
-              : tr("Проверьте компьютер, чтобы увидеть рекомендации"),
-            <button className="link" onClick={() => go("smart")}>
-              {tr("Открыть")}
-              <ChevronRight size={16} />
-            </button>,
-          )}
-          {scope === "smart" && report && (
-            <>
-              {line(
-                BrushCleaning,
-                tr("Временные файлы"),
-                size(sum(tech.filter((i) => category(i) === "clean"))) +
-                  tr(" Проверьте перед удалением"),
-                <button className="link" onClick={() => go("clean")}>
-                  {tr("Посмотреть")}
-                </button>,
-              )}
-              {line(
-                Copy,
-                tr("Повторяющиеся файлы"),
-                tr("Групп дубликатов ") +
-                  new Set(copies.map((i) => i.group)).size,
-                <button
-                  className="link"
-                  onClick={() => {
-                    go("files");
-                    setFilter("duplicates");
-                  }}
-                >
-                  {tr("Проверить")}
-                </button>,
-              )}
-              {line(
-                HardDrive,
-                tr("Большие файлы"),
-                size(sum(large)) + tr(" От 100 МБ"),
-                <button
-                  className="link"
-                  onClick={() => {
-                    go("files");
-                    setFilter("large");
-                  }}
-                >
-                  {tr("Посмотреть")}
-                </button>,
-              )}
-            </>
-          )}
-          {sys &&
-            line(
-              Layers,
-              tr("Автозагрузка"),
-              tr("Записей при входе ") + sys.startup.length,
-              <button className="link" onClick={() => manage("startup")}>
-                {tr("Управлять")}
-                <ChevronRight size={16} />
-              </button>,
-            )}
-          {line(
-            Cloud,
-            "OneDrive",
-            tr("Освободите место, сохранив файлы онлайн"),
-            <button className="link" onClick={() => go("cloud")}>
-              {tr("Открыть")}
-            </button>,
-          )}
-        </ScrollBox>
-      </>
+      <Assistant
+        health={health}
+        monitor={monitor}
+        sys={sys}
+        sysTime={sysTime}
+        report={report}
+        checked={analyzed}
+        packages={packages}
+        log={log}
+        ai={ai}
+        openEntry={activity.open}
+        tab={adviceTab}
+        setTab={(tab) => {
+          setToast("");
+          showAdvice(tab);
+        }}
+        open={recommendation}
+        reload={() => {
+          void info();
+          readings.retry();
+        }}
+      />
     );
   }
   function shortcutAction(id: string) {
@@ -3136,6 +3187,40 @@ function App() {
             </div>
           ))}
         </div>
+        <div className="tools reportNav">
+          <button
+            className="link"
+            onClick={() => {
+              returnToAdvice(false);
+              go("assistant");
+              showAdvice("tips");
+            }}
+          >
+            {healthStatus(health)}
+            <ChevronRight size={16} />
+          </button>
+          <button className="link" onClick={() => showMonth(true)}>
+            {tr("Сводка по месяцам")}
+            <ChevronRight size={16} />
+          </button>
+        </div>
+        {monthly && (
+          <Monthly
+            ledger={activity.totals}
+            log={log}
+            close={() => showMonth(false)}
+            report={(entry) => {
+              showMonth(false);
+              activity.open(entry);
+            }}
+            health={() => {
+              showMonth(false);
+              returnToAdvice(false);
+              go("assistant");
+              showAdvice("tips");
+            }}
+          />
+        )}
         <ScrollBox label={names[page]}>
           {visibleLog.map((e, i) => (
             <ActivityRow
@@ -3319,6 +3404,7 @@ function App() {
               }}
             />,
           )}
+          <AdvicePreference enabled={ai} change={adviceEnabled} />
           <MonitorSettings
             monitor={monitor}
             notify={notify}
@@ -3357,6 +3443,11 @@ function App() {
     if (busy) return;
     if (preferences) {
       showPreferences(false);
+      return;
+    }
+    if (adviceSource && page !== "assistant") {
+      returnToAdvice(false);
+      go("assistant");
       return;
     }
     if (online) {
@@ -3421,9 +3512,7 @@ function App() {
     ],
     history: [
       tr("Очистить историю?"),
-      tr(
-        "Записи о проверках и действиях будут удалены. Файлы останутся на месте.",
-      ),
+      tr("Записи и сводки по месяцам будут удалены. Файлы останутся на месте."),
     ],
     help: [
       tr("Как работает проверка"),
@@ -3496,30 +3585,35 @@ function App() {
                   if (e.target === e.currentTarget) desk?.toggleMaximize();
                 }}
               >
-                {(preferences || !hero || (board && !scanning)) && (
+                {(preferences ||
+                  !hero ||
+                  (adviceSource && !scanning) ||
+                  (board && !scanning)) && (
                   <button className="plain" disabled={busy} onClick={back}>
                     <ArrowLeft size={16} />
                     {preferences
                       ? tr("Назад")
-                      : online
-                        ? page === "tools"
-                          ? tr("Мои инструменты")
-                          : tr("К локальным файлам")
-                        : page === "tools" && diagnostic
-                          ? tr("Мои инструменты")
-                          : mapView
-                            ? tr("К списку")
-                            : page === "speed" && mode !== "overview"
-                              ? tr("К обзору")
-                              : filter === "lost"
-                                ? tr("К файлам")
-                                : inVault
-                                  ? tr("К настройкам")
-                                  : board
-                                    ? tr("Начать заново")
-                                    : hasSummary
-                                      ? tr("К сводке")
-                                      : tr("На главную")}
+                      : adviceSource && page !== "assistant"
+                        ? tr("К помощнику")
+                        : online
+                          ? page === "tools"
+                            ? tr("Мои инструменты")
+                            : tr("К локальным файлам")
+                          : page === "tools" && diagnostic
+                            ? tr("Мои инструменты")
+                            : mapView
+                              ? tr("К списку")
+                              : page === "speed" && mode !== "overview"
+                                ? tr("К обзору")
+                                : filter === "lost"
+                                  ? tr("К файлам")
+                                  : inVault
+                                    ? tr("К настройкам")
+                                    : board
+                                      ? tr("Начать заново")
+                                      : hasSummary
+                                        ? tr("К сводке")
+                                        : tr("На главную")}
                   </button>
                 )}
                 {preview && <small>{tr("Деморежим")}</small>}
@@ -3667,7 +3761,7 @@ function App() {
                 report={report}
                 lock={setBusy}
                 close={() => showPlan(false)}
-                done={(result, entries, detail, extra) => {
+                done={(result, entries, detail, extra, elapsed) => {
                   const done = new Set(result?.success);
                   const bytes = sum(entries.filter((i) => done.has(i.id)));
                   if (done.size) {
@@ -3698,6 +3792,8 @@ function App() {
                     [...fileResults(entries, result), ...extra],
                     undefined,
                     result?.volumes,
+                    undefined,
+                    { elapsed, code: "plan" },
                   );
                   void info();
                 }}

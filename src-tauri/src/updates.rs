@@ -10,6 +10,8 @@ pub enum Channel {
 #[derive(Serialize)]
 pub struct Status {
     version: Option<String>,
+    notes: Option<String>,
+    published: Option<i64>,
     installed: bool,
 }
 
@@ -54,10 +56,21 @@ async fn lookup(
 #[tauri::command]
 pub async fn check_update(app: tauri::AppHandle, channel: Channel) -> Result<Status, String> {
     #[cfg(windows)]
-    return Ok(Status {
-        version: lookup(&app, channel).await?.map(|u| u.version),
-        installed: installed(),
-    });
+    {
+        let update = lookup(&app, channel).await?;
+        Ok(Status {
+            notes: update
+                .as_ref()
+                .and_then(|u| u.body.as_ref())
+                .map(|s| s.chars().take(2400).collect()),
+            published: update
+                .as_ref()
+                .and_then(|u| u.date)
+                .map(|d| d.unix_timestamp() * 1000),
+            version: update.map(|u| u.version),
+            installed: installed(),
+        })
+    }
     #[cfg(not(windows))]
     {
         let _ = (app, channel);

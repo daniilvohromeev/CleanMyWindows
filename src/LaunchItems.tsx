@@ -51,6 +51,7 @@ type Listing = {
 type Verb = "enable" | "disable" | "remove";
 type Change = { rows: Row[]; verb: Verb };
 type Props = {
+  brokenOnly?: boolean;
   startup: boolean;
   refresh: () => void;
   record: (
@@ -218,10 +219,10 @@ function RowDetail({
     </Sheet>
   );
 }
-export function LaunchItems({ startup, refresh, record }: Props) {
+export function LaunchItems({ startup, refresh, record, brokenOnly }: Props) {
   const [data, set] = useState<Listing>(),
     [query, search] = useState(""),
-    [filter, pick] = useState("all"),
+    [filter, pick] = useState(startup && brokenOnly ? "broken" : "all"),
     [owner, choose] = useState("all"),
     [from, group] = useState("all"),
     [order, sort] = useState("name"),

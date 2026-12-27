@@ -1,12 +1,36 @@
 import { useEffect, useRef, useState } from "react";
-import { Download, RefreshCw, Radio } from "./Glyphs";
+import { Download, RefreshCw, Radio, ArrowUpRight, Clock3 } from "./Glyphs";
 import { call, date } from "./api";
 import { Select } from "./Controls";
-import { tr } from "./i18n";
+import { tr, locale } from "./i18n";
 
 type Mode = "manual" | "notify" | "auto";
 type Channel = "stable" | "preview";
-type Result = { version: string | null; installed: boolean };
+type Result = {
+  version: string | null;
+  installed: boolean;
+  notes?: string;
+  published?: number;
+};
+function releaseText(body?: string) {
+  const lines = (body || "")
+    .split(/\r?\n/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const translated = lines.filter((s) => s.startsWith("[" + locale() + "]"));
+  return (translated.length ? translated : lines)
+    .map((s) =>
+      s
+        .replace(/^\[(ru|en)\]\s*/, "")
+        .replace(/^[\s#*\-\d.]+\s+/, "")
+        .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+        .replace(/[\x60*_]/g, ""),
+    )
+    .filter(Boolean)
+    .slice(0, 3)
+    .join(" ")
+    .slice(0, 480);
+}
 type Prompt = "enable" | "review" | "install" | "done" | "error";
 
 function preference(key: string) {
@@ -46,6 +70,14 @@ export function useUpdates(notify: (message: string) => void) {
   });
   const [channel, setChannel] = useState<Channel>(() =>
     preference("updates.channel") === "preview" ? "preview" : "stable",
+  );
+  const [frequency, interval] = useState(() =>
+    ["start", "day", "week"].includes(preference("updates.interval") || "")
+      ? preference("updates.interval")!
+      : "day",
+  );
+  const [hidden, background] = useState(
+    () => preference("updates.tray") === "true",
   );
   const [status, setStatus] = useState<Result>();
   const [checked, stamp] = useState(0);
@@ -117,7 +149,8 @@ export function useUpdates(notify: (message: string) => void) {
     window.addEventListener("pointerdown", active, true);
     window.addEventListener("keydown", active, true);
     window.addEventListener("blur", active);
-    if (mode !== "manual") void check(true, true);
+    if (mode !== "manual" && (hidden || !document.hidden))
+      void check(true, true);
     return () => {
       window.removeEventListener("pointerdown", active, true);
       window.removeEventListener("keydown", active, true);
@@ -125,10 +158,15 @@ export function useUpdates(notify: (message: string) => void) {
     };
   }, []);
   useEffect(() => {
-    if (mode === "manual") return;
-    const id = setInterval(() => void check(true), 86400000);
+    if (mode === "manual" || frequency === "start") return;
+    const id = setInterval(
+      () => {
+        if (hidden || !document.hidden) void check(true);
+      },
+      frequency === "week" ? 7 * 86400000 : 86400000,
+    );
     return () => clearInterval(id);
-  }, [mode, channel]);
+  }, [mode, channel, frequency, hidden]);
   useEffect(() => {
     if (!prompt) return;
     const d = dialog.current!;
@@ -151,7 +189,7 @@ export function useUpdates(notify: (message: string) => void) {
     mode === "manual"
       ? tr("Только по кнопке «Проверить».")
       : mode === "notify"
-        ? tr("При запуске и раз в сутки. Установка с подтверждением.")
+        ? tr("Установка после подтверждения в приложении.")
         : tr("При запуске до начала работы. Portable — только уведомления.");
   const promptTitle =
     prompt === "enable"
@@ -187,6 +225,53 @@ export function useUpdates(notify: (message: string) => void) {
             }
           />
         </div>
+        {mode !== "manual" && (
+          <>
+            <div className="line">
+              <Clock3 size={22} />
+              <div className="text">
+                <b>{tr("Период проверки обновлений")}</b>
+                <small>
+                  {tr("Проверка при запуске и с выбранным интервалом.")}
+                </small>
+              </div>
+              <Select
+                label={tr("Период проверки обновлений")}
+                value={frequency}
+                change={(k) => {
+                  interval(k);
+                  save("updates.interval", k);
+                }}
+                options={{
+                  start: tr("Только при запуске"),
+                  day: tr("Раз в сутки"),
+                  week: tr("Раз в неделю"),
+                }}
+              />
+            </div>
+            <div className="line">
+              <RefreshCw size={22} />
+              <span className="text">
+                <b>{tr("Проверять в трее")}</b>
+                <small>
+                  {tr(
+                    "Пока окно скрыто, можно получать уведомления о новых версиях. После выхода проверки прекращаются.",
+                  )}
+                </small>
+              </span>
+              <input
+                role="switch"
+                aria-label={tr("Проверять в трее")}
+                type="checkbox"
+                checked={hidden}
+                onChange={() => {
+                  save("updates.tray", String(!hidden));
+                  background(!hidden);
+                }}
+              />
+            </div>
+          </>
+        )}
         <div className="line">
           <Radio size={22} />
           <div className="text">
@@ -267,6 +352,25 @@ export function useUpdates(notify: (message: string) => void) {
             tr("Дождитесь запуска установщика.")
           )}
         </p>
+        {prompt === "review" && version && (
+          <>
+            {!!status?.notes && (
+              <p className="releaseChanges">{releaseText(status.notes)}</p>
+            )}
+            <button
+              className="link"
+              onClick={() =>
+                call("support_link", { topic: "release", version }).catch(
+                  notify,
+                )
+              }
+            >
+              {tr("Что нового")} {version}{" "}
+              {status?.published ? date(status.published) : ""}
+              <ArrowUpRight size={16} />
+            </button>
+          </>
+        )}
         {prompt !== "install" && (
           <div className="buttons">
             <button autoFocus className="soft" onClick={() => show(undefined)}>

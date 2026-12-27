@@ -20,7 +20,9 @@ function safeExport(e: Operation) {
     version,
     rules: catalog.version,
     t: Number(e.t),
-    duration: e.finished ? Math.max(0, e.finished - e.t) : undefined,
+    duration:
+      e.elapsed ?? (e.finished ? Math.max(0, e.finished - e.t) : undefined),
+    operation: e.code,
     bytes: Number(e.bytes) || 0,
     files: Number(e.files) || 0,
     requested: Number(e.requested) || 0,

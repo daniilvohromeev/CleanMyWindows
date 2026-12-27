@@ -2138,4 +2138,110 @@ export const en: Record<string, string> = {
   "Память при скрытом окне": "Memory with the window hidden",
   "Рабочие наборы приложения и доступных процессов WebView2":
     "Working sets of the app and available WebView2 processes",
+  "Локальные пояснения отключены или модель недоступна":
+    "Local explanations are disabled or the model is unavailable.",
+  Месяц: "Month",
+  "Не показывать": "Hide tip",
+  Доступны: "Available",
+  "Проверки источников": "Source checks",
+  "Освобождение копий": "Local copies released",
+  "Архивация почты": "Mail archive",
+  "Другие действия": "Other actions",
+  "Меньше секунды": "Under a second",
+  с: "s",
+  "Сводка по месяцам": "Monthly summary",
+  "Неполный месяц": "Partial month",
+  "Размер удалённых файлов": "Logical bytes removed",
+  "По результатам подтверждённых действий на ПК":
+    "Confirmed local file operations",
+  "Изменение свободного места": "Change in free space",
+  "Замеры до и после. На разницу влияют другие приложения.":
+    "Before and after readings. Other apps can affect this difference.",
+  "За предыдущий месяц": "Previous month",
+  "Разница по удалённым файлам": "Difference in bytes removed",
+  "Освобождено на ПК": "Released on this PC",
+  "Не подтверждено на ПК": "Unconfirmed on this PC",
+  "Удалено облачных файлов": "Cloud files removed",
+  "Место на сервере после удаления не измеряется.":
+    "Server storage after removal is not measured.",
+  "Выполненные операции": "Operations",
+  "Время выполнения": "Measured run time",
+  "Операций с замером": "Timed operations",
+  "Последний отчёт": "Latest report",
+  "Сводка хранится отдельно от последних 100 отчётов. Срок и очистка истории распространяются на оба списка.":
+    "Totals are stored separately from your 100 latest reports. The retention and clearing options apply to both.",
+  "К помощнику": "Back to Assistant",
+  "Локальные пояснения Ollama": "Local Ollama explanations",
+  "Только по запросу в «Помощнике». Требуется установленная модель.":
+    "On request in Assistant. Requires an installed model.",
+  "После нажатия «Пояснить» будет доступен выбор установленной модели Ollama. Передаётся только общий вопрос на языке интерфейса. Названия файлов, показатели и имена устройств не передаются.":
+    "Choose an installed Ollama model after selecting Explain. The model receives a general question in the interface language. File names, measurements and device names are omitted.",
+  "Обращение идёт к локальному сервису 127.0.0.1. Приложение не загружает модели. Ответ может содержать ошибки и не запускает действия.":
+    "Requests go to the local service at 127.0.0.1. The app does not download models. Answers may contain mistakes and cannot trigger actions.",
+  "Не найдены подтверждённые локальные модели.":
+    "No verified local models found.",
+  "Локальная модель": "Local model",
+  "Получить пояснение": "Get explanation",
+  "Пояснить с Ollama": "Explain with Ollama",
+  "Запись ссылается на отсутствующий EXE. Проверьте владельца и путь. Для начала можно отключить запись до следующего входа.":
+    "The entry points to a missing executable. Review its owner and path. Disabling it is reversible.",
+  "Это доступные временные файлы из последней проверки. Занятые файлы и исключения не входят в оценку.":
+    "The estimate includes temporary files found by the last scan. Busy files and exclusions are omitted.",
+  "Для удаления выберите лишние копии. В каждой группе останется как минимум один файл.":
+    "Choose the extra copies to remove. Each group keeps at least one file.",
+  "Обновление найдено в WinGet. Сверьте источник и версию перед установкой.":
+    "An update was found by WinGet. Check the source and version before installing.",
+  Сообщения: "Messages",
+  "Скрытые советы": "Hidden tips",
+  Почему: "Why",
+  "Не хватает свежих сведений о памяти или системном диске.":
+    "Recent memory or system drive data is missing.",
+  "Показаны все доступные советы, кроме скрытых.":
+    "No visible tips are due. Review hidden tips for postponed items.",
+  "По доступным показателям сейчас нет рекомендаций.":
+    "There are no suggestions based on the available readings.",
+  "До 50 последних уведомлений за 30 дней. Прочитанные можно удалить отдельно.":
+    "Up to 50 recent notifications from the last 30 days. Dismiss read items individually.",
+  "Новых сообщений нет": "No messages yet",
+  "Нет скрытых советов": "No hidden tips",
+  "Прочитать все": "Mark all read",
+  Завершено: "Resolved",
+  Прочитано: "Mark read",
+  "Снижена ёмкость батареи": "Battery capacity is lower",
+  "Высокая нагрузка на процессор": "High CPU usage",
+  "Превышен порог температуры": "Temperature threshold exceeded",
+  "Пора проверить корзину": "Review the Recycle Bin",
+  "Проверьте крупные папки на выбранном диске. Удаление выполняется только после просмотра.":
+    "Review large folders on the selected drive. Deletion requires a separate review.",
+  "Windows сообщает о проблеме накопителя. Сохраните важные файлы на другом носителе перед обслуживанием.":
+    "Windows reported a drive problem. Back up important files to another drive before maintenance.",
+  "Полная ёмкость меньше 80% от заводской. Сравните несколько замеров. Это ориентир для проверки, а не прогноз поломки.":
+    "Full capacity is below 80% of design capacity. Compare several readings. This is a review threshold and does not predict failure.",
+  "Порог относится к уже удалённым файлам в корзине Windows. Просмотрите содержимое перед очисткой.":
+    "This threshold refers to files already in the Windows Recycle Bin. Review them before emptying it.",
+  "Проверьте приложения с большим рабочим набором. Сохраните документы перед закрытием окон.":
+    "Inspect apps with large working sets. Save documents before closing any windows.",
+  "Зафиксировано три измерения от 90% подряд. Дождитесь окончания обработки или проверьте список процессов.":
+    "Three consecutive readings were at least 90%. Let work finish or review the process list.",
+  "Сравните измерение с порогом, выбранным для этого датчика.":
+    "Check this reading against the threshold you selected for this sensor.",
+  "Windows сообщает о работе от батареи и заряде до 15%. Посмотрите, какие процессы нагружают CPU.":
+    "Windows reports battery power at or below 15%. Review processes using CPU.",
+  "Записи и сводки по месяцам будут удалены. Файлы останутся на месте.":
+    "Activity records and monthly totals will be cleared. Files stay in place.",
+  "Не удалось открыть страницу проекта":
+    "The project page could not be opened.",
+  "Есть показатели, которые стоит проверить": "Some readings need attention",
+  Прочитать: "Mark read",
+  "Установка после подтверждения в приложении.":
+    "Confirm each installation in the app.",
+  "Период проверки обновлений": "Update frequency",
+  "Проверка при запуске и с выбранным интервалом.":
+    "Check at launch and at the selected interval.",
+  "Только при запуске": "At launch only",
+  "Раз в сутки": "Daily",
+  "Проверять в трее": "Check in the tray",
+  "Пока окно скрыто, можно получать уведомления о новых версиях. После выхода проверки прекращаются.":
+    "While hidden, check for new versions and notify only. Checks stop when the app quits.",
+  "Что нового": "What's new",
 };

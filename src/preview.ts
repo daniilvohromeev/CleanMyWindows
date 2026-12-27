@@ -1543,6 +1543,13 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     if (data.remove) demoStudio = demoStudio.filter((f) => f.id !== data.id);
     return;
   }
+  if (cmd === "advice_enable") return;
+  if (cmd === "advice_models")
+    return [{ name: "local-example", digest: "a".repeat(64) }];
+  if (cmd === "advice_explain")
+    return data.english
+      ? "A sample explanation from a local model."
+      : "Пример пояснения от локальной модели.";
   if (cmd === "model_list") return { models: demoModels, token: "models" };
   if (cmd === "model_remove") {
     if (
@@ -1631,9 +1638,15 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     const available =
       data.channel === "preview" &&
       new URLSearchParams(location.search).has("demoUpdate");
-    return { version: available ? "2.0.0" : null, installed: true };
+    return {
+      version: available ? "2.0.0" : null,
+      installed: true,
+      notes: available
+        ? "[ru] Обновлены карта диска и проверка облака.\n[en] Disk map and cloud review improvements."
+        : null,
+    };
   }
-  if (cmd === "install_update") return;
+  if (cmd === "install_update" || cmd === "support_link") return;
   if (cmd === "startup_list") return [...login];
   if (cmd === "startup_change") {
     const i = login.findIndex((t) => t.id === data.id);

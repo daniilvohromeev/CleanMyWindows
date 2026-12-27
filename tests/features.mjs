@@ -1760,6 +1760,92 @@ async function growth({ page, nav, click, snap, sheet }) {
   );
 }
 
+async function advisor({ page, nav, click, snap, sheet }) {
+  await nav("Помощник");
+  const broken = page
+    .locator(".adviceRow")
+    .filter({ hasText: "Автозагрузка без программы" });
+  await broken.waitFor();
+  await snap("advisor-idle");
+  await broken.getByRole("button", { name: "Проверить" }).click();
+  await page.locator(".loginRow").filter({ hasText: "Steam" }).waitFor();
+  assert.equal(await page.locator(".loginRow").count(), 1);
+  await click("К помощнику");
+  await broken.locator(".plain").click();
+  assert.equal(await sheet.getByText("Пояснить с Ollama").count(), 0);
+  await click("На неделю");
+  await click("Скрытые советы");
+  await page.getByText("Автозагрузка без программы", { exact: true }).waitFor();
+  await click("Вернуть");
+  await click("Рекомендации");
+  await broken.waitFor();
+  await nav("Настройки");
+  await page
+    .getByRole("switch", { name: "Локальные пояснения Ollama" })
+    .click();
+  await sheet.locator(".accent").click();
+  await nav("Помощник");
+  await broken.locator(".plain").click();
+  await click("Пояснить с Ollama");
+  await click("Получить пояснение");
+  await sheet.locator(".modelAnswer").waitFor();
+  await snap("advisor-explain");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => {
+    for (const [id, kind, drive] of [
+      ["a", "accessory", "Mouse"],
+      ["b", "temperature", "CPU Package"],
+    ])
+      window.dispatchEvent(
+        new CustomEvent("demo-monitor", {
+          detail: {
+            drive,
+            value: 19,
+            kind,
+            target: id.repeat(64),
+            id: id.repeat(64),
+            timestamp: Date.now(),
+          },
+        }),
+      );
+  });
+  await page.getByRole("button", { name: /^Сообщения/ }).click();
+  await page
+    .locator(".noticeLine")
+    .last()
+    .getByRole("button", { name: "Прочитать" })
+    .click();
+  await snap("messages");
+  await page.reload();
+  await nav("Помощник");
+  await page.getByRole("button", { name: /^Сообщения/ }).click();
+  assert.equal(await page.locator(".noticeLine").count(), 2);
+  assert.equal(await page.locator(".noticeRead").count(), 1);
+  await page
+    .locator(".noticeLine")
+    .first()
+    .getByRole("button", { name: "Скрыть предупреждение" })
+    .click();
+  assert.equal(await page.locator(".noticeLine").count(), 1);
+  await nav("Умная проверка");
+  await click("Сканировать");
+  await page.locator(".complete .module").last().waitFor();
+  await nav("Помощник");
+  await page
+    .locator(".adviceRow")
+    .filter({ hasText: "Временные файлы" })
+    .waitFor();
+  await snap("advisor-scan");
+  await nav("История");
+  await click("Сводка по месяцам");
+  await sheet.getByText("Время выполнения").scrollIntoViewIfNeeded();
+  await snap("monthly");
+  await sheet
+    .getByRole("button", { name: /Открыть отчёт Умная проверка/ })
+    .click();
+  await sheet.getByRole("button", { name: "Экспорт отчёта" }).waitFor();
+  await click("Готово");
+}
 async function smartTray({ page, nav, click, snap }) {
   await nav("Настройки");
   await page
@@ -1826,6 +1912,7 @@ async function international({ page, nav, click, snap, choice }) {
 }
 
 const scenarios = [
+  advisor,
   smartTray,
   externalDrive,
   devices,

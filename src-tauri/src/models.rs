@@ -1,5 +1,6 @@
-// Ollama is queried only after the user opens its inventory. No proxy,
-// redirects, custom hosts, API keys, model prompts or remote inference.
+// The local Ollama endpoint serves explicit inventory and optional advice requests.
+// No proxy, redirects, custom hosts, API keys or uploaded file content.
+pub mod advice;
 pub mod studio;
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Deserialize, Serialize, Default, Debug, PartialEq, Eq)]

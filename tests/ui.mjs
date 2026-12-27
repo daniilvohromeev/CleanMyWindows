@@ -712,6 +712,16 @@ async function updaterSettings() {
       await page.evaluate(() => localStorage.getItem("updates.mode")),
       "auto",
     );
+    await select("Update frequency", "Weekly");
+    await page.getByRole("switch", { name: "Check in the tray" }).check();
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem("updates.interval")),
+      "week",
+    );
+    assert.equal(
+      await page.evaluate(() => localStorage.getItem("updates.tray")),
+      "true",
+    );
     await select("Automatic updates", "Manual");
     await select("Update channel", "Stable");
     await page.reload();
@@ -732,6 +742,14 @@ async function updaterSettings() {
     await button("Check").click();
     await page.getByText("Available version 2.0.0").waitFor();
     await button("Install").click();
+    await page
+      .locator("dialog[open]")
+      .getByText("Disk map and cloud review improvements.")
+      .waitFor();
+    await page
+      .locator("dialog[open]")
+      .getByRole("button", { name: /What's new 2.0.0/ })
+      .waitFor();
     await button("Cancel").click();
     await button("Install").click();
     await page

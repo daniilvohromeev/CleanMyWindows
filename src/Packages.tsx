@@ -111,12 +111,14 @@ export function VersionLine({ upgrade: p }: { upgrade: Upgrade }) {
   );
 }
 export function PackageScreen({
+  initial,
   packages,
   done,
   lock,
 }: {
+  initial?: string;
   packages: Packages;
-  done: (p: Upgrade, result: string) => void;
+  done: (p: Upgrade, result: string, success: boolean, elapsed: number) => void;
   lock: (active: boolean) => void;
 }) {
   const { list, error, checking, checked } = packages;
@@ -127,7 +129,7 @@ export function PackageScreen({
   const [manual, showManual] = useState(false);
   useEffect(() => select(new Set()), [list?.token]);
   const chosen = (list?.packages ?? []).filter((p) => selected.has(p.id));
-  const [query, search] = useState("");
+  const [query, search] = useState(initial || "");
   const [item, pick] = useState<Upgrade>();
   const [busy, working] = useState(false);
   const [result, report] = useState("");
@@ -155,12 +157,19 @@ export function PackageScreen({
     if (!item || busy) return;
     lock(true);
     working(true);
+    const start = performance.now();
     try {
       const status = await packages.install(item);
       report(status);
-      done(item, status);
+      done(
+        item,
+        status,
+        status === tr("Версия подтверждена"),
+        performance.now() - start,
+      );
     } catch (e) {
       report(String(e));
+      done(item, String(e), false, performance.now() - start);
     } finally {
       lock(false);
       working(false);
@@ -538,7 +547,7 @@ function UpgradeQueue({
   items: Upgrade[];
   packages: Packages;
   close: () => void;
-  done: (p: Upgrade, result: string) => void;
+  done: (p: Upgrade, result: string, success: boolean, elapsed: number) => void;
   lock: (v: boolean) => void;
 }) {
   const [results, set] = useState<Record<string, BatchStatus>>({});
@@ -557,6 +566,7 @@ function UpgradeQueue({
       for (const p of remaining) {
         if (stop.current) break;
         run(p.id);
+        const started = performance.now();
         let status: BatchStatus;
         try {
           status = { result: await packages.install(p), failed: false };
@@ -564,7 +574,12 @@ function UpgradeQueue({
           status = { result: String(e), failed: true };
         }
         set((prev) => ({ ...prev, [p.id]: status }));
-        done(p, status.result);
+        done(
+          p,
+          status.result,
+          !status.failed && status.result === tr("Версия подтверждена"),
+          performance.now() - started,
+        );
       }
     } finally {
       lock(false);

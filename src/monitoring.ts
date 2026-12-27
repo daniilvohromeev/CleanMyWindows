@@ -99,7 +99,31 @@ export type Notice = {
   timestamp: number;
   id?: string;
   target?: string;
+  uid?: string;
+  read?: boolean;
+  resolved?: boolean;
 };
+const messageKey = "cmw.notices.v1";
+function currentNotices(list: Notice[]) {
+  const now = Date.now();
+  return list
+    .filter(
+      (n) =>
+        n &&
+        typeof n.kind === "string" &&
+        typeof n.drive === "string" &&
+        n.timestamp <= now + 300000 &&
+        n.timestamp > now - 30 * 86400000,
+    )
+    .slice(0, 50);
+}
+function inbox() {
+  try {
+    return currentNotices(JSON.parse(localStorage.getItem(messageKey) ?? "[]"));
+  } catch {
+    return [];
+  }
+}
 export function message(n: Notice) {
   switch (n.kind) {
     case "hung":
@@ -143,7 +167,19 @@ export function useMonitor(
   notify: (s: string) => void,
 ) {
   const [opts, setOpts] = useState(readOptions);
-  const [notices, setNotices] = useState<Notice[]>([]);
+  const [notices, setNotices] = useState<Notice[]>(inbox);
+  useEffect(() => {
+    try {
+      localStorage.setItem(messageKey, JSON.stringify(notices));
+    } catch {}
+  }, [notices]);
+  useEffect(() => {
+    const timer = setInterval(
+      () => setNotices((old) => currentNotices(old)),
+      3600000,
+    );
+    return () => clearInterval(timer);
+  }, []);
   const [pending, setPending] = useState(false);
   const [error, warn] = useState("");
   const english = locale() === "en";
@@ -250,11 +286,14 @@ export function useMonitor(
   useEffect(() => {
     function receive(n: Notice) {
       if (n.id && latest.current.snoozed[n.id] > Date.now()) return;
+      const entry = { ...n, uid: crypto.randomUUID() };
       setNotices((old) =>
-        [n, ...old.filter((a) => (a.id ?? a.kind) !== (n.id ?? n.kind))].slice(
-          0,
-          20,
-        ),
+        currentNotices([
+          entry,
+          ...old.map((item) =>
+            item.id && item.id === n.id ? { ...item, resolved: true } : item,
+          ),
+        ]),
       );
       live.current.notify(message(n));
     }
@@ -269,7 +308,9 @@ export function useMonitor(
       listen<Notice>("monitor-notice", (e) => receive(e.payload)),
       listen<string[]>("monitor-resolved", (e) =>
         setNotices((list) =>
-          list.filter((n) => !n.id || !e.payload.includes(n.id)),
+          list.map((n) =>
+            n.id && e.payload.includes(n.id) ? { ...n, resolved: true } : n,
+          ),
         ),
       ),
       listen("monitor-delivery-error", () =>
@@ -286,11 +327,17 @@ export function useMonitor(
   }, []);
   useEffect(() => {
     if (last)
-      setNotices((entries) => entries.filter((n) => n.kind !== "remind"));
+      setNotices((entries) =>
+        entries.map((n) =>
+          n.kind === "remind" && last >= n.timestamp
+            ? { ...n, resolved: true }
+            : n,
+        ),
+      );
   }, [last]);
   function dismiss(n?: Notice) {
     setNotices((entries) =>
-      n ? entries.filter((v) => v !== n) : entries.slice(1),
+      n ? entries.filter((v) => v.uid !== n.uid) : entries.slice(1),
     );
   }
   async function snooze(n: Notice, days: number) {
@@ -319,6 +366,11 @@ export function useMonitor(
     pending,
     notices,
     notice: notices[0],
+    mark: (n?: Notice) =>
+      setNotices((entries) =>
+        entries.map((e) => (!n || e.uid === n.uid ? { ...e, read: true } : e)),
+      ),
+    clear: () => setNotices([]),
     dismiss,
     snooze,
     restore,
@@ -376,11 +428,13 @@ export function pct(v?: number | null) {
 export function rate(v?: number | null) {
   return v == null ? "—" : size(v) + tr("/с");
 }
-export function useSamples() {
+export function useSamples(enabled = true) {
   const [values, set] = useState<Sample[]>([]);
   const [drives, volumes] = useState<Source[]>();
   const [issue, warn] = useState("");
+  const [retry, update] = useState(0);
   useEffect(() => {
+    if (!enabled) return;
     let live = true,
       running = false,
       refresh = 0;
@@ -416,8 +470,14 @@ export function useSamples() {
       clearInterval(id);
       document.removeEventListener("visibilitychange", read);
     };
-  }, []);
-  return { values, sample: values.at(-1), drives, issue };
+  }, [enabled, retry]);
+  return {
+    values,
+    sample: values.at(-1),
+    drives,
+    issue,
+    retry: () => update((v) => v + 1),
+  };
 }
 export function spaceStatus(p: Options, s: Source) {
   return s.total > 0 && s.free < p.freeGb * 1024 ** 3;

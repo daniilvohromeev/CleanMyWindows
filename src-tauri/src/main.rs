@@ -52,6 +52,7 @@ struct Store {
     protections: Mutex<protection::Rules>,
     packages: Mutex<winget::List>,
     models: Mutex<models::Plan>,
+    advice: models::advice::Advice,
     studio: Mutex<models::studio::Inventory>,
     bins: Mutex<Vec<resources::Bin>>,
     recycled: Mutex<recycle::Review>,
@@ -147,6 +148,35 @@ fn vault() -> Result<PathBuf, String> {
 }
 fn busy() -> String {
     "Дождитесь завершения операции".into()
+}
+#[tauri::command]
+fn advice_enable(state: tauri::State<Store>, enabled: bool) {
+    state.advice.enable(enabled)
+}
+#[tauri::command]
+async fn advice_models(app: tauri::AppHandle) -> Result<Vec<models::advice::Choice>, String> {
+    let state = app.state::<Store>();
+    let rules = state.exclusions()?.for_scope("resources");
+    if rules.product("", "Ollama") || resources::models_root().is_none_or(|r| rules.intersects(&r))
+    {
+        return Err(protection::LOCKED.into());
+    }
+    state.advice.choices().await
+}
+#[tauri::command]
+async fn advice_explain(
+    app: tauri::AppHandle,
+    key: String,
+    digest: String,
+    english: bool,
+) -> Result<String, String> {
+    let state = app.state::<Store>();
+    let rules = state.exclusions()?.for_scope("resources");
+    if rules.product("", "Ollama") || resources::models_root().is_none_or(|r| rules.intersects(&r))
+    {
+        return Err(protection::LOCKED.into());
+    }
+    state.advice.answer(&key, &digest, english).await
 }
 #[tauri::command]
 async fn model_list(app: tauri::AppHandle) -> Result<models::Plan, String> {
@@ -1155,6 +1185,41 @@ fn restricted(
     }
 }
 #[tauri::command]
+fn support_link(topic: String, version: Option<String>) -> Result<(), String> {
+    let error = "Не удалось открыть страницу проекта";
+    let path = match topic.as_str() {
+        "release" => {
+            let v = version.ok_or(error)?;
+            if v.len() > 64
+                || !v.as_bytes().first().is_some_and(u8::is_ascii_digit)
+                || !v
+                    .bytes()
+                    .all(|c| c.is_ascii_alphanumeric() || b".-+".contains(&c))
+                || v.contains("..")
+            {
+                return Err(error.into());
+            }
+            format!("releases/tag/v{v}")
+        }
+        "bug" => String::from("issues/new?template=02-bug.yml"),
+        "leftovers" => String::from("issues/new?template=01-leftovers.yml"),
+        "idea" => String::from("issues/new?template=03-feature.yml"),
+        "private" => String::from("security/advisories/new"),
+        "guide" => String::from("blob/main/docs/GUIDE.ru.md"),
+        "online" => String::from("blob/main/docs/ONLINE.md"),
+        "browser" => String::from("blob/main/docs/BROWSER-CARE.md"),
+        "project" => String::new(),
+        _ => return Err(error.into()),
+    };
+    win("explorer.exe")
+        .arg(format!(
+            "https://github.com/daniilvohromeev/CleanMyWindows/{path}"
+        ))
+        .spawn()
+        .map_err(|_| error)?;
+    Ok(())
+}
+#[tauri::command]
 fn browser_link(state: tauri::State<Store>, operation: String) -> Result<browser::Status, String> {
     state
         .browser
@@ -1272,6 +1337,7 @@ fn main() {
             exclusion_add,
             exclusion_remove,
             exclusion_reset,
+            support_link,
             updates::check_update,
             updates::install_update,
             analyze_disk,
@@ -1282,6 +1348,9 @@ fn main() {
             applications::package_alerts,
             maintenance::studio_list,
             maintenance::studio_model,
+            advice_enable,
+            advice_models,
+            advice_explain,
             model_list,
             model_remove,
             maintenance::asset_list,

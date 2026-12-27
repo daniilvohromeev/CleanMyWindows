@@ -1,0 +1,65 @@
+.adviceRow .launchDetail {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  text-align: left;
+  min-width: 0;
+  font-size: 15px;
+}
+.adviceRow > .plain,
+.adviceRow > .soft {
+  flex: none;
+}
+.adviceRow .text small {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  direction: ltr;
+}
+.assistantTabs .quantity {
+  margin-left: 5px;
+}
+.adviceExplanation {
+  margin-top: 16px;
+  justify-content: flex-start;
+}
+.reportNav .link {
+  align-self: center;
+}
+.adviceExplanation > .choice {
+  max-width: 60%;
+  min-width: 170px;
+}
+.modelAnswer {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.sheet .dataPoint {
+  justify-content: space-between;
+  font-size: 14px;
+  min-height: 44px;
+}
+.sheet .dataPoint > b {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.sheet .dataPoint .text {
+  min-width: 0;
+}
+.noticeRead {
+  font-weight: 450;
+  color: var(--muted);
+}
+.assistantTabs {
+  flex: none;
+}
+.logActions .tools > .choice {
+  flex: none;
+}
+.sheetContent .line.dataPoint {
+  box-shadow: none;
+  border: 0;
+  padding: 7px 0;
+}
+.sheetContent:has(.dataPoint) h3 {
+  margin-block: 17px 6px;
+}

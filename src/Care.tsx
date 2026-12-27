@@ -126,6 +126,7 @@ type Props = {
     items: Item[],
     detail: string,
     extra: Detail[],
+    elapsed: number,
   ) => void;
 };
 type Failure = { label: string; message: string };
@@ -225,6 +226,7 @@ export function CarePlan({
     if (!count || phase !== "review") return;
     lock(true);
     setPhase("run");
+    const started = performance.now();
     const errors: Failure[] = [];
     let files: Outcome | undefined;
     let tasks = 0;
@@ -306,7 +308,7 @@ export function CarePlan({
       if (!errors.length) draft.reset();
       if (completed.size)
         toggle(new Set([...disable].filter((id) => !completed.has(id))));
-      done(files, selected, detail, steps);
+      done(files, selected, detail, steps, performance.now() - started);
     } finally {
       lock(false);
       setPhase("result");

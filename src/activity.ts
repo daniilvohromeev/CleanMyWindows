@@ -8,7 +8,15 @@ import {
   type Outcome,
   type Report,
 } from "./api";
-import { tr } from "./i18n";
+import { tr, historyTitle } from "./i18n";
+import {
+  include,
+  prune,
+  initial,
+  type Ledger,
+  type Code,
+  type Facts,
+} from "./ledger";
 export type Detail = {
   kind: string;
   status: string;
@@ -21,7 +29,7 @@ export type SourceLog = {
   id: string;
   action: "local" | "remote" | "mail";
 };
-export type Operation = {
+export type Operation = Facts & {
   source?: SourceLog;
   id?: string;
   t: number;
@@ -35,6 +43,60 @@ export type Operation = {
   confirmed?: number;
   finished?: number;
 };
+const ledgerKey = "cmw.ledger.v1";
+function operationCode(title: string, source?: SourceLog): Code {
+  if (source?.action === "mail") return "mail";
+  if (source?.action === "local") return "release";
+  if (source?.action === "remote") return "remote";
+  const codes: Record<string, Code> = {
+    [tr("Умная проверка")]: "smart",
+    [tr("Анализ диска")]: "map",
+    [tr("Удаление с диска")]: "disk",
+    [tr("Удаление программы")]: "uninstall",
+    [tr("Обновления WinGet")]: "update",
+    [tr("Удаление потеряшек")]: "remnants",
+    [tr("Корзина Windows")]: "recycle",
+    [tr("Автозагрузка")]: "startup",
+    [tr("Фоновые элементы")]: "background",
+    [tr("План действий")]: "plan",
+    [tr("Похожие снимки")]: "personal",
+    [tr("Удалить навсегда")]: "cleanup",
+    [tr("Очистка внешнего диска")]: "external",
+    [tr("Облако")]: "scan",
+    [tr("Очистка")]: "scan",
+    [tr("Мои файлы")]: "scan",
+    [tr("Потеряшки")]: "scan",
+    [tr("Приватность")]: "scan",
+    [tr("Недавние")]: "settings",
+    [tr("Сеть")]: "settings",
+  };
+  const key = historyTitle(title);
+  return Object.hasOwn(codes, key) ? codes[key] : "other";
+}
+function restoreLedger(log: Operation[], days: number): Ledger {
+  try {
+    const saved: Ledger = JSON.parse(localStorage.getItem(ledgerKey) ?? "null");
+    if (saved?.version === 1 && saved.days && typeof saved.days === "object") {
+      const data = prune(saved, days);
+      // A pending operation from a previous process can no longer be polled.
+      for (const day of Object.values(data.days))
+        for (const summary of Object.values(day)) {
+          summary.failed += summary.pending;
+          summary.pending = 0;
+        }
+      return data;
+    }
+  } catch {}
+  const start = log.reduce((t, e) => Math.min(t, e.t), Date.now());
+  return log.reduce(
+    (ledger, e) =>
+      include(ledger, {
+        ...e,
+        code: e.code ?? operationCode(e.title, e.source),
+      }),
+    initial(start),
+  );
+}
 const age = 86400000;
 export const retentionDays = [7, 30, 90, 365];
 function retention() {
@@ -137,6 +199,17 @@ export function useActivity() {
   const [log, setLog] = useState<Operation[]>(read);
   const [days, changeRetention] = useState(retention);
   const [warning, warn] = useState(false);
+  const [totals, summarize] = useState(() => restoreLedger(log, days));
+  const pending = useRef(new Map<string, Operation>());
+  const [saveError, failed] = useState(false);
+  useEffect(() => {
+    try {
+      localStorage.setItem(ledgerKey, JSON.stringify(totals));
+      failed(false);
+    } catch {
+      failed(true);
+    }
+  }, [totals]);
   const [opened, open] = useState<Operation>();
   const persist = (list: Operation[]) => {
     try {
@@ -150,16 +223,17 @@ export function useActivity() {
     persist(log);
   }, [log]);
   useEffect(() => {
-    const timer = setInterval(
-      () => setLog((entries) => recent(entries, days)),
-      3600000,
-    );
+    const timer = setInterval(() => {
+      setLog((entries) => recent(entries, days));
+      summarize((old) => prune(old, days));
+    }, 3600000);
     return () => clearInterval(timer);
   }, [days]);
   function change(days: number) {
     if (!retentionDays.includes(days)) return;
     localStorage.setItem("cmw.retention", String(days));
     changeRetention(days);
+    summarize((old) => prune(old, days));
     setLog((prev) => recent(prev, days));
     open(undefined);
   }
@@ -172,6 +246,7 @@ export function useActivity() {
     requested?: number,
     volumes?: Outcome["volumes"],
     source?: SourceLog,
+    facts?: Facts,
   ) {
     const id = crypto.randomUUID();
     const entry: Operation = {
@@ -185,7 +260,11 @@ export function useActivity() {
       requested,
       volumes,
       source,
+      ...facts,
+      code: facts?.code ?? operationCode(title, source),
     };
+    if (requested != null) pending.current.set(id, entry);
+    summarize((old) => include(old, entry));
     setLog((prev) => recent([entry, ...prev], days));
     return id;
   }
@@ -193,13 +272,34 @@ export function useActivity() {
     open(undefined);
     setLog([]);
     localStorage.removeItem("history");
+    pending.current.clear();
+    summarize(initial());
+    localStorage.removeItem(ledgerKey);
   }
   function revise(id: string, patch: Partial<Operation>) {
     const update = (e: Operation) => (e.id === id ? { ...e, ...patch } : e);
+    const old = pending.current.get(id);
+    if (old) {
+      const next = update(old);
+      summarize((value) => include(include(value, old, -1), next));
+      if (next.finished != null) pending.current.delete(id);
+      else pending.current.set(id, next);
+    }
     setLog((prev) => prev.map(update));
     open((prev) => prev && update(prev));
   }
-  return { log, days, change, opened, open, warning, clear, record, revise };
+  return {
+    log,
+    days,
+    change,
+    opened,
+    open,
+    warning: warning || saveError,
+    clear,
+    record,
+    revise,
+    totals,
+  };
 }
 
 type CloudJob = { id: string; items: Item[]; result: Outcome; started: number };

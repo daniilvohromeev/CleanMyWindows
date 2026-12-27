@@ -7,6 +7,8 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
+          if (id.endsWith("/src/en.ts")||id.endsWith("/src/rules.json")) return "catalog";
+          if (/\/src\/(Glyphs|Scene|StorageArt)\.tsx$/.test(id))return "artwork";
           if (/node_modules\/(react|react-dom|scheduler)\//.test(id))
             return "react";
         },
