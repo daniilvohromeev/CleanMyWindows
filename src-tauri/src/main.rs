@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod applications;
+mod connections;
 mod diagnostics;
 mod maintenance;
 mod privacy_commands;
@@ -36,6 +37,7 @@ struct Store {
     roots: Mutex<Vec<Root>>,
     receipts: Mutex<cloud::receipt::Receipts>,
     cloud_roots: Mutex<Vec<cloud::accounts::Account>>,
+    online: online::Registry,
     series: Mutex<Vec<Vec<media::Image>>>,
     scanned_cleanup: AtomicBool,
     stop: AtomicBool,
@@ -1198,6 +1200,15 @@ fn main() {
             applications::app_plugins,
             applications::update_status,
             analyze,
+            connections::online_profiles,
+            connections::online_connect,
+            connections::online_cancel,
+            connections::online_forget,
+            connections::online_permissions,
+            connections::online_drive,
+            connections::online_match,
+            connections::online_review,
+            connections::online_trash,
             cloud_sources,
             cloud_pick,
             cloud_preview,

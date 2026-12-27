@@ -1716,4 +1716,125 @@ export const en: Record<string, string> = {
   "Сохранённая миниатюра Windows": "Cached Windows thumbnail",
   "Нажмите на файл, чтобы посмотреть сведения.":
     "Select a file to view its details.",
+  "Локальная копия": "Local copy",
+  "Через интернет": "Online access",
+  "Действия на ПК": "PC actions",
+  "Облачный оригинал": "Cloud original",
+  Почта: "Mail",
+  "Источник истории": "Activity source",
+  "К локальным файлам": "Local files",
+  "Действие отменено.": "Action cancelled.",
+  "Время для входа истекло. Попробуйте снова.": "Sign-in timed out. Try again.",
+  "Проверьте ID приложения или конфигурацию Google для компьютера.":
+    "Check the client ID or Google desktop app configuration.",
+  "Не удалось открыть локальный адрес для ответа браузера.":
+    "Could not prepare a local browser callback.",
+  "Действие недоступно на этом компьютере.":
+    "This operation is unavailable on this computer.",
+  "Нет ответа сервиса. Проверьте подключение и повторите запрос.":
+    "The service did not respond. Check your connection and try again.",
+  "Сервис вернул неожиданные данные. Обновите список.":
+    "Unexpected service response. Refresh the list.",
+  "Не удалось подтвердить вход. Проверьте настройки приложения у провайдера.":
+    "Sign-in failed. Check the app configuration with the provider.",
+  "Срок доступа истёк или он отозван. Войдите заново.":
+    "Access expired or was revoked. Sign in again.",
+  "Объект изменился. Обновите список и проверьте его заново.":
+    "The item changed. Refresh the list and review it again.",
+  "Сервис не разрешил действие для этого аккаунта.":
+    "The service did not allow this action for this account.",
+  "Достигнут лимит сервиса. Повторите позже.":
+    "Service limit reached. Try again later.",
+  "Достигнут предел просмотра. Откройте отдельную папку.":
+    "Preview limit reached. Open a specific folder.",
+  "Аккаунт изменился или связь отключена. Проверьте профиль.":
+    "The account changed or was disconnected. Check the profile.",
+  "Дождитесь завершения текущего запроса.":
+    "Wait for the current request to finish.",
+  "Изменение не подтверждено. Проверьте результат у провайдера перед повтором.":
+    "Change unconfirmed. Verify the result with your provider before retrying.",
+  "Для этого объекта действие недоступно.":
+    "This action is unavailable for this item.",
+  "Не удалось завершить запрос.": "Could not complete the request.",
+  Подключить: "Connect",
+  "Выбрать JSON": "Select JSON",
+  "Открыть пример": "Open example",
+  "Продолжить в браузере": "Continue in browser",
+  "Подтвердите доступ в системном браузере и вернитесь в приложение. Ожидание до трёх минут.":
+    "Confirm access in your browser and return to the app. Sign-in waits for up to three minutes.",
+  "Для первой проверки нужны только заголовки и ярлыки писем. Текст письма, вложения и изменения потребуют отдельного решения.":
+    "The first review requests message headers and labels. Reading bodies and changing messages need separate consent. Attachments are not downloaded.",
+  "Microsoft разрешит чтение файлов OneDrive. Для списка запрашиваются имена, размеры и сведения о папках. Изменения требуют отдельного входа.":
+    "Microsoft grants read access to OneDrive files. The list requests names, sizes and folder metadata. Changes need a separate sign-in.",
+  "Запрашиваем сведения о профиле, файлах и занятом месте. Изменения потребуют отдельного входа.":
+    "We request account, file and storage metadata. Changes need a separate sign-in.",
+  "Сеанс действует до закрытия приложения или истечения доступа. Отключение в приложении удалит данные подключения на этом ПК.":
+    "The session lasts until you quit the app or access expires. Disconnecting clears the local connection.",
+  "Деморежим использует вымышленные файлы и аккаунты. Вход не требуется.":
+    "Demo mode uses sample files and accounts. No sign-in is required.",
+  "Ключ приложения Dropbox": "Dropbox app key",
+  "ID приложения OAuth": "OAuth client ID",
+  "Используйте публичный ID настольного клиента Google либо выберите JSON этого клиента. Пароль от аккаунта не нужен.":
+    "Use a public Google desktop client ID or select its desktop OAuth JSON. You do not need your account password.",
+  "В настройках приложения Dropbox укажите адрес возврата http://localhost:53683/":
+    "Register http://localhost:53683/ as the redirect URL in the Dropbox app settings.",
+  "Для общедоступного настольного клиента Microsoft укажите адрес возврата http://localhost":
+    "Register http://localhost for the Microsoft public desktop client.",
+  Подключения: "Connections",
+  "На этом компьютере": "On this computer",
+  "Нужен повторный вход": "Sign in again",
+  "Доступ до": "Access until",
+  Войти: "Sign in",
+  "Ещё один аккаунт": "Another account",
+  "Выберите аккаунт": "Choose an account",
+  "Отправители, ярлыки и объём писем": "Senders, labels and message sizes",
+  "Личный или рабочий диск Microsoft": "Personal or work Microsoft storage",
+  "Файлы на «Моём диске»": "Files in My Drive",
+  "Личное пространство Dropbox": "Personal Dropbox space",
+  "Проверка начнётся после согласия. Загрузки вложений и отправки писем нет.":
+    "Review starts after consent. No attachments are downloaded and no mail is sent.",
+  "Здесь видны и файлы, которых нет на компьютере. Место в облаке считается отдельно от локальных копий.":
+    "This view includes files outside local sync folders. Cloud storage and local disk space are counted separately.",
+  "Отключить аккаунт?": "Disconnect account?",
+  "Завершим только этот сеанс и очистим его список. Данные у провайдера сохранятся. Полностью отозвать разрешение можно в настройках аккаунта у провайдера.":
+    "This ends the local session and clears its list. Your provider data stays in place. Revoke the grant in your provider account settings.",
+  "Управление доступом у провайдера": "Manage provider access",
+  "Удаление в облаке": "Cloud removal",
+  "Провайдер подтвердил удаление файла.":
+    "The provider confirmed file removal.",
+  "Квота неизвестна": "Quota unavailable",
+  "Занято в облаке": "Cloud usage",
+  Аккаунты: "Accounts",
+  "Квота у провайдера на момент входа": "Provider quota at sign-in",
+  "Поиск по загруженным именам": "Search loaded names",
+  "Файлы в интернете": "Online files",
+  "Общий доступ": "Shared access",
+  "Удалить везде": "Delete everywhere",
+  Показано: "Shown",
+  "Показаны только сведения провайдера. Содержимое файла не скачивалось.":
+    "Only provider metadata is shown. The file was not downloaded.",
+  "Общие объекты и записи без подтверждения версии защищены от удаления.":
+    "Shared items and files with unverified versions are protected.",
+  "Удалить файл на всех устройствах?": "Delete file on all devices?",
+  "Отменить вход": "Cancel sign-in",
+  "Подтвердите тот же аккаунт в браузере. После подтверждения запрос будет отправлен провайдеру.":
+    "Confirm the same account in your browser. The request will then be sent to the provider.",
+  "Файл исчезнет из Dropbox и со всех синхронизированных устройств. Восстановление зависит от срока хранения удалённых файлов вашего тарифа.":
+    "The file will be removed from Dropbox and synced devices. Recovery depends on your plan’s retention period.",
+  "Оригинал попадёт в корзину провайдера. Изменение распространится на синхронизированные устройства. Возможность восстановления зависит от правил аккаунта.":
+    "The original goes to the provider’s trash. This affects synced devices. Recovery depends on your account policy.",
+  "Google запросит полный доступ к Диску. Одноразовый сеанс нужен для проверки и перемещения только этого файла в корзину.":
+    "Google requests full Drive access. This one-time session checks and moves only this file to Trash.",
+  "Потребуется отдельный вход с правами изменения файлов. Приложение использует их только для этой операции.":
+    "A separate sign-in requests file write permission, used only for this operation.",
+  "Удалить облачный оригинал и синхронизированные копии":
+    "Remove the cloud original and synced copies",
+  "Облако через интернет": "Cloud accounts",
+  "Доступ на время сеанса": "Session access",
+  "Удалено в облаке": "Removed in the cloud",
+  "Освобождено копий": "Copies released",
+  "Действия с почтой": "Mail actions",
+  "Сопоставление на ПК": "Match on this PC",
+  "Не удалось подтвердить": "Unverified",
+  "Есть в локальном списке": "Found in local scan",
 };

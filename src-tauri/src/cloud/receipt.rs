@@ -141,7 +141,7 @@ fn request(path: &Path) -> bool {
         false
     }
 }
-fn unchanged(i: &Item, rules: &Rules) -> bool {
+pub(super) fn unchanged(i: &Item, rules: &Rules) -> bool {
     !rules.covers(&i.path)
         && i.cloud.as_ref().is_some_and(|c| {
             i.path.starts_with(&c.root)

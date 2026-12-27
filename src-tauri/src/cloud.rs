@@ -1,6 +1,7 @@
 // OneDrive Files On-Demand. Read attributes only. A release request never calls
 // remove_file and never accepts a path from the webview.
 pub mod accounts;
+pub(crate) mod correlation;
 pub mod receipt;
 use crate::{now, protection::Rules, stamp, Coverage, Item, Report};
 use std::{

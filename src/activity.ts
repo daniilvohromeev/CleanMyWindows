@@ -16,7 +16,13 @@ export type Detail = {
   ordinal?: number;
   count?: number;
 };
+export type SourceLog = {
+  provider: string;
+  id: string;
+  action: "local" | "remote" | "mail";
+};
 export type Operation = {
+  source?: SourceLog;
   id?: string;
   t: number;
   volumes?: Outcome["volumes"];
@@ -165,6 +171,7 @@ export function useActivity() {
     rows: Detail[] = [],
     requested?: number,
     volumes?: Outcome["volumes"],
+    source?: SourceLog,
   ) {
     const id = crypto.randomUUID();
     const entry: Operation = {
@@ -177,6 +184,7 @@ export function useActivity() {
       rows: compact(rows),
       requested,
       volumes,
+      source,
     };
     setLog((prev) => recent([entry, ...prev], days));
     return id;

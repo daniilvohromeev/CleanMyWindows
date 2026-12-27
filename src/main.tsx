@@ -87,6 +87,7 @@ import {
   useActivity,
   useCloudReceipts,
   fileResults,
+  operationStats,
   cloudDetail,
   retentionDays,
 } from "./activity";
@@ -315,6 +316,7 @@ function labels() {
   };
   return { pages, names, msg, details };
 }
+const AccountPage = React.lazy(() => import("./Online"));
 function App() {
   const language = useLanguage();
   const { pages, names, msg, details } = labels();
@@ -327,6 +329,8 @@ function App() {
   const [strategy, setStrategy] = useState("custom");
   const [cloudFilter, setCloudFilter] = useState("local");
   const [cloudSlice, sliceCloud] = useState("all");
+  const [online, connect] = useState(false),
+    [historyScope, filterHistory] = useState("all");
   const [fileSource, setFileSource] = useState<Source>();
 
   const [plan, showPlan] = useState(false);
@@ -560,6 +564,7 @@ function App() {
     }
     reset();
     setPage(k);
+    connect(false);
     if (k === "cloud" && report?.sync?.release === false) setCloudFilter("all");
     changePrivacy("cache");
     setInitialSource(undefined);
@@ -983,6 +988,13 @@ function App() {
         fileResults(picked, result),
         action === "release" ? sum(picked) : undefined,
         result.volumes,
+        action === "release" && report?.sync
+          ? {
+              provider: report.sync.provider,
+              id: report.sync.id,
+              action: "local",
+            }
+          : undefined,
       );
       if (action === "release")
         notify(cloudDetail(receipts.track(id, picked, result)));
@@ -1118,7 +1130,17 @@ function App() {
           <CoverageButton report={report} />
         )}
       {section === "cloud" && known && (
-        <CloudSources scan={scanCloud} current={report?.sync} />
+        <>
+          <CloudSources scan={scanCloud} current={report?.sync} />
+          <button
+            className="soft iconKey"
+            aria-label={tr("Через интернет")}
+            title={tr("Через интернет")}
+            onClick={() => connect(true)}
+          >
+            <Cloud size={17} />
+          </button>
+        </>
       )}
       {section === "files" &&
         known &&
@@ -1273,7 +1295,13 @@ function App() {
                 )}
               </div>
             ) : isCloud ? (
-              <CloudSources scan={scanCloud} compact />
+              <div className="fileActions">
+                <CloudSources scan={scanCloud} compact />
+                <button className="hint" onClick={() => connect(true)}>
+                  {tr("Через интернет")}
+                  <ChevronRight size={16} />
+                </button>
+              </div>
             ) : page === "privacy" ? (
               <button className="hint" onClick={() => changePrivacy("access")}>
                 {tr("Управление приватностью")}
@@ -2897,10 +2925,51 @@ function App() {
     );
   }
   function settings(section: string) {
-    const visibleLog =
-      period === "all"
-        ? log
-        : log.filter((e) => e.t >= Date.now() - Number(period) * 86400000);
+    const scopeKey = (e: (typeof log)[number]) =>
+      e.source ? e.source.action + e.source.id : "pc";
+    const sourceOptions: Record<string, string> = {
+      all: tr("Все источники"),
+      pc: tr("Действия на ПК"),
+    };
+    const accounts = new Map<string, number>();
+    for (const entry of [...log].reverse()) {
+      const s = entry.source;
+      if (!s) continue;
+      if (!accounts.has(s.id)) accounts.set(s.id, accounts.size + 1);
+      const label =
+        s.action === "local"
+          ? tr("Локальная копия")
+          : s.action === "remote"
+            ? tr("Облачный оригинал")
+            : tr("Почта");
+      sourceOptions[scopeKey(entry)] = [
+        s.provider,
+        accounts.get(s.id),
+        label,
+      ].join("  ");
+    }
+    const source = Object.hasOwn(sourceOptions, historyScope)
+      ? historyScope
+      : "all";
+    const visibleLog = log.filter(
+      (e) =>
+        (period === "all" || e.t >= Date.now() - Number(period) * 86400000) &&
+        (source === "all" || source === scopeKey(e)),
+    );
+    const sourceSummary =
+      source.startsWith("remote") ||
+      source.startsWith("mail") ||
+      source.startsWith("local");
+    const counts = visibleLog.reduce(
+      (acc, e) => {
+        const stats = operationStats(e);
+        acc.ok += stats.done;
+        acc.bad += stats.failed;
+        acc.waiting += stats.pending;
+        return acc;
+      },
+      { ok: 0, bad: 0, waiting: 0 },
+    );
     return section === "history" ? (
       <>
         <header className="historyTitle">
@@ -2908,6 +2977,14 @@ function App() {
             <h2>{tr("История")}</h2>
             <p>{tr("Последние 100 действий на этом компьютере")}</p>
           </span>
+          {accounts.size > 0 && (
+            <Select
+              label={tr("Источник истории")}
+              value={source}
+              change={filterHistory}
+              options={sourceOptions}
+            />
+          )}
           <Select
             label={tr("Период")}
             value={period}
@@ -2920,22 +2997,36 @@ function App() {
           />
         </header>
         <div className="summary activity">
-          {[
-            [
-              tr("Удалено данных"),
-              size(visibleLog.reduce((n, e) => n + (e.bytes || 0), 0)),
-            ],
-            [
-              tr("Удалено файлов"),
-              visibleLog.reduce((n, e) => n + (e.files || 0), 0),
-            ],
-            [
-              tr("Удалено программ"),
-              visibleLog.filter(
-                (e) => historyTitle(e.title) === tr("Удаление программы"),
-              ).length,
-            ],
-          ].map(([label, n]) => (
+          {(sourceSummary
+            ? [
+                [
+                  source.startsWith("remote")
+                    ? tr("Удалено в облаке")
+                    : source.startsWith("local")
+                      ? tr("Освобождено копий")
+                      : tr("Действия с почтой"),
+                  counts.ok,
+                ],
+                [tr("Ожидает подтверждения"), counts.waiting],
+                [tr("Без подтверждения"), counts.bad],
+              ]
+            : [
+                [
+                  tr("Удалено данных"),
+                  size(visibleLog.reduce((n, e) => n + (e.bytes || 0), 0)),
+                ],
+                [
+                  tr("Удалено файлов"),
+                  visibleLog.reduce((n, e) => n + (e.files || 0), 0),
+                ],
+                [
+                  tr("Удалено программ"),
+                  visibleLog.filter(
+                    (e) => historyTitle(e.title) === tr("Удаление программы"),
+                  ).length,
+                ],
+              ]
+          ).map(([label, n]) => (
             <div key={label}>
               <small>{label}</small>
               <b>{n}</b>
@@ -3141,6 +3232,7 @@ function App() {
     (page === "smart"
       ? home
       : !known &&
+        !online &&
         !(page === "privacy" && privacyTab !== "cache") &&
         filter !== "lost" &&
         !!details[page]);
@@ -3149,6 +3241,10 @@ function App() {
     if (busy) return;
     if (preferences) {
       showPreferences(false);
+      return;
+    }
+    if (online) {
+      connect(false);
       return;
     }
     if (page === "privacy" && privacyTab !== "cache") {
@@ -3289,21 +3385,23 @@ function App() {
                     <ArrowLeft size={16} />
                     {preferences
                       ? tr("Назад")
-                      : page === "tools" && diagnostic
-                        ? tr("Мои инструменты")
-                        : mapView
-                          ? tr("К списку")
-                          : page === "speed" && mode !== "overview"
-                            ? tr("К обзору")
-                            : filter === "lost"
-                              ? tr("К файлам")
-                              : inVault
-                                ? tr("К настройкам")
-                                : board
-                                  ? tr("Начать заново")
-                                  : hasSummary
-                                    ? tr("К сводке")
-                                    : tr("На главную")}
+                      : online
+                        ? tr("К локальным файлам")
+                        : page === "tools" && diagnostic
+                          ? tr("Мои инструменты")
+                          : mapView
+                            ? tr("К списку")
+                            : page === "speed" && mode !== "overview"
+                              ? tr("К обзору")
+                              : filter === "lost"
+                                ? tr("К файлам")
+                                : inVault
+                                  ? tr("К настройкам")
+                                  : board
+                                    ? tr("Начать заново")
+                                    : hasSummary
+                                      ? tr("К сводке")
+                                      : tr("На главную")}
                   </button>
                 )}
                 {preview && <small>{tr("Деморежим")}</small>}
@@ -3348,6 +3446,30 @@ function App() {
                     ) : (
                       intro()
                     )
+                  ) : online ? (
+                    <React.Suspense
+                      fallback={
+                        <div className="empty" role="status">
+                          {tr("Получаем сведения…")}
+                        </div>
+                      }
+                    >
+                      <AccountPage
+                        mail={false}
+                        log={(source, title, detail, rows) =>
+                          record(
+                            title,
+                            detail,
+                            0,
+                            0,
+                            rows,
+                            undefined,
+                            undefined,
+                            source,
+                          )
+                        }
+                      />
+                    </React.Suspense>
                   ) : page === "space" ? (
                     <DiskView
                       cloud={() => go("cloud")}

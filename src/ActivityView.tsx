@@ -125,6 +125,7 @@ export function ActivityReport({
   const [filter, set] = useState("all");
   const type: Record<string, string> = {
     ...kinds,
+    cloud: e.source?.provider || tr("Облако"),
     dns: tr("Кэш DNS"),
     updates: tr("Обновления WinGet"),
     removal: tr("Удаление программы"),
@@ -185,6 +186,16 @@ export function ActivityReport({
         {e.finished ? " → " + date(e.finished) : ""}
         {e.id && " " + e.id}
       </small>
+      {e.source && (
+        <p>
+          {e.source.provider}{" "}
+          {e.source.action === "local"
+            ? tr("Локальная копия")
+            : e.source.action === "remote"
+              ? tr("Облачный оригинал")
+              : tr("Почта")}
+        </p>
+      )}
       <p>{activityDetail(e)}</p>
       {e.volumes?.map((v) => (
         <div className="line driveMeasure" key={v.drive}>

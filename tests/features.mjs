@@ -458,6 +458,103 @@ async function media({ page, click, button, nav, sheet, snap, choice }) {
   assert.equal(await row("Games").count(), 1);
 }
 
+async function onlineDrive({ page, nav, click, button, snap, sheet, choice }) {
+  await nav("Облако");
+  await click("Через интернет");
+  await snap("connect-cloud");
+  await click("Подключить Google Drive");
+  await click("Отмена");
+  assert.equal(await page.locator(".connection").count(), 3);
+  await click("Подключить Dropbox");
+  await click("Открыть пример");
+  await page.locator(".onlineRow").first().waitFor();
+  await click("Показать ещё");
+  await page
+    .locator(".onlineRow")
+    .filter({ hasText: "Remote only.txt" })
+    .waitFor();
+  assert.equal(await page.locator(".onlineRow").count(), 6);
+  const columns = await page.locator(".onlineRow").evaluateAll((rows) =>
+    rows.map((row) => {
+      const edge = (node) => Math.round(node.getBoundingClientRect().right);
+      return [
+        edge(row.querySelector(":scope > b")),
+        row.querySelector(".onlineInfo") &&
+          edge(row.querySelector(".onlineInfo")),
+      ];
+    }),
+  );
+  assert.equal(
+    new Set(columns.map((r) => r[0])).size,
+    1,
+    "sizes align when an action is absent",
+  );
+  assert.equal(
+    new Set(columns.map((r) => r[1]).filter(Boolean)).size,
+    1,
+    "details controls align for shared and owned files",
+  );
+  await snap("dropbox");
+  await page
+    .locator(".onlineRow")
+    .filter({ hasText: "Projects" })
+    .locator(".launchDetail")
+    .click();
+  await page
+    .locator(".remoteTrail")
+    .getByRole("button", { name: "Projects" })
+    .waitFor();
+  assert.equal(await page.locator(".onlineRow").count(), 1);
+  await click("Dropbox");
+  await page
+    .locator(".onlineRow")
+    .filter({ hasText: "Shared plan.pdf" })
+    .waitFor();
+  assert.equal(await button(/Удалить везде Shared/).count(), 0);
+  await click("Удалить везде Studio backup.zip");
+  assert.ok(await sheet.locator(".danger").isDisabled());
+  await snap("cloud-remote-confirm");
+  await click("Отмена");
+  assert.equal(await page.locator(".onlineRow").count(), 5);
+  await click("Удалить везде Studio backup.zip");
+  await sheet.getByRole("checkbox").check();
+  await sheet.locator(".danger").click();
+  await page.getByText("Провайдер подтвердил удаление файла.").waitFor();
+  await click("Аккаунты");
+  await click("Подключить OneDrive");
+  await click("Открыть пример");
+  await page
+    .locator(".onlineRow")
+    .filter({ hasText: "Studio backup.zip" })
+    .waitFor();
+  await click("Сведения Logo.png");
+  await sheet.getByText("На этом ПК", { exact: true }).waitFor();
+  await click("Готово");
+  await click("Аккаунты");
+  await page
+    .locator(".connection")
+    .filter({ hasText: "alex1@" })
+    .getByRole("button", { name: "Отключить" })
+    .click();
+  await sheet.getByRole("button", { name: "Отключить" }).click();
+  await page
+    .locator(".connection")
+    .filter({ hasText: "alex1@" })
+    .waitFor({ state: "detached" });
+  assert.equal(
+    await page.locator(".connection").filter({ hasText: "alex2@" }).count(),
+    1,
+  );
+  await nav("История");
+  await choice("Источник истории", "Dropbox 1 Облачный оригинал");
+  assert.ok(!(await page.locator("body").innerText()).includes("backup.zip"));
+  assert.ok(!(await page.locator("body").innerText()).includes("alex1@"));
+  assert.match(
+    await page.locator(".summary.activity").innerText(),
+    /Удалено в облаке\s+1/,
+  );
+  await snap("cloud-remote-log");
+}
 async function cloudSources({ page, nav, click, button, snap, sheet, choice }) {
   await nav("Облако");
   await click("Выбрать облачную папку");
@@ -1370,6 +1467,7 @@ async function international({ page, nav, click, snap, choice }) {
 }
 
 const scenarios = [
+  onlineDrive,
   cloudSources,
   upkeep,
   launchItems,

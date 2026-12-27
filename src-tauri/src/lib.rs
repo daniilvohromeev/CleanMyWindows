@@ -5,6 +5,7 @@ pub mod library;
 pub mod media;
 pub mod models;
 pub mod monitor;
+pub mod online;
 pub mod recycle;
 pub mod resources;
 pub mod software;

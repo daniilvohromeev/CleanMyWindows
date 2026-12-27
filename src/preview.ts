@@ -809,7 +809,111 @@ function changes() {
   };
 }
 
+const demoOnline = new Map<string, import("./Online").Profile>();
+const trashedOnline = new Set<string>();
+let demoApproval: { account: string; ticket: string; key: string } | undefined;
+function demoObjects(account: string) {
+  return [
+    "Projects",
+    "Studio backup.zip",
+    "Road movie.mp4",
+    "Logo.png",
+    "Shared plan.pdf",
+    "Remote only.txt",
+  ]
+    .map((name, i) => ({
+      name,
+      key: account + "-" + i,
+      folder: i === 0,
+      shared: i === 4,
+      removable: i !== 0 && i !== 4,
+      size: i === 0 ? undefined : [0, 3870, 880, 9, 38, 2][i] * mb,
+      modified: "2026-03-10T00:00:00Z",
+    }))
+    .filter((f) => !trashedOnline.has(f.key));
+}
 export async function mock(cmd: string, data: Record<string, unknown>) {
+  if (cmd === "online_profiles") return [...demoOnline.values()];
+  if (cmd === "online_connect") {
+    const provider = data.provider as import("./Online").Provider;
+    const id = provider + demoOnline.size;
+    const profile = {
+      id,
+      provider,
+      label: "alex" + (demoOnline.size + 1) + "@example.test",
+      used: 35 * 1024 * mb,
+      total: 100 * 1024 * mb,
+      checked: Date.now(),
+      expires: Date.now() + 3600000,
+      expired: false,
+    };
+    demoOnline.set(id, profile);
+    return profile;
+  }
+  if (cmd === "online_cancel") return;
+  if (cmd.startsWith("online_")) {
+    const account = String(data.account);
+    if (!demoOnline.has(account)) throw "account";
+    const list = demoObjects(account);
+    if (cmd === "online_forget") {
+      demoOnline.delete(account);
+      demoApproval = undefined;
+      return;
+    }
+    if (cmd === "online_match")
+      return String(data.key).endsWith("-3") ? "local" : null;
+    if (cmd === "online_drive") {
+      if (data.folder)
+        return {
+          account,
+          folder: data.folder,
+          trail: [[data.folder, "Projects"]],
+          count: 1,
+          more: false,
+          checked: Date.now(),
+          files: [
+            {
+              ...list.find((f) => f.name === "Logo.png"),
+              name: "Logo.png",
+              key: account + "-3",
+              removable: false,
+            },
+          ],
+        };
+      const rows = data.more ? list.slice(4) : list.slice(0, 5);
+      return {
+        account,
+        folder: "",
+        trail: [],
+        files: rows,
+        count: data.more ? list.length : rows.length,
+        more: !data.more,
+        checked: Date.now(),
+        skipped: 0,
+      };
+    }
+    if (cmd === "online_review") {
+      const file = list.find((f) => f.key === data.key && f.removable);
+      if (!file) throw "forbidden";
+      demoApproval = { account, key: file.key, ticket: crypto.randomUUID() };
+      return { ...demoApproval, file, until: Date.now() + 300000 };
+    }
+    if (cmd === "online_trash") {
+      if (
+        !demoApproval ||
+        data.ticket !== demoApproval.ticket ||
+        demoApproval.account !== account
+      )
+        throw "changed";
+      const key = demoApproval.key;
+      demoApproval = undefined;
+      if (new URLSearchParams(location.search).has("unconfirmed"))
+        throw "unconfirmed";
+      trashedOnline.add(key);
+      return;
+    }
+  }
+
   if (cmd === "monitor_configure" || cmd === "clear_observed") return;
   if (cmd === "clear_growth") {
     demoHistory.clear();

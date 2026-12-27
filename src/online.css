@@ -1,0 +1,125 @@
+.connection > .text,
+.onlineRow .launchDetail,
+.onlineClient input {
+  min-width: 0;
+}
+.connection > .text small,
+.onlineRow > .text small {
+  direction: ltr;
+}
+.onlineClient {
+  display: grid;
+  gap: 8px;
+  margin-block: 16px;
+}
+.onlineClient input,
+.remoteField {
+  color: var(--text);
+  background: var(--inner-glass, var(--control));
+  border: 1px solid var(--rule);
+  border-radius: 10px;
+  padding: 10px 12px;
+  font: inherit;
+  width: 100%;
+}
+.onlineClient input:focus-visible,
+.remoteField:focus-visible {
+  outline: 2px solid var(--bevel-focus);
+  outline-offset: 1px;
+}
+.onlineTools > .readout {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  white-space: nowrap;
+  margin: 0;
+}
+.remoteTrail {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  overflow: auto;
+  scrollbar-width: thin;
+  padding-block: 4px;
+}
+.remoteTrail .link {
+  display: flex;
+  min-width: fit-content;
+  gap: 6px;
+  align-items: center;
+}
+.remoteTrail .link span {
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.remoteTrail .link:disabled {
+  opacity: 1;
+  color: var(--text);
+  cursor: default;
+}
+.onlineRow .launchDetail {
+  display: flex;
+  align-items: stretch;
+  flex-direction: column;
+  text-align: left;
+  padding-block: 3px;
+  font-size: 14px;
+}
+.onlineRow .launchDetail:hover b {
+  color: var(--ice);
+}
+.onlineRow > svg,
+.onlineRow > .plain,
+.onlineRow > b {
+  flex: none;
+}
+.onlineRow > b {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.accountText,
+.reviewConsent {
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+.reviewConsent {
+  align-items: flex-start;
+  padding-block: 8px;
+}
+.reviewConsent input {
+  flex: none;
+  margin-top: 3px;
+}
+@media (max-width: 1060px) {
+  .onlineTools {
+    gap: 9px;
+  }
+  .onlineTools .search input {
+    width: 125px;
+  }
+  .onlineTools > .readout {
+    font-size: 13px;
+  }
+}
+.scroll .line.onlineRow {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) minmax(94px, max-content) 32px 32px;
+  column-gap: 12px;
+}
+.onlineRow > svg {
+  justify-self: center;
+}
+.onlineRow > b {
+  justify-self: end;
+  white-space: nowrap;
+}
+.onlineRow .plain {
+  width: 32px;
+  height: 32px;
+}
+.onlineRow .onlineOpen {
+  grid-column: 5;
+}
