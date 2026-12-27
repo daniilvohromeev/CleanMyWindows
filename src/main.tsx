@@ -27,6 +27,12 @@ import {
 } from "./fileFacts";
 import { ArrowUp, ArrowDown } from "./Glyphs";
 import { CleanupGroups, aiCache, logs } from "./CleanupGroups";
+import {
+  PrivacyTabs,
+  PrivacyPanel,
+  privacyTabs,
+  type PrivacyTab,
+} from "./Privacy";
 import { MonitorSettings } from "./MonitorSettings";
 import { useMonitor } from "./monitoring";
 import {
@@ -353,6 +359,7 @@ function App() {
     autoCheck(enable);
   }
 
+  const [privacyTab, changePrivacy] = useState<PrivacyTab>("cache");
   const [profile, filterProfile] = useState("all");
   const [diagnostic, setDiagnostic] = useState<Diagnostic>();
   const [fileShortcut, shortcut] = useState("");
@@ -550,6 +557,7 @@ function App() {
     }
     reset();
     setPage(k);
+    changePrivacy("cache");
     setInitialSource(undefined);
     setDiagnostic(undefined);
     shortcut("");
@@ -1230,7 +1238,10 @@ function App() {
             ) : isCloud ? (
               action(tr("Открыть OneDrive"), "onedrive")
             ) : page === "privacy" ? (
-              action(tr("Настройки приватности"), "privacy")
+              <button className="hint" onClick={() => changePrivacy("access")}>
+                {tr("Управление приватностью")}
+                <ChevronRight size={16} />
+              </button>
             ) : page === "files" ? (
               <div className="fileActions">
                 <SourcePicker
@@ -1576,6 +1587,10 @@ function App() {
       </div>
     );
   }
+  function privacySection(tab: PrivacyTab) {
+    if (tab !== privacyTab) setToast("");
+    changePrivacy(tab);
+  }
   function results() {
     if ((page === "files" || isCloud) && mapView && report)
       return (
@@ -1617,6 +1632,20 @@ function App() {
         </>
       );
 
+    if (page === "privacy" && privacyTab !== "cache")
+      return (
+        <>
+          {title(privacyTabs()[privacyTab])}
+          <PrivacyTabs value={privacyTab} go={privacySection} />
+          <PrivacyPanel
+            key={privacyTab}
+            tab={privacyTab}
+            launch={launch}
+            record={record}
+            notify={notify}
+          />
+        </>
+      );
     const sub: Record<string, string> = {
       smart:
         tr("Проверено файлов ") +
@@ -1669,22 +1698,27 @@ function App() {
           </button>
         )}
         {page === "privacy" && (
-          <div className="tools browserProfiles">
-            <Select
-              label={tr("Профиль браузера")}
-              options={{
-                all: tr("Все профили"),
-                ...Object.fromEntries(
-                  items.map((i) => [scopeLabel(i), scopeLabel(i)]),
-                ),
-              }}
-              value={profile}
-              change={filterProfile}
-            />
-            {action(tr("Камера"), "camera")}
-            {action(tr("Микрофон"), "microphone")}
-            {action(tr("Геолокация"), "location")}
-          </div>
+          <>
+            <PrivacyTabs value="cache" go={privacySection} />
+            <div className="tools browserProfiles">
+              <Select
+                label={tr("Профиль браузера")}
+                options={{
+                  all: tr("Все профили"),
+                  ...Object.fromEntries(
+                    items.map((i) => [scopeLabel(i), scopeLabel(i)]),
+                  ),
+                }}
+                value={profile}
+                change={filterProfile}
+              />
+              <small>
+                {tr(
+                  "Синхронизация профиля неизвестна. Очистка затрагивает только кэш на этом ПК.",
+                )}
+              </small>
+            </div>
+          </>
         )}
         {["smart", "clean", "privacy"].includes(page) &&
           items.some((i) => i.locked) && (
@@ -1761,50 +1795,52 @@ function App() {
             </button>
           </small>
         )}
-        {!isCloud && (items.length > 0 || page === "files") && (
-          <div className={page === "files" ? "tabs personalTabs" : "tabs"}>
-            {tabs.length > 7 && page !== "files" ? (
-              <Select
-                label={tr("Категория очистки")}
-                options={Object.fromEntries(
-                  tabs.map((k) => [k, names[k] || k]),
-                )}
-                value={filter}
-                change={(k) => {
-                  viewSelected(false);
-                  setFilter(k);
-                  setLimit(100);
-                }}
-              />
-            ) : (
-              tabs.map((k) => (
-                <button
-                  key={k}
-                  disabled={busy}
-                  aria-pressed={filter === k}
-                  className={filter === k ? "on" : ""}
-                  onClick={() => {
-                    if (k === "lost" || filter === "lost") {
-                      reset();
-                      if (k !== "lost" && !known) {
-                        return;
-                      }
-                    }
+        {!isCloud &&
+          page !== "privacy" &&
+          (items.length > 0 || page === "files") && (
+            <div className={page === "files" ? "tabs personalTabs" : "tabs"}>
+              {tabs.length > 7 && page !== "files" ? (
+                <Select
+                  label={tr("Категория очистки")}
+                  options={Object.fromEntries(
+                    tabs.map((k) => [k, names[k] || k]),
+                  )}
+                  value={filter}
+                  change={(k) => {
                     viewSelected(false);
-                    setLimits(clearLimits);
                     setFilter(k);
-                    setupView("checked");
-                    sourceFilter("all");
-                    recentOnly("all");
                     setLimit(100);
                   }}
-                >
-                  {names[k]}
-                </button>
-              ))
-            )}
-          </div>
-        )}
+                />
+              ) : (
+                tabs.map((k) => (
+                  <button
+                    key={k}
+                    disabled={busy}
+                    aria-pressed={filter === k}
+                    className={filter === k ? "on" : ""}
+                    onClick={() => {
+                      if (k === "lost" || filter === "lost") {
+                        reset();
+                        if (k !== "lost" && !known) {
+                          return;
+                        }
+                      }
+                      viewSelected(false);
+                      setLimits(clearLimits);
+                      setFilter(k);
+                      setupView("checked");
+                      sourceFilter("all");
+                      recentOnly("all");
+                      setLimit(100);
+                    }}
+                  >
+                    {names[k]}
+                  </button>
+                ))
+              )}
+            </div>
+          )}
         {filter === "photos" && page === "files" ? (
           <Similar
             report={series}
@@ -2477,6 +2513,11 @@ function App() {
       clearProgress();
       return;
     }
+    if (id === "privacy") {
+      go("privacy");
+      changePrivacy("access");
+      return;
+    }
     if (["packages", "libraries"].includes(id)) {
       go("apps");
       setAppTab(id);
@@ -2532,6 +2573,7 @@ function App() {
         </>
       );
     const internal = [
+      "privacy",
       "startup",
       "task",
       "packages",
@@ -2964,12 +3006,21 @@ function App() {
   const hero =
     board ||
     scanning ||
-    (page === "smart" ? home : !known && filter !== "lost" && !!details[page]);
+    (page === "smart"
+      ? home
+      : !known &&
+        !(page === "privacy" && privacyTab !== "cache") &&
+        filter !== "lost" &&
+        !!details[page]);
   const hasSummary = !scanning && scope === "smart" && !!report;
   const back = () => {
     if (busy) return;
     if (preferences) {
       showPreferences(false);
+      return;
+    }
+    if (page === "privacy" && privacyTab !== "cache") {
+      changePrivacy("cache");
       return;
     }
     if (page === "tools" && diagnostic) {
@@ -3197,7 +3248,9 @@ function App() {
                     system()
                   ) : page === "history" ? (
                     settings("history")
-                  ) : known || filter === "lost" ? (
+                  ) : known ||
+                    filter === "lost" ||
+                    (page === "privacy" && privacyTab !== "cache") ? (
                     results()
                   ) : (
                     intro()

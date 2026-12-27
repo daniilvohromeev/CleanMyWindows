@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>CleanMyWindows Browser Care</title>
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Browser Care</h1>
+        <span>CleanMyWindows</span>
+      </header>
+      <nav id="views"></nav>
+      <div id="status" role="status"></div>
+      <section id="screen"></section>
+    </main>
+    <dialog
+      id="review"
+      aria-labelledby="review-title"
+      aria-describedby="review-caption"
+    >
+      <h2 id="review-title"></h2>
+      <p id="review-caption"></p>
+      <div id="details"></div>
+      <div id="actions"></div>
+    </dialog>
+    <script type="module" src="panel.js"></script>
+  </body>
+</html>

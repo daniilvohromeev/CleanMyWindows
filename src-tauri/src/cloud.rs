@@ -243,6 +243,7 @@ pub fn list(
                     created: crate::timestamp(meta.created()),
                     accessed: crate::timestamp(meta.accessed()),
                     known: None,
+                    origin: None,
                     locked: false,
                     profile: None,
                     cloud: Some(CloudInfo {

@@ -264,3 +264,36 @@
     font-size: 13px;
   }
 }
+.permissionChoice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.permissionChoice label {
+  gap: 10px;
+}
+.permissionRow > b,
+.recentRow > small {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.recentRow .text small {
+  direction: ltr;
+}
+.panel .browserProfiles small {
+  flex: 1;
+  line-height: 1.45;
+}
+.privacyHeading {
+  margin: 0;
+}
+.pairCode {
+  font-size: 21px;
+  letter-spacing: 0.065em;
+  user-select: all;
+  white-space: nowrap;
+}
+.selectable {
+  user-select: text;
+}

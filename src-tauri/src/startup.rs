@@ -25,6 +25,8 @@ pub fn change(_: &str, _: &str) -> Result<(), String> {
     Err("Требуется Windows".into())
 }
 #[cfg(windows)]
+pub(crate) use platform::shortcut;
+#[cfg(windows)]
 pub use platform::{change, list};
 #[cfg(windows)]
 mod platform {
@@ -44,7 +46,7 @@ mod platform {
         Shortcut(bool, PathBuf),
     }
     // Read the stored path without invoking Resolve or launching the target.
-    fn shortcut(path: &std::path::Path) -> Option<PathBuf> {
+    pub(crate) fn shortcut(path: &std::path::Path) -> Option<PathBuf> {
         use windows::{
             core::{Interface, HSTRING},
             Win32::{

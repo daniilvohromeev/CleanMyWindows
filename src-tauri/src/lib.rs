@@ -10,7 +10,9 @@ pub mod software;
 pub mod volumes;
 pub mod winget;
 use serde::{Deserialize, Serialize};
+pub mod browser;
 pub mod cloud;
+pub mod privacy;
 pub mod protection;
 use protection::Rules;
 pub mod disk;
@@ -52,6 +54,8 @@ pub struct Item {
     pub accessed: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub known: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub origin: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub profile: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -239,6 +243,14 @@ pub fn scan_batch(
     .into_iter()
     .filter_map(|(k, p)| p.filter(|p| p.parent().is_some()).map(|p| (k, p)))
     .collect::<Vec<_>>();
+    let receipts = if roots
+        .iter()
+        .any(|r| matches!(r.0.as_str(), "location" | "downloads"))
+    {
+        browser::load_receipts()
+    } else {
+        Default::default()
+    };
     let mut sizes = HashMap::<u64, Vec<usize>>::new();
     let mut seen = HashSet::new();
     let policy = disk::Policy::new();
@@ -362,6 +374,7 @@ pub fn scan_batch(
             out.files.push(Item {
                 created: timestamp(m.created()),
                 accessed: timestamp(m.accessed()),
+                origin: browser::origin(&receipts, e.path(), &m),
                 known: if k == "location" {
                     locations
                         .iter()

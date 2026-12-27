@@ -833,6 +833,56 @@ async function care({ page, nav, click, sheet, snap, choice }) {
   await page.locator(".module").last().click();
   await page.getByText(/Проверены только загрузки/).waitFor();
 }
+async function permissions({ page, nav, click, snap, choice, sheet }) {
+  await nav("Приватность");
+  await click("Управление приватностью");
+  await page.locator(".permissionRow").first().waitFor();
+  await page
+    .getByRole("switch", { name: "Сравнивать при следующих проверках" })
+    .check();
+  const access = page
+    .locator(".permissionRow")
+    .filter({ hasText: "Photo Studio" });
+  await access.getByText("Запрещено").waitFor();
+  await page.waitForFunction(
+    () => localStorage.getItem("cmw.access.v1") !== null,
+  );
+  assert.match(await access.innerText(), /Запрещено/);
+  assert.equal(
+    await page.getByText("Доступ появился после предыдущей проверки").count(),
+    0,
+  );
+  await click("Управлять в Windows");
+  await click("Обновить");
+  await page.getByText("Доступ появился после предыдущей проверки").waitFor();
+  await snap("privacy-access");
+  await choice("Категория доступа", "Геолокация");
+  await page.locator(".empty").filter({ hasText: "Нет данных" }).waitFor();
+  await click("Недавние");
+  await page.locator(".recentRow").first().waitFor();
+  assert.equal(await page.locator(".recentRow button:disabled").count(), 1);
+  await click("Убрать из списка");
+  await snap("remove-recent");
+  await click("Отмена");
+  assert.equal(await page.locator(".recentRow").count(), 3);
+  await click("Убрать из списка");
+  await sheet.getByRole("button", { name: "Убрать из списка" }).click();
+  await page
+    .locator(".recentRow")
+    .filter({ hasText: "Notes.txt" })
+    .waitFor({ state: "detached" });
+  await click("Wi-Fi");
+  await page.getByText("Подключено", { exact: true }).waitFor();
+  await snap("saved-networks");
+  await click("Данные браузера");
+  await click("Настроить");
+  await click("Подготовить");
+  await page.locator(".pairCode").waitFor();
+  await snap("browser-link");
+  await click("Отключить");
+  await sheet.getByRole("button", { name: "Отключить" }).click();
+  await page.getByText("Расширение не подключено").waitFor();
+}
 async function assets({ page, click, nav, choice, sheet, snap }) {
   await nav("Мои инструменты");
   await click("Открыть Системные данные");
@@ -1166,6 +1216,7 @@ const scenarios = [
   continuation,
   draft,
   care,
+  permissions,
   assets,
   storageTools,
   careTools,

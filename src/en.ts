@@ -1491,4 +1491,84 @@ export const en: Record<string, string> = {
     "Pin the tools you use most to Favorites.",
   Инструменты: "Tools",
   Программы: "Apps",
+  "Нет доступа к сведениям о разрешениях":
+    "Windows permission information is unavailable",
+  "Кэш браузеров": "Browser caches",
+  Поиск: "Search",
+  "Управление приватностью": "Privacy controls",
+  "Синхронизация профиля неизвестна. Очистка затрагивает только кэш на этом ПК.":
+    "Profile sync status is unknown. Cleanup affects only this PC’s cache.",
+  "Данные браузера": "Browser data",
+  Недавние: "Recent items",
+  Контакты: "Contacts",
+  Календарь: "Calendar",
+  "Файловая система": "File system",
+  Уведомления: "Notifications",
+  "Данные учётной записи": "Account info",
+  Разрешено: "Allowed",
+  Запрещено: "Denied",
+  Запрашивать: "Ask first",
+  "Убран один ярлык": "One shortcut removed",
+  "Ярлык убран. Исходный объект сохранён.":
+    "Shortcut removed. The original item was preserved.",
+  "Категория доступа": "Permission type",
+  "Сетевые пути": "Network locations",
+  "Управлять в Windows": "Manage in Windows",
+  "Удаляется только ярлык из списка недавних. Быстрый доступ, файлы и сетевые подключения останутся. Если закрепление проверить не удалось, действие недоступно.":
+    "Only the recent shortcut is removed. Quick Access, files and network connections remain. Items with an unverified pin state are protected.",
+  "Показаны сохранённые профили Wi-Fi. Пароли не запрашиваются. Забыть сеть можно в Windows.":
+    "Saved Wi-Fi profiles. No passwords are requested. Use Windows to forget a network.",
+  "Здесь видны локальные настройки доступа. Общие правила Windows могут изменить результат. Для некоторых обычных приложений состояние неизвестно.":
+    "Local permission settings are shown. Windows policies can override them. Some desktop apps have no recorded status.",
+  "Сравнивать при следующих проверках": "Compare on subsequent checks",
+  "Сохраняются только локальные отпечатки имён и состояния. Дата проверки не является датой выдачи права.":
+    "Only local name fingerprints and states are stored. Check time does not indicate the grant date.",
+  "Windows ограничила доступ. Для статуса текущей сети может понадобиться разрешение на местоположение.":
+    "Windows limited access. Current network status can require location permission.",
+  "Политика организации": "Organization policy",
+  Сохранено: "Saved",
+  "Адаптер Wi-Fi или системная служба недоступны.":
+    "Wi-Fi adapter or service unavailable.",
+  Защищено: "Protected",
+  "Убрать из списка": "Remove from list",
+  "Доступ появился после предыдущей проверки": "Allowed since the last check",
+  "Убрать ярлык из недавних?": "Remove this recent shortcut?",
+  "Документ или программа останется на месте.":
+    "The document or application will remain in place.",
+  "Не удалось настроить связь с браузером":
+    "Could not set up browser connection",
+  "Связь с расширением не подтверждена": "Extension connection is unconfirmed",
+  "Chrome и Edge": "Chrome and Edge",
+  "Подключён один профиль. Управляйте вкладками и данными в расширении этого профиля.":
+    "One profile is paired. Manage its tabs and browsing data in the extension.",
+  "Ожидается подключение профиля": "Waiting for a browser profile",
+  "Расширение не подключено": "Extension not connected",
+  "Открытые вкладки": "Open tabs",
+  Приостановлены: "Paused",
+  "Лишние вкладки": "Extra tabs",
+  "Папка расширения": "Extension folder",
+  "Откройте chrome://extensions или edge://extensions. Включите режим разработчика и загрузите распакованное расширение из указанной папки. Нажмите на расширение и откройте «Связь с приложением».":
+    "Open chrome://extensions or edge://extensions. In Developer mode, choose Load unpacked and select the folder shown here. Open the extension and choose Desktop link.",
+  "Одноразовый код": "Pairing code",
+  "Действует пять минут. Введите его только в Browser Care.":
+    "Valid for five minutes. Enter only in Browser Care.",
+  "Новый код": "New code",
+  "Что можно очистить": "Cleanup options",
+  "В расширении можно выбрать период истории посещений или журнала загрузок. Очистка журнала не удаляет файлы. Сайты выбираются по одному. Перед очисткой cookie проверьте исключения, поскольку из аккаунтов может потребоваться войти заново.":
+    "Choose a browsing or download history period in the extension. Downloaded files remain on disk. Select one website at a time and check exclusions before clearing cookies. You may need to sign in again.",
+  "Проверьте синхронизацию профиля в самом браузере. Входы, сохранённые формы, поиск в аккаунте и восстановление сеанса управляются в браузере.":
+    "Review profile sync in the browser. The browser manages sign-ins, saved forms, account searches and session restore.",
+  "Отпечатки загрузок": "Download fingerprints",
+  "Используются в разделе «Загрузки». Адрес сайта не хранится.":
+    "Used in Downloads. The site address is not stored.",
+  "Подготовить Browser Care?": "Set up Browser Care?",
+  "Забыть источники загрузок?": "Forget download sources?",
+  "Отключить Browser Care?": "Disconnect Browser Care?",
+  Подготовить: "Prepare",
+  "Сохраним файлы расширения на этом ПК и зарегистрируем локальную связь с Chrome и Edge для текущего пользователя. Браузер попросит разрешения на каждую группу функций отдельно. Приватные окна исключены.":
+    "Save extension files locally and register Native Messaging for Chrome and Edge for this Windows user. Browser permissions are optional and requested separately. Private windows are excluded.",
+  "Файлы останутся на диске. Отключите подтверждение загрузок в расширении, чтобы оно не добавляло новые отпечатки.":
+    "Files remain on disk. Disable download confirmation in the extension to stop adding new fingerprints.",
+  "Код сопряжения, локальные отпечатки загрузок и сводка будут удалены. Расширение можно отключить в самом браузере.":
+    "This removes pairing data, local download fingerprints and the summary. Disable the extension itself in your browser.",
 };

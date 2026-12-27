@@ -2,6 +2,7 @@
 mod applications;
 mod diagnostics;
 mod maintenance;
+mod privacy_commands;
 mod tray;
 mod updates;
 use cleanmywindows::*;
@@ -26,6 +27,8 @@ struct LeftoverScan {
 struct Store {
     hardware: Mutex<()>,
     background: Mutex<()>,
+    recent: Mutex<Vec<privacy::Recent>>,
+    browser: Mutex<browser::Bridge>,
     measurements: Mutex<software::Measurements>,
     products: Mutex<()>,
     files: Mutex<Vec<Item>>,
@@ -569,6 +572,16 @@ async fn launch(target: String, id: Option<String>, app: tauri::AppHandle) -> Re
             "camera" => "ms-settings:privacy-webcam",
             "microphone" => "ms-settings:privacy-microphone",
             "location" => "ms-settings:privacy-location",
+            "wifi" => "ms-settings:network-wifisettings",
+            "contacts" => "ms-settings:privacy-contacts",
+            "calendar" => "ms-settings:privacy-calendar",
+            "pictures" => "ms-settings:privacy-pictures",
+            "documents" => "ms-settings:privacy-documents",
+            "videos" => "ms-settings:privacy-videos",
+            "music" => "ms-settings:privacy-musiclibrary",
+            "filesystem" => "ms-settings:privacy-broadfilesystemaccess",
+            "account" => "ms-settings:privacy-accountinfo",
+            "notifications" => "ms-settings:privacy-notifications",
             "onedrive" => {
                 let dir = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"]
                     .into_iter()
@@ -1007,7 +1020,18 @@ fn restricted(
         handler(invoke)
     }
 }
+#[tauri::command]
+fn browser_link(state: tauri::State<Store>, operation: String) -> Result<browser::Status, String> {
+    state
+        .browser
+        .try_lock()
+        .map_err(|_| busy())?
+        .configure(&operation)
+}
 fn main() {
+    if browser::native_request() {
+        return;
+    }
     let builder = tauri::Builder::default();
     #[cfg(windows)]
     let builder = builder
@@ -1025,6 +1049,9 @@ fn main() {
         .on_tray_icon_event(tray::click)
         .on_menu_event(tray::menu_action)
         .setup(|app| {
+            if let Ok(mut bridge) = app.state::<Store>().browser.try_lock() {
+                let _ = bridge.start();
+            }
             let window = app.get_webview_window("main").ok_or("Нет главного окна")?;
             window.set_min_size(Some(tauri::LogicalSize::new(960.0, 640.0)))?;
             Ok(())
@@ -1073,6 +1100,11 @@ fn main() {
             maintenance::attachment_preview,
             maintenance::clean_build,
             maintenance::local_profiles,
+            browser_link,
+            privacy_commands::wifi_profiles,
+            privacy_commands::permissions_list,
+            privacy_commands::recent_list,
+            privacy_commands::remove_recent,
             maintenance::bin_items,
             maintenance::bin_remove,
             bin_list,

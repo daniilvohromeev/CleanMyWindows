@@ -638,6 +638,34 @@ let demoModels = [
   { name: "sample-chat:7b", size: 4770 * mb, digest: "abc", active: true },
   { name: "sample-code:3b", size: 1920 * mb, digest: "xyz", active: false },
 ];
+let demoRecent = [
+  {
+    name: "Notes.txt",
+    target: "C:\\Users\\Alex\\Documents\\Notes.txt",
+    kind: "document",
+    id: "one",
+    modified: Date.now() - 124500,
+    locked: false,
+  },
+  {
+    name: "Finance.xlsx",
+    target: "C:\\Users\\Alex\\Documents\\Finance.xlsx",
+    kind: "document",
+    id: "two",
+    modified: Date.now() - 3600000,
+    locked: true,
+  },
+  {
+    name: "Studio",
+    target: "\\\\Studio\\Projects",
+    kind: "network",
+    id: "share",
+    modified: Date.now() - 850000,
+    locked: false,
+  },
+];
+let demoBrowser = false;
+let demoAccess = "denied";
 let demoTrash = ["Downloads", "Documents"].map((dir, i) => ({
   name: "Photo.zip",
   drive: "drive0",
@@ -824,6 +852,55 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         { path: "C:\\Users\\Old Office", status: "unregistered" },
       ],
     };
+  if (cmd === "browser_link") {
+    if (data.operation === "enable") demoBrowser = true;
+    if (data.operation === "disable") demoBrowser = false;
+    return {
+      installed: demoBrowser,
+      paired: false,
+      code: demoBrowser ? "56781234" : null,
+      path: "C:\\Users\\Alex\\AppData\\Local\\CleanMyWindows\\BrowserCare\\extension",
+      receipts: 0,
+    };
+  }
+  if (cmd === "recent_list") return [...demoRecent];
+  if (cmd === "remove_recent") {
+    demoRecent = demoRecent.filter((r) => r.id !== data.id || r.locked);
+    return;
+  }
+  if (cmd === "wifi_profiles")
+    return {
+      profiles: [
+        { name: "Studio", adapter: "Wi-Fi 6", connected: true, managed: false },
+        { name: "Home", adapter: "Wi-Fi 6", connected: false, managed: false },
+      ],
+      unavailable: false,
+      denied: false,
+    };
+  if (cmd === "permissions_list")
+    return {
+      rows: [
+        { group: "camera", app: "Camera", desktop: false, status: "allowed" },
+        {
+          group: "camera",
+          app: "Photo Studio",
+          desktop: false,
+          status: demoAccess,
+        },
+        {
+          group: "camera",
+          app: "C:\\Program Files\\Example\\Desktop.exe",
+          desktop: true,
+          status: "unknown",
+        },
+        { group: "microphone", app: "Chat", desktop: false, status: "prompt" },
+      ],
+      missing: ["location"],
+    };
+  if (cmd === "launch" && data.target === "camera") {
+    demoAccess = "allowed";
+    return;
+  }
   if (cmd === "asset_list") {
     const examples: Record<string, string[][]> = {
       settings: [

@@ -488,6 +488,7 @@ version = "1.0.0"
 dependencies = [
  "base64 0.22.1",
  "dirs",
+ "getrandom 0.4.4",
  "image",
  "plist",
  "reqwest",
