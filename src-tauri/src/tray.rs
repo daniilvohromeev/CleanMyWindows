@@ -501,6 +501,15 @@ pub fn network_stop(app: AppHandle, job: String) {
 }
 #[tauri::command]
 pub fn monitor_open(app: AppHandle, target: String) -> Result<(), String> {
+    if let Some((kind, id)) = target.split_once('/') {
+        if matches!(kind, "volume" | "bins" | "large")
+            && id.len() == 64
+            && id.bytes().all(|c| c.is_ascii_hexdigit())
+        {
+            restore(&app, &target);
+            return Ok(());
+        }
+    }
     if let Some(id) = target.strip_prefix("process/") {
         let (pid, start) = id.split_once(':').ok_or(PREFS)?;
         if pid.parse::<u32>().is_err() || start.parse::<u64>().is_err() {

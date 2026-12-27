@@ -572,3 +572,45 @@ button.loadSeries:hover,
     height: 43px;
   }
 }
+.volumeInfo > .choice {
+  width: 100%;
+  margin-bottom: 6px;
+  max-width: 100%;
+  overflow: hidden;
+}
+.volumeInfo .line {
+  font-size: 14px;
+}
+.volumeInfo .line .text {
+  min-width: 0;
+}
+.volumeInfo .widgetLine {
+  font-size: 14px;
+  min-height: 42px;
+}
+.volumeInfo .widgetLine > b {
+  margin-left: auto;
+}
+.volumeInfo .widgetLine > span + b + svg {
+  margin-left: 0;
+}
+.volumeInfo > .soft {
+  width: 100%;
+  margin-block: 8px;
+}
+.widgetUsage {
+  padding-block: 10px;
+  font-size: 13px;
+}
+.widgetUsage > div {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 5px 3px;
+}
+.widgetUsage small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.55;
+}

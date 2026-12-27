@@ -1,3 +1,4 @@
+import { VolumeWidget, Removable } from "./Volumes";
 import { NoticeList } from "./Notices";
 import { useEffect, useId, useState, useRef } from "react";
 import { Readings, readingTitle, ReadingSheet, type Reading } from "./Readings";
@@ -264,7 +265,8 @@ export function TrayWidget({
   useLanguage();
   useTheme();
   const opts = readOptions();
-  const [detail, inspect] = useState<Reading>();
+  const [detail, inspect] = useState<Reading | "disk">(),
+    [volume, chooseDisk] = useState("");
   const { values, sample, issue, drives } = useSamples();
   const [scan, result] = useState<{
     bytes: number;
@@ -273,7 +275,10 @@ export function TrayWidget({
   }>();
   const [loading, busy] = useState(false);
   const [error, warn] = useState("");
-  const disk = drives?.find((v) => v.system) ?? drives?.[0];
+  const disk =
+    drives?.find((v) => v.id === volume) ??
+    drives?.find((v) => v.system) ??
+    drives?.[0];
   function close() {
     if (dismiss) dismiss();
     else if (!preview) void getCurrentWindow().close();
@@ -350,7 +355,13 @@ export function TrayWidget({
             <RailIcon name="smart" />
           </span>
         )}
-        <strong>{detail ? readingTitle(detail) : "CleanMyWindows"}</strong>
+        <strong>
+          {detail === "disk"
+            ? tr("Диск")
+            : detail
+              ? readingTitle(detail)
+              : "CleanMyWindows"}
+        </strong>
         <button
           className="plain"
           aria-label={tr("Настройки")}
@@ -364,7 +375,17 @@ export function TrayWidget({
       </div>
       {detail ? (
         <div className="widgetDetail" key={detail}>
-          <Readings compact kind={detail} sample={sample} open={open} />
+          {detail === "disk" ? (
+            <VolumeWidget
+              drive={disk}
+              drives={drives ?? []}
+              opts={opts}
+              change={chooseDisk}
+              open={open}
+            />
+          ) : (
+            <Readings compact kind={detail} sample={sample} open={open} />
+          )}
           {detail === "network" && (
             <button className="soft" onClick={() => open("health")}>
               {tr("Состояние компьютера")}
@@ -376,7 +397,7 @@ export function TrayWidget({
           <div className="widgetBody">
             <Usage compact values={values} inspect={inspect} />
             {disk ? (
-              <Capacity d={disk} opts={opts} open={() => open("space")} />
+              <Capacity d={disk} opts={opts} open={() => inspect("disk")} />
             ) : (
               <p>
                 {drives ? tr("Нет доступных дисков") : tr("Получаем сведения…")}
@@ -602,15 +623,22 @@ export function Health({
   initial,
   manage,
   disk,
+  changed,
 }: {
   monitor: MonitorController;
   initial?: Reading;
   manage: (r: string) => void;
   disk: (source: Source) => void;
+  changed: (result?: import("./api").Outcome) => void;
 }) {
   const { values, sample, issue, drives } = useSamples();
   const [details, show] = useState<Hardware>();
+  const [external, chooseDrive] = useState<Source>(),
+    [ejected, forget] = useState("");
   const { opts } = monitor;
+  useEffect(() => {
+    if (ejected && drives && !drives.some((d) => d.id === ejected)) forget("");
+  }, [drives, ejected]);
   const [peripherals, updateDevices] = useState<Devices>();
   const [readingKind, inspect] = useState<Reading | undefined>(initial);
   useEffect(() => {
@@ -698,9 +726,27 @@ export function Health({
             <ChevronRight size={16} />
           </button>
         )}
-        {drives?.map((d) => (
-          <Capacity key={d.id} d={d} opts={opts} open={() => disk(d)} />
-        ))}
+        {drives
+          ?.filter((d) => d.id !== ejected)
+          .map((d) => (
+            <Capacity
+              key={d.id}
+              d={d}
+              opts={opts}
+              open={() => (d.removable ? chooseDrive(d) : disk(d))}
+            />
+          ))}
+        {external && (
+          <Removable
+            drive={external}
+            close={() => chooseDrive(undefined)}
+            open={() => disk(external)}
+            changed={(out) => {
+              if (!out) forget(external.id);
+              changed(out);
+            }}
+          />
+        )}
         <div className="line">
           <Thermometer size={21} />
           <div className="text">

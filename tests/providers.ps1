@@ -99,6 +99,21 @@ $fixtureProvidersUnavailable = $false
 $priorRoot = $env:SystemRoot
 try {
   if (!$env:SystemRoot) { $env:SystemRoot='C:\Windows' }
+  & {
+     $functionOnly=$true
+     . (Join-Path $Root 'removable.ps1')
+     $fixtureExternal=@{partitions=1;system=$false;usb=$true}
+     function Get-Disk {param($Number) [pscustomobject]@{Number=10;BusType=if($fixtureExternal.usb){'USB'}else{'SATA'};IsBoot=$fixtureExternal.system}}
+     function Get-Partition {param($DriveLetter,$DiskNumber) foreach ($n in 1..$fixtureExternal.partitions){[pscustomobject]@{DiskNumber=10;DriveLetter='F'}}}
+     function Get-CimInstance {param($ClassName,$OperationTimeoutSec)[pscustomobject]@{Index=10;PNPDeviceID='USBSTOR\DISK&VEN_SAMPLE\FIXTURE'}}
+     Assert-CleanMyWindowsFixture ((Find-RemovableDisk 'F').number -eq 10) 'single USB disk mapped to selected letter'
+     $fixtureExternal.partitions=2
+     Assert-CleanMyWindowsFixture ($null -eq (Find-RemovableDisk 'F')) 'multi-partition device is protected'
+     $fixtureExternal.partitions=1;$fixtureExternal.system=$true
+     Assert-CleanMyWindowsFixture ($null -eq (Find-RemovableDisk 'F')) 'boot device is protected'
+     $fixtureExternal.system=$false;$fixtureExternal.usb=$false
+     Assert-CleanMyWindowsFixture ($null -eq (Find-RemovableDisk 'F')) 'internal disk is protected'
+  }
   $care = & (Join-Path $Root 'upkeep.ps1') | ConvertFrom-Json
   Assert-CleanMyWindowsFixture ($care.search -eq 'Disabled' -and $care.tasks[0].last -gt 0 -and $null -eq $care.tasks[1].last -and $care.tasks[2].state -eq 'unknown') 'disabled indexer, maintenance schedule and unavailable procedure'
   $hardware = & (Join-Path $Root 'hardware.ps1') | ConvertFrom-Json

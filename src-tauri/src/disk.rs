@@ -1,6 +1,7 @@
 pub mod history;
 // Only one level at a time crosses IPC.
 mod delete;
+pub mod summary;
 mod usage;
 mod walk;
 use crate::volumes::Source;

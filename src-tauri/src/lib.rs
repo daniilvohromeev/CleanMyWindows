@@ -20,6 +20,7 @@ pub mod protection;
 use protection::Rules;
 pub mod disk;
 pub mod remnants;
+pub mod removable;
 pub mod removal;
 pub mod startup;
 pub mod tasks;

@@ -207,7 +207,7 @@ pub struct Bin {
     pub bytes: i64,
 }
 #[cfg(windows)]
-fn bin(source: &volumes::Source) -> Option<Bin> {
+pub fn bin(source: &volumes::Source) -> Option<Bin> {
     use std::os::windows::ffi::OsStrExt;
     use windows_sys::Win32::UI::Shell::{SHQueryRecycleBinW, SHQUERYRBINFO};
     let root: Vec<_> = source
@@ -229,7 +229,7 @@ fn bin(source: &volumes::Source) -> Option<Bin> {
     })
 }
 #[cfg(not(windows))]
-fn bin(_source: &volumes::Source) -> Option<Bin> {
+pub fn bin(_source: &volumes::Source) -> Option<Bin> {
     None
 }
 pub fn bins() -> Vec<Bin> {

@@ -1081,6 +1081,44 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     return;
   }
   if (cmd === "disk_growth") return changes();
+  if (cmd === "monitor_volume") {
+    const d = sources.find((s) => s.id === data.id)!;
+    if (!d) throw "Диск недоступен";
+    return {
+      volume: d,
+      bin: demoBins.find((b) => b.source === d.id),
+      analysis: d.system
+        ? {
+            groups: {
+              users: 132 * 1024 * mb,
+              system: 46 * 1024 * mb,
+              apps: 87 * 1024 * mb,
+            },
+            other: d.total - d.free - 265 * 1024 * mb,
+            partial: false,
+            time: Date.now() - 840000,
+          }
+        : null,
+    };
+  }
+  if (cmd === "removable_list")
+    return {
+      rows: [
+        {
+          name: "tmp0AC5.tmp",
+          id: "entry",
+          modified: (Date.now() - 95 * 86400000) * 1e6,
+          size: 109 * mb,
+        },
+      ],
+      skipped: 5,
+    };
+  if (cmd === "removable_delete") return { success: data.ids, failed: 0 };
+  if (cmd === "removable_eject") {
+    if (new URLSearchParams(location.search).has("veto"))
+      throw "Устройство занято. Закройте открытые файлы и повторите попытку.";
+    return;
+  }
   if (cmd === "monitor_quick") {
     await new Promise((resolve) => setTimeout(resolve, 300));
     return { bytes: 1260 * mb, count: 278, partial: false };

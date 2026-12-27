@@ -186,6 +186,7 @@ mod platform {
         let (free, total) = space(&drive)?;
         let system = crate::disk::system_root()
             .is_ok_and(|d| d.as_os_str().eq_ignore_ascii_case(drive.as_os_str()));
+        let removable = kind == 2 || !system && crate::removable::usb(&drive);
         Some(Source {
             id: String::new(),
             root: path.into(),
@@ -193,7 +194,7 @@ mod platform {
             drive,
             name: text(&name),
             folder,
-            removable: kind == 2,
+            removable,
             readonly,
             free,
             total,

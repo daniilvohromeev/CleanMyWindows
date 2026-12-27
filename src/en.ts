@@ -2090,4 +2090,31 @@ export const en: Record<string, string> = {
   "Очистить историю датчиков": "Clear sensor history",
   "Показания датчиков будут удалены, а периодические измерения отключены.":
     "Stored sensor readings will be removed and scheduled readings turned off.",
+  "Это устройство нельзя безопасно извлечь из приложения":
+    "This device cannot be ejected safely from the app.",
+  "Носитель или список файлов изменился. Повторите проверку.":
+    "The drive or file list changed. Scan again.",
+  "Устройство занято. Закройте открытые файлы и повторите попытку.":
+    "The device is busy. Close open files and try again.",
+  "Очистка внешнего диска": "External drive cleanup",
+  Профили: "User profiles",
+  "Остальное и не проверено": "Other and unscanned",
+  "Том в виджете": "Widget volume",
+  "Оценка по карте": "Map estimate",
+  "Для разбивки нужен анализ этого тома.":
+    "Analyze this volume to see a breakdown.",
+  "Windows подтвердила извлечение устройства.":
+    "Windows confirmed device ejection.",
+  Извлечь: "Eject",
+  "Безопасно извлечь": "Safely eject",
+  "Доступна запись": "Writable",
+  "Проверить временные файлы": "Review temporary files",
+  "В папке Temp в корне носителя. Только системные имена старше 30 дней.":
+    "Windows-style temporary names older than 30 days in the drive’s top-level Temp folder.",
+  "Извлечение доступно для USB-диска с одним разделом. Windows может отказать, если диск используется.":
+    "Ejection is available for single-partition USB drives. Windows may refuse if the device is busy.",
+  "Сохраните изменения и закройте файлы на этом диске. Дождитесь подтверждения Windows перед отключением устройства.":
+    "Save changes and close files on this drive. Wait for Windows to confirm before disconnecting it.",
+  "Выбранные файлы будут удалены без корзины. Проверьте имена и диск.":
+    "These files will be deleted permanently. Check the names and drive.",
 };

@@ -420,5 +420,5 @@ export function useSamples() {
   return { values, sample: values.at(-1), drives, issue };
 }
 export function spaceStatus(p: Options, s: Source) {
-  return !s.removable && s.total > 0 && s.free < p.freeGb * 1024 ** 3;
+  return s.total > 0 && s.free < p.freeGb * 1024 ** 3;
 }

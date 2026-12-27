@@ -2,6 +2,7 @@
 mod applications;
 mod connections;
 mod diagnostics;
+mod drives;
 mod maintenance;
 mod privacy_commands;
 mod tray;
@@ -27,6 +28,7 @@ struct LeftoverScan {
 #[derive(Default)]
 struct Store {
     hardware: Mutex<()>,
+    external: Mutex<removable::Review>,
     peripherals: Mutex<()>,
     background: Mutex<background::Inventory>,
     startup: Mutex<()>,
@@ -1131,6 +1133,7 @@ fn restricted(
                     | "monitor_sample"
                     | "monitor_quick"
                     | "monitor_consumers"
+                    | "monitor_volume"
                     | "storage_sources"
             )
         {
@@ -1181,6 +1184,10 @@ fn main() {
             tray::monitor_sample,
             tray::monitor_quick,
             tray::monitor_consumers,
+            drives::monitor_volume,
+            drives::removable_list,
+            drives::removable_eject,
+            drives::removable_delete,
             tray::network_test,
             tray::network_stop,
             tray::monitor_open,

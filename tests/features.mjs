@@ -1446,6 +1446,51 @@ async function launchItems({ page, nav, click, snap, choice, sheet }) {
     2,
   );
 }
+async function externalDrive({ page, nav, click, snap, sheet, choice }) {
+  await page.goto(url + "/?veto");
+  await nav("Быстродействие");
+  await click("Состояние ПК");
+  const device = page.locator(".driveCapacity").filter({ hasText: "USB SSD" });
+  await device.click();
+  await snap("external-drive");
+  await click("Извлечь");
+  await click("Безопасно извлечь");
+  await sheet.getByText(/Устройство занято/).waitFor();
+  await snap("eject-busy");
+  await click("Отмена");
+  await click(/Проверить временные файлы/);
+  await sheet.locator("input").check();
+  await click(/Удалить 1/);
+  await snap("external-temp");
+  await click("Отмена");
+  await click("Назад");
+  await click("Отмена");
+  await device.click();
+  await sheet.getByRole("button", { name: "Анализ диска" }).click();
+  await page
+    .locator(".driveRow")
+    .filter({ hasText: "Document backup.zip" })
+    .waitFor();
+  await nav("Настройки");
+  await page
+    .getByRole("switch", { name: "Монитор в трее", exact: true })
+    .check();
+  await click("Показать виджет");
+  await page.locator(".trayWidget .driveCapacity").click();
+  await page.locator(".widgetUsage").filter({ hasText: "Профили" }).waitFor();
+  await snap("widget-drive");
+  await choice("Том в виджете", "D: Media");
+  await page
+    .locator(".volumeInfo .widgetLine")
+    .filter({ hasText: "Корзина Windows" })
+    .click();
+  await page.getByRole("checkbox", { name: /Выбрать диск D:/ }).waitFor();
+  assert.equal(
+    await page.getByRole("checkbox", { name: /Выбрать диск C:/ }).count(),
+    0,
+  );
+  await snap("widget-drive-bin");
+}
 async function devices({ nav, page, click, snap, choice, sheet }) {
   await nav("Настройки");
   const toggle = (name) => page.getByRole("switch", { name, exact: true });
@@ -1746,6 +1791,7 @@ async function international({ page, nav, click, snap, choice }) {
 }
 
 const scenarios = [
+  externalDrive,
   devices,
   readings,
   mailbox,

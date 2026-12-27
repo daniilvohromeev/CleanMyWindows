@@ -2469,6 +2469,20 @@ function App() {
           ) : (
             <Health
               initial={openPower ? "power" : undefined}
+              changed={(out) => {
+                setDisk(undefined);
+                if (out)
+                  record(
+                    tr("Очистка внешнего диска"),
+                    tr("Удалено ") + out.success.length,
+                    0,
+                    out.success.length,
+                    [],
+                    undefined,
+                    out.volumes,
+                  );
+                void info();
+              }}
               monitor={monitor}
               manage={route}
               disk={(d) => {
