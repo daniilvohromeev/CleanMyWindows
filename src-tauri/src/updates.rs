@@ -54,11 +54,25 @@ async fn lookup(
     Ok(Some(update))
 }
 #[tauri::command]
-pub async fn check_update(app: tauri::AppHandle, channel: Channel) -> Result<Status, String> {
+pub async fn check_update(
+    app: tauri::AppHandle,
+    channel: Channel,
+    allow_hidden: bool,
+) -> Result<Option<Status>, String> {
     #[cfg(windows)]
     {
+        use tauri::Manager;
+        // A hidden WebView2 can still report document.visibilityState = visible.
+        // Fail closed on window errors before starting a background request.
+        if !allow_hidden
+            && !app.get_webview_window("main").is_some_and(|window| {
+                window.is_visible().unwrap_or(false) && !window.is_minimized().unwrap_or(true)
+            })
+        {
+            return Ok(None);
+        }
         let update = lookup(&app, channel).await?;
-        Ok(Status {
+        Ok(Some(Status {
             notes: update
                 .as_ref()
                 .and_then(|u| u.body.as_ref())
@@ -69,11 +83,11 @@ pub async fn check_update(app: tauri::AppHandle, channel: Channel) -> Result<Sta
                 .map(|d| d.unix_timestamp() * 1000),
             version: update.map(|u| u.version),
             installed: installed(),
-        })
+        }))
     }
     #[cfg(not(windows))]
     {
-        let _ = (app, channel);
+        let _ = (app, channel, allow_hidden);
         Err("update-platform".into())
     }
 }

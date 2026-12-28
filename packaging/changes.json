@@ -1,0 +1,7 @@
+{
+  "1.1.0": {
+    "published": "2026-12-28T00:00:00Z",
+    "ru": "Обновили дерево файлов и карту диска. В плане уборки сохраняется выбор. Добавили историю по месяцам, обзор связей приложений, подключение облачных дисков и Gmail по запросу, расширение для браузера и отдельный терминал.",
+    "en": "Updated the file tree and disk map. Cleanup plans remember your choices. Added monthly activity, related app components, optional cloud and Gmail connections, a browser extension and a standalone command-line tool."
+  }
+}

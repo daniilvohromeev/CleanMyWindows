@@ -88,8 +88,20 @@ async function main() {
   await label.getByText("Invalid update package.").waitFor();
   await page.evaluate(() => (window.check = "available"));
   await label.getByRole("button", { name: "Check", exact: true }).click();
-  await label.getByText("Available version 1.0.1").waitFor();
+  await label.getByText("Available version 1.1.1").waitFor();
+  assert.deepEqual(
+    await page.evaluate(() =>
+      window.commands
+        .filter((c) => c.name === "check_update")
+        .map((c) => c.args.allowHidden),
+    ),
+    [false, true, true],
+  );
   await label.getByRole("button", { name: "Install", exact: true }).click();
+  assert.equal(
+    await page.locator("dialog[open] .releaseChanges").innerText(),
+    "Better comparisons.",
+  );
   await page
     .locator("dialog[open]")
     .getByRole("button", { name: "Install", exact: true })

@@ -113,8 +113,11 @@ export function useUpdates(notify: (message: string) => void) {
     setChecking(true);
     setError("");
     try {
-      const info = await call<Result>("check_update", { channel });
-      if (id !== sequence.current) return;
+      const info = await call<Result | null>("check_update", {
+        channel,
+        allowHidden: !background || hidden,
+      });
+      if (!info || id !== sequence.current) return;
       setStatus(info);
       stamp(Date.now());
       if (background && info.version) {

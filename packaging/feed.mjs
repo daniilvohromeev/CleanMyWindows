@@ -23,9 +23,36 @@ const url =
   version +
   "/" +
   filename;
+// A version without release copy intentionally has no description.
+const release = JSON.parse(readFileSync("packaging/changes.json", "utf8"))[
+  version
+];
+const details = {};
+if (release) {
+  assert.ok(
+    Number.isFinite(Date.parse(release.published)),
+    "Expected a release date",
+  );
+  details.pub_date = new Date(release.published).toISOString();
+  const lines = ["ru", "en"].map((lang) => {
+    const text = release[lang];
+    assert.ok(
+      typeof text === "string" &&
+        text.trim().length &&
+        text.length <= 480 &&
+        !/[\r\n]/.test(text),
+    );
+    return "[" + lang + "] " + text.trim();
+  });
+  details.notes = lines.join("\n");
+}
 const feed =
   JSON.stringify(
-    { version, platforms: { "windows-x86_64": { url, signature } } },
+    {
+      version,
+      ...details,
+      platforms: { "windows-x86_64": { url, signature } },
+    },
     null,
     2,
   ) + "\n";

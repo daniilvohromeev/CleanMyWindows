@@ -1,3 +1,4 @@
+import { version as appVersion } from "../package.json";
 import {
   Preferences,
   ExplorerSetting,
@@ -3861,7 +3862,7 @@ function App() {
                 </button>
                 <Diagnostics log={log} meter={measurements} />
                 <h3>{tr("О программе")}</h3>
-                <p>CleanMyWindows 1.0.0 Rust + Tauri</p>
+                <p>CleanMyWindows {appVersion}</p>
                 <p>
                   {tr(
                     "Карта показывает весь выбранный диск. Умная проверка выводит до 100 000 результатов за проход. Чтобы увидеть больше, продолжите проверку. Большими считаются файлы от 100 МБ, давними — не менявшиеся более 180 дней.",
