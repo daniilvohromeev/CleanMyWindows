@@ -1,6 +1,7 @@
 // Inventory observations are never executable instructions. Re-resolve the
 // installation by ID and version for each explicit action.
 mod icon;
+pub mod vendor;
 use crate::{
     catalog::{self, Application},
     now, ordinary,

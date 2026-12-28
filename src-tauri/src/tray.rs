@@ -420,7 +420,7 @@ fn start_worker(app: AppHandle) -> Result<Worker, String> {
                         inventory = Some(Instant::now());
                         removal::inventory()
                             .ok()
-                            .map(|apps| apps.into_iter().map(|item| item.id).collect())
+                            .map(|apps| Alerts::applications(&apps))
                     } else {
                         None
                     };

@@ -21,6 +21,7 @@ export type Installed = Product & {
   block: string;
   issue: string;
   native: string;
+  updateId?: string;
   launchable: boolean;
   footprint?: Footprint;
   registered: boolean;
@@ -176,6 +177,7 @@ function index(registry: Product[], fast: Software[], all?: Catalog) {
       state: p.state,
       registered: !!p.product,
       launchable: p.launchable ?? prev?.launchable ?? false,
+      updateId: p.vendor ?? prev?.updateId,
       issue: p.issue || "",
       block:
         p.block ||

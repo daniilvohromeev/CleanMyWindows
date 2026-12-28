@@ -13,6 +13,7 @@ import {
   FolderOpen,
   Play,
   ChevronRight,
+  ArrowUpRight,
   Clock3,
   Layers,
   Boxes,
@@ -139,6 +140,8 @@ export type CatalogView = {
 };
 type Props = {
   initial?: CatalogView;
+  upgrades: import("./Packages").Upgrade[];
+  update: (id: string) => void;
   apps: Product[];
   usage: Observations;
   revision: number;
@@ -148,6 +151,8 @@ type Props = {
 };
 export function Applications({
   initial,
+  upgrades,
+  update,
   apps,
   usage,
   revision,
@@ -249,6 +254,36 @@ export function Applications({
   );
   const focused =
     chosen && (roster.rows.find((r) => r.id === chosen.id) ?? chosen);
+  const packageUpdate =
+    focused?.updateId &&
+    upgrades.find(
+      (u) =>
+        u.id === focused.updateId &&
+        u.source === "winget" &&
+        u.installed === focused.version,
+    );
+  const allowVendor =
+    focused?.updateId &&
+    !blocked(focused) &&
+    !rules.some(
+      (r) =>
+        (!r.scope || r.scope === "updates") &&
+        (r.product === focused.updateId ||
+          (!r.scope && r.label.toLowerCase() === focused.name.toLowerCase())),
+    );
+  async function checkPublisher(a: Installed) {
+    if (busy || !allowVendor || packageUpdate) return;
+    warn("");
+    lock(true);
+    try {
+      await call("vendor_update", { id: a.id, version: a.version });
+      inspect(undefined);
+    } catch (e) {
+      warn(String(e));
+    } finally {
+      lock(false);
+    }
+  }
   const choose = (a: Installed) => {
     const next = new Set(selected);
     if (next.has(a.id)) next.delete(a.id);
@@ -734,6 +769,43 @@ export function Applications({
               )}
             </small>
           )}
+          {packageUpdate ? (
+            <div className="line">
+              <span className="text">
+                <b>{tr("Обновления WinGet")}</b>
+                <small>
+                  {packageUpdate.installed} → {packageUpdate.available}
+                </small>
+              </span>
+              <button
+                className="soft"
+                disabled={busy}
+                onClick={() => update(packageUpdate.id)}
+              >
+                {tr("Открыть")}
+                <ChevronRight size={16} />
+              </button>
+            </div>
+          ) : allowVendor ? (
+            <div className="line">
+              <span className="text">
+                <b>{tr("Проверка у издателя")}</b>
+                <small>
+                  {tr(
+                    "Откроется встроенная проверка. Браузер может сразу загрузить обновление.",
+                  )}
+                </small>
+              </span>
+              <button
+                className="soft"
+                disabled={busy}
+                onClick={() => void checkPublisher(focused)}
+              >
+                {tr("Открыть в браузере")}
+                <ArrowUpRight size={16} />
+              </button>
+            </div>
+          ) : null}
           {focused.state === "package" && (
             <p>
               {tr("Статус обновления проверяется вручную в Microsoft Store.")}
@@ -741,6 +813,7 @@ export function Applications({
           )}
           <button
             className="link"
+            disabled={busy}
             onClick={() => leftovers(focused.name, focused.id)}
           >
             {tr("Проверить остатки")}

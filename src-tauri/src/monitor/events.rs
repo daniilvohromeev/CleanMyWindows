@@ -71,8 +71,8 @@ impl Preferences {
 pub struct Alerts {
     active: HashMap<String, u8>,
     last: HashMap<String, u64>,
-    installed: Option<HashSet<String>>,
-    missing: HashSet<String>,
+    installed: Option<HashMap<String, String>>,
+    missing: HashMap<String, String>,
     devices: Option<HashSet<String>>,
     present: HashMap<String, HashSet<String>>,
     quiet: HashMap<String, u64>,
@@ -107,7 +107,51 @@ impl Notice {
         }
     }
 }
+fn product_signature(name: &str, publisher: &str, version: &str) -> Option<(String, String)> {
+    let mut name = name.trim();
+    if name.is_empty()
+        || name.len() > 180
+        || name.contains(['/', '\\', ':'])
+        || name.chars().any(|c| c.is_control())
+    {
+        return None;
+    }
+    // An installer upgrade can replace the product GUID or include its
+    // current version in DisplayName. Neither is evidence of removal.
+    let version = version.trim();
+    if version.bytes().next().is_some_and(|c| c.is_ascii_digit()) {
+        for suffix in [
+            format!(" {version}"),
+            format!(" v{version}"),
+            format!(" ({version})"),
+        ] {
+            if let Some(base) = name
+                .strip_suffix(&suffix)
+                .map(str::trim)
+                .filter(|s| !s.is_empty())
+            {
+                name = base;
+                break;
+            }
+        }
+    }
+    let identity = identity(
+        "installed",
+        &format!(
+            "{}\0{}",
+            publisher.trim().to_lowercase(),
+            name.to_lowercase()
+        ),
+    );
+    Some((identity, name.to_string()))
+}
 impl Alerts {
+    pub fn applications(apps: &[crate::removal::Product]) -> HashMap<String, String> {
+        apps.iter()
+            .filter(|p| p.block.is_empty())
+            .filter_map(|p| product_signature(&p.name, &p.publisher, &p.version))
+            .collect()
+    }
     #[cfg(test)]
     pub(super) fn cleared(&self) -> bool {
         self.installed.is_none() && self.last.is_empty()
@@ -371,21 +415,56 @@ impl Alerts {
         }
         out
     }
-    pub fn observe(&mut self, apps: HashSet<String>, now: u64) -> Option<Notice> {
+    pub fn observe(&mut self, apps: HashMap<String, String>, now: u64) -> Option<Notice> {
         if apps.is_empty() {
             return None;
         }
         let prev = self.installed.replace(apps.clone())?;
-        let gone = prev.difference(&apps).cloned().collect::<HashSet<_>>();
-        let count = self.missing.difference(&apps).count() as u64;
-        self.missing = gone;
-        let n = Notice::new("removed", "", "", count, now);
-        (count > 0 && self.allow(&n.id, now, HOUR)).then_some(n)
+        let gone = prev
+            .into_iter()
+            .filter(|(k, _)| !apps.contains_key(k))
+            .collect();
+        let pending = std::mem::replace(&mut self.missing, gone);
+        let mut missing = pending.iter().filter(|(k, _)| !apps.contains_key(*k));
+        let (key, label) = missing.next()?;
+        let count = 1 + missing.count() as u64;
+        let msg = if count == 1 && !apps.values().any(|n| n.eq_ignore_ascii_case(label)) {
+            Notice::new("removed", key, label, 1, now)
+        } else {
+            Notice::new("removed", "", "", count, now)
+        };
+        self.allow(&msg.id, now, HOUR).then_some(msg)
     }
 }
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn updates_are_not_removals_and_confirmed_absence_keeps_one_owner() {
+        let app =
+            |name: &str, version: &str| product_signature(name, "Studio Ltd", version).unwrap();
+        let old = app("Notes 2.1", "2.1");
+        let new = app("Notes 2.2", "2.2");
+        assert_eq!(old, new);
+        let other = app("Tables", "1.0");
+        let mut timer = Alerts::default();
+        for (i, items) in [
+            vec![old, other.clone()],
+            vec![new.clone(), other.clone()],
+            vec![new, other.clone()],
+            vec![other.clone()],
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            assert!(timer
+                .observe(items.into_iter().collect(), i as u64)
+                .is_none());
+        }
+        let absent = timer.observe(HashMap::from([other]), 10).unwrap();
+        assert_eq!((absent.drive.as_str(), absent.value), ("Notes", 1));
+        assert!(product_signature("C:/wrong/path", "Publisher", "1").is_none());
+    }
     fn prefs() -> Preferences {
         Preferences {
             enabled: true,

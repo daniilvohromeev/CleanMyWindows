@@ -96,6 +96,7 @@ pub struct Application {
     #[serde(skip_serializing)]
     pub full_name: String,
     pub launchable: bool,
+    pub vendor: Option<String>,
     pub estimate: u64,
 }
 #[derive(Serialize, Default)]
@@ -514,6 +515,7 @@ impl Product {
             estimate: self.size,
             block: self.block.clone(),
             launchable: self.launch_target().is_some(),
+            vendor: crate::software::vendor::route(self).map(str::to_owned),
             ..Default::default()
         }
     }

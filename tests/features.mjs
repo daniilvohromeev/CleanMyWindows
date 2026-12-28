@@ -855,6 +855,62 @@ async function upgrades({ page, nav, click, choice, sheet, snap }) {
     .getByText(/Example.Editor 3.4.1/)
     .waitFor();
 }
+async function missingNotice({ page, nav, click, snap }) {
+  await nav("Помощник");
+  await page.evaluate(() =>
+    window.dispatchEvent(
+      new CustomEvent("demo-monitor", {
+        detail: {
+          drive: "Slay the Spire",
+          value: 1,
+          kind: "removed",
+          target: "test-owner",
+          id: "a".repeat(64),
+          timestamp: Date.now(),
+        },
+      }),
+    ),
+  );
+  await page.getByRole("button", { name: /^Сообщения/ }).click();
+  const notice = page
+    .locator(".noticeLine")
+    .filter({ hasText: "Slay the Spire" });
+  await notice.getByRole("button", { name: "Открыть" }).click();
+  await page.locator(".focusedOwner").getByText("Slay the Spire").waitFor();
+  await click("Начать поиск");
+  await page.locator(".orphan").first().waitFor();
+  assert.equal(await page.locator(".orphan").count(), 1);
+  await snap("lost-from-alert");
+  await click("К помощнику");
+  await notice.waitFor();
+}
+async function vendor({ page, nav, click, snap, sheet, button }) {
+  await page.goto(url + "/?chromeUpgrade");
+  await nav("Приложения");
+  await button("Свойства Photos").waitFor();
+  await click("Свойства Google Chrome");
+  await click("Открыть в браузере");
+  await sheet.getByText(/не подтвердила подпись/).waitFor();
+  await snap("vendor-unknown");
+  await page.keyboard.press("Escape");
+  await click("Обновления WinGet");
+  await click("Проверить");
+  await page
+    .locator(".upgradeRow")
+    .filter({ hasText: "Google Chrome" })
+    .waitFor();
+  await click("Установленные");
+  await button("Свойства Photos").waitFor();
+  await click("Свойства Google Chrome");
+  await sheet.getByText("Обновления WinGet").waitFor();
+  assert.equal(await sheet.getByText("Открыть в браузере").count(), 0);
+  await sheet.getByRole("button", { name: "Открыть", exact: true }).click();
+  await page
+    .locator(".upgradeRow")
+    .filter({ hasText: "Google Chrome" })
+    .waitFor();
+  assert.equal(await page.locator(".upgradeRow").count(), 1);
+}
 async function appReturn({ page, nav, click, button, choice, field, snap }) {
   await page.goto(url + "/?similar-owner");
   await nav("Приложения");
@@ -871,6 +927,10 @@ async function appReturn({ page, nav, click, button, choice, field, snap }) {
     .getByText("Для этой программы подходящих остатков не найдено")
     .waitFor();
   assert.equal(await page.locator(".orphan").count(), 0);
+  assert.equal(
+    await page.locator(".lostViews,footer:visible,.empty svg").count(),
+    0,
+  );
   assert.equal(await button(/Прежние установки/).count(), 0);
   await snap("focused-leftovers");
   await click("Все программы");
@@ -2335,6 +2395,8 @@ const scenarios = [
   growth,
   surfaces,
   upgrades,
+  missingNotice,
+  vendor,
   appReturn,
   catalog,
   operation,

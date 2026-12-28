@@ -138,10 +138,9 @@ export function message(n: Notice) {
       return tr("Сохраните резервную копию данных") + "  " + n.drive;
     case "accessory":
       return (
+        tr("Низкий заряд ") +
         (n.drive || tr("Устройство")) +
         "  " +
-        tr("Осталось заряда") +
-        " " +
         n.value +
         "%"
       );
@@ -156,7 +155,9 @@ export function message(n: Notice) {
     case "disk":
       return n.drive + " " + tr("Свободно ") + size(n.value);
     case "removed":
-      return tr("Есть удалённые программы. Проверьте потеряшки.");
+      return n.drive
+        ? tr("Больше нет в каталоге ") + n.drive
+        : tr("Список установленных программ изменился. Проверьте остатки.");
     default:
       return tr("Прошла неделя с последней проверки");
   }

@@ -42,7 +42,7 @@ function target(n: Notice) {
     case "battery":
       return "power";
     case "removed":
-      return "leftovers";
+      return n.drive ? "leftovers/" + n.drive : "leftovers";
     case "remind":
       return "smart";
     case "bin":

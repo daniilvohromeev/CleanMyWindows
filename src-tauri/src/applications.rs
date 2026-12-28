@@ -21,6 +21,21 @@ pub async fn app_open(id: String, version: String, launch: bool) -> Result<(), S
     work(move || software::open(&id, &version, launch)).await
 }
 #[tauri::command]
+pub async fn vendor_update(app: AppHandle, id: String, version: String) -> Result<(), String> {
+    work(move || {
+        let state = app.state::<Store>();
+        let offered = state
+            .packages
+            .try_lock()
+            .map_err(|_| busy())?
+            .packages
+            .clone();
+        let rules = state.exclusions()?.for_scope("updates");
+        software::vendor::open(&id, &version, &rules, &offered)
+    })
+    .await
+}
+#[tauri::command]
 pub async fn app_measure_start(app: AppHandle) -> Result<String, String> {
     work(move || {
         let state = app.state::<Store>();

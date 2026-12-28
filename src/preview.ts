@@ -1443,7 +1443,18 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     await new Promise((r) => setTimeout(r, 200));
     return {
       token: "demo",
-      packages: [...demoPackages],
+      packages: location.search.includes("chromeUpgrade")
+        ? [
+            ...demoPackages,
+            {
+              id: "Google.Chrome",
+              name: "Google Chrome",
+              source: "winget",
+              installed: "141.0",
+              available: "142.3",
+            },
+          ]
+        : [...demoPackages],
       skipped: 1,
       manual: [{ label: "Legacy Editor Example.Legacy", reason: "unknown" }],
     };
@@ -1728,6 +1739,12 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       source: "Win32",
       path: "C:\\Program Files\\" + a.name,
       launchable: true,
+      vendor:
+        a.name === "Google Chrome"
+          ? "Google.Chrome"
+          : a.name === "Microsoft Edge"
+            ? "Microsoft.Edge"
+            : undefined,
       product: a.id,
       estimate: a.size,
     }));
@@ -1761,6 +1778,8 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       updates: [{ title: "Windows 11", downloaded: false, bytes: 480 * mb }],
     };
   if (cmd === "app_observe") return apps.slice(0, 2).map((p) => p.id);
+  if (cmd === "vendor_update")
+    throw "Windows не подтвердила подпись издателя. Программа не запущена.";
   if (cmd === "app_open")
     throw "Системные действия доступны в приложении Windows";
   if (cmd === "app_catalog")

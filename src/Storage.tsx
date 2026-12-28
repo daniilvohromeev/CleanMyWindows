@@ -349,6 +349,7 @@ export type Software = {
   issue?: string;
   estimate?: number;
   launchable?: boolean;
+  vendor?: string | null;
   name: string;
   source: string;
   path: string;

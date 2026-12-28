@@ -9,7 +9,7 @@ pub mod scan;
 pub mod speed;
 use serde::Serialize;
 use std::collections::HashMap;
-#[cfg(any(windows, test))]
+#[cfg(windows)]
 use std::collections::HashSet;
 #[derive(Clone, Serialize, Default)]
 pub struct Power {
@@ -542,7 +542,11 @@ mod tests {
     #[test]
     fn notices_require_confirmed_absence() {
         let mut a = Alerts::default();
-        let ids = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<HashSet<_>>();
+        let ids = |v: &[&str]| {
+            v.iter()
+                .map(|s| (s.to_string(), s.to_string()))
+                .collect::<HashMap<_, _>>()
+        };
         assert!(a.observe(ids(&["A", "B"]), 10).is_none());
         assert!(a.observe(ids(&["A"]), 20).is_none());
         assert!(a.observe(ids(&["B", "A"]), 30).is_none());

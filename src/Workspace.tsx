@@ -15,6 +15,7 @@ import {
 } from "react";
 import {
   ChevronRight,
+  ClipboardList,
   Copy,
   LockKeyhole,
   Search,
@@ -401,8 +402,15 @@ export function Remnants({
   );
   const showingExcluded =
     data &&
-    (excluded || (!matches.length && hidden.length > 0 && !!query.trim()));
+    hidden.length > 0 &&
+    (excluded || (!matches.length && (!!query.trim() || !!product)));
   const count = showingExcluded ? hidden.length : matches.length;
+  const hasResults = !!(
+    matches.length ||
+    hidden.length ||
+    related.length ||
+    allPicked.length
+  );
   async function check(remove = false) {
     ask(false);
     lock(true);
@@ -522,7 +530,7 @@ export function Remnants({
             90: tr("От 90 дней"),
           }}
         />
-        {data && (
+        {data && (hasResults || !!query) && (
           <Find
             query={query}
             change={(s) => {
@@ -541,52 +549,60 @@ export function Remnants({
             aria-label={tr("Область проверки")}
             onClick={() => setExplain(true)}
           >
-            <ScanSearch size={16} />
+            <ClipboardList size={16} />
           </button>
         )}
         <button className="soft accent" onClick={() => check()}>
-          <ScanSearch size={16} />
+          {data ? <RefreshCw size={16} /> : <ScanSearch size={16} />}
           {data ? tr("Проверить снова") : tr("Начать поиск")}
         </button>
       </div>
       {data ? (
-        <div className="lostViews">
-          {!!related.length && (
-            <button onClick={() => showPrior(true)}>
-              {tr("Прежние установки")}{" "}
-              <span className="quantity">{related.length}</span>
-            </button>
-          )}
-          <button
-            aria-pressed={!showingExcluded}
-            onClick={() => {
-              showExcluded(false);
-              setLimit(80);
-            }}
-            disabled={!matches.length && !!hidden.length && !!query.trim()}
-          >
-            {tr("Файлы")}{" "}
-            <span className="quantity">{num(matches.length)}</span>
-          </button>
-          <button
-            aria-pressed={!!showingExcluded}
-            onClick={() => {
-              showExcluded(true);
-              setLimit(80);
-            }}
-          >
-            <LockKeyhole size={14} />
-            {tr("Исключённые папки")}{" "}
-            <span className="quantity">{num(hidden.length)}</span>
-          </button>
-          <small>
-            {showingExcluded
-              ? tr("Только для просмотра")
-              : query.trim()
-                ? tr("Выбор ветки только по совпадениям")
-                : tr("Галочка выбирает всю ветку")}
-          </small>
-        </div>
+        hasResults && (
+          <div className="lostViews">
+            {!!related.length && (
+              <button onClick={() => showPrior(true)}>
+                {tr("Прежние установки")}{" "}
+                <span className="quantity">{related.length}</span>
+              </button>
+            )}
+            {!!(matches.length || allPicked.length) && (
+              <button
+                aria-pressed={!showingExcluded}
+                onClick={() => {
+                  showExcluded(false);
+                  setLimit(80);
+                }}
+                disabled={!matches.length && !!hidden.length && !!query.trim()}
+              >
+                {tr("Файлы")}{" "}
+                <span className="quantity">{num(matches.length)}</span>
+              </button>
+            )}
+            {!!hidden.length && (
+              <button
+                aria-pressed={!!showingExcluded}
+                onClick={() => {
+                  showExcluded(true);
+                  setLimit(80);
+                }}
+              >
+                <LockKeyhole size={14} />
+                {tr("Исключённые папки")}{" "}
+                <span className="quantity">{num(hidden.length)}</span>
+              </button>
+            )}
+            {count > 0 && (
+              <small>
+                {showingExcluded
+                  ? tr("Только для просмотра")
+                  : query.trim()
+                    ? tr("Выбор ветки только по совпадениям")
+                    : tr("Галочка выбирает всю ветку")}
+              </small>
+            )}
+          </div>
+        )
       ) : (
         <small>
           {tr(
@@ -645,8 +661,7 @@ export function Remnants({
       )}
       <ScrollBox label={tr("Потеряшки")} key={String(showingExcluded) + query}>
         {!count && (
-          <div className="empty">
-            <ScanSearch />
+          <div className="empty" role="status">
             {!data
               ? tr("Запустите поиск остатков удалённых программ")
               : product && !query
@@ -706,11 +721,18 @@ export function Remnants({
           </button>
         )}
       </ScrollBox>
-      {files.length > 0 && !showingExcluded && (
+      {(allPicked.length > 0 || matches.length > 0) && !showingExcluded && (
         <footer>
           <b>
-            {tr("Выбрано ")}
-            {picked.length} <span className="readout">{size(sum(picked))}</span>
+            {picked.length ? (
+              <>
+                {tr("Выбрано ")}
+                {picked.length}{" "}
+                <span className="readout">{size(sum(picked))}</span>
+              </>
+            ) : (
+              tr("Ничего не выбрано")
+            )}
           </b>
           {onlySelected ? (
             <button className="link" onClick={() => viewSelected(false)}>

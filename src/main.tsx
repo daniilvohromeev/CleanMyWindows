@@ -616,7 +616,10 @@ function App() {
     } else if (target === "bins") shortcutAction("bins");
     else if (target === "tasks") manage("task");
     else if (target === "leftovers") shortcutAction("lost");
-    else if (["settings", "space", "clean", "smart"].includes(target))
+    else if (target.startsWith("leftovers/")) {
+      shortcutAction("lost");
+      setOwner(target.slice("leftovers/".length));
+    } else if (["settings", "space", "clean", "smart"].includes(target))
       go(target);
   }
   useEffect(() => {
@@ -2816,6 +2819,11 @@ function App() {
             revision={revision}
             settings={() => go("settings")}
             initial={catalogView}
+            upgrades={packages.list?.packages ?? []}
+            update={(id) => {
+              focusPackage(id);
+              setAppTab("packages");
+            }}
             showLost={(owner, view) => {
               go("files");
               setFilter("lost");

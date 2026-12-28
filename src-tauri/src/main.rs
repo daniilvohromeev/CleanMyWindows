@@ -1280,6 +1280,7 @@ fn main() {
             applications::app_measure,
             applications::app_measure_start,
             applications::app_open,
+            applications::vendor_update,
             applications::package_remove,
             applications::installer_info,
             applications::app_plugins,

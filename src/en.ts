@@ -2462,4 +2462,16 @@ export const en: Record<string, string> = {
   "Все программы": "All apps",
   "Для этой программы подходящих остатков не найдено":
     "No eligible leftovers were found for this app",
+  "Windows не подтвердила подпись издателя. Программа не запущена.":
+    "Windows could not verify the publisher. The app was not started.",
+  "Проверка у издателя": "Check with the publisher",
+  "Откроется встроенная проверка. Браузер может сразу загрузить обновление.":
+    "The browser may download an update when its update page opens.",
+  "Открыть в браузере": "Open in browser",
+  "Низкий заряд": "Low battery",
+  "Больше нет в каталоге": "No longer listed",
+  "Список установленных программ изменился. Проверьте остатки.":
+    "The installed apps list changed. Check for leftovers.",
+  "Сверять список каждые пять минут. После двух пропусков название останется в местной истории уведомлений до 30 дней.":
+    "Compare apps every five minutes. After two missed checks the name stays in local notifications for up to 30 days.",
 };
