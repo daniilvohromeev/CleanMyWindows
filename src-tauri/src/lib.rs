@@ -5,6 +5,7 @@ pub mod library;
 pub mod media;
 pub mod models;
 pub mod monitor;
+pub mod native;
 pub mod online;
 pub mod recycle;
 pub mod resources;
@@ -27,6 +28,7 @@ pub mod removal;
 pub mod shell;
 pub mod startup;
 pub mod tasks;
+pub mod terminal;
 use sha2::{Digest, Sha256};
 use std::{
     collections::{HashMap, HashSet},

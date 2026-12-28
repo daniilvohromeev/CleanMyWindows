@@ -7,6 +7,7 @@
     "dev": "vite --host 127.0.0.1 --port 1420 --strictPort",
     "build": "tsc --noEmit && vite build",
     "tauri": "tauri",
+    "test:cli":"node tests/cli.mjs",
     "test:browser": "node tests/browser-care.mjs",
     "test:mail": "node tests/mail-rules.mjs",
     "test:profile":"node tests/profile.mjs",

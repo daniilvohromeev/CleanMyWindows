@@ -32,6 +32,72 @@ pub fn version() -> &'static str {
     &catalog().version
 }
 
+pub fn kinds() -> std::collections::BTreeSet<&'static str> {
+    catalog().rules.iter().map(|r| r.kind.as_str()).collect()
+}
+
+/// A single, shared definition of a scan for the desktop and terminal.
+pub struct Request<'a> {
+    pub scope: &'a str,
+    pub quick: bool,
+    pub days: u32,
+    pub blocked: HashSet<String>,
+    pub chosen: Option<crate::volumes::Source>,
+    pub limit: usize,
+}
+impl Request<'_> {
+    pub fn run(
+        self,
+        stop: &std::sync::atomic::AtomicBool,
+        rules: &crate::Rules,
+        event: impl FnMut(usize, &str),
+    ) -> Result<(Vec<Root>, crate::Report), String> {
+        let Self {
+            scope,
+            quick,
+            days,
+            blocked,
+            chosen,
+            limit,
+        } = self;
+        if !matches!(scope, "smart" | "clean" | "privacy" | "files")
+            || (chosen.is_some() && scope != "files")
+        {
+            return Err("Для карты нужен полный анализ тома".into());
+        }
+        let sources = if let Some(source) = &chosen {
+            Sources {
+                roots: vec![Root("location".into(), source.root.clone())],
+                ..Default::default()
+            }
+        } else {
+            sources(scope, quick, &blocked, rules)
+        };
+        let mut report = crate::scan_batch(&sources.roots, days, stop, rules, limit, event)?;
+        if scope == "smart" && !blocked.contains("clean") {
+            if !blocked.contains("bins") {
+                let bins = crate::resources::bins();
+                if !bins.is_empty() {
+                    report.recycle = Some(bins.iter().map(|b| b.bytes.max(0) as u64).sum());
+                }
+            }
+            if !blocked.contains("mail") {
+                let mail = crate::library::Inventory::scan("mail", &rules.for_scope("mail"), stop)?;
+                report.partial_mail =
+                    mail.skipped != 0 || mail.limited || !mail.unavailable.is_empty();
+                report.attachments = Some(mail.rows.iter().map(|r| r.bytes).sum());
+            }
+        }
+        report.disabled = blocked.into_iter().collect();
+        report.quick = quick;
+        report.skipped += sources.omitted.iter().map(|c| c.skipped).sum::<usize>();
+        report.coverage.extend(sources.omitted);
+        report.source = chosen.map(|s| s.refresh()).transpose()?;
+
+        Ok((sources.roots, report))
+    }
+}
+
 #[derive(Default)]
 pub struct Sources {
     pub roots: Vec<Root>,

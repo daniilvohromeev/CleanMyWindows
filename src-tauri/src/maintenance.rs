@@ -30,16 +30,7 @@ pub async fn upkeep_space(
     .await
     .map_err(|e| e.to_string())?
 }
-fn shell_items(selected: &[recycle::Item]) -> Result<recycle::Review, String> {
-    let input =
-        serde_json::to_vec(&serde_json::json!({"selected":selected})).map_err(|_| busy())?;
-    let result = diagnostics::query_input(
-        include_str!("recycle.ps1"),
-        if selected.is_empty() { 25 } else { 300 },
-        Some(input),
-    )?;
-    serde_json::from_value(result).map_err(|_| "Не удалось прочитать содержимое корзины".into())
-}
+use cleanmywindows::recycle::shell_items;
 #[tauri::command]
 pub async fn bin_items(app: AppHandle) -> Result<recycle::Review, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -61,6 +52,9 @@ pub async fn bin_remove(app: AppHandle, ids: HashSet<String>) -> Result<Outcome,
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
         let mut review = state.recycled.try_lock().map_err(|_| busy())?;
+        let _lease = cleanmywindows::protection::Rules::edit_guard(
+            &cleanmywindows::protection::Rules::config()?,
+        )?;
         let protection = state.exclusions()?;
         let selected = review.request(&ids, &protection.for_scope("resources"))?;
         let snapshot = upkeep::Snapshot::capture(selected.iter().map(|r| r.location.as_path()));
@@ -175,6 +169,9 @@ pub async fn attachment_preview(
 pub async fn clean_build(app: AppHandle, ids: HashSet<String>) -> Result<Outcome, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
+        let _lease = cleanmywindows::protection::Rules::edit_guard(
+            &cleanmywindows::protection::Rules::config()?,
+        )?;
         let guard = state.exclusions()?;
         let mut list = state.assets.try_lock().map_err(|_| busy())?;
         let out = list

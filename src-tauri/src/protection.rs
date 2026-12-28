@@ -14,7 +14,7 @@ const WRITE: &str = "Не удалось сохранить исключения
 const INVALID: &str = "Выберите существующий локальный файл или папку";
 const MAX: usize = 2048;
 
-#[derive(Clone, Serialize, Deserialize, Debug)]
+#[derive(Clone, Serialize, Deserialize, Debug, PartialEq, Eq)]
 pub struct Rule {
     pub id: String,
     pub label: String,
@@ -27,7 +27,7 @@ pub struct Rule {
     #[serde(default)]
     pub version: Option<String>,
 }
-fn normalized(p: &Path) -> PathBuf {
+pub(crate) fn normalized(p: &Path) -> PathBuf {
     let s = p.to_string_lossy();
     PathBuf::from(s.strip_prefix(r"\\?\").unwrap_or(&s).to_lowercase())
 }
@@ -331,11 +331,20 @@ impl Rules {
         Ok(())
     }
     pub fn remove(&mut self, path: &Path, id: &str) -> Result<(), String> {
+        let expected = self
+            .entries
+            .iter()
+            .find(|r| r.id == id)
+            .ok_or("Обновите список исключений")?
+            .clone();
+        self.remove_if_equal(path, &expected)
+    }
+    pub fn remove_if_equal(&mut self, path: &Path, expected: &Rule) -> Result<(), String> {
         let _guard = Self::edit_guard(path)?;
         let mut entries = self.current(path)?.entries;
         let i = entries
             .iter()
-            .position(|r| r.id == id)
+            .position(|r| r == expected)
             .ok_or("Обновите список исключений")?;
         if !entries.remove(i).session {
             Self::persist(path, &entries)?

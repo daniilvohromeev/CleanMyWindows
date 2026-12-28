@@ -14,6 +14,9 @@ VIAddVersionKey /LANG=1033 "FileDescription" "CleanMyWindows Setup"
 VIAddVersionKey /LANG=1033 "FileVersion" "${APP_VERSION}"
 VIAddVersionKey /LANG=1033 "LegalCopyright" "CleanMyWindows contributors"
 Var UpdateMode
+Var NewConsole
+Var NewApp
+Var OldConsole
 Name "CleanMyWindows"
 OutFile "..\..\CleanMyWindows-Setup-x64.exe"
 InstallDir "$LOCALAPPDATA\Programs\CleanMyWindows"
@@ -73,21 +76,56 @@ FunctionEnd
 Section
   SetShellVarContext current
   SetOutPath "$INSTDIR"
-  ; Stage the complete executable next to the destination. The updater
-  ; starts NSIS just before its own process exits, so allow time for unlock.
-  File /oname=CleanMyWindows.new.exe "..\..\CleanMyWindows-x64.exe"
+  ; Stage both files under unique names. Never overwrite an unrelated CLI.
+  StrCpy $OldConsole ""
+  StrCpy $NewConsole ""
+  StrCpy $NewApp ""
+  IfFileExists "$INSTDIR\CleanMyWindows-CLI.exe" 0 stage
+  ReadRegStr $0 HKCU "${REG_PATH}" "ConsolePath"
+  StrCmp $0 "$INSTDIR\CleanMyWindows-CLI.exe" stage failed
+  stage:
+  ClearErrors
+  GetTempFileName $NewConsole "$INSTDIR"
+  IfErrors failed
+  GetTempFileName $NewApp "$INSTDIR"
+  IfErrors failed
+  File "/oname=$NewConsole" "..\..\CleanMyWindows-CLI-x64.exe"
+  File "/oname=$NewApp" "..\..\CleanMyWindows-x64.exe"
+  IfErrors failed
+  IfFileExists "$INSTDIR\CleanMyWindows-CLI.exe" 0 installConsole
+  GetTempFileName $OldConsole "$INSTDIR"
+  IfErrors failed
+  System::Call 'kernel32::MoveFileExW(w "$INSTDIR\CleanMyWindows-CLI.exe", w "$OldConsole", i 9) i .r1'
+  StrCmp $1 1 installConsole
+  Delete "$OldConsole"
+  Goto failed
+  installConsole:
+  System::Call 'kernel32::MoveFileExW(w "$NewConsole", w "$INSTDIR\CleanMyWindows-CLI.exe", i 8) i .r1'
+  StrCmp $1 1 0 rollback
+  ; The updater starts NSIS just before it exits, so allow time for unlock.
   StrCpy $0 40
   retry:
-  System::Call 'kernel32::MoveFileExW(w "$INSTDIR\CleanMyWindows.new.exe", w "$INSTDIR\CleanMyWindows.exe", i 9) i .r1'
+  System::Call 'kernel32::MoveFileExW(w "$NewApp", w "$INSTDIR\CleanMyWindows.exe", i 9) i .r1'
   StrCmp $1 1 replaced
   Sleep 250
   IntOp $0 $0 - 1
-  IntCmp $0 0 failed failed retry
+  IntCmp $0 0 undo undo retry
+  undo:
+  Delete "$INSTDIR\CleanMyWindows-CLI.exe"
+  rollback:
+  StrCmp $OldConsole "" failed
+  System::Call 'kernel32::MoveFileExW(w "$OldConsole", w "$INSTDIR\CleanMyWindows-CLI.exe", i 8) i .r1'
   failed:
-  Delete "$INSTDIR\CleanMyWindows.new.exe"
+  StrCmp $NewApp "" +2
+  Delete "$NewApp"
+  StrCmp $NewConsole "" +2
+  Delete "$NewConsole"
   MessageBox MB_ICONSTOP "$(ReplaceFailed)" /SD IDOK
   Abort
   replaced:
+  StrCmp $OldConsole "" +2
+  Delete "$OldConsole"
+  WriteRegStr HKCU "${REG_PATH}" "ConsolePath" "$INSTDIR\CleanMyWindows-CLI.exe"
   WriteUninstaller "$INSTDIR\Uninstall.exe"
   CreateShortcut "$SMPROGRAMS\CleanMyWindows.lnk" "$INSTDIR\CleanMyWindows.exe"
   WriteRegStr HKCU "${REG_PATH}" "DisplayName" "CleanMyWindows"
@@ -99,6 +137,10 @@ Section
   FileOpen $2 "$INSTDIR\CleanMyWindows.exe" r
   FileSeek $2 0 END $3
   FileClose $2
+  FileOpen $2 "$INSTDIR\CleanMyWindows-CLI.exe" r
+  FileSeek $2 0 END $4
+  FileClose $2
+  IntOp $3 $3 + $4
   IntOp $3 $3 / 1024
   WriteRegDWORD HKCU "${REG_PATH}" "EstimatedSize" $3
   WriteRegStr HKCU "${REG_PATH}" "DisplayIcon" "$INSTDIR\CleanMyWindows.exe"
@@ -151,6 +193,15 @@ Section "Uninstall"
   SetErrorLevel 1
   Abort
   finish:
+  ReadRegStr $0 HKCU "${REG_PATH}" "ConsolePath"
+  ${If} $0 == "$INSTDIR\CleanMyWindows-CLI.exe"
+    ClearErrors
+    Delete "$INSTDIR\CleanMyWindows-CLI.exe"
+    IfErrors 0 +4
+    MessageBox MB_RETRYCANCEL|MB_ICONEXCLAMATION "$(Running)" /SD IDCANCEL IDRETRY retryUninstall
+    SetErrorLevel 1
+    Abort
+  ${EndIf}
   ; Remove only optional registrations that still refer to this installation.
   SetRegView 64
   ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "CleanMyWindows Monitor"

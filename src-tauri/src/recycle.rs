@@ -23,6 +23,9 @@ pub struct Item {
     identity: Option<(u64, u64)>,
 }
 impl Item {
+    pub(crate) fn verified(&self) -> bool {
+        self.identity.is_some() && crate::valid(&self.location)
+    }
     pub fn original(&self) -> PathBuf {
         self.source.join(&self.name)
     }
@@ -60,6 +63,16 @@ pub struct Review {
     pub skipped: usize,
     #[serde(default, skip_serializing)]
     pub success: Vec<PathBuf>,
+}
+pub fn shell_items(selected: &[Item]) -> Result<Review, String> {
+    let input =
+        serde_json::to_vec(&serde_json::json!({"selected":selected})).map_err(|_| CHANGED)?;
+    let result = crate::native::query_input(
+        include_str!("recycle.ps1"),
+        if selected.is_empty() { 25 } else { 300 },
+        Some(input),
+    )?;
+    serde_json::from_value(result).map_err(|_| "Не удалось прочитать содержимое корзины".into())
 }
 impl Review {
     pub fn bind(&mut self, volumes: &[volumes::Source], rules: &Rules) {

@@ -35,7 +35,7 @@ pub struct Deleted {
 }
 
 fn folded(p: &Path) -> PathBuf {
-    PathBuf::from(p.to_string_lossy().to_lowercase())
+    crate::protection::normalized(p)
 }
 
 pub(crate) struct Policy {
@@ -432,6 +432,29 @@ impl Tree {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[cfg(windows)]
+    #[test]
+    fn extended_drive_paths_share_the_normal_policy() {
+        let policy = Policy {
+            profile: Some(folded(Path::new(r"C:\Users\Tester"))),
+            libraries: vec![],
+            running: None,
+            protected: vec![folded(Path::new(r"C:\Users\Tester\AppData\Local\Packages"))],
+        };
+        for root in [r"C:\", r"\\?\C:\"] {
+            let drive = Path::new(root);
+            let dir = drive.join(r"Users\Tester");
+            assert!(policy
+                .check(drive, &dir.join(r"AppData\Local\Temp\file.tmp"))
+                .is_none());
+            assert!(policy
+                .check(drive, &dir.join(r"AppData\Local\Packages\data"))
+                .is_some());
+            assert!(policy
+                .check(drive, &drive.join(r"Users\Other\Downloads\data"))
+                .is_some());
+        }
+    }
     fn scan(p: &Path) -> Tree {
         Tree::scan(p, &std::sync::atomic::AtomicBool::new(false), |_, _| {}).unwrap()
     }

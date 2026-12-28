@@ -495,28 +495,81 @@ impl Inventory {
         crate::media::preview(&f.path, f.bytes, f.modified, false)
     }
 }
+const BUILD_DIRS: [(&str, &str); 4] = [
+    ("target/debug/incremental", "Cargo"),
+    ("target/release/incremental", "Cargo"),
+    ("node_modules/.cache", "Node.js"),
+    ("__pycache__", "Python"),
+];
+pub fn project_manifests(base: &Path) -> Vec<&'static str> {
+    ["Cargo.toml", "package.json", "pyproject.toml"]
+        .into_iter()
+        .filter(|name| {
+            let p = base.join(name);
+            valid(&p) && p.is_file()
+        })
+        .collect()
+}
+const CACHE_TAG: &[u8] = b"Signature: 8a477f597d28d172789f06886806bc55";
+fn recognized(base: &Path, owner: &str) -> bool {
+    let manifest = match owner {
+        "Cargo" => {
+            let p = base.join("target/CACHEDIR.TAG");
+            let mut tag = [0; CACHE_TAG.len()];
+            if !valid(&p)
+                || !p.is_file()
+                || !fs::File::open(p)
+                    .and_then(|mut f| f.read_exact(&mut tag))
+                    .is_ok_and(|_| tag == CACHE_TAG)
+            {
+                return false;
+            }
+            "Cargo.toml"
+        }
+        "Node.js" => "package.json",
+        "Python" => "pyproject.toml",
+        _ => return false,
+    };
+    let p = base.join(manifest);
+    valid(&p) && p.is_file()
+}
 fn build_owner(base: &Path, path: &Path) -> Option<&'static str> {
     let rel = path.strip_prefix(base).ok()?;
-    let extension = path.extension()?.to_str()?.to_lowercase();
-    if valid(&base.join("Cargo.toml"))
-        && valid(&base.join("target/CACHEDIR.TAG"))
-        && ["target/debug/incremental", "target/release/incremental"]
-            .iter()
-            .any(|d| rel.starts_with(d))
-        && matches!(extension.as_str(), "o" | "obj" | "bin" | "rmeta" | "bc")
+    let (dir, owner) = BUILD_DIRS
+        .into_iter()
+        .find(|(dir, _)| rel.starts_with(dir))?;
+    let file = rel.strip_prefix(dir).ok()?;
+    if file
+        .components()
+        .any(|c| c.as_os_str().to_str().is_none_or(|s| s.starts_with('.')))
     {
-        return Some("Cargo");
+        return None;
     }
-    if valid(&base.join("package.json"))
-        && rel.starts_with("node_modules/.cache")
-        && matches!(extension.as_str(), "cache" | "pack" | "pack.gz" | "blob")
-    {
-        return Some("Node.js");
+    let name = file.file_name()?.to_str()?.to_ascii_lowercase();
+    let extension = file.extension()?.to_str()?.to_ascii_lowercase();
+    match owner {
+        "Cargo"
+            if matches!(extension.as_str(), "o" | "obj" | "bc" | "rmeta")
+                || matches!(
+                    name.as_str(),
+                    "dep-graph.bin" | "query-cache.bin" | "work-products.bin"
+                ) =>
+        {
+            Some(owner)
+        }
+        "Node.js"
+            if matches!(extension.as_str(), "cache" | "pack" | "blob")
+                || name.ends_with(".pack.gz") =>
+        {
+            Some(owner)
+        }
+        "Python"
+            if extension == "pyc" && (name.contains(".cpython-") || name.contains(".pypy")) =>
+        {
+            Some(owner)
+        }
+        _ => None,
     }
-    if valid(&base.join("pyproject.toml")) && rel.starts_with("__pycache__") && extension == "pyc" {
-        return Some("Python");
-    }
-    None
 }
 fn developer_scan(
     base: &Path,
@@ -526,14 +579,9 @@ fn developer_scan(
 ) -> Result<Inventory, String> {
     let mut out = Inventory::default();
     let policy = crate::disk::Policy::new();
-    for dir in [
-        "target/debug/incremental",
-        "target/release/incremental",
-        "node_modules/.cache",
-        "__pycache__",
-    ] {
+    for (dir, tool) in BUILD_DIRS {
         let root = base.join(dir);
-        if !valid(&root) || rules.covers(&root) {
+        if !valid(&root) || !root.is_dir() || rules.covers(&root) || !recognized(base, tool) {
             continue;
         }
         let mut walk = WalkDir::new(&root)
@@ -549,7 +597,10 @@ fn developer_scan(
                 continue;
             };
             let path = e.path();
-            if rules.covers(path) || !valid(path) {
+            if (e.depth() > 0 && e.file_name().to_string_lossy().starts_with('.'))
+                || rules.covers(path)
+                || !valid(path)
+            {
                 if e.file_type().is_dir() {
                     walk.skip_current_dir()
                 }
@@ -572,6 +623,7 @@ fn developer_scan(
             let identity = crate::removal::file_identity(path);
             let locked = active
                 || meta.permissions().readonly()
+                || crate::volumes::allocated(path).is_none_or(|n| n == 0)
                 || identity.is_none()
                 || policy.check(&crate::volumes::anchor(path), path).is_some();
             out.push(Asset {
@@ -649,9 +701,14 @@ impl Inventory {
                 || rules.covers(&f.path)
                 || policy.check(&source.drive, &f.path).is_some()
                 || build_owner(&source.root, &f.path) != Some(f.owner.as_str())
+                || !recognized(&source.root, &f.owner)
+                || crate::volumes::allocated(&f.path).is_none_or(|n| n == 0)
                 || crate::removal::file_identity(&f.path) != f.identity
                 || !fs::metadata(&f.path).is_ok_and(|m| {
-                    m.is_file() && m.len() == f.bytes && stamp(&m) == Some(f.modified)
+                    m.is_file()
+                        && !m.permissions().readonly()
+                        && m.len() == f.bytes
+                        && stamp(&m) == Some(f.modified)
                 })
                 || source.writable().is_err()
                 || crate::delete_file(&f.path).is_err()
@@ -718,6 +775,13 @@ mod tests {
         ] {
             fs::write(base.join(f), b"x").unwrap()
         }
+        assert!(
+            developer_scan(&base, &Rules::default(), false, &AtomicBool::new(false))
+                .unwrap()
+                .rows
+                .is_empty()
+        );
+        fs::write(base.join("target/CACHEDIR.TAG"), CACHE_TAG).unwrap();
         let result =
             developer_scan(&base, &Rules::default(), false, &AtomicBool::new(false)).unwrap();
         assert_eq!(result.rows.len(), 1);
@@ -728,6 +792,44 @@ mod tests {
                 .rows[0]
                 .locked
         )
+    }
+    #[test]
+    fn project_excludes_source_config_vcs_and_ambiguous_binary_data() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().canonicalize().unwrap();
+        for f in [
+            "Cargo.toml",
+            "pyproject.toml",
+            "package.json",
+            "src/keep.rs",
+            ".git/data.pack",
+            "target/debug/incremental/x/private.bin",
+            "target/debug/incremental/.git/a.o",
+            "target/debug/incremental/dir/dep-graph.bin",
+            "node_modules/.cache/.hg/example.pack",
+            "node_modules/.cache/webpack/release/index.pack.gz",
+            "node_modules/.cache/options.json",
+            "__pycache__/module.cpython-314.pyc",
+            "__pycache__/keep.py",
+            "__pycache__/unknown.pyc",
+        ] {
+            let path = root.join(f);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(path, b"keep").unwrap();
+        }
+        fs::write(root.join("target/CACHEDIR.TAG"), CACHE_TAG).unwrap();
+        assert_eq!(project_manifests(&root).len(), 3);
+        let link = root.join("node_modules/.cache/linked.pack");
+        fs::hard_link(root.join("src/keep.rs"), &link).unwrap();
+        let data =
+            developer_scan(&root, &Rules::default(), false, &AtomicBool::new(false)).unwrap();
+        assert_eq!(data.rows.len(), 4);
+        assert!(data.rows.iter().any(|r| r.path == link && r.locked));
+        let generated = ["index.pack.gz", "module.cpython-314.pyc", "dep-graph.bin"];
+        for file in generated {
+            assert!(data.rows.iter().any(|r| r.name == file));
+        }
+        assert_eq!(fs::read(root.join("src/keep.rs")).unwrap(), b"keep");
     }
     #[test]
     fn backups_keep_latest_for_each_device_and_incomplete() {

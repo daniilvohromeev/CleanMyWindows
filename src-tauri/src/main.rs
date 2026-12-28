@@ -9,12 +9,14 @@ mod screen_commands;
 mod system;
 mod tray;
 mod updates;
-use cleanmywindows::*;
+use cleanmywindows::{
+    native::{vault, win},
+    *,
+};
 use serde_json::Value;
 use std::{
     collections::HashSet,
     path::PathBuf,
-    process::Command,
     sync::{
         atomic::{AtomicBool, Ordering},
         Mutex,
@@ -144,12 +146,6 @@ fn exclusion_remove(
     Ok(rules.list().to_vec())
 }
 
-fn vault() -> Result<PathBuf, String> {
-    let p = dirs::data_local_dir()
-        .ok_or("Профиль недоступен")?
-        .join("CleanMyWindows.vault");
-    Ok(p)
-}
 fn busy() -> String {
     "Дождитесь завершения операции".into()
 }
@@ -410,49 +406,23 @@ async fn analyze(
         };
         let quick = scope == "smart" && quick.unwrap_or(false);
         let blocked = disabled.filter(|_| scope == "smart").unwrap_or_default();
-        let sources = if let Some(source) = &chosen {
-            cleanup::Sources {
-                roots: vec![Root("location".into(), source.root.clone())],
-                ..Default::default()
-            }
-        } else {
-            cleanup::sources(&scope, quick, &blocked, &rules)
-        };
-        let mut report = scan_batch(
-            &sources.roots,
+        let (roots, report) = cleanup::Request {
+            scope: &scope,
+            quick,
             days,
-            &state.stop,
-            &rules,
+            blocked,
+            chosen,
             limit,
-            |n, kind| {
-                if let Some(run) = &shared {
-                    run.progress(n)
-                }
-                let _ = app.emit("progress", (n, kind));
-            },
-        )?;
-        if scope == "smart" && !blocked.contains("clean") {
-            if !blocked.contains("bins") {
-                let bins = resources::bins();
-                if !bins.is_empty() {
-                    report.recycle = Some(bins.iter().map(|b| b.bytes.max(0) as u64).sum());
-                }
-            }
-            if !blocked.contains("mail") {
-                let mail = library::Inventory::scan("mail", &rules.for_scope("mail"), &state.stop)?;
-                report.partial_mail =
-                    mail.skipped != 0 || mail.limited || !mail.unavailable.is_empty();
-                report.attachments = Some(mail.rows.iter().map(|r| r.bytes).sum());
-            }
         }
-        report.disabled = blocked.into_iter().collect();
-        report.quick = quick;
-        report.skipped += sources.omitted.iter().map(|c| c.skipped).sum::<usize>();
-        report.coverage.extend(sources.omitted);
-        report.source = chosen.map(|s| s.refresh()).transpose()?;
+        .run(&state.stop, &rules, |n, kind| {
+            if let Some(run) = &shared {
+                run.progress(n)
+            }
+            let _ = app.emit("progress", (n, kind));
+        })?;
         *state.scope.try_lock().map_err(|_| busy())? = report.source.clone();
         *state.series.try_lock().map_err(|_| busy())? = vec![];
-        *allowed = sources.roots;
+        *allowed = roots;
         state.scanned_cleanup.store(
             report
                 .coverage
@@ -507,6 +477,7 @@ async fn apply(
         let state = app.state::<Store>();
         let mut current = state.files.try_lock().map_err(|_| busy())?;
         let mut disk = state.disk.try_lock().map_err(|_| busy())?;
+        let _lease = protection::Rules::edit_guard(&protection::Rules::config()?)?;
         let rules = state.exclusions()?;
         let source = state.scope.try_lock().map_err(|_| busy())?;
         let action = if action == "photo_delete" {
@@ -575,20 +546,6 @@ async fn apply(
     .map_err(|e| e.to_string())?
 }
 
-fn win(exe: &str) -> Command {
-    let cmd = Command::new(
-        PathBuf::from(std::env::var_os("SystemRoot").unwrap_or_else(|| "C:\\Windows".into()))
-            .join(exe),
-    );
-    #[cfg(windows)]
-    let cmd = {
-        use std::os::windows::process::CommandExt;
-        let mut hidden = cmd;
-        hidden.creation_flags(0x08000000);
-        hidden
-    };
-    cmd
-}
 #[tauri::command]
 async fn system_info(app: tauri::AppHandle, observe: Option<bool>) -> Result<Value, String> {
     tauri::async_runtime::spawn_blocking(move || {
@@ -1147,20 +1104,7 @@ async fn task_close(id: String) -> Result<(), String> {
 }
 #[tauri::command]
 fn system_locale() -> Option<String> {
-    #[cfg(windows)]
-    {
-        let mut name = [0u16; 85];
-        let len = unsafe {
-            windows_sys::Win32::Globalization::GetUserDefaultLocaleName(
-                name.as_mut_ptr(),
-                name.len() as i32,
-            )
-        };
-        if len > 1 {
-            return String::from_utf16(&name[..len as usize - 1]).ok();
-        }
-    }
-    None
+    native::system_locale()
 }
 
 fn restricted(

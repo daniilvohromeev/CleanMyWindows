@@ -7,7 +7,7 @@
 ## Подготовка выпуска
 
 1. Согласуйте версию в package.json, package-lock.json, Cargo.toml, Cargo.lock, tauri.conf.json, portable.nsi, разделе «О программе» и ссылках README.md и README.en.md. Для канала Preview используйте номер выше предыдущего выпуска.
-2. Соберите Windows x64, поместите переносимый файл в родительский каталог как CleanMyWindows-x64.exe и соберите установщик командой `makensis packaging/portable.nsi`.
+2. После npm ci выполните .\packaging\windows.ps1 в PowerShell на Windows x64 с Rust MSVC и NSIS в PATH. Сценарий собирает интерфейс и обе программы, проверяет CLI на временных файлах и создаёт установщик через portable.nsi. В родительском каталоге появятся CleanMyWindows-x64.exe, CleanMyWindows-CLI-x64.exe, CleanMyWindows-Setup-x64.exe и SHA256SUMS.txt. Закройте обе программы перед обновлением.
 3. При обычной установке сценарий проверяет [регистрацию WebView2](https://learn.microsoft.com/en-us/microsoft-edge/webview2/concepts/distribution) и при необходимости предлагает открыть страницу загрузки Microsoft. Установка WebView2 остаётся отдельным действием. Подпишите окончательный установщик ключом, соответствующим открытому ключу в tauri.conf.json. В PowerShell из корня проекта выполните следующие команды.
 
 ```powershell
