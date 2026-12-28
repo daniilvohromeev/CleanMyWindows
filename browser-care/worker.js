@@ -1,4 +1,4 @@
-import { host, protocol, web } from "./policy.js";
+import { host, protocol, web, messengerOrigin } from "./policy.js";
 
 chrome.action.onClicked.addListener(async (tab) => {
   if (!tab.incognito)
@@ -21,18 +21,24 @@ chrome.permissions.onRemoved.addListener(async (changes) => {
     await chrome.storage.session.clear();
   }
   if (changes.permissions?.includes("downloads"))
-    await chrome.storage.local.remove("watchDownloads");
+    await chrome.storage.local.remove(["watchDownloads", "watchMessengers"]);
   if (changes.permissions?.includes("nativeMessaging"))
-    await chrome.storage.local.remove(["pair", "watchDownloads"]);
+    await chrome.storage.local.remove([
+      "pair",
+      "watchDownloads",
+      "watchMessengers",
+    ]);
 });
 // The optional download receipt is emitted only when a new download finishes.
 // The desktop verifies the file under Downloads and stores a fingerprint only.
 async function finished(delta) {
   if (delta.state?.current !== "complete") return;
-  const { watchDownloads, pair } = await chrome.storage.local.get([
-    "watchDownloads",
-    "pair",
-  ]);
+  const { watchDownloads, watchMessengers, pair } =
+    await chrome.storage.local.get([
+      "watchDownloads",
+      "watchMessengers",
+      "pair",
+    ]);
   if (!watchDownloads || !pair) return;
   try {
     const [item] = await chrome.downloads.search({ id: delta.id });
@@ -45,11 +51,28 @@ async function finished(delta) {
       item.state !== "complete"
     )
       return;
-    if (!web({ id: item.id, url: item.url, incognito: item.incognito })) return;
+    const messenger = messengerOrigin(item, watchMessengers === true);
+    if (
+      !messenger &&
+      !web({ id: item.id, url: item.url, incognito: item.incognito })
+    )
+      return;
+    const current = await chrome.storage.local.get([
+      "pair",
+      "watchDownloads",
+      "watchMessengers",
+    ]);
+    if (
+      current.pair !== pair ||
+      !current.watchDownloads ||
+      (messenger && !current.watchMessengers)
+    )
+      return;
     await chrome.runtime.sendNativeMessage(host, {
       protocol,
       action: "download",
       pair,
+      ...(messenger ? { messenger } : {}),
       filename: item.filename,
       bytes: item.fileSize,
       browser: navigator.userAgent.includes("Edg/") ? "Edge" : "Chrome",

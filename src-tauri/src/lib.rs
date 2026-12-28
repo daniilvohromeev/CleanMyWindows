@@ -231,6 +231,18 @@ pub fn scan_with(
 ) -> Result<Report, String> {
     scan_batch(roots, days, stop, rules, BATCH, event)
 }
+fn known_location(locations: &[(&str, PathBuf)], path: &Path) -> Option<String> {
+    let p = protection::normalized(path);
+    let mut matched = locations.iter().filter(|(_, r)| p.starts_with(r));
+    let (label, best) = matched.next()?;
+    // A redirected known folder may be the child of another known folder.
+    // Equal roots are ambiguous and cannot guide automatic preservation.
+    if matched.any(|(_, r)| r == best) {
+        None
+    } else {
+        Some((*label).to_owned())
+    }
+}
 pub fn scan_batch(
     roots: &[Root],
     days: u32,
@@ -245,15 +257,19 @@ pub fn scan_batch(
         ..Default::default()
     };
     let running = cleanup::running();
-    let locations = [
+    let mut locations = [
         ("documents", dirs::document_dir()),
         ("downloads", dirs::download_dir()),
         ("pictures", dirs::picture_dir()),
         ("desktop", dirs::desktop_dir()),
     ]
     .into_iter()
-    .filter_map(|(k, p)| p.filter(|p| p.parent().is_some()).map(|p| (k, p)))
+    .filter_map(|(k, p)| {
+        p.filter(|p| p.parent().is_some())
+            .map(|p| (k, protection::normalized(&p)))
+    })
     .collect::<Vec<_>>();
+    locations.sort_by_key(|(_, p)| std::cmp::Reverse(p.components().count()));
     let receipts = if roots
         .iter()
         .any(|r| matches!(r.0.as_str(), "location" | "downloads"))
@@ -387,11 +403,7 @@ pub fn scan_batch(
                 accessed: timestamp(m.accessed()),
                 origin: browser::origin(&receipts, e.path(), &m),
                 known: if k == "location" {
-                    locations
-                        .iter()
-                        .filter(|(_, base)| e.path().starts_with(base))
-                        .max_by_key(|(_, p)| p.components().count())
-                        .map(|(n, _)| (*n).to_string())
+                    known_location(&locations, e.path())
                 } else {
                     None
                 },
@@ -679,6 +691,29 @@ pub fn change_at(
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn redirected_known_folders_do_not_depend_on_case_or_verbatim_prefix() {
+        let mut roots = vec![
+            ("pictures", PathBuf::from("documents/photos")),
+            ("documents", PathBuf::from("documents")),
+        ];
+        assert_eq!(
+            known_location(&roots, Path::new("Documents/Photos/frame.jpeg")).as_deref(),
+            Some("pictures")
+        );
+        assert!(known_location(&roots, Path::new("Documents2/data.zip")).is_none());
+        roots.push(("downloads", PathBuf::from("documents")));
+        assert!(known_location(&roots, Path::new("Documents/files.zip")).is_none());
+        #[cfg(windows)]
+        assert_eq!(
+            known_location(
+                &[("documents", PathBuf::from(r"c:\docs"))],
+                Path::new(r"\\?\C:\Docs\data.zip")
+            )
+            .as_deref(),
+            Some("documents")
+        );
+    }
     #[test]
     fn limit_counts_only_candidates_and_can_extend_without_duplicates() {
         let (_d, r, _) = setup();

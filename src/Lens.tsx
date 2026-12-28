@@ -54,7 +54,7 @@ const count = (n: number) => n.toLocaleString(locale());
 type Location = { id: number; offset: number; omitted: number; query: string };
 type Props = {
   root: DiskPage;
-  cloud?: () => void;
+  cloud?: (path: string) => void;
   retry?: () => void;
   read: ReadPage;
   sys?: Info;
@@ -1101,7 +1101,7 @@ export function Lens({
               <button
                 onClick={() => {
                   setMenu(undefined);
-                  cloud();
+                  cloud(path(menu.row));
                 }}
               >
                 <Cloud size={17} />

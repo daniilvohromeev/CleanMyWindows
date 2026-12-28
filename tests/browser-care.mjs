@@ -17,8 +17,42 @@ import {
   allocate,
   isOld,
   dataOperation,
+  messengerOrigin,
   web,
 } from "../browser-care/policy.js";
+const sampleDownload = {
+  url: "blob:https://web.telegram.org/123",
+  finalUrl: "blob:https://web.telegram.org/123",
+  state: "complete",
+  danger: "safe",
+};
+assert.equal(messengerOrigin(sampleDownload, true), "telegram");
+assert.equal(messengerOrigin(sampleDownload, false), undefined);
+for (const data of [
+  { url: "https://cdn.example/" },
+  { referrer: "https://different.example/" },
+  { finalUrl: "https://web.telegram.org.example.test" },
+  { byExtensionId: "other" },
+  { incognito: true },
+  { state: "interrupted" },
+  { danger: "uncommon" },
+]) {
+  assert.equal(
+    messengerOrigin({ ...sampleDownload, ...data }, true),
+    undefined,
+  );
+}
+for (const [url, name] of [
+  ["https://web.whatsapp.com/file", "whatsapp"],
+  ["blob:https://discord.com/123", "discord"],
+  ["https://web.telegram.org.example.invalid", undefined],
+  ["http://web.telegram.org", undefined],
+]) {
+  assert.equal(
+    messengerOrigin({ ...sampleDownload, url, finalUrl: url }, true),
+    name,
+  );
+}
 const root = resolve("browser-care");
 const manifest = JSON.parse(readFileSync(root + "/manifest.json", "utf8"));
 const id = createHash("sha256")
@@ -95,6 +129,77 @@ assert.deepEqual(
 console.log(
   "PASS review, changed tabs, privacy, origin boundaries, duplicate URLs and shared process accounting",
 );
+
+// No browser, URLs or user profile are used for this service worker test.
+{
+  const passive = { addListener() {} };
+  const prefs = {
+    pair: "test-profile",
+    watchDownloads: true,
+    watchMessengers: false,
+  };
+  const messages = [];
+  let completed;
+  const item = {
+    ...sampleDownload,
+    id: 123,
+    filename: "C:\\Users\\Test\\Downloads\\clip.txt",
+    fileSize: 5,
+  };
+  globalThis.chrome = {
+    action: { onClicked: passive },
+    tabs: { onCreated: passive, onRemoved: passive },
+    permissions: { onAdded: passive, onRemoved: passive },
+    storage: { local: { get: async () => ({ ...prefs }) } },
+    runtime: { sendNativeMessage: async (_, msg) => messages.push(msg) },
+    downloads: {
+      onChanged: {
+        addListener: (fn) => {
+          completed = fn;
+        },
+      },
+      search: async () => [item],
+    },
+  };
+  try {
+    await import("../browser-care/worker.js");
+    const save = () =>
+      completed({ id: item.id, state: { current: "complete" } });
+    await save();
+    assert.equal(messages.length, 0);
+    prefs.watchMessengers = true;
+    await save();
+    assert.equal(messages.length, 1);
+    assert.deepEqual(Object.keys(messages[0]).sort(), [
+      "action",
+      "browser",
+      "bytes",
+      "filename",
+      "messenger",
+      "pair",
+      "protocol",
+    ]);
+    assert.equal(messages[0].messenger, "telegram");
+    assert.doesNotMatch(
+      JSON.stringify(messages[0]),
+      /https:|blob:|web\\.telegram/,
+    );
+    item.incognito = true;
+    await save();
+    item.incognito = false;
+    chrome.downloads.search = async () => {
+      prefs.watchMessengers = false;
+      return [item];
+    };
+    await save();
+    assert.equal(messages.length, 1);
+  } finally {
+    delete globalThis.chrome;
+  }
+  console.log(
+    "PASS messenger consent, no URLs, incognito exclusion and in-flight revocation",
+  );
+}
 
 if (process.env.CHROME_TEST_BINARY) {
   const c = await chromium.launchPersistentContext("", {

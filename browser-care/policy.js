@@ -5,6 +5,42 @@ export const web = (tab) =>
   Number.isInteger(tab.id) &&
   !tab.incognito &&
   /^https?:\/\//i.test(tab.url || "");
+// Exact source only. Redirects and referrers alone cannot assign ownership.
+// A blob URL inherits its creator's origin. Never forward a URL or page title.
+export function messengerOrigin(item, consent) {
+  if (
+    !consent ||
+    !item ||
+    item.incognito ||
+    item.byExtensionId ||
+    item.state !== "complete" ||
+    item.danger !== "safe"
+  )
+    return;
+  try {
+    const start = new URL(item.url);
+    const end = new URL(item.finalUrl);
+    if (
+      start.origin !== end.origin ||
+      start.username ||
+      start.password ||
+      end.username ||
+      end.password
+    )
+      return;
+    if (item.referrer && new URL(item.referrer).origin !== start.origin) return;
+    switch (start.origin) {
+      case "https://web.telegram.org":
+        return "telegram";
+      case "https://web.whatsapp.com":
+        return "whatsapp";
+      case "https://discord.com":
+        return "discord";
+    }
+  } catch {
+    return;
+  }
+}
 export const protectedTab = (t) =>
   !web(t) ||
   t.active ||

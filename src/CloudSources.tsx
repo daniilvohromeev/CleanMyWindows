@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { call } from "./api";
-import { Sheet } from "./Safety";
+import { canonical, Sheet } from "./Safety";
 import { Select } from "./Controls";
 import { FolderGlyph } from "./StorageArt";
 import { ChevronRight, FolderPlus, RefreshCw, Check } from "./Glyphs";
@@ -29,18 +29,38 @@ export function accountName(a?: CloudAccount) {
     .filter(Boolean)
     .join("  ");
 }
+// Fold case and separators, then compare whole directory components.
+// A parent can contain several accounts. Never guess based on a drive letter.
+export function cloudMatches(list: CloudAccount[], path: string) {
+  const origin = canonical(path);
+  const items = list.filter((a) => !!a.root && !!canonical(a.root));
+  const inside = items.filter(
+    (a) =>
+      origin === canonical(a.root) ||
+      origin.startsWith(canonical(a.root) + "\\"),
+  );
+  if (inside.length) {
+    const length = Math.max(...inside.map((a) => canonical(a.root).length));
+    return inside.filter((a) => canonical(a.root).length === length);
+  }
+  return items.filter((a) => canonical(a.root).startsWith(origin + "\\"));
+}
 export function CloudSources({
   current,
   scan,
   compact = false,
+  fromDisk,
+  dismiss,
 }: {
+  fromDisk?: string;
+  dismiss?: () => void;
   current?: CloudAccount;
   scan: (a: CloudAccount) => void;
   compact?: boolean;
 }) {
-  const [open, show] = useState(false),
+  const [open, show] = useState(!!fromDisk),
     [list, set] = useState<CloudAccount[]>([]),
-    [busy, wait] = useState(false),
+    [busy, wait] = useState(!!fromDisk),
     [error, warn] = useState(""),
     [manual, configure] = useState(false),
     [mode, pick] = useState("stream");
@@ -58,8 +78,14 @@ export function CloudSources({
   useEffect(() => {
     if (open) void read();
   }, [open]);
-  function choose(item: CloudAccount) {
+  const matches = fromDisk ? cloudMatches(list, fromDisk) : list;
+  const noMatch = !!fromDisk && !matches.length && !busy && !error;
+  function close() {
     show(false);
+    dismiss?.();
+  }
+  function choose(item: CloudAccount) {
+    close();
     scan(item);
   }
   async function add() {
@@ -76,23 +102,25 @@ export function CloudSources({
   }
   return (
     <>
-      <button
-        className={compact ? "hint" : "soft cloudPick"}
-        onClick={() => {
-          configure(false);
-          show(true);
-        }}
-        aria-label={tr("Выбрать облачную папку")}
-        title={current?.root}
-      >
-        {!compact && <FolderGlyph size={17} />}
-        <span>{compact ? tr("Облачные папки") : tr("Сменить папку")}</span>
-        <ChevronRight size={16} />
-      </button>
+      {!fromDisk && (
+        <button
+          className={compact ? "hint" : "soft cloudPick"}
+          onClick={() => {
+            configure(false);
+            show(true);
+          }}
+          aria-label={tr("Выбрать облачную папку")}
+          title={current?.root}
+        >
+          {!compact && <FolderGlyph size={17} />}
+          <span>{compact ? tr("Облачные папки") : tr("Сменить папку")}</span>
+          <ChevronRight size={16} />
+        </button>
+      )}
       {open && (
         <Sheet
           title={manual ? tr("Указать папку вручную") : tr("Облачные папки")}
-          close={() => show(false)}
+          close={close}
           busy={busy}
           wide
           actions={
@@ -115,11 +143,7 @@ export function CloudSources({
                   <RefreshCw size={17} className={busy ? "spin" : ""} />
                 </button>
               )}
-              <button
-                className="soft"
-                onClick={() => show(false)}
-                disabled={busy}
-              >
+              <button className="soft" onClick={close} disabled={busy}>
                 {tr("Отмена")}
               </button>
             </>
@@ -132,7 +156,15 @@ export function CloudSources({
                   "Выберите папку для проверки. Приложение прочитает имена и сведения о файлах. Оригиналы останутся в облаке.",
                 )}
               </p>
-              {list.map((a) => (
+              {fromDisk && <small className="originFolder">{fromDisk}</small>}
+              {noMatch && (
+                <p role="status">
+                  {tr(
+                    "Для этого пути не найдена папка синхронизации. Выберите источник вручную.",
+                  )}
+                </p>
+              )}
+              {(fromDisk ? matches : list).map((a) => (
                 <button
                   key={a.id}
                   className="line cloudSource"
@@ -161,7 +193,7 @@ export function CloudSources({
                   )}
                 </button>
               ))}
-              {!list.length && (
+              {!list.length && !noMatch && !error && (
                 <p>
                   {busy
                     ? tr("Получаем сведения…")

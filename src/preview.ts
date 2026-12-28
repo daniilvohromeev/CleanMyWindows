@@ -155,11 +155,13 @@ let files: Item[] = list.map(([kind, path, n, g], i) => ({
     (kind === "downloads" && path.endsWith(".zip") ? 10 : 230) * 86400000,
   accessed: Date.now() - (kind === "cloud" && i === 1 ? 260 : i) * 86400000,
   origin:
-    kind === "downloads" && path.endsWith("msi")
-      ? "Microsoft Edge"
-      : kind === "downloads" && path.endsWith(".zip")
-        ? "Google Chrome"
-        : undefined,
+    kind === "downloads" && path.endsWith("psd")
+      ? "Telegram Web"
+      : kind === "downloads" && path.endsWith("msi")
+        ? "Microsoft Edge"
+        : kind === "downloads" && path.endsWith(".zip")
+          ? "Google Chrome"
+          : undefined,
   path: ("C:/Users/Alex/" + path).replaceAll("/", "\\"),
   size: n * mb,
   modified: (Date.now() - (i + 1) * 20 * 86400000) * 1e6,

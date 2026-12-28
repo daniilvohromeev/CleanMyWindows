@@ -157,7 +157,7 @@ export function DiskView({
   motion,
 }: Common & {
   sys?: Info;
-  cloud: () => void;
+  cloud: (path: string) => void;
   snapshot?: DiskPage;
   initialSource?: Source;
   save: (v: DiskPage) => void;

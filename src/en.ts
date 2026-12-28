@@ -2498,4 +2498,14 @@ export const en: Record<string, string> = {
   "Всего пропущено": "Total skipped",
   "Нужны 90 дней наблюдений без пропуска суток. Программы без истории и защищённые приложения исключены.":
     "Requires 90 days of observations with no gaps over a day. Protected apps and those with no known launches are excluded.",
+  "Одна копия останется. Жёсткие ссылки могут уменьшить экономию.":
+    "One copy stays. Hard links may reduce actual savings.",
+  "К анализу диска": "Back to disk",
+  "Для этого пути не найдена папка синхронизации. Выберите источник вручную.":
+    "No sync folder matches this path. Choose a source manually.",
+  "У копий, закреплённых вручную, приоритет.":
+    "Manually pinned copies take priority.",
+  "Жёсткие ссылки могут уменьшить экономию.":
+    "Hard links may reduce actual savings.",
+  "Сопоставимое качество": "Similar quality",
 };

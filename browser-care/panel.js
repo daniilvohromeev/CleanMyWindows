@@ -96,7 +96,7 @@ const request = async (...permissions) =>
 const send = async (data) =>
   chrome.runtime.sendNativeMessage(host, { protocol, ...data });
 const profile = async () =>
-  chrome.storage.local.get(["pair", "watchDownloads"]);
+  chrome.storage.local.get(["pair", "watchDownloads", "watchMessengers"]);
 const browser = navigator.userAgent.includes("Edg/") ? "Edge" : "Chrome";
 let view = "tabs",
   revision = 0,
@@ -152,7 +152,11 @@ async function signal(tabs = []) {
       ...counts,
     });
     if (response.status === "denied")
-      await chrome.storage.local.remove(["pair", "watchDownloads"]);
+      await chrome.storage.local.remove([
+        "pair",
+        "watchDownloads",
+        "watchMessengers",
+      ]);
   } catch {
     /* The extension stays usable on its own. */
   }
@@ -742,7 +746,7 @@ function settings() {
   );
 }
 async function link(ticket) {
-  const { pair, watchDownloads } = await profile();
+  const { pair, watchDownloads, watchMessengers } = await profile();
   if (ticket !== revision) return;
   const code = input("text", t("Код из приложения", "Pairing code"));
   code.autocomplete = "off";
@@ -786,7 +790,12 @@ async function link(ticket) {
         cb.checked = false;
         return;
       }
-      await chrome.storage.local.set({ watchDownloads: cb.checked });
+      await chrome.storage.local.set({
+        watchDownloads: cb.checked,
+        ...(!cb.checked ? { watchMessengers: false } : {}),
+      });
+      messenger.disabled = !cb.checked;
+      if (!cb.checked) messenger.checked = false;
     };
     const label = el("label");
     label.append(
@@ -806,12 +815,48 @@ async function link(ticket) {
         ),
       ),
     );
+    const messenger = input(
+      "checkbox",
+      t("Различать веб-мессенджеры", "Identify web messengers"),
+    );
+    messenger.disabled = !watchDownloads;
+    messenger.checked = !!watchDownloads && !!watchMessengers;
+    messenger.onchange = async () => {
+      const settings = await profile();
+      if (!settings.watchDownloads || settings.pair !== pair) {
+        messenger.checked = false;
+        return;
+      }
+      await chrome.storage.local.set({ watchMessengers: messenger.checked });
+    };
+    const source = el("label");
+    source.append(
+      messenger,
+      t(
+        "Различать загрузки из веб-мессенджеров",
+        "Identify downloads from web messengers",
+      ),
+    );
+    root.append(
+      source,
+      el(
+        "p",
+        t(
+          "Для Telegram Web, WhatsApp Web и Discord расширение сверит источник файла и передаст только название сервиса вместе с отпечатком загрузки. Ссылки и сообщения останутся в браузере.",
+          "For Telegram Web, WhatsApp Web and Discord, the extension checks the file origin locally and adds only the service name to the receipt. Links and messages stay in your browser.",
+        ),
+      ),
+    );
     root.append(
       button(t("Отключить профиль", "Disconnect profile"), async () => {
         try {
           await send({ action: "unpair", pair, browser });
         } catch {}
-        await chrome.storage.local.remove(["pair", "watchDownloads"]);
+        await chrome.storage.local.remove([
+          "pair",
+          "watchDownloads",
+          "watchMessengers",
+        ]);
         await chrome.permissions.remove({
           permissions: ["downloads", "nativeMessaging"],
         });
@@ -861,6 +906,7 @@ async function link(ticket) {
         await chrome.storage.local.remove([
           "pair",
           "watchDownloads",
+          "watchMessengers",
           "watchTabs",
         ]);
         await chrome.storage.session.clear();

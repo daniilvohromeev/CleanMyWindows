@@ -38,7 +38,7 @@ export function DiskAction({
 }: {
   item: Row;
   retry?: () => void;
-  cloud?: () => void;
+  cloud?: (path: string) => void;
   batch?: number[];
   view: number;
   unmark: (id: number) => void;
@@ -249,7 +249,7 @@ export function DiskAction({
             className="soft"
             onClick={() => {
               close();
-              cloud();
+              cloud(path);
             }}
           >
             <Cloud size={15} />

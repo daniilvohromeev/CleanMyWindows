@@ -458,3 +458,10 @@
 .uninstall .sheet .buttons {
   justify-content: flex-end;
 }
+
+.originFolder {
+  display: block;
+  overflow-wrap: anywhere;
+  user-select: text;
+  margin: 6px 0 12px;
+}

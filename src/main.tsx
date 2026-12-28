@@ -357,6 +357,7 @@ function App() {
   const [single, direct] = useState<string>();
   const [limits, setLimits] = useState(clearLimits);
   const [kept, chooseCopy] = useState<Record<number, string>>({});
+  const pinnedByUser = useRef<Record<number, string>>({});
   const [strategy, setStrategy] = useState("custom");
   const [cloudFilter, setCloudFilter] = useState("local");
   const [cloudSlice, sliceCloud] = useState("all");
@@ -408,6 +409,9 @@ function App() {
   const [fileShortcut, shortcut] = useState("");
   const [systemError, infoError] = useState("");
   const [appTab, setAppTab] = useState("installed");
+  const [cloudOrigin, linkCloud] = useState("");
+  const [sourceToRead, readCloud] = useState<CloudAccount>();
+  const [fromDisk, returnToDisk] = useState(false);
   const [mapView, setMapView] = useState(false);
   const [disk, setDisk] = useState<DiskPage>();
   const [initialSource, setInitialSource] = useState<Source>();
@@ -751,6 +755,9 @@ function App() {
     shortcut("");
     setAppTab("installed");
     setOwner("");
+    returnToDisk(false);
+    linkCloud("");
+    readCloud(undefined);
     setFromApps(undefined);
     resumeCatalog(undefined);
     setMapView(false);
@@ -818,6 +825,7 @@ function App() {
         setCloudFilter("all");
       draft.reset();
       chooseCopy({});
+      pinnedByUser.current = {};
       setStrategy("custom");
       if (module === "files" || module === "smart")
         setFileSource(result.source ?? undefined);
@@ -1106,8 +1114,13 @@ function App() {
   function keepExactly(file: Item) {
     if (!file.group) return;
     const next = { ...kept };
-    if (next[file.group] === file.id) delete next[file.group];
-    else next[file.group] = file.id;
+    if (next[file.group] === file.id) {
+      delete next[file.group];
+      delete pinnedByUser.current[file.group];
+    } else {
+      next[file.group] = file.id;
+      pinnedByUser.current[file.group] = file.id;
+    }
     chooseCopy(next);
     setStrategy("custom");
     select((prev) => {
@@ -1129,10 +1142,13 @@ function App() {
       }
     const next = new Set(selected);
     const pins: Record<number, string> = {};
+    for (const f of personal)
+      if (f.group && pinnedByUser.current[f.group] === f.id)
+        pins[f.group] = f.id;
     for (const [group, item] of choices) {
-      pins[group] = item.id;
-      next.delete(item.id);
+      pins[group] ??= item.id;
     }
+    for (const id of Object.values(pins)) next.delete(id);
     chooseCopy(pins);
     setStrategy(mode);
     select(next);
@@ -1456,6 +1472,12 @@ function App() {
   }
   const scanCloud = (a: CloudAccount) =>
     void scan(false, null, undefined, false, a.id);
+  useEffect(() => {
+    if (page !== "cloud" || !sourceToRead) return;
+    readCloud(undefined);
+    if (scope === "cloud" && report?.sync?.id === sourceToRead.id) return;
+    scanCloud(sourceToRead);
+  }, [page, sourceToRead]);
   function intro() {
     const [description, features] = details[page];
     return (
@@ -2451,7 +2473,9 @@ function App() {
                 <div className="copyNote dupNote">
                   <small>
                     {recent === "all"
-                      ? tr("В каждой группе останется хотя бы один файл.")
+                      ? Object.keys(pinnedByUser.current).length
+                        ? tr("У копий, закреплённых вручную, приоритет.")
+                        : tr("Жёсткие ссылки могут уменьшить экономию.")
                       : tr("По дате создания, вместе с прежними копиями.")}
                   </small>
                   {page === "files" && (
@@ -3869,6 +3893,10 @@ function App() {
       showPreferences(false);
       return;
     }
+    if (fromDisk && page === "cloud" && !online && !mapView) {
+      go("space");
+      return;
+    }
     if (fromApps && page === "files") {
       go("apps");
       resumeCatalog(fromApps);
@@ -4049,37 +4077,40 @@ function App() {
                 >
                   {(preferences ||
                     !hero ||
-                    ((adviceSource || toolSource || fromApps) && !scanning) ||
+                    ((adviceSource || toolSource || fromApps || fromDisk) &&
+                      !scanning) ||
                     (board && !scanning)) && (
                     <button className="plain" disabled={busy} onClick={back}>
                       <ArrowLeft size={16} />
-                      {fromApps && !preferences && page === "files"
-                        ? tr("К программам")
-                        : toolSource && !preferences
-                          ? tr("К инструментам")
-                          : preferences
-                            ? tr("Назад")
-                            : adviceSource && page !== "assistant"
-                              ? tr("К помощнику")
-                              : online
-                                ? page === "tools"
-                                  ? tr("Мои инструменты")
-                                  : tr("К локальным файлам")
-                                : page === "tools" && diagnostic
-                                  ? tr("Мои инструменты")
-                                  : mapView
-                                    ? tr("К списку")
-                                    : page === "speed" && mode !== "overview"
-                                      ? tr("К обзору")
-                                      : filter === "lost"
-                                        ? tr("К файлам")
-                                        : inVault
-                                          ? tr("К настройкам")
-                                          : board
-                                            ? tr("Начать заново")
-                                            : hasSummary
-                                              ? tr("К сводке")
-                                              : tr("На главную")}
+                      {fromDisk && !preferences && !online && !mapView
+                        ? tr("К анализу диска")
+                        : fromApps && !preferences && page === "files"
+                          ? tr("К программам")
+                          : toolSource && !preferences
+                            ? tr("К инструментам")
+                            : preferences
+                              ? tr("Назад")
+                              : adviceSource && page !== "assistant"
+                                ? tr("К помощнику")
+                                : online
+                                  ? page === "tools"
+                                    ? tr("Мои инструменты")
+                                    : tr("К локальным файлам")
+                                  : page === "tools" && diagnostic
+                                    ? tr("Мои инструменты")
+                                    : mapView
+                                      ? tr("К списку")
+                                      : page === "speed" && mode !== "overview"
+                                        ? tr("К обзору")
+                                        : filter === "lost"
+                                          ? tr("К файлам")
+                                          : inVault
+                                            ? tr("К настройкам")
+                                            : board
+                                              ? tr("Начать заново")
+                                              : hasSummary
+                                                ? tr("К сводке")
+                                                : tr("На главную")}
                     </button>
                   )}
                   {preview && <small>{tr("Деморежим")}</small>}
@@ -4151,7 +4182,7 @@ function App() {
                     ) : page === "space" ? (
                       <DiskView
                         key={initialSource?.id}
-                        cloud={() => go("cloud")}
+                        cloud={linkCloud}
                         sys={sys}
                         onDiskChanged={() => {
                           setReport(undefined);
@@ -4329,6 +4360,17 @@ function App() {
                   );
                   seeSelection();
                   setOutcome(undefined);
+                }}
+              />
+            )}
+            {cloudOrigin && (
+              <CloudSources
+                fromDisk={cloudOrigin}
+                dismiss={() => linkCloud("")}
+                scan={(account) => {
+                  go("cloud");
+                  returnToDisk(true);
+                  readCloud(account);
                 }}
               />
             )}

@@ -100,6 +100,22 @@ pub struct Status {
     receipts: usize,
     path: PathBuf,
 }
+#[derive(Clone, Copy, Deserialize, Serialize)]
+#[serde(rename_all = "lowercase")]
+enum Messenger {
+    Telegram,
+    Whatsapp,
+    Discord,
+}
+impl Messenger {
+    fn label(self) -> &'static str {
+        match self {
+            Self::Telegram => "Telegram Web",
+            Self::Whatsapp => "WhatsApp Web",
+            Self::Discord => "Discord Web",
+        }
+    }
+}
 #[derive(Deserialize, Default)]
 #[serde(deny_unknown_fields, default)]
 struct Message {
@@ -113,6 +129,7 @@ struct Message {
     duplicates: u32,
     filename: PathBuf,
     bytes: u64,
+    messenger: Option<Messenger>,
 }
 #[derive(Default)]
 pub struct Bridge {
@@ -415,6 +432,8 @@ pub struct Receipt {
     size: u64,
     modified: u64,
     browser: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    messenger: Option<Messenger>,
     t: u64,
 }
 pub type Receipts = BTreeMap<String, Receipt>;
@@ -425,7 +444,7 @@ pub fn load_receipts() -> Receipts {
         .unwrap_or_default()
 }
 fn filekey(p: &Path) -> String {
-    fingerprint(&p.to_string_lossy().to_lowercase())
+    fingerprint(&crate::protection::normalized(p).to_string_lossy())
 }
 pub fn origin(entries: &Receipts, p: &Path, m: &fs::Metadata) -> Option<String> {
     if entries.is_empty() {
@@ -438,11 +457,12 @@ pub fn origin(entries: &Receipts, p: &Path, m: &fs::Metadata) -> Option<String> 
     {
         return None;
     }
-    match stamp.browser.as_str() {
-        "Chrome" => Some("Google Chrome".into()),
-        "Edge" => Some("Microsoft Edge".into()),
-        _ => None,
-    }
+    let browser = match stamp.browser.as_str() {
+        "Chrome" => "Google Chrome",
+        "Edge" => "Microsoft Edge",
+        _ => return None,
+    };
+    Some(stamp.messenger.map_or(browser, Messenger::label).to_owned())
 }
 fn receipt(msg: &Message, root: &Path) -> Result<(), String> {
     let p = &msg.filename;
@@ -463,6 +483,7 @@ fn receipt(msg: &Message, root: &Path) -> Result<(), String> {
         size: msg.bytes,
         modified: stamp(&meta).ok_or(INVALID)?,
         browser: msg.browser.clone(),
+        messenger: msg.messenger,
         t: time(),
     };
     let file = root.join("downloads.json");
@@ -647,12 +668,25 @@ mod tests {
                 modified: stamp(&meta).unwrap(),
                 size: meta.len(),
                 browser: "Edge".into(),
+                messenger: None,
                 t: 1,
             },
         );
         assert_eq!(
             origin(&map, &file, &meta).as_deref(),
             Some("Microsoft Edge")
+        );
+        let old = serde_json::to_value(&map).unwrap();
+        assert!(old[&filekey(&file)].get("messenger").is_none());
+        map.get_mut(&filekey(&file)).unwrap().messenger = Some(Messenger::Telegram);
+        assert_eq!(origin(&map, &file, &meta).as_deref(), Some("Telegram Web"));
+        assert!(serde_json::from_value::<Message>(
+            json!({"messenger":"https://example.test/secret"})
+        )
+        .is_err());
+        assert!(
+            serde_json::from_value::<Message>(json!({"url":"https://example.test/secret"}))
+                .is_err()
         );
         let copy = d.path().join("copy");
         fs::copy(&file, &copy).unwrap();

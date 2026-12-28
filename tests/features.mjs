@@ -278,6 +278,55 @@ async function drives({ page, button, click, nav, sheet, snap, choice }) {
   assert.match(await page.locator(".excludedFolder").innerText(), /Live Title/);
 }
 
+async function cloudFromMap({ page, nav, click, sheet, snap }) {
+  await nav("Анализ диска");
+  const users = page
+    .locator(".driveRow")
+    .filter({ has: page.getByText("Users", { exact: true }) });
+  await users.click({ button: "right" });
+  await click("Открыть облако");
+  await sheet.locator(".cloudSource").first().waitFor();
+  assert.equal(await sheet.locator(".cloudSource").count(), 2);
+  assert.doesNotMatch(await sheet.innerText(), /Dropbox|OneDrive Studio/);
+  await snap("cloud-from-map");
+  await page.keyboard.press("Escape");
+  await users.waitFor();
+  await users.click({ button: "right" });
+  await page
+    .locator(".lensMenu")
+    .getByRole("button", { name: "Сведения" })
+    .click();
+  await sheet.getByRole("button", { name: "Открыть облако" }).click();
+  await sheet.locator(".cloudSource").filter({ hasText: "iCloud" }).click();
+  await page
+    .locator(".headingText")
+    .getByText(/iCloud/)
+    .waitFor();
+  await click("К анализу диска");
+  await users.waitFor();
+}
+async function pinPriority({ page, nav, click, choice, snap }) {
+  await nav("Мои файлы");
+  await click("Сканировать");
+  await click("Дубликаты");
+  const box = page
+    .locator(".treeGroup")
+    .filter({
+      has: page.locator(".treeBranch").filter({ hasText: "Архив.zip" }),
+    })
+    .first();
+  const pick = box.locator('.keepButton[aria-label*="Downloads"]');
+  await pick.click();
+  await choice("Какую копию оставить", "Оставить в документах");
+  assert.ok(await pick.evaluate((el) => el.classList.contains("active")));
+  await box.locator(".selectExtras").click();
+  assert.equal(await box.locator(".treeLeaf input:checked").count(), 1);
+  assert.equal(
+    await box.locator('.treeLeaf input[aria-label*="Downloads"]').isChecked(),
+    false,
+  );
+  await snap("pinned-copy");
+}
 async function diskLevel({ page, click, nav, snap, sheet }) {
   await page.goto(url + "/?deep");
   await nav("Анализ диска");
@@ -360,6 +409,10 @@ async function fileFacts({ page, nav, click, choice, sheet, snap }) {
   await click("Загрузки");
   await choice("Источник загрузки", "Microsoft Edge 1");
   await snap("downloads-by-app");
+  await choice("Источник загрузки", "Telegram Web 1");
+  await page.locator(".branchToggle").first().click();
+  assert.equal(await page.locator(".treeLeaf").count(), 1);
+  await snap("messenger-downloads");
   await click("Установщики");
   await page.locator(".treeBranch").first().waitFor();
   await page.locator(".branchToggle").first().click();
@@ -2418,6 +2471,8 @@ const scenarios = [
   careTools,
   safety,
   drives,
+  cloudFromMap,
+  pinPriority,
   diskLevel,
   fileFacts,
   frames,

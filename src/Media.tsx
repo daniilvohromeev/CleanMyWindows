@@ -15,7 +15,7 @@ import {
   Trash2,
 } from "./Glyphs";
 import { call, size, sum, type Item, type Outcome } from "./api";
-import { locale, tr } from "./i18n";
+import { fileCount, locale, tr } from "./i18n";
 import { useActions, menuKey } from "./Actions";
 import { Sheet, Protections } from "./Safety";
 import { Select, ScrollBox } from "./Controls";
@@ -573,10 +573,12 @@ export function Similar({
           {tr("Проверено файлов ")}
           {report.checked}
         </span>{" "}
-        <span className="readout">
-          {tr("Пропущено ")}
-          {report.skipped}
-        </span>
+        {report.skipped > 0 && (
+          <span className="readout">
+            {tr("Пропущено ")}
+            {report.skipped}
+          </span>
+        )}
         {report.limited
           ? tr(" Достигнут лимит") +
             " " +
@@ -584,9 +586,11 @@ export function Similar({
             " " +
             report.remaining
           : ""}
-        {Object.entries(report.formats ?? {}).map(
-          ([key, n]) => " " + key.toUpperCase() + " × " + n,
-        )}{" "}
+        {Object.entries(report.formats ?? {}).map(([key, n]) => (
+          <span className="readout" key={key}>
+            {key.toUpperCase()} <span className="quantity">{n}</span>
+          </span>
+        ))}{" "}
         <span className="readout">
           {tr("Сходство приблизительное. Отметьте только лишние кадры.")}
         </span>
@@ -688,14 +692,21 @@ export function Similar({
               <div className="seriesTitle" onContextMenu={showGroup}>
                 <span className="text">
                   <b>
-                    {setTitle} {g.length}{" "}
+                    {matched.length > 1 && <span>{setTitle}</span>}
+                    <span
+                      className={matched.length > 1 ? "readout" : undefined}
+                    >
+                      {fileCount(g.length)}
+                    </span>
                     <span className="readout">{size(sum(list))}</span>
                   </b>
-                  <small>
-                    {tr("Выбрано ")}
-                    {assigned.length}{" "}
-                    <span className="readout">{size(sum(assigned))}</span>
-                  </small>
+                  {assigned.length > 0 && matched.length > 1 && (
+                    <small>
+                      {tr("Выбрано ")}
+                      {assigned.length}{" "}
+                      <span className="readout">{size(sum(assigned))}</span>
+                    </small>
+                  )}
                 </span>
                 <button
                   className="link"
@@ -773,10 +784,13 @@ export function Similar({
                               ? tr("Останется по выбору")
                               : i === 0 && !keep
                                 ? m.sharpness != null &&
-                                  m.sharpness / 12 >=
-                                    1 + (g[1].sharpness ?? 0) / 12
+                                  Math.floor(m.sharpness / 12) >
+                                    Math.floor((g[1].sharpness ?? 0) / 12)
                                   ? tr("Чётче других")
-                                  : tr("Наибольшее разрешение")
+                                  : m.width * m.height >
+                                      g[1].width * g[1].height
+                                    ? tr("Наибольшее разрешение")
+                                    : tr("Сопоставимое качество")
                                 : ""}
                         </small>
                         <button
@@ -804,15 +818,22 @@ export function Similar({
       </ScrollBox>
       <footer>
         <b>
-          {tr("Выбрано ")}
-          {selected.length}{" "}
-          <span className="readout">{size(sum(selected))}</span>
+          {selected.length ? (
+            <>
+              {tr("Выбрано ")}
+              {selected.length}{" "}
+              <span className="readout">{size(sum(selected))}</span>
+            </>
+          ) : (
+            tr("Ничего не выбрано")
+          )}
         </b>
-        {chosen.size > 0 && (
-          <button className="link" onClick={() => select(new Set())}>
-            {tr("Снять выбор")}
-          </button>
-        )}
+        {chosen.size > 0 &&
+          (matched.length > 1 || chosen.size > selected.length) && (
+            <button className="link" onClick={() => select(new Set())}>
+              {tr("Снять выбор")}
+            </button>
+          )}
         <button
           className="soft danger"
           disabled={!selected.length}
