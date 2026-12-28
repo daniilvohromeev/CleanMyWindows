@@ -544,7 +544,7 @@ export function Remnants({
         )}
         {data && (
           <button
-            className="soft"
+            className="soft lostCoverage"
             title={tr("Область проверки")}
             aria-label={tr("Область проверки")}
             onClick={() => setExplain(true)}
@@ -659,68 +659,72 @@ export function Remnants({
           {data.skipped}
         </small>
       )}
-      <ScrollBox label={tr("Потеряшки")} key={String(showingExcluded) + query}>
-        {!count && (
-          <div className="empty" role="status">
-            {!data
-              ? tr("Запустите поиск остатков удалённых программ")
-              : product && !query
-                ? tr("Для этой программы подходящих остатков не найдено")
-                : query
-                  ? tr("Нет совпадений")
-                  : tr("Подходящих файлов не найдено")}
-          </div>
-        )}
-        {showingExcluded ? (
-          hidden.slice(0, limit).map((f) => (
-            <div key={f.path} className="line excludedFolder">
-              <LockKeyhole size={18} />
-              <span className="text">
-                <b>{f.path.split(/[\\/]/).at(-1)}</b>
-                <small title={f.path}>{f.path}</small>
-                <small>
-                  {tr(f.reason)}
-                  {f.proof ? " " + f.proof : ""}
-                </small>
-              </span>
-              <button
-                className="plain"
-                title={tr("Скопировать путь")}
-                aria-label={tr("Скопировать путь") + " " + f.path}
-                onClick={() =>
-                  navigator.clipboard
-                    .writeText(f.path)
-                    .then(() => notify(tr("Путь скопирован")))
-                    .catch(() => notify(tr("Не удалось скопировать путь")))
-                }
-              >
-                <Copy size={17} />
-              </button>
-            </div>
-          ))
-        ) : (
-          <FileTree
-            files={matches}
-            selected={selected}
-            searching={!!query.trim()}
-            mark={(items, value) => {
-              select((prev) => {
-                const next = new Set(prev);
-                for (const file of items) {
-                  if (value) next.add(file.id);
-                  else next.delete(file.id);
-                }
-                return next;
-              });
-            }}
-          />
-        )}
-        {showingExcluded && count > limit && (
-          <button className="soft" onClick={() => setLimit(limit + 80)}>
-            {tr("Показать ещё")}
-          </button>
-        )}
-      </ScrollBox>
+      {!count ? (
+        <div className="empty" role="status">
+          {!data
+            ? tr("Запустите поиск остатков удалённых программ")
+            : product && !query
+              ? tr("Для этой программы подходящих остатков не найдено")
+              : query
+                ? tr("Нет совпадений")
+                : tr("Подходящих файлов не найдено")}
+        </div>
+      ) : (
+        <ScrollBox
+          label={tr("Потеряшки")}
+          key={String(showingExcluded) + query}
+        >
+          {showingExcluded ? (
+            hidden.slice(0, limit).map((f) => (
+              <div key={f.path} className="line excludedFolder">
+                <LockKeyhole size={18} />
+                <span className="text">
+                  <b>{f.path.split(/[\\/]/).at(-1)}</b>
+                  <small title={f.path}>{f.path}</small>
+                  <small>
+                    {tr(f.reason)}
+                    {f.proof ? " " + f.proof : ""}
+                  </small>
+                </span>
+                <button
+                  className="plain"
+                  title={tr("Скопировать путь")}
+                  aria-label={tr("Скопировать путь") + " " + f.path}
+                  onClick={() =>
+                    navigator.clipboard
+                      .writeText(f.path)
+                      .then(() => notify(tr("Путь скопирован")))
+                      .catch(() => notify(tr("Не удалось скопировать путь")))
+                  }
+                >
+                  <Copy size={17} />
+                </button>
+              </div>
+            ))
+          ) : (
+            <FileTree
+              files={matches}
+              selected={selected}
+              searching={!!query.trim()}
+              mark={(items, value) => {
+                select((prev) => {
+                  const next = new Set(prev);
+                  for (const file of items) {
+                    if (value) next.add(file.id);
+                    else next.delete(file.id);
+                  }
+                  return next;
+                });
+              }}
+            />
+          )}
+          {showingExcluded && count > limit && (
+            <button className="soft" onClick={() => setLimit(limit + 80)}>
+              {tr("Показать ещё")}
+            </button>
+          )}
+        </ScrollBox>
+      )}
       {(allPicked.length > 0 || matches.length > 0) && !showingExcluded && (
         <footer>
           <b>

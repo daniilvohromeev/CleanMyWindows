@@ -1,9 +1,17 @@
 # Static script. Arguments arrive as JSON data, never as PowerShell code.
 $ErrorActionPreference = 'Stop'
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
-$roots = @($env:CMW_ROOTS | ConvertFrom-Json)
-$remove = $env:CMW_REMOVE | ConvertFrom-Json
+[Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
+$request = [Console]::In.ReadToEnd() | ConvertFrom-Json
+$roots = @($request.roots)
+$remove = $request.remove
+if ($null -eq $request -or (!$remove -and !($roots | Where-Object {$_}))) {throw 'No application identity'}
 $found = [Collections.Generic.List[object]]::new()
+function Show-BlockedLink([string]$kind, [string]$name, [string]$exe, [string]$reason) {
+    if (!$remove -and $found.Count -lt 5000) {
+        $found.Add(@{kind=$kind;name=$name;exe=$exe;signature='';blocked=$reason})
+    }
+}
 function Test-Target([string]$path) {
     if (!$path -or $path -notmatch '^[A-Za-z]:\\' -or $path -notmatch '\.exe$') {return $false}
     if ($remove) {return ($remove.exe -eq $path)}
@@ -32,7 +40,9 @@ function Add-Link([string]$kind,[string]$name,[string]$exe,[string]$stamp) {
     $found.Add($record)
 }
 if (!$remove -or $remove.kind -eq 'shortcut') {
-    $shell = New-Object -ComObject WScript.Shell
+    try { $shell = New-Object -ComObject WScript.Shell }
+    catch { Show-BlockedLink 'coverage' 'Shortcuts' '' 'unavailable'; $shell=$null }
+    if ($shell) {
     foreach ($place in @('DesktopDirectory','CommonDesktopDirectory','Programs','CommonPrograms','Startup','CommonStartup')) {
         $base = [Environment]::GetFolderPath($place)
         if (!$base -or $base.StartsWith('\\')) {continue}
@@ -59,29 +69,54 @@ if (!$remove -or $remove.kind -eq 'shortcut') {
             } catch {continue}
           }
         }
+        if ($pending.Count) {Show-BlockedLink 'coverage' 'Shortcuts' '' 'unavailable'}
+    }
     }
 }
 if (!$remove -or $remove.kind -eq 'task') {
-    foreach ($task in @(Get-ScheduledTask -ErrorAction SilentlyContinue)) {
-        if ($task.TaskPath -like '\Microsoft\*' -or $task.Actions.Count -ne 1 -or $task.Principal.UserId -match '^(SYSTEM|S-1-5-(18|19|20))$') {continue}
-        $exe=[string]$task.Actions[0].Execute
-        if (!(Test-Target $exe)) {continue}
+    try {$tasks=@(Get-ScheduledTask -ErrorAction Stop)}
+    catch {Show-BlockedLink 'coverage' 'Task Scheduler' '' 'unavailable'; $tasks=@()}
+    foreach ($task in $tasks) {
+        $actions = @($task.Actions)
+        $owned = @($actions | Where-Object {Test-Target ([string]$_.Execute)})
+        if (!$owned.Count) {continue}
+        $exe=[string]$owned[0].Execute
+        $taskName = [string]($task.TaskPath+$task.TaskName)
+        if ($actions.Count -ne 1) {
+            Show-BlockedLink 'task' $taskName $exe 'shared'
+            continue
+        }
+        if ($task.TaskPath -like '\Microsoft\*' -or !$task.Principal.UserId -or $task.Principal.UserId -match '^(SYSTEM|S-1-5-(18|19|20))$') {
+            Show-BlockedLink 'task' $taskName $exe 'system'
+            continue
+        }
+        if ($task.State -eq 'Running') {
+            Show-BlockedLink 'task' $taskName $exe 'running'
+            continue
+        }
         try {
             $xml=Export-ScheduledTask -InputObject $task
             $sig=[Convert]::ToBase64String([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($xml)))
             Add-Link 'task' ($task.TaskPath+$task.TaskName) $exe $sig
-        } catch {continue}
+        } catch {Show-BlockedLink 'task' $taskName $exe 'unavailable';continue}
     }
 }
 if (!$remove -or $remove.kind -eq 'service') {
-    foreach ($svc in @(Get-CimInstance Win32_Service -ErrorAction SilentlyContinue)) {
+    try {$services=@(Get-CimInstance Win32_Service -OperationTimeoutSec 5 -ErrorAction Stop)}
+    catch {Show-BlockedLink 'coverage' 'Windows Services' '' 'unavailable'; $services=@()}
+    foreach ($svc in $services) {
         if ($svc.ServiceType -ne 'Own Process' -or $svc.Name -match 'Defender|Security|Antivirus|Firewall|WinDefend|WdNis|EDR') {continue}
         if ($svc.PathName -notmatch '^\s*"?([A-Za-z]:\\[^"]+?\.exe)(?:"|\s|$)') {continue}
         $exe=$Matches[1]
         if (!(Test-Target $exe)) {continue}
+        if ($svc.State -ne 'Stopped') {Show-BlockedLink 'service' $svc.Name $exe 'running';continue}
+        try {
+          $read = [ServiceProcess.ServiceController]::new($svc.Name)
+          if ($read.DependentServices.Count) {Show-BlockedLink 'service' $svc.Name $exe 'dependency';continue}
+        } catch {Show-BlockedLink 'service' $svc.Name $exe 'unavailable';continue}
         $signature=[Convert]::ToBase64String([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($svc.PathName+'|'+$svc.StartName)))
         Add-Link 'service' $svc.Name $exe $signature
     }
 }
 if ($remove -and $found.Count -ne 1) {exit 1}
-ConvertTo-Json -InputObject @($found.ToArray()) -Depth 4 -Compress
+@{items=@($found.ToArray())} | ConvertTo-Json -Depth 4 -Compress

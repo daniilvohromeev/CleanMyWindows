@@ -423,6 +423,11 @@ button:is(.accent, .danger) .quantity {
   pointer-events: none;
   overflow: visible;
 }
+/* Shared directional glyphs need a light face on a saturated button in both themes. */
+.soft:is(.accent, .danger) .cmwIcon {
+  --action-ink: url(#cmw-ink-snow);
+  --toolEdge: #132c627a;
+}
 .cmwIcon[data-off] {
   opacity: 0.69;
 }

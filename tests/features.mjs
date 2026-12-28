@@ -1068,6 +1068,12 @@ async function operation({ page, nav, click, sheet, snap, choice }) {
 async function traceSelection({ page, nav, click, sheet, snap, choice }) {
   await nav("Приложения");
   await click("Удалить Figma");
+  await click(/Почему пропущено/);
+  await sheet.getByText("У задания несколько действий").waitFor();
+  assert.equal(await sheet.getByRole("checkbox").count(), 0);
+  await snap("protected-links");
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("dialog.uninstall[open]").count(), 1);
   const trace = page.locator(".trace").nth(1);
   await trace.locator(".details").click();
   assert.equal(await trace.locator(".traceChoice input").count(), 3);

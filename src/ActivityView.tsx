@@ -187,7 +187,7 @@ export function ActivityReport({
       }
     >
       <div className="reportTime">
-        <time title={e.id}>{date(e.t)}</time>
+        <time>{date(e.t)}</time>
         {e.elapsed != null || e.finished ? (
           <span>{duration(e.elapsed ?? Math.max(0, e.finished! - e.t))}</span>
         ) : null}

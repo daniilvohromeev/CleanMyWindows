@@ -206,7 +206,7 @@ export function Applications({
       const obs = usage.data[a.id];
       switch (subset) {
         case "unused":
-          return isUnused(obs);
+          return !usage.error && !blocked(a) && isUnused(obs);
         case "frequent":
           return obs?.days >= 7;
         case "unknown":
@@ -564,6 +564,10 @@ export function Applications({
               <button className="link" onClick={settings}>
                 {tr("Включите учёт использования в настройках")}
               </button>
+            ) : subset === "unused" ? (
+              tr(
+                "Нужны 90 дней наблюдений без пропуска суток. Программы без истории и защищённые приложения исключены.",
+              )
             ) : (
               tr("Программы не найдены")
             )}
@@ -858,8 +862,14 @@ export function Applications({
             )}
           </p>
           <b>
-            {tr("Измерено без повторов")} {measured.length}/{queue.length}{" "}
-            {size(measured.reduce((s, p) => s + appSize(p), 0))}
+            {tr("Измерено без повторов")} {measured.length}
+            {tr(" из ")}
+            {queue.length}
+            {!!measured.length && (
+              <span className="readout">
+                {size(measured.reduce((s, p) => s + appSize(p), 0))}
+              </span>
+            )}
           </b>
           {queue.map((p) => (
             <div className="line" key={p.id}>

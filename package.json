@@ -10,6 +10,7 @@
     "test:cli":"node tests/cli.mjs",
     "test:browser": "node tests/browser-care.mjs",
     "test:mail": "node tests/mail-rules.mjs",
+    "test:usage":"node tests/usage.mjs",
     "test:profile":"node tests/profile.mjs",
     "test:ledger": "node tests/ledger.mjs",
     "test:assessment":"node tests/assessment.mjs",

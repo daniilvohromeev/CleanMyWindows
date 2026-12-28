@@ -22,7 +22,10 @@ const enamels = {
   ],
 } as const;
 type Tone = keyof typeof enamels;
-const paint = (tone: Tone) => "url(#cmw-ink-" + tone + ")";
+const paint = (tone: Tone) =>
+  tone === "steel"
+    ? "var(--action-ink, url(#cmw-ink-steel))"
+    : "url(#cmw-ink-" + tone + ")";
 const disc = (x = 16, y = 15, r = 12) =>
   "M" +
   (x - r) +

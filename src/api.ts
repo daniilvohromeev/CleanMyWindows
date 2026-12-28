@@ -237,7 +237,12 @@ export type Trace = {
   size: number;
   details: string[];
 };
-export type AppReview = { token: string; groups: Trace[]; skipped: number };
+export type AppReview = {
+  token: string;
+  groups: Trace[];
+  skipped: number;
+  withheld?: { path: string; reason: string; target?: string }[];
+};
 export type RemovalLine = {
   id: string;
   status: string;

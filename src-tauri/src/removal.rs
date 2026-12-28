@@ -23,7 +23,14 @@ mod platform {
         Ok(vec![])
     }
     pub(super) type Binding = ();
-    pub fn registry(_: &Product, _: &[Product], _: &mut Vec<Trace>, _: &mut usize) {}
+    pub fn registry(
+        _: &Product,
+        _: &[Product],
+        _: &mut Vec<Trace>,
+        _: &mut usize,
+        _: &mut Vec<Withheld>,
+    ) {
+    }
     pub fn launch(_: &Product) -> Result<bool, String> {
         Err("Требуется Windows".into())
     }
@@ -168,8 +175,26 @@ pub struct Group {
     count: usize,
     details: Vec<String>,
 }
+// This explanation has no action ID. It never enters the native list of
+// targets accepted by the uninstaller, even for an all-groups selection.
+#[derive(Clone, Serialize)]
+struct Withheld {
+    reason: &'static str,
+    path: PathBuf,
+    target: String,
+}
+impl Withheld {
+    fn new(reason: &'static str, path: impl Into<PathBuf>) -> Self {
+        Self {
+            reason,
+            path: path.into(),
+            target: String::new(),
+        }
+    }
+}
 #[derive(Serialize)]
 pub struct Preview {
+    withheld: Vec<Withheld>,
     token: String,
     groups: Vec<Group>,
     skipped: usize,
@@ -183,6 +208,7 @@ pub struct ResultInfo {
     skipped: usize,
 }
 pub struct Plan {
+    withheld: Vec<Withheld>,
     pub token: String,
     app: Product,
     traces: Vec<Trace>,
@@ -478,7 +504,8 @@ fn snapshot(kind: String, path: PathBuf, left: &mut usize, skipped: &mut usize) 
         details: vec![],
     })
 }
-fn discover(app: &Product, others: &[Product]) -> (Vec<Trace>, usize) {
+fn discover(app: &Product, others: &[Product]) -> (Vec<Trace>, usize, Vec<Withheld>) {
+    let mut withheld = Vec::new();
     let mut skipped = 0;
     let mut left = LIMIT;
     let mut traces = Vec::new();
@@ -487,7 +514,11 @@ fn discover(app: &Product, others: &[Product]) -> (Vec<Trace>, usize) {
             .iter()
             .any(|other| other.id != app.id && eq(&other.name, &app.name))
     {
-        return (traces, 1);
+        return (
+            traces,
+            1,
+            vec![Withheld::new("ambiguous", app.name.clone())],
+        );
     }
     // Never use a product's own directory as a shared vendor container.
     for (kind, path) in roots_for(app) {
@@ -496,19 +527,36 @@ fn discover(app: &Product, others: &[Product]) -> (Vec<Trace>, usize) {
         }
         if shared(&path, app, others) {
             skipped += 1;
+            withheld.push(Withheld::new("shared", path));
             continue;
         }
-        if let Some(trace) = snapshot(kind, path, &mut left, &mut skipped) {
+        let before = skipped;
+        if let Some(trace) = snapshot(kind, path.clone(), &mut left, &mut skipped) {
             traces.push(trace)
+        }
+        if before != skipped {
+            withheld.push(Withheld::new(
+                if left == 0 { "partial" } else { "inaccessible" },
+                path,
+            ));
         }
     }
     if !others
         .iter()
         .any(|p| p.id != app.id && names(p).iter().any(|n| names(app).iter().any(|v| eq(v, n))))
     {
-        platform::registry(app, others, &mut traces, &mut skipped);
+        let before = skipped;
+        let known = withheld.len();
+        platform::registry(app, others, &mut traces, &mut skipped, &mut withheld);
+        if skipped - before > withheld.len() - known {
+            withheld.push(Withheld::new("registry", app.name.clone()));
+        }
+    } else {
+        skipped += 1;
+        withheld.push(Withheld::new("ambiguous", app.name.clone()));
     }
-    (traces, skipped)
+    withheld.truncate(300);
+    (traces, skipped, withheld)
 }
 pub fn prepare(id: &str) -> Result<Plan, String> {
     let apps = inventory()?;
@@ -520,8 +568,9 @@ pub fn prepare(id: &str) -> Result<Plan, String> {
     if !app.block.is_empty() {
         return Err("Системный компонент защищён".into());
     }
-    let (traces, skipped) = discover(&app, &apps);
+    let (traces, skipped, withheld) = discover(&app, &apps);
     Ok(Plan {
+        withheld,
         token: now().to_string(),
         app,
         traces,
@@ -622,6 +671,7 @@ impl Plan {
     }
     pub fn preview(&self) -> Preview {
         Preview {
+            withheld: self.withheld.clone(),
             token: self.token.clone(),
             skipped: self.skipped,
             groups: self
@@ -666,12 +716,12 @@ impl Plan {
         {
             return Err("Программа по-прежнему установлена. Данные не удалены.".into());
         }
-        let (fresh, skipped) = discover(&self.app, &current);
+        let (fresh, skipped, _) = discover(&self.app, &current);
         Ok(self.finish(fresh, &current, skipped))
     }
     fn finish(&self, fresh: Vec<Trace>, current: &[Product], skipped: usize) -> ResultInfo {
         let mut result = self.reconcile(&fresh, current);
-        let (left, missed) = discover(&self.app, current);
+        let (left, missed, _) = discover(&self.app, current);
         result.remaining = left.iter().map(|t| t.path.display().to_string()).collect();
         result.skipped = skipped.max(missed);
         result
@@ -741,6 +791,7 @@ mod tests {
         fs::write(path.join("new"), "data").unwrap();
         let current = snapshot("Test".into(), path.clone(), &mut left, &mut skipped).unwrap();
         let p = Plan {
+            withheld: vec![],
             app: Product::default(),
             token: "test".into(),
             traces: vec![trace],
@@ -774,6 +825,7 @@ mod tests {
             })
             .collect();
         let p = Plan {
+            withheld: vec![],
             app: Product::default(),
             token: "x".into(),
             traces: traces.clone(),
@@ -801,6 +853,7 @@ mod tests {
         let old = snapshot("test".into(), path.clone(), &mut left, &mut skipped).unwrap();
         let index = old.entries.iter().position(|e| e.path == a).unwrap();
         let p = Plan {
+            withheld: vec![],
             app: Product::default(),
             token: "test".into(),
             traces: vec![old],
@@ -841,8 +894,38 @@ mod tests {
             .any(|e| e.path == c && e.status == "native"));
     }
     #[test]
+    fn shared_or_unknown_links_are_only_in_the_explanation() {
+        let app = Product {
+            name: "Demo Editor".into(),
+            id: "first".into(),
+            ..Default::default()
+        };
+        let other = Product {
+            name: "Demo Editor".into(),
+            id: "second".into(),
+            ..Default::default()
+        };
+        let (traces, skipped, withheld) = discover(&app, &[other]);
+        assert_eq!(skipped, 1);
+        assert!(traces.is_empty());
+        let plan = Plan {
+            app,
+            traces,
+            skipped,
+            withheld,
+            approved: HashSet::new(),
+            started: false,
+            token: "test".into(),
+        };
+        let preview = plan.preview();
+        assert_eq!(preview.withheld[0].reason, "ambiguous");
+        assert!(preview.groups.is_empty());
+        assert!(!plan.valid_selection(&HashSet::from(["0".into()])));
+    }
+    #[test]
     fn no_cleanup_without_completed_uninstall() {
         let mut p = Plan {
+            withheld: vec![],
             app: Product::default(),
             token: "x".into(),
             traces: vec![],

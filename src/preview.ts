@@ -2409,7 +2409,15 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     ];
     return {
       token: app.id,
-      skipped: 0,
+      skipped: 2,
+      withheld: [
+        { path: "C:\\ProgramData\\Studio\\Shared", reason: "shared" },
+        {
+          path: "\\Studio\\Shared updater",
+          reason: "sharedTask",
+          target: "C:\\Program Files\\" + app.name + "\\Update.exe",
+        },
+      ],
       groups: groups.map(([kind, path, size, ...details], i) => ({
         id: String(i),
         kind,

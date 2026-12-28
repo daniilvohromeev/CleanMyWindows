@@ -21,6 +21,7 @@ import {
   type Product,
   type RemovalResult,
 } from "./api";
+import { Sheet } from "./Safety";
 import { Gem } from "./Scene";
 import { Select, ScrollBox } from "./Controls";
 
@@ -44,6 +45,7 @@ export function Uninstall({
   const [expanded, expand] = useState<string>();
   const [limit, setLimit] = useState(60);
   const [message, setMessage] = useState("");
+  const [coverage, showCoverage] = useState(false);
   const working = phase === "working";
   const [view, setView] = useState(tr("Все"));
   const section = (g: AppReview["groups"][number]) =>
@@ -331,10 +333,17 @@ export function Uninstall({
             </div>
           )}
           {plan.skipped > 0 && (
-            <small className="warn">
-              {tr("Пропущено общих или недоступных объектов ")}
-              {plan.skipped}
-            </small>
+            <button
+              className="link heldReview"
+              onClick={() => showCoverage(true)}
+            >
+              {tr("Почему пропущено")}{" "}
+              <span className="quantity">{plan.skipped}</span>
+              <ChevronRight size={16} />
+            </button>
+          )}
+          {coverage && (
+            <ProtectedLinks plan={plan} close={() => showCoverage(false)} />
           )}
         </>
       )}
@@ -472,6 +481,64 @@ export function Uninstall({
   );
 }
 
+function ProtectedLinks({
+  plan,
+  close,
+}: {
+  plan: AppReview;
+  close: () => void;
+}) {
+  const reasons: Record<string, string> = {
+    shared: tr("Папка используется несколькими приложениями"),
+    ambiguous: tr("Владелец не установлен однозначно"),
+    inaccessible: tr("Не удалось проверить все данные"),
+    partial: tr("Достигнут лимит. "),
+    registry: tr("Часть записей реестра недоступна"),
+    sharedTask: tr("У задания несколько действий"),
+    systemTask: tr("Системное задание или неизвестная учётная запись"),
+    running: tr("Задание или служба работает"),
+    dependency: tr("От службы зависят другие службы"),
+    links: tr("Проверка ярлыков, служб и заданий не завершена"),
+    provider: tr("Windows не передала список"),
+  };
+  const labels: Record<string, string> = {
+    Shortcuts: tr("Ярлыки"),
+    "Task Scheduler": tr("Планировщик заданий"),
+    "Windows Services": tr("Службы Windows"),
+  };
+  return (
+    <Sheet title={tr("Что останется защищённым")} close={close} wide>
+      <p>
+        {tr(
+          "Эти объекты исключены из выбора. Штатный деинсталлятор может изменить свои данные самостоятельно.",
+        )}
+      </p>
+      {plan.withheld?.map((row, i) => (
+        <div key={i} className="line">
+          <span className="text">
+            <b>{reasons[row.reason] ?? reasons.inaccessible}</b>
+            <small className="selectable">
+              {row.reason === "provider"
+                ? (labels[row.path] ?? row.path)
+                : row.path}
+            </small>
+            {!!row.target && <small className="selectable">{row.target}</small>}
+          </span>
+        </div>
+      ))}
+      {!plan.withheld?.length && (
+        <small>
+          {tr("Не хватило прав или не удалось проверить владельца.")}
+        </small>
+      )}
+      {plan.skipped > (plan.withheld?.length ?? 0) && (
+        <p>
+          {tr("Всего пропущено")} <b>{plan.skipped}</b>
+        </p>
+      )}
+    </Sheet>
+  );
+}
 function TraceChoices({
   group,
   limit,

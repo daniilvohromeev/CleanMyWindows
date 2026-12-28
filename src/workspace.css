@@ -249,6 +249,9 @@
 .excludedFolder .text small:last-child {
   color: var(--muted);
 }
+.lostTools:not(:has(.search)) .lostCoverage {
+  margin-left: auto;
+}
 .lostTools .search {
   flex: 1;
   max-width: 320px;
@@ -444,4 +447,14 @@
 }
 .focusedOwner .link {
   align-self: center;
+}
+
+.uninstall .heldReview {
+  align-self: flex-start;
+  align-items: center;
+  margin-left: var(--inset);
+  padding: 3px 0;
+}
+.uninstall .sheet .buttons {
+  justify-content: flex-end;
 }

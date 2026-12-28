@@ -1,4 +1,3 @@
-import { fileCount } from "./i18n";
 import { menuKey, type FileMenu } from "./Actions";
 import { FolderGlyph } from "./StorageArt";
 import {
@@ -15,7 +14,7 @@ import { Protect } from "./Safety";
 import { useMemo, useState, useId, type KeyboardEvent } from "react";
 import { ChevronRight, Copy, File, LockKeyhole } from "./Glyphs";
 import { kinds, size, sum, type Item } from "./api";
-import { locale, tr } from "./i18n";
+import { locale, tr, fileCount } from "./i18n";
 import "./fileTree.css";
 
 export type Leftover = {

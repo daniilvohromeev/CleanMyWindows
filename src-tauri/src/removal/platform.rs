@@ -375,7 +375,13 @@ fn commands(
         }
     }
 }
-pub fn registry(app: &Product, others: &[Product], out: &mut Vec<Trace>, skipped: &mut usize) {
+pub fn registry(
+    app: &Product,
+    others: &[Product],
+    out: &mut Vec<Trace>,
+    skipped: &mut usize,
+    withheld: &mut Vec<Withheld>,
+) {
     let mut paths = HashSet::new();
     let product_names = names(app);
     for (i, n) in product_names.iter().enumerate() {
@@ -513,7 +519,28 @@ pub fn registry(app: &Product, others: &[Product], out: &mut Vec<Trace>, skipped
         match external(&roots, None) {
             Ok(links) => {
                 for link in links {
+                    if link.kind == "coverage" {
+                        *skipped += 1;
+                        withheld.push(Withheld::new("provider", link.name));
+                        continue;
+                    }
                     if owned(&link.exe, &roots).is_none() {
+                        continue;
+                    }
+                    if !link.blocked.is_empty() {
+                        *skipped += 1;
+                        let reason = match link.blocked.as_str() {
+                            "shared" => "sharedTask",
+                            "system" => "systemTask",
+                            "running" => "running",
+                            "dependency" => "dependency",
+                            _ => "inaccessible",
+                        };
+                        withheld.push(Withheld {
+                            reason,
+                            path: link.name.into(),
+                            target: link.exe,
+                        });
                         continue;
                     }
                     let kind = match link.kind.as_str() {
@@ -531,40 +558,36 @@ pub fn registry(app: &Product, others: &[Product], out: &mut Vec<Trace>, skipped
                     });
                 }
             }
-            Err(_) => *skipped += 1,
+            Err(_) => {
+                *skipped += 1;
+                withheld.push(Withheld::new("links", app.name.clone()));
+            }
         }
     }
     out.sort_by(|a, b| a.path.cmp(&b.path));
 }
 #[derive(Clone, Debug, PartialEq, serde::Deserialize, serde::Serialize)]
 pub(super) struct External {
+    #[serde(default)]
+    blocked: String,
     kind: String,
     name: String,
     exe: String,
     signature: String,
 }
 fn external(roots: &[PathBuf], remove: Option<&External>) -> Result<Vec<External>, ()> {
-    let exe = PathBuf::from(std::env::var_os("SystemRoot").ok_or(())?)
-        .join("System32/WindowsPowerShell/v1.0/powershell.exe");
-    let res = Command::new(exe)
-        .creation_flags(0x08000000)
-        .args([
-            "-NonInteractive",
-            "-NoProfile",
-            "-Command",
-            include_str!("links.ps1"),
-        ])
-        .env("CMW_ROOTS", serde_json::to_string(roots).map_err(|_| ())?)
-        .env(
-            "CMW_REMOVE",
-            serde_json::to_string(&remove).map_err(|_| ())?,
-        )
-        .output()
-        .map_err(|_| ())?;
-    if !res.status.success() {
+    if remove.is_some_and(|item| !item.blocked.is_empty()) {
         return Err(());
     }
-    serde_json::from_slice(&res.stdout).map_err(|_| ())
+    let data =
+        serde_json::to_vec(&serde_json::json!({"roots":roots,"remove":remove})).map_err(|_| ())?;
+    let mut result =
+        crate::native::query_input(include_str!("links.ps1"), 30, Some(data)).map_err(|_| ())?;
+    let rows: Vec<External> = serde_json::from_value(result["items"].take()).map_err(|_| ())?;
+    if remove.is_some_and(|link| rows.as_slice() != std::slice::from_ref(link)) {
+        return Err(());
+    }
+    Ok(rows)
 }
 pub fn state(binding: &Binding) -> Option<&'static str> {
     let probe = match binding {
@@ -738,7 +761,7 @@ mod link_tests {
         drop(a);
         let mut groups = vec![];
         let mut skipped = 0;
-        registry(&app, &[], &mut groups, &mut skipped);
+        registry(&app, &[], &mut groups, &mut skipped, &mut vec![]);
         let match_key = groups
             .iter()
             .find(|t| t.kind == "Путь к приложению")
@@ -756,6 +779,7 @@ mod link_tests {
         assert_eq!(state(previous), Some("changed"));
         assert!(!unlink(previous));
         let p = Plan {
+            withheld: vec![],
             app: app.clone(),
             token: "uninstall".into(),
             traces: vec![groups.last().unwrap().clone()],

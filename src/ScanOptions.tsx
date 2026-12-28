@@ -250,8 +250,8 @@ export function RuleInfo({ item }: { item: Item }) {
         {policy.owner} {tr("Правила")} {catalog.version}
       </b>
       <small>
-        {tr("Основание")} {policy.folder}{" "}
-        {item.profile ? " / " + item.profile : ""}
+        {tr("Основание")} {policy.folder}
+        {item.profile ? "/" + item.profile : ""}
       </small>
       {policy.process && (
         <small>

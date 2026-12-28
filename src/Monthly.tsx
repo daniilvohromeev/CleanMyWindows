@@ -1,8 +1,7 @@
-import { duration } from "./i18n";
 import { useState } from "react";
 import { Sheet } from "./Safety";
 import { Select } from "./Controls";
-import { tr, locale } from "./i18n";
+import { tr, locale, duration } from "./i18n";
 import { size } from "./api";
 import { month, monthKey, operations, type Ledger, type Code } from "./ledger";
 import type { Operation } from "./activity";

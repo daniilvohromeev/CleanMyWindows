@@ -2474,4 +2474,28 @@ export const en: Record<string, string> = {
     "The installed apps list changed. Check for leftovers.",
   "Сверять список каждые пять минут. После двух пропусков название останется в местной истории уведомлений до 30 дней.":
     "Compare apps every five minutes. After two missed checks the name stays in local notifications for up to 30 days.",
+  "Почему пропущено": "Why items were skipped",
+  "Папка используется несколькими приложениями": "Several apps use this folder",
+  "Владелец не установлен однозначно": "The owner could not be determined",
+  "Не удалось проверить все данные": "Some items could not be verified",
+  "Часть записей реестра недоступна": "Some registry entries are unavailable",
+  "У задания несколько действий": "The task has several actions",
+  "Системное задание или неизвестная учётная запись":
+    "System task or unknown account",
+  "Задание или служба работает": "Task or service is running",
+  "От службы зависят другие службы": "Other services depend on this service",
+  "Проверка ярлыков, служб и заданий не завершена":
+    "Shortcut, service and task checks were incomplete",
+  "Windows не передала список": "Windows did not provide the list",
+  Ярлыки: "Shortcuts",
+  "Планировщик заданий": "Task Scheduler",
+  "Службы Windows": "Windows Services",
+  "Что останется защищённым": "What stays protected",
+  "Эти объекты исключены из выбора. Штатный деинсталлятор может изменить свои данные самостоятельно.":
+    "These items are excluded from selection. The uninstaller can still change its own data.",
+  "Не хватило прав или не удалось проверить владельца.":
+    "Access was denied or ownership could not be verified.",
+  "Всего пропущено": "Total skipped",
+  "Нужны 90 дней наблюдений без пропуска суток. Программы без истории и защищённые приложения исключены.":
+    "Requires 90 days of observations with no gaps over a day. Protected apps and those with no known launches are excluded.",
 };

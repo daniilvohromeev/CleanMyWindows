@@ -1,8 +1,7 @@
-import { fileCount } from "./i18n";
 import { useState, type ReactNode } from "react";
 import { ChevronRight } from "./Glyphs";
 import { kinds, size, sum, type Item } from "./api";
-import { tr } from "./i18n";
+import { tr, fileCount } from "./i18n";
 import rules from "./rules.json";
 
 export const aiCache = (i: Item) =>

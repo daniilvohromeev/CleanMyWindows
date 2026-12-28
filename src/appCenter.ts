@@ -26,33 +26,14 @@ export type Installed = Product & {
   footprint?: Footprint;
   registered: boolean;
 };
-type Observation = {
-  first: number;
-  last: number;
-  days: number;
-  sample: number;
-  version: string;
-  name: string;
-  publisher: string;
-  absent?: number;
-};
-export type Usage = Record<string, Observation>;
+import { collectUsage, publisherName, type Usage } from "./appUsage";
+export { isUnused, type Usage } from "./appUsage";
 function get<T>(key: string, fallback: T): T {
   try {
     return JSON.parse(localStorage.getItem(key) ?? "null") ?? fallback;
   } catch {
     return fallback;
   }
-}
-const day = 86400000;
-export function isUnused(e?: Observation) {
-  return (
-    !!e &&
-    e.last > 0 &&
-    Date.now() - e.first > 90 * day &&
-    Date.now() - e.last > 90 * day &&
-    Date.now() - e.sample < day
-  );
 }
 export function useObservations(apps?: Product[]) {
   const [enabled, enable] = useState(() => get("cmw.useOptIn", false));
@@ -82,39 +63,7 @@ export function useObservations(apps?: Product[]) {
         show(ids);
         warn("");
         const now = Date.now();
-        set((previous) => {
-          const state: Usage = {};
-          for (const app of apps) {
-            const prior = previous[app.id];
-            const same =
-              prior && !prior.absent && prior.version === app.version;
-            const live = ids.has(app.id);
-            const last = same ? prior.last : 0;
-            state[app.id] = {
-              first: same ? prior.first : now,
-              last: live ? now : last,
-              sample: now,
-              days:
-                (same ? prior.days : 0) +
-                Number(
-                  live && Math.floor(last / day) !== Math.floor(now / day),
-                ),
-              version: app.version,
-              name: app.name,
-              publisher: app.publisher,
-            };
-          }
-          for (const [id, p] of Object.entries(previous)) {
-            if (
-              state[id] ||
-              apps.some((a) => a.name === p.name && a.publisher === p.publisher)
-            )
-              continue;
-            if (!p.absent || now - p.absent < 30 * day)
-              state[id] = { ...p, absent: p.absent ?? now };
-          }
-          return state;
-        });
+        set((previous) => collectUsage(previous, apps, ids, now));
       } catch (e) {
         if (current) warn(String(e));
       } finally {
@@ -270,5 +219,5 @@ export function appSize(a: Installed) {
   return v?.inspected ? v.installed + v.cache + v.data : a.size;
 }
 export function vendor(app: Installed) {
-  return app.publisher.trim() || tr("Издатель неизвестен");
+  return publisherName(app.publisher) || tr("Издатель неизвестен");
 }
