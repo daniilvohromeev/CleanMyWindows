@@ -10,6 +10,8 @@
   "optional_permissions": [
     "tabs",
     "tabGroups",
+    "sessions",
+    "processes",
     "browsingData",
     "nativeMessaging",
     "downloads"

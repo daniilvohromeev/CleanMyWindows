@@ -7,6 +7,7 @@ import {
   duplicates,
   keep,
   allocate,
+  closedTabs,
   isOld,
   rank,
   dataOperation,
@@ -71,7 +72,7 @@ function select(label, values, key, update) {
   node.onchange = () => update(node.value);
   return node;
 }
-function confirmAction(title, message, details, accept) {
+function confirmAction(title, message, details, accept, tone = "danger") {
   const dlg = document.getElementById("review");
   dlg.querySelector("h2").textContent = title;
   dlg.querySelector("p").textContent = message;
@@ -80,7 +81,7 @@ function confirmAction(title, message, details, accept) {
     const cancel = button(t("Отмена", "Cancel"), () => dlg.close("cancel"));
     dlg.querySelector("#actions").replaceChildren(
       cancel,
-      button(accept, () => dlg.close("ok"), "danger"),
+      button(accept, () => dlg.close("ok"), tone),
     );
     dlg.returnValue = "cancel";
     dlg.onclose = () => resolve(dlg.returnValue === "ok");
@@ -98,6 +99,8 @@ const send = async (data) =>
 const profile = async () =>
   chrome.storage.local.get(["pair", "watchDownloads", "watchMessengers"]);
 const browser = navigator.userAgent.includes("Edg/") ? "Edge" : "Chrome";
+document.querySelector("header span").textContent =
+  browser === "Edge" ? "Microsoft Edge" : "Google Chrome";
 let view = "tabs",
   revision = 0,
   search = "",
@@ -241,6 +244,9 @@ async function tabPage(ticket) {
     return;
   }
   const tabs = (await chrome.tabs.query({})).filter(web);
+  const windowNames = new Map(
+    [...new Set(tabs.map((tab) => tab.windowId))].map((id, i) => [id, i + 1]),
+  );
   const session = await chrome.storage.session.get(null),
     times = {};
   for (const tab of tabs) times[tab.id] = session["opened" + tab.id];
@@ -249,10 +255,17 @@ async function tabPage(ticket) {
   try {
     if (await allowed("tabGroups")) groups = await chrome.tabGroups.query({});
   } catch {}
+  const processApi = !!chrome.processes?.getProcessInfo;
+  let monitoring = false;
   try {
-    if (chrome.processes?.getProcessInfo)
-      metrics = allocate(await chrome.processes.getProcessInfo([], true));
+    monitoring = processApi && (await allowed("processes"));
+    if (monitoring) {
+      const current = allocate(await chrome.processes.getProcessInfo([], true));
+      if (tabs.some((tab) => !tab.discarded && current[tab.id]))
+        metrics = current;
+    }
   } catch {}
+  if (!metrics && order === "memory") order = "recent";
   if (ticket !== revision) return;
   void signal(tabs);
   const copies = duplicates(tabs),
@@ -329,8 +342,8 @@ async function tabPage(ticket) {
             "Shared process memory is not assigned to individual tabs.",
           )
         : t(
-            "Этот браузер не предоставляет расход памяти по вкладкам. Активность показывает время последнего обращения.",
-            "This browser does not provide per-tab memory. Activity uses last access time.",
+            "Нет измерений памяти по вкладкам. Активность показывает время последнего обращения.",
+            "No per-tab memory measurements are available. Activity uses last access time.",
           ),
     ),
     el(
@@ -341,6 +354,13 @@ async function tabPage(ticket) {
       ),
     ),
   );
+  if (processApi && !monitoring) {
+    root.append(
+      button(t("Измерить память вкладок", "Measure tab memory"), async () => {
+        if (await request("processes")) await render();
+      }),
+    );
+  }
   function draw() {
     const visible = tabs.filter((tab) => {
       if (
@@ -373,13 +393,13 @@ async function tabPage(ticket) {
     actions.replaceChildren(
       el("b", t("Вкладки ", "Tabs ") + visible.length),
       button(
-        t("Приостановить ", "Pause ") + pause.length,
+        t("Приостановить", "Pause") + (pause.length ? "  " + pause.length : ""),
         () => tabAction(pause, "pause", mode === "duplicates"),
         "",
         !pause.length,
       ),
       button(
-        t("Закрыть ", "Close ") + close.length,
+        t("Закрыть", "Close") + (close.length ? "  " + close.length : ""),
         () => tabAction(close, "close", mode === "duplicates"),
         "",
         !close.length,
@@ -409,7 +429,7 @@ async function tabPage(ticket) {
         mode === "duplicates"
           ? tab.url
           : group === "window"
-            ? t("Окно ", "Window ") + tab.windowId
+            ? t("Окно ", "Window ") + windowNames.get(tab.windowId)
             : group === "domain"
               ? new URL(tab.url).hostname
               : groups.find((g) => g.id === tab.groupId)?.title ||
@@ -433,18 +453,25 @@ async function tabPage(ticket) {
       );
       if (mode === "duplicates") heading.title = k;
       header.append(heading);
-      list.append(header);
+      const oneWindow =
+        mode !== "duplicates" && group === "window" && windowNames.size === 1;
+      if (!oneWindow) list.append(header);
       const candidates = rows.filter(
         (tab) =>
           eligible(tab, "close") &&
           (mode !== "duplicates" || !protect.has(tab.id)),
       );
       if (candidates.length > 1)
-        header.append(
-          button(t("Выбрать группу", "Select group"), () => {
-            candidates.forEach((tab) => checked.add(tab.id));
-            draw();
-          }),
+        (oneWindow ? actions : header).append(
+          button(
+            oneWindow
+              ? t("Выбрать доступные", "Select eligible")
+              : t("Выбрать группу", "Select group"),
+            () => {
+              candidates.forEach((tab) => checked.add(tab.id));
+              draw();
+            },
+          ),
         );
       rows.sort((a, b) =>
         order === "name"
@@ -479,14 +506,15 @@ async function tabPage(ticket) {
                 : tab.lastAccessed
                   ? new Date(tab.lastAccessed).toLocaleString()
                   : t("Время неизвестно", "Time unknown");
-        jump.append(
-          el("b", titleOf(tab)),
-          el("small", new URL(tab.url).hostname + "  " + state),
-        );
+        const host = new URL(tab.url).hostname;
+        const sub = el("small", null, "tabMeta");
+        if (host !== titleOf(tab) && host !== k) sub.append(el("span", host));
+        sub.append(el("span", state));
+        jump.append(el("b", titleOf(tab)), sub);
         jump.title = t("Перейти к вкладке", "Switch to tab");
         const row = box("row", cb, jump);
         row.dataset.id = String(tab.id);
-        if (metrics?.[tab.id])
+        if (!tab.discarded && metrics?.[tab.id])
           row.append(
             el(
               "small",
@@ -712,10 +740,6 @@ function settings() {
       browser === "Edge" ? "settings/startHomeNTP" : "settings/onStartup",
     ],
     [
-      t("Недавно закрытые вкладки", "Recently closed tabs"),
-      "history/syncedTabs",
-    ],
-    [
       t("Синхронизация профиля", "Profile sync"),
       browser === "Edge" ? "settings/profiles/sync" : "settings/syncSetup",
     ],
@@ -727,15 +751,104 @@ function settings() {
     ],
   ]) {
     const url = path.startsWith("https:") ? path : scheme + path;
-    root.append(
-      box(
-        "row",
-        el("span", name),
-        button(t("Открыть", "Open"), async () => chrome.tabs.create({ url })),
-      ),
+    const target = button(
+      name,
+      async () => chrome.tabs.create({ url }),
+      "browserRoute",
     );
+    target.title = t("Открыть в браузере", "Open in browser");
+    root.append(target);
+  }
+  const recent = el("section");
+  recent.id = "recentTabs";
+  const toggle = button(t("Показать", "Show"), async () => {
+    if (recent.childElementCount) {
+      recent.replaceChildren();
+      toggle.textContent = t("Показать", "Show");
+      return;
+    }
+    if (!(await request("sessions", "tabs"))) return;
+    if (!chrome.sessions?.getRecentlyClosed)
+      return notify(
+        t(
+          "Браузер не предоставляет закрытые вкладки.",
+          "This browser does not expose closed tabs.",
+        ),
+      );
+    await redraw();
+  });
+  async function redraw() {
+    const items = closedTabs(
+      await chrome.sessions.getRecentlyClosed({ maxResults: 25 }),
+    );
+    if (!recent.isConnected) return;
+    const reopen = t("Восстановить", "Restore");
+    recent.replaceChildren();
+    toggle.textContent = t("Скрыть", "Hide");
+    if (!items.length)
+      recent.append(
+        el(
+          "p",
+          t(
+            "Среди последних закрытий отдельных веб-вкладок нет.",
+            "No individual web tabs among the recent closures.",
+          ),
+        ),
+      );
+    for (const item of items) {
+      const description = el("span");
+      description.append(el("b", item.title), el("small", item.host));
+      recent.append(
+        box(
+          "row",
+          description,
+          button(reopen, async () => {
+            if (
+              !(await confirmAction(
+                t("Восстановить вкладку?", "Restore this tab?"),
+                t(
+                  "Браузер откроет страницу снова. Другие вкладки останутся открыты.",
+                  "The browser will reopen this page and keep other tabs open.",
+                ),
+                item.title + "\n" + item.host,
+                reopen,
+                "primary",
+              ))
+            )
+              return;
+            if (!(await allowed("sessions", "tabs"))) return render();
+            const latest = closedTabs(
+              await chrome.sessions.getRecentlyClosed({ maxResults: 25 }),
+            );
+            if (
+              latest.some(
+                (entry) =>
+                  entry.sessionId === item.sessionId &&
+                  entry.url === item.url &&
+                  entry.time === item.time,
+              )
+            ) {
+              await chrome.sessions.restore(item.sessionId);
+            } else
+              notify(
+                t(
+                  "Список закрытых вкладок изменился.",
+                  "The list of closed tabs has changed.",
+                ),
+              );
+            await redraw();
+          }),
+        ),
+      );
+    }
   }
   root.append(
+    box(
+      "row",
+      el("span", t("Недавно закрытые вкладки", "Recently closed tabs")),
+      toggle,
+    ),
+    recent,
     el(
       "small",
       t(
@@ -897,6 +1010,8 @@ async function link(ticket) {
         await chrome.permissions.remove({
           permissions: [
             "tabs",
+            "sessions",
+            ...(chrome.processes ? ["processes"] : []),
             "tabGroups",
             "downloads",
             "browsingData",

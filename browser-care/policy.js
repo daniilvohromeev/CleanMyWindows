@@ -161,9 +161,42 @@ export function dataOperation(kind, age, site, except, now = Date.now()) {
     types: types[kind],
   };
 }
+export function closedTabs(sessions) {
+  return sessions.flatMap((s) => {
+    const item = s.tab;
+    if (
+      !item ||
+      item.incognito ||
+      !item.sessionId ||
+      typeof item.sessionId !== "string"
+    )
+      return [];
+    try {
+      const url = new URL(item.url);
+      if (
+        !["https:", "http:"].includes(url.protocol) ||
+        url.username ||
+        url.password
+      )
+        return [];
+      return [
+        {
+          sessionId: item.sessionId,
+          url: item.url,
+          title: item.title || url.hostname,
+          host: url.hostname,
+          time: s.lastModified,
+        },
+      ];
+    } catch {
+      return [];
+    }
+  });
+}
 export function rank(t, metrics) {
+  if (t.discarded) return -1;
   const m = metrics?.[t.id];
-  return m?.bytes ?? (t.discarded ? 0 : -1);
+  return !m || m.shared ? -1 : m.bytes;
 }
 export function allocate(processes) {
   const metrics = {};
@@ -175,6 +208,8 @@ export function allocate(processes) {
       const r = metrics[id] ?? { bytes: 0, shared: false };
       if (
         ids.length === 1 &&
+        ids[0] >= 0 &&
+        p.tasks.every((t) => t.tabId === id) &&
         Number.isFinite(p.privateMemory) &&
         p.privateMemory >= 0
       )

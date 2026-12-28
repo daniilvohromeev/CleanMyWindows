@@ -15,6 +15,8 @@ import {
   plan,
   keep,
   allocate,
+  closedTabs,
+  rank,
   isOld,
   dataOperation,
   messengerOrigin,
@@ -109,6 +111,22 @@ const metrics = allocate([
 ]);
 assert.equal(metrics[1].bytes, 10);
 assert.ok(metrics[2].shared);
+assert.equal(rank({ id: 1, discarded: true }, metrics), -1);
+assert.equal(rank({ id: 2 }, metrics), -1);
+const mixed = allocate([{ privateMemory: 25, tasks: [{ tabId: 1 }, {}] }]);
+assert.equal(mixed[1].bytes, 0);
+assert.ok(mixed[1].shared);
+const regular = { sessionId: "9", url: "https://site.test/a", title: "Sample" };
+assert.deepEqual(
+  closedTabs([
+    { window: { tabs: [regular] } },
+    { tab: { ...regular, incognito: true } },
+    { tab: { ...regular, url: "chrome://settings/" } },
+    { tab: { ...regular, sessionId: "" } },
+    { tab: regular },
+  ]).map((i) => i.sessionId),
+  ["9"],
+);
 assert.equal(metrics[2].bytes, 0);
 assert.deepEqual(dataOperation("downloads", "day", "", [], 86400001), {
   options: { since: 1 },
@@ -248,7 +266,7 @@ if (process.env.CHROME_TEST_BINARY) {
       "policy.js",
     ])
       copyFileSync(resolve(root, f), resolve(dir, f));
-    const grants = ["tabs", "tabGroups", "browsingData"];
+    const grants = ["tabs", "tabGroups", "browsingData", "sessions"];
     writeFileSync(
       resolve(dir, "manifest.json"),
       JSON.stringify({
@@ -304,6 +322,46 @@ if (process.env.CHROME_TEST_BINARY) {
       assert.equal(items.filter((x) => x.isClosed()).length, 1);
       const one = [items[0], items[2]].find((x) => !x.isClosed());
       assert.ok(one);
+      await p.locator("nav button").nth(3).click();
+      await p.getByRole("button", { name: /^(Show|Показать)$/ }).click();
+      await p
+        .locator("#recentTabs>*")
+        .first()
+        .waitFor()
+        .catch(async (e) => {
+          console.error(
+            (await p.locator("body").innerText()).slice(-350),
+            await p.evaluate(() => chrome.i18n.getUILanguage()),
+          );
+          throw e;
+        });
+      const session = p
+        .locator("#recentTabs .row")
+        .filter({ hasText: "one.example.test" })
+        .first();
+      await session
+        .getByRole("button", { name: /^(Restore|Восстановить)$/ })
+        .click();
+      await p.locator("#actions button").first().click();
+      assert.equal(
+        c.pages().filter((x) => x.url() === "https://one.example.test/docs")
+          .length,
+        1,
+      );
+      await session
+        .getByRole("button", { name: /^(Restore|Восстановить)$/ })
+        .click();
+      await p.locator("#actions .primary").click();
+      await p.waitForFunction(
+        async () =>
+          (await chrome.tabs.query({})).filter(
+            (t) => t.url === "https://one.example.test/docs",
+          ).length === 2,
+      );
+      await p.bringToFront();
+      console.log(
+        "PASS recently closed tab and cancellation in an isolated profile",
+      );
       await p.locator("nav button").nth(2).click();
       const site = p.locator("input[type=text]");
       const clear = async (type) => {
@@ -375,6 +433,16 @@ if (process.env.CHROMIUM_PATH) {
             configurable: true,
             value: {
               extension: { inIncognitoContext: false },
+              processes: {
+                getProcessInfo: async () => [
+                  {
+                    privateMemory: 19 * 1048576,
+                    tasks: [{ tabId: 1 }, { tabId: 4 }],
+                  },
+                  { privateMemory: 116 * 1048576, tasks: [{ tabId: 2 }] },
+                  { privateMemory: 257 * 1048576, tasks: [{ tabId: 3 }] },
+                ],
+              },
               i18n: { getUILanguage: () => lang },
               permissions: {
                 contains: async () => true,
@@ -413,6 +481,27 @@ if (process.env.CHROMIUM_PATH) {
       await p.goto("http://127.0.0.1:1433/panel.html");
       await p.locator("[data-id]").first().waitFor();
       assert.equal(await p.locator("[data-id]").count(), 5);
+      await p.locator("select").nth(2).selectOption("memory");
+      assert.equal(
+        await p.locator("[data-id]").first().getAttribute("data-id"),
+        "3",
+      );
+      assert.match(await p.locator("[data-id='3']").innerText(), /257/);
+      assert.doesNotMatch(
+        await p.locator("[data-id='1']").innerText(),
+        /19 M|19 М/,
+      );
+      assert.doesNotMatch(await p.locator("body").innerText(), /[·•]/);
+      const capture = async (state) => {
+        if (process.env.CMW_BROWSER_SHOTS)
+          await p.screenshot({
+            path: resolve(
+              process.env.CMW_BROWSER_SHOTS,
+              "browser-" + state + "-" + lang + ".png",
+            ),
+          });
+      };
+      await capture("tabs");
       await p.locator("select").first().selectOption("duplicates");
       await p.locator("#screen>.tools").nth(1).locator("button").last().click();
       assert.equal(await p.locator(".list input:checked").count(), 1);
@@ -426,6 +515,7 @@ if (process.env.CHROMIUM_PATH) {
       assert.deepEqual(await p.evaluate(() => window.performed), [2]);
       await p.locator("nav button").nth(2).click();
       await p.locator("input[type=text]").fill("https://example.test");
+      await capture("sites");
       await p.locator("#screen>.tools button").first().click();
       await p.locator("#actions .danger").click();
       await p.waitForFunction(() => window.performed.length === 2);
@@ -439,6 +529,8 @@ if (process.env.CHROMIUM_PATH) {
         true,
       );
       assert.deepEqual(errors, []);
+      await p.locator("nav button").nth(3).click();
+      await capture("settings");
       await p.close();
       console.log("PASS browser panel reviewed actions", lang);
     }

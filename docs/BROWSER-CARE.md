@@ -15,6 +15,8 @@ The extension only requires local storage to start. Tab access allows it to grou
 
 The extension uses the browser's [browsing data API](https://developer.chrome.com/docs/extensions/reference/api/browsingData). Check profile sync before proceeding. Browser history and the download log can each be cleared for a time period. This leaves downloaded files in place. Site exclusions apply only to site data. Enter a single origin for cache, local storage or cookies. Cookies can be cleared across the entire registrable domain. A possible overlap with an exclusion blocks the cookie operation. A shared suffix can cause a conservative refusal. Review sites first and save any unsaved changes. You may need to sign in again.
 
+Open **Browser settings → Recently closed tabs → Show** to review individual web tabs from this profile. Browser Care asks for [sessions access](https://developer.chrome.com/docs/extensions/reference/api/sessions) separately. It rechecks the ID, URL and close time before restoring a single tab. The list excludes private windows and entire closed windows. Session data stays inside the browser.
+
 Use the built-in browser pages linked from Browser Care for account search history, sync, form details and session restoration. CleanMyWindows does not alter session files or private browser databases.
 
 ## Local connection
