@@ -1,5 +1,7 @@
 pub mod history;
 // Only one level at a time crosses IPC.
+#[cfg(test)]
+mod benchmark;
 mod delete;
 pub mod summary;
 mod usage;
@@ -162,6 +164,14 @@ impl Tree {
         stop: &AtomicBool,
         event: impl FnMut(usize, &str),
     ) -> Result<Self, String> {
+        Self::scan_with_workers(root, stop, event, walk::workers())
+    }
+    fn scan_with_workers(
+        root: &Path,
+        stop: &AtomicBool,
+        event: impl FnMut(usize, &str),
+        workers: usize,
+    ) -> Result<Self, String> {
         if !root.is_absolute() || !root.is_dir() {
             return Err("Том недоступен".into());
         }
@@ -170,7 +180,7 @@ impl Tree {
             children: Some(Box::default()),
             ..Node::default()
         }];
-        let executables = walk::collect(root, stop, event, Some(&mut nodes), walk::workers())?;
+        let executables = walk::collect(root, stop, event, Some(&mut nodes), workers)?;
         for i in (0..nodes.len()).rev() {
             if i % 512 == 0 && stop.load(Ordering::Relaxed) {
                 return Err("Проверка остановлена".into());

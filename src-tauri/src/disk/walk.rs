@@ -129,6 +129,7 @@ pub(super) fn collect(
     let mut exes = HashSet::new();
     let mut files = 0;
     let mut timer = Instant::now();
+    let mut first_files = true;
     let index = tree.is_some();
     let (sender, recv) = channel();
     let jobs = Mutex::new(recv);
@@ -180,7 +181,12 @@ pub(super) fn collect(
                     nodes.push(child);
                 }
             }
-            if timer.elapsed().as_millis() >= 160 {
+            // Show the first non-empty batch immediately. Throttle subsequent
+            // progress messages even when hundreds of folders finish at once.
+            if (first_files && files > 0 && (running > 0 || !pending.is_empty()))
+                || timer.elapsed().as_millis() >= 160
+            {
+                first_files &= files == 0;
                 event(files, &batch.path.to_string_lossy());
                 timer = Instant::now();
             }
