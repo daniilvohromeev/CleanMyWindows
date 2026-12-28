@@ -147,6 +147,7 @@ export function Models({ lock, done, notify }: ToolProps) {
   }
   async function remove() {
     if (!current || blocked(current) || busy) return;
+    const started = performance.now();
     work(true);
     lock(true);
     try {
@@ -170,7 +171,15 @@ export function Models({ lock, done, notify }: ToolProps) {
         });
       }
       record((prev) => [...prev, { name: current.name }]);
-      done(title, current.name);
+      done(title, tr("Удалено ") + 1, undefined, {
+        code: "models",
+        elapsed: performance.now() - started,
+        bytes: studio ? current.size : 0,
+        files: studio ? 1 : 0,
+        rows: [
+          { kind: "models", status: "ok", bytes: studio ? current.size : 0 },
+        ],
+      });
       set(
         (prev) =>
           prev && {
@@ -184,6 +193,11 @@ export function Models({ lock, done, notify }: ToolProps) {
       select(next);
     } catch (e) {
       record((prev) => [...prev, { name: current.name, error: String(e) }]);
+      done(title, tr("Завершение не подтверждено"), undefined, {
+        code: "models",
+        elapsed: performance.now() - started,
+        rows: [{ kind: "models", status: "unconfirmed", bytes: 0 }],
+      });
     } finally {
       work(false);
       lock(false);

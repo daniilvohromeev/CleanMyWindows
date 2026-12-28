@@ -171,6 +171,7 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
     if (!chosen.length || busy) return;
     work(true);
     lock(true);
+    const started = performance.now();
     try {
       const result = await call<Outcome>("clean_build", {
         ids: chosen.map((f) => f.id),
@@ -181,7 +182,19 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
         size(bytes(chosen.filter((r) => success.has(r.id)))),
         tr("Пропущено ") + result.failed,
       ].join(", ");
-      done(assetNames().build, detail);
+      done(assetNames().build, detail, result.volumes, {
+        code: "build",
+        elapsed: performance.now() - started,
+        bytes: bytes(chosen.filter((r) => success.has(r.id))),
+        files: success.size,
+        rows: chosen.map((f) => ({
+          kind: "build",
+          bytes: f.bytes,
+          status: success.has(f.id)
+            ? "ok"
+            : (result.errors?.[f.id] ?? "unconfirmed"),
+        })),
+      });
       notify(detail);
       select(
         new Set(chosen.filter((r) => !success.has(r.id)).map((f) => f.id)),

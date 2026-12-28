@@ -1468,6 +1468,15 @@ async function assets({ page, click, nav, choice, sheet, snap }) {
   await click(/Удалить 21/);
   assert.doesNotMatch(await sheet.innerText(), /work-products/);
   await click("Отмена");
+  await click(/Удалить 21/);
+  await click("Удалить навсегда");
+  await sheet.waitFor({ state: "detached" });
+  await nav("История");
+  await click("Сводка по месяцам");
+  const project = sheet.locator(".line").filter({ hasText: "Кэш проекта" });
+  await project.waitFor();
+  assert.match(await project.innerText(), /21 МБ/);
+  await click("Готово");
   await nav("Очистка");
   await click("Сканировать");
   await click("Кэш ИИ");

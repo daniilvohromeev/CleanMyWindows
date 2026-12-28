@@ -15,6 +15,8 @@ function names(): Record<Code, string> {
     cache: tr("Кэш браузеров"),
     plan: tr("План действий"),
     remnants: tr("Потеряшки"),
+    build: tr("Кэш проекта"),
+    models: tr("Локальные модели"),
     disk: tr("Удаление с диска"),
     external: tr("Очистка внешнего диска"),
     recycle: tr("Корзина Windows"),
@@ -129,16 +131,20 @@ export default function Monthly({
           {(groups.release || groups.remote) && (
             <>
               <h3>{tr("Облако")}</h3>
-              {measure(tr("Освобождено на ПК"), size(total.confirmed))}
-              {measure(
-                tr("Не подтверждено на ПК"),
-                size(Math.max(0, total.requested - total.confirmed)),
-              )}
-              {measure(
-                tr("Удалено облачных файлов"),
-                total.removedOnline,
-                tr("Место на сервере после удаления не измеряется."),
-              )}
+              {groups.release &&
+                measure(tr("Освобождено на ПК"), size(total.confirmed))}
+              {groups.release &&
+                total.requested > total.confirmed &&
+                measure(
+                  tr("Не подтверждено на ПК"),
+                  size(total.requested - total.confirmed),
+                )}
+              {groups.remote &&
+                measure(
+                  tr("Удалено облачных файлов"),
+                  total.removedOnline,
+                  tr("Место на сервере после удаления не измеряется."),
+                )}
             </>
           )}
           <h3>{tr("Выполненные операции")}</h3>

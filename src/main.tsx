@@ -487,7 +487,8 @@ function App() {
     title,
     detail,
     rows,
-  ) => record(title, detail, 0, 0, rows, undefined, undefined, source);
+    facts,
+  ) => record(title, detail, 0, 0, rows, undefined, undefined, source, facts);
   const receipts = useCloudReceipts(
     activity.revise,
     setReport,
@@ -2688,11 +2689,14 @@ function App() {
     );
     setDisk(undefined);
     setReport(undefined);
+    const removed = (result.lines ?? []).filter(
+      (l) => l.selected && l.status === "cleaned" && l.size > 0,
+    );
     record(
       tr("Удаление программы"),
       uninstall.name + tr(" Дополнительно удалено ") + result.removed,
-      0,
-      0,
+      sum(removed),
+      removed.length,
       result.lines?.map((l) => ({
         kind: "removal",
         status: l.status,
@@ -3089,9 +3093,20 @@ function App() {
             tool={diagnostic}
             progress={progress}
             lock={setBusy}
-            done={(title, detail, volumes) => {
-              record(title, detail, 0, 0, [], undefined, volumes);
-              notify(tr("Готово"));
+            done={(title, detail, volumes, stats) => {
+              record(
+                title,
+                detail,
+                stats?.bytes ?? 0,
+                stats?.files ?? 0,
+                stats?.rows ?? [],
+                undefined,
+                volumes,
+                undefined,
+                stats
+                  ? { code: stats.code, elapsed: stats.elapsed }
+                  : undefined,
+              );
               setDisk(undefined);
               void info();
             }}

@@ -455,6 +455,8 @@ export const exportRow = (r: Detail) => ({
       "updates",
       "dns",
       "removal",
+      "build",
+      "models",
       "app",
       "files",
       "cloud",

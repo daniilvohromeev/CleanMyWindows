@@ -37,7 +37,7 @@ export function Recycle({
 }: {
   binSource?: string;
   lock: (v: boolean) => void;
-  done: (title: string, detail: string, volumes?: Outcome["volumes"]) => void;
+  done: import("./Resources").ToolProps["done"];
   notify: (msg: string) => void;
 }) {
   const [items, set] = useState<Review>();
@@ -108,6 +108,7 @@ export function Recycle({
     lock(true);
     stop(false);
     halt.current = false;
+    const started = performance.now();
     const results: Result[] = [];
     let measurements: Outcome["volumes"];
     try {
@@ -157,7 +158,16 @@ export function Recycle({
         (results.some((r) => r.error)
           ? ", " + tr("Пропущено ") + results.filter((r) => r.error).length
           : "");
-      done(title, detail, measurements);
+      done(title, detail, measurements, {
+        code: "recycle",
+        elapsed: performance.now() - started,
+        rows: results.map((r) => ({
+          kind: "bins",
+          bytes: 0,
+          status: r.error ? "unconfirmed" : "ok",
+          count: r.error ? 1 : (r.count ?? 1),
+        })),
+      });
       notify(detail);
       ask(undefined);
       report(results);

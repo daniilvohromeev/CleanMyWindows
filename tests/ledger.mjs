@@ -80,3 +80,37 @@ assert.equal(month(prune(d, 7, feb + 8 * 86400000), "2026-02").total.count, 0);
 console.log(
   "PASS independent monthly totals, calendar boundaries, drive deltas and cloud confirmations",
 );
+for (const [code, bytes, files] of [
+  ["build", 1234, 2],
+  ["models", 0, 0],
+  ["uninstall", 234, 1],
+  ["recycle", 0, 0],
+]) {
+  d = include(d, {
+    code,
+    t: feb,
+    bytes,
+    files,
+    rows: [{ kind: code, status: "ok", bytes }],
+  });
+}
+for (const code of ["mailTrash", "archive"]) {
+  d = include(d, {
+    code,
+    t: feb,
+    source: { provider: "Gmail", action: "mail", id: "private" },
+    rows: [{ kind: "mail", status: "ok", bytes: 1000 }],
+    bytes: 5000,
+  });
+}
+const combined = month(d, "2026-02", feb);
+assert.equal(combined.total.bytes, 1493);
+assert.equal(combined.total.files, 4);
+assert.equal(combined.total.mailChanges, 2);
+assert.equal(combined.groups.models.bytes, 0);
+assert.equal(combined.groups.archive.done, 1);
+assert.equal(combined.groups.mailTrash.done, 1);
+assert.ok(!JSON.stringify(d).includes("private"));
+console.log(
+  "PASS distinct project, model, recycle, local removal and mailbox totals",
+);

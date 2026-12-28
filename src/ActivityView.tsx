@@ -133,6 +133,8 @@ export function ActivityReport({
     dns: tr("Кэш DNS"),
     updates: tr("Обновления WinGet"),
     removal: tr("Удаление программы"),
+    build: tr("Кэш проекта"),
+    models: tr("Локальные модели"),
     startup: tr("Автозагрузка"),
     task: tr("Задачи"),
     summary: tr("Умная проверка"),

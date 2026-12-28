@@ -46,6 +46,7 @@ export type LogRemote = (
   title: string,
   detail: string,
   rows: Detail[],
+  facts?: import("./ledger").Facts,
 ) => void;
 type DriveFile = {
   key: string;

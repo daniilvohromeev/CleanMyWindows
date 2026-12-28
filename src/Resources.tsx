@@ -31,6 +31,13 @@ export type ToolProps = {
     section: string,
     detail: string,
     volumes?: import("./api").VolumeChange[],
+    stats?: {
+      code: "build" | "models" | "recycle";
+      bytes?: number;
+      files?: number;
+      elapsed: number;
+      rows: import("./activity").Detail[];
+    },
   ) => void;
   notify: (x: unknown) => void;
 };

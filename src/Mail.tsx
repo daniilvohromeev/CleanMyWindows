@@ -427,6 +427,7 @@ function Mailbox({ profile, back, log }: Props) {
     }
     const job = begin();
     if (!job) return;
+    const started = performance.now();
     try {
       const answers = await call<ResultLine[]>("mail_apply", {
         account,
@@ -451,6 +452,10 @@ function Mailbox({ profile, back, log }: Props) {
           status: r.error ? "unconfirmed" : "ok",
           bytes: 0,
         })),
+        {
+          code: review.action === "archive" ? "archive" : "mailTrash",
+          elapsed: performance.now() - started,
+        },
       );
       store((rows) =>
         rows.flatMap((m) => {

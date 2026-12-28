@@ -2542,4 +2542,5 @@ export const en: Record<string, string> = {
     "The folders of multiple accounts overlap. This view is read-only and local copies are protected.",
   "Общая папка, только чтение": "Shared folder, read-only",
   Максимум: "Peak",
+  "Локальные модели": "Local models",
 };

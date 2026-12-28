@@ -11,6 +11,8 @@ export const operations = [
   "cache",
   "plan",
   "remnants",
+  "build",
+  "models",
   "disk",
   "external",
   "recycle",
