@@ -367,6 +367,7 @@ impl Alerts {
         for (group, kind) in [
             ("items", "accessory"),
             ("disks", "driveHealth"),
+            ("disks", "temperature"),
             ("temperatures", "temperature"),
         ] {
             let Some(rows) = report[group].as_array() else {
@@ -398,7 +399,9 @@ impl Alerts {
                         (state, state != 0)
                     }
                     _ => {
-                        let Some(t) = row["value"].as_f64() else {
+                        let metric = if group == "disks" { "temp" } else { "value" };
+                        let Some(t) = row[metric].as_f64().filter(|v| v.is_finite() && *v > 0.0)
+                        else {
                             continue;
                         };
                         (
@@ -411,7 +414,14 @@ impl Alerts {
                 present.insert(event.id.clone());
                 out.extend(self.signal(event, p.on(kind) && bad, 2));
             }
-            self.reconcile(kind, present)
+            // Storage and processor providers can report independently.
+            // One provider cannot clear another provider's alerts.
+            let scope = if group == "disks" && kind == "temperature" {
+                "driveTemperature"
+            } else {
+                kind
+            };
+            self.reconcile(scope, present)
         }
         out
     }
@@ -515,6 +525,24 @@ mod tests {
         p.thresholds.insert("a".repeat(64), 85);
         assert!(a.instruments(&p, &data, 3).is_empty());
         assert_eq!(a.instruments(&p, &data, 4)[0].kind, "temperature");
+    }
+    #[test]
+    fn individual_drive_temperature_does_not_clear_a_processor_alert() {
+        let mut p = prefs();
+        let mut a = Alerts::default();
+        p.thresholds.insert("a".repeat(64), 75);
+        p.thresholds.insert("b".repeat(64), 60);
+        let sample = |temp: Option<u32>| serde_json::json!({"disks":[{"key":"b".repeat(64),"name":"Disk","temp":temp},{"key":"c".repeat(64),"temp":99}],"temperatures":[{"key":"a".repeat(64),"name":"CPU","value":80}]});
+        assert!(a.instruments(&p, &sample(None), 1).is_empty());
+        let cpu = a.instruments(&p, &sample(Some(62)), 2);
+        assert_eq!(cpu.len(), 1);
+        assert_eq!(cpu[0].drive, "CPU");
+        let ssd = a.instruments(&p, &sample(Some(64)), 3);
+        assert_eq!(ssd.len(), 1);
+        assert_eq!(ssd[0].drive, "Disk");
+        assert!(a.resolved().is_empty());
+        assert!(a.instruments(&p, &sample(Some(51)), 4).is_empty());
+        assert_eq!(a.resolved(), vec![ssd[0].id.clone()]);
     }
     #[test]
     fn same_letter_different_device_and_repeated_low_battery() {

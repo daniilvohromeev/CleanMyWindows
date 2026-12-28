@@ -34,6 +34,7 @@ export type Devices = {
 const thermal = (v?: number | null) =>
   v == null ? tr("Нет данных") : v.toLocaleString(locale()) + " °C";
 export function History({ points, unit }: { points?: Point[]; unit: string }) {
+  const [picked, inspect] = useState<number>();
   const valid = (points ?? [])
     .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.v))
     .slice(-288);
@@ -50,42 +51,121 @@ export function History({ points, unit }: { points?: Point[]; unit: string }) {
   const values = valid.map((p) => p.v),
     min = Math.min(...values),
     max = Math.max(...values);
+  const active = Math.min(picked ?? valid.length - 1, valid.length - 1);
+  const position = (p: Point) =>
+    2 + (496 * (p.t - first.t)) / Math.max(1, last.t - first.t);
+  const point = valid[active];
+  const current = point.v.toLocaleString(locale()) + unit;
   const path = valid
     .map(
       (p, i) =>
         (i ? "L" : "M") +
-        (2 + (496 * (p.t - first.t)) / Math.max(1, last.t - first.t)) +
+        position(p) +
         " " +
         (min === max ? 36 : 66 - (60 * (p.v - min)) / (max - min)),
     )
     .join(" ");
   return (
     <div className="sensorHistory">
-      <h3>{tr("История")}</h3>
-      <svg
-        viewBox="0 0 500 72"
-        preserveAspectRatio="none"
+      <div className="readingHeader">
+        <h3>{tr("История")}</h3>
+        {picked != null ? (
+          <span>
+            <small>{date(point.t)}</small>
+            <b>{current}</b>
+          </span>
+        ) : (
+          min !== max && (
+            <span>
+              <small>{tr("Максимум")}</small>
+              <b>
+                {max.toLocaleString(locale())}
+                {unit}
+              </b>
+            </span>
+          )
+        )}
+      </div>
+      <div
+        className="readingCursor"
+        role="slider"
         aria-label={tr("Изменение показаний")}
-        role="img"
+        tabIndex={0}
+        aria-valuemin={1}
+        aria-valuenow={active + 1}
+        aria-valuemax={valid.length}
+        aria-valuetext={date(point.t) + "  " + current}
+        onKeyDown={(e) => {
+          const next = (
+            {
+              ArrowLeft: active - 1,
+              ArrowDown: active - 1,
+              ArrowRight: active + 1,
+              ArrowUp: active + 1,
+              Home: 0,
+              End: valid.length - 1,
+              PageUp: active + 10,
+              PageDown: active - 10,
+            } as Record<string, number>
+          )[e.key];
+          if (next == null) return;
+          e.preventDefault();
+          inspect(Math.max(0, Math.min(valid.length - 1, next)));
+        }}
+        onPointerMove={(e) => {
+          const box = e.currentTarget.getBoundingClientRect();
+          const x = ((e.clientX - box.left) * 500) / box.width;
+          let nearest = 0;
+          for (let i = 1; i < valid.length; i++)
+            if (
+              Math.abs(x - position(valid[i])) <
+              Math.abs(x - position(valid[nearest]))
+            )
+              nearest = i;
+          inspect(nearest);
+        }}
+        onPointerLeave={(e) => {
+          if (!e.currentTarget.matches(":focus-visible")) inspect(undefined);
+        }}
+        onBlur={() => inspect(undefined)}
       >
-        <path
-          d={path}
-          vectorEffect="non-scaling-stroke"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.5"
-          strokeLinejoin="round"
-          strokeLinecap="round"
-        />
-      </svg>
-      <div>
+        <svg viewBox="0 0 500 72" preserveAspectRatio="none" aria-hidden="true">
+          {picked != null && (
+            <line
+              x1={position(point)}
+              y1="0"
+              x2={position(point)}
+              y2="72"
+              vectorEffect="non-scaling-stroke"
+              stroke="currentColor"
+              opacity=".65"
+            />
+          )}
+          <path
+            d={path}
+            vectorEffect="non-scaling-stroke"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2.5"
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        </svg>
+      </div>
+      <div className="readingBounds">
         <small>
-          {date(first.t)} {first.v}
-          {unit}
+          {date(first.t)}{" "}
+          <b>
+            {first.v.toLocaleString(locale())}
+            {unit}
+          </b>
         </small>
         <small>
-          {date(last.t)} {last.v}
-          {unit}
+          {date(last.t)}{" "}
+          <b>
+            {last.v.toLocaleString(locale())}
+            {unit}
+          </b>
         </small>
       </div>
     </div>
@@ -112,7 +192,7 @@ export function Temperature({
         </span>
         <b>{thermal(value)}</b>
       </div>
-      {key && source !== "Windows Storage" && (
+      {key && (value != null || threshold != null) && (
         <div className="line">
           <span className="text">
             <b>{tr("Порог предупреждения")}</b>

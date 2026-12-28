@@ -50,3 +50,18 @@ assert.equal(
 console.log(
   "PASS missing readings, freshness, volume targets, battery and recycle signals",
 );
+const thermal = {
+  ...base,
+  options: { ...options, thresholds: { disk: 55 } },
+  hardware: {
+    checked: now,
+    disks: [{ key: "disk", name: "NVMe", temp: 56, health: "Healthy" }],
+    temperatures: [],
+  },
+};
+assert.equal(assess(thermal).primary.kind, "temperature");
+thermal.hardware.disks[0].health = "Unhealthy";
+assert.equal(assess(thermal).primary.kind, "disk");
+thermal.hardware.disks[0].temp = null;
+assert.equal(assess(thermal).signals.length, 1);
+console.log("PASS independent thermal thresholds and storage health priority");

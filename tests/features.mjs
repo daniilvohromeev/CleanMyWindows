@@ -1830,7 +1830,21 @@ async function devices({ nav, page, click, snap, choice, sheet }) {
   await click("Готово");
   await page.locator(".sensorRow").filter({ hasText: "NVMe" }).click();
   await sheet.locator(".sensorHistory").waitFor();
+  await choice("Порог предупреждения", "67 °C");
+  const chart = sheet.getByRole("slider", { name: "Изменение показаний" });
+  await chart.focus();
+  await page.keyboard.press("Home");
+  assert.match(await chart.getAttribute("aria-valuetext"), /33 °C/);
+  await page.keyboard.press("ArrowRight");
+  assert.match(await chart.getAttribute("aria-valuetext"), /41 °C/);
   await snap("disk-temperature");
+  await page.keyboard.press("End");
+  assert.match(await chart.getAttribute("aria-valuetext"), /38 °C/);
+  const thresholds = await page.evaluate(
+    () => JSON.parse(localStorage.getItem("monitoring-v1")).thresholds,
+  );
+  assert.equal(thresholds["b".repeat(64)], 67);
+  assert.ok(Object.values(thresholds).includes(89));
   await click("Готово");
   await click("Показать устройства");
   await page.locator(".peripheral").last().scrollIntoViewIfNeeded();

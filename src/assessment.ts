@@ -70,6 +70,23 @@ export function assess({
           when: hardware.checked!,
         }),
       );
+    for (const drive of hardware.disks) {
+      if (
+        drive.key &&
+        drive.temp != null &&
+        p.thresholds[drive.key] &&
+        drive.temp >= p.thresholds[drive.key]
+      ) {
+        signals.push({
+          kind: "temperature",
+          key: "sensor/" + drive.key,
+          target: "health",
+          name: drive.name,
+          value: drive.temp,
+          when: hardware.checked!,
+        });
+      }
+    }
     hardware.temperatures.forEach((s) => {
       if (s.key && p.thresholds[s.key] && s.value >= p.thresholds[s.key])
         signals.push({
