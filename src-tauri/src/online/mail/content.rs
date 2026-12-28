@@ -126,6 +126,37 @@ pub(super) fn fields(body: bool) -> String {
     }
     format!("id,labelIds,historyId,sizeEstimate,internalDate,payload({tree})")
 }
+// Display only. Names are returned with the requested size check, not
+// persisted and never passed into a file API. The query contains no data.
+pub(super) fn attachments(part: &Value) -> Vec<Attachment> {
+    fn collect(part: &Value, result: &mut Vec<Attachment>) {
+        if result.len() >= 100 {
+            return;
+        }
+        if let Some(name) = text(&part["filename"]) {
+            let clean: String = subject(name)
+                .chars()
+                .filter(|c| {
+                    !c.is_control() && !matches!(c,'\u{202a}'..='\u{202e}'|'\u{2066}'..='\u{2069}')
+                })
+                .take(240)
+                .collect();
+            result.push(Attachment {
+                name: clean,
+                bytes: number(&part["body"]["size"]),
+            });
+            return;
+        }
+        if let Some(parts) = part["parts"].as_array() {
+            for p in parts {
+                collect(p, result);
+            }
+        }
+    }
+    let mut result = Vec::new();
+    collect(part, &mut result);
+    result
+}
 pub(super) fn measure(part: &Value) -> Option<u64> {
     if text(&part["filename"]).is_some() {
         return number(&part["body"]["size"]);
@@ -180,6 +211,16 @@ pub(super) fn preview(part: &Value) -> Result<Preview> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn attachment_list_uses_metadata_only_and_never_exposes_tokens() {
+        let payload = json!({"parts":[{"mimeType":"text/plain","body":{"data":"body-secret"}},{"filename":"invoice.pdf","body":{"size":221,"attachmentId":"remote-secret"}}]});
+        let rows = attachments(&payload);
+        assert_eq!(rows.len(), 1);
+        assert_eq!(rows[0].name, "invoice.pdf");
+        assert_eq!(rows[0].bytes, Some(221));
+        assert!(!serde_json::to_string(&rows).unwrap().contains("secret"));
+        assert!(!fields(false).contains(",data"));
+    }
     #[test]
     fn text_preview_never_passes_markup_or_attachments_to_webview() {
         let html=URL_SAFE_NO_PAD.encode(b"<html><head><style>hidden</style></head><body><p>one &amp; two</p><img src='https://invalid.test/'><script>hidden</script></body></html>");

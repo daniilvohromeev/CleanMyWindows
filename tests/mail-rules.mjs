@@ -68,3 +68,24 @@ assert.equal(adjustable({ ...m, labels: [] }, "archive"), false);
 console.log(
   "PASS overlapping reasons, month/year boundaries, sender identity, attachment sizes and scoped selection",
 );
+const binItem = { ...m, labels: ["TRASH", "SPAM"] };
+for (const tab of [
+  "letters",
+  "spam",
+  "drafts",
+  "subscriptions",
+  "senders",
+  "suggestions",
+  "trash",
+]) {
+  const match = matches(
+    binItem,
+    { tab, query: "", year: "all", attachment: "all", group: "all" },
+    tags,
+    now,
+  );
+  assert.equal(match, tab === "trash");
+}
+for (const act of ["spam", "trash", "archive"])
+  assert.equal(adjustable(binItem, act), false);
+console.log("PASS provider trash is isolated and read-only");

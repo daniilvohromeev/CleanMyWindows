@@ -141,3 +141,14 @@
 .mailCounts span {
   white-space: nowrap;
 }
+
+.sheetContent .line:is(.mailFact, .attachmentMeta) {
+  justify-content: space-between;
+  min-height: 40px;
+  padding-inline: 0;
+  box-shadow: none;
+}
+.attachmentMeta > span:last-child {
+  white-space: nowrap;
+  margin-left: 14px;
+}

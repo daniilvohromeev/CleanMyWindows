@@ -605,6 +605,13 @@ async function mailbox({ page, nav, click, snap, sheet, choice }) {
   await click("Размеры вложений");
   await click(/Проверить размеры/);
   await page.getByText(/Размеры вложений проверены/).waitFor();
+  await search.fill("Collection.pdf");
+  assert.ok((await rows.count()) > 0 && (await rows.count()) < 15);
+  await click("Открыть Research bulletin");
+  await sheet.getByText("Collection.pdf").waitFor();
+  await snap("mail-attachments");
+  await click("Готово");
+  await search.fill("");
   await click("Фильтры писем");
   await choice("Размеры вложений", "От 10 МБ");
   await snap("mail-attachment-filter");
@@ -614,6 +621,12 @@ async function mailbox({ page, nav, click, snap, sheet, choice }) {
   assert.equal(await rows.count(), 1);
   assert.equal(await rows.locator("input").count(), 0);
   await snap("mail-drafts");
+  await click("Корзина");
+  await rows.filter({ hasText: "Old invitation" }).waitFor();
+  assert.equal(await rows.count(), 1);
+  assert.equal(await rows.locator("input").count(), 0);
+  assert.equal(await page.locator(".mailFooter .danger").count(), 0);
+  await snap("gmail-trash");
   await click("Спам");
   assert.equal(await rows.count(), 1);
   await box("Prize").check();
@@ -633,7 +646,7 @@ async function mailbox({ page, nav, click, snap, sheet, choice }) {
   const history = await page.locator("body").innerText();
   assert.doesNotMatch(
     history,
-    /studio.test|Winter collection|alex1@|New workshop|<img/,
+    /studio.test|Winter collection|Collection\.pdf|Old invitation|alex1@|New workshop|<img/,
   );
   assert.ok(
     (await page.locator(".activityRow").filter({ hasText: "Gmail" }).count()) >
@@ -1384,7 +1397,7 @@ async function assets({ page, click, nav, choice, sheet, snap }) {
   assert.equal(await page.locator(".bulkRow input").count(), 0);
   await snap("device-copies");
   await choice("Что проверить", "Вложения почты");
-  await choice("Почтовый источник", "Outlook / Work");
+  await choice("Почтовый источник", "Outlook 17F4K6T3");
   assert.equal(await page.locator(".bulkRow").count(), 1);
   await click(/Быстрый просмотр Report/);
   await sheet.locator("pre").waitFor();

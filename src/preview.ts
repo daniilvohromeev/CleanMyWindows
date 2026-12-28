@@ -877,6 +877,7 @@ function fixtureMail(account: string): Letter[] {
     ["Studio", "news@studio.test", "Unfinished draft", 1, ["DRAFT"], 17],
     ["Contest", "spam@contest.test", "Prize", 30, ["SPAM", "UNREAD"], 342],
     ["Office", "boss@office.test", "Follow up", 4, ["INBOX", "IMPORTANT"], 19],
+    ["Event", "team@event.test", "Old invitation", 60, ["TRASH", "SPAM"], 16],
     ...Array.from(
       { length: 5 },
       (_, i): [string, string, string, number, string[], number] => [
@@ -999,7 +1000,15 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       return keys.map((key) => {
         const message = get(key);
         const n = message?.size ?? 0;
-        return { key, bytes: n > 1024 * 1024 ? n - 12000 : 0, size: n };
+        return {
+          key,
+          bytes: n > 1024 * 1024 ? n - 12000 : 0,
+          size: n,
+          files:
+            n > 1024 * 1024
+              ? [{ name: "Collection.pdf", bytes: n - 12000 }]
+              : [],
+        };
       });
     if (cmd === "mail_subscriptions") {
       if (!get(String(data.key))?.unsubscribe) throw "unsupported";
@@ -1030,8 +1039,8 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
           m.labels = m.labels.filter((t) => t !== "INBOX");
           return { key, updated: m };
         }
-        messages.splice(messages.indexOf(m), 1);
-        return { key };
+        m.labels = [...m.labels.filter((k) => k !== "INBOX"), "TRASH"];
+        return { key, updated: m };
       });
     }
   }
@@ -1566,8 +1575,8 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         ["Cargo", "work-products.bin", "build"],
       ],
       mail: [
-        ["Outlook / Work", "Report.pdf", "mail"],
-        ["Outlook / Home", "Report.pdf", "mail"],
+        ["Outlook  17F4K6T3", "Report.pdf", "mail"],
+        ["Outlook  93DMG54X", "Report.pdf", "mail"],
       ],
     };
     return {

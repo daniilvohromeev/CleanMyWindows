@@ -2508,4 +2508,13 @@ export const en: Record<string, string> = {
   "Жёсткие ссылки могут уменьшить экономию.":
     "Hard links may reduce actual savings.",
   "Сопоставимое качество": "Similar quality",
+  "Без названия": "Untitled",
+  Корзина: "Trash",
+  "Письма в корзине выбранного аккаунта доступны только для просмотра. Очистка корзины Windows их не затрагивает.":
+    "This account’s Gmail trash is read-only. Emptying the Windows Recycle Bin does not affect it.",
+  "Google запросит разрешение на чтение почты. Получим названия и размеры вложений без текста письма и содержимого файлов.":
+    "Google will ask for read access. Only attachment names and sizes are requested, without the message body or file contents.",
+  "Показаны первые 100 вложений": "Showing the first 100 attachments",
+  "Вложения сгруппированы по временной папке Outlook. Она не доказывает принадлежность к ящику. Копии защищены от удаления, почтовые базы не открываются.":
+    "Attachments are grouped by Outlook cache folder. It cannot identify the mailbox. Local copies are protected, and mailbox databases stay closed.",
 };

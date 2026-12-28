@@ -53,7 +53,13 @@ type Review = {
   until: number;
 };
 type ResultLine = { key: string; error?: string; updated?: Letter };
-type Measured = { key: string; bytes?: number; size?: number; error?: string };
+type Measured = {
+  files?: Letter["files"];
+  key: string;
+  bytes?: number;
+  size?: number;
+  error?: string;
+};
 type Preview = { body: string; truncated: boolean };
 type SheetMode =
   "sizes" | "review" | "filters" | "list" | "message" | "result" | "protection";
@@ -135,11 +141,14 @@ function Mailbox({ profile, back, log }: Props) {
     subscriptions: tr("Подписки"),
     spam: tr("Спам"),
     drafts: tr("Черновики"),
+    trash: tr("Корзина"),
   };
   const groupLabels: Record<string, string> = fields();
   const author = filters.tab === "senders" || filters.tab === "subscriptions";
   const spam = filters.tab === "spam",
-    drafts = filters.tab === "drafts";
+    drafts = filters.tab === "drafts",
+    trash = filters.tab === "trash",
+    readOnly = drafts || trash;
   const scope = { provider: "Gmail", id: account, action: "mail" as const };
   function begin() {
     if (running.current) return "";
@@ -353,7 +362,12 @@ function Mailbox({ profile, back, log }: Props) {
         prev.map((m) => {
           const changed = ids.get(m.key);
           return changed && !changed.error
-            ? { ...m, attachment: changed.bytes, size: changed.size ?? m.size }
+            ? {
+                ...m,
+                files: changed.files,
+                attachment: changed.bytes,
+                size: changed.size ?? m.size,
+              }
             : m;
         }),
       );
@@ -442,7 +456,8 @@ function Mailbox({ profile, back, log }: Props) {
         rows.flatMap((m) => {
           const r = byId.get(m.key);
           if (!r) return [m];
-          if (!r.error) return r.updated ? [r.updated] : [];
+          if (!r.error)
+            return r.updated ? [{ ...r.updated, files: m.files }] : [];
           return ["unconfirmed", "changed"].includes(r.error) ? [] : [m];
         }),
       );
@@ -494,7 +509,7 @@ function Mailbox({ profile, back, log }: Props) {
     );
   }
   function protectControl(m: Letter) {
-    if (!m.address || drafts || spam) return null;
+    if (!m.address || readOnly || spam) return null;
     const on = important.has(senderKey(m));
     const text = on
       ? tr("Снять защиту отправителя")
@@ -525,11 +540,11 @@ function Mailbox({ profile, back, log }: Props) {
         className={
           "line bulkRow mailRow" +
           (nested ? " nestedMail" : "") +
-          (drafts ? " draftMail" : "")
+          (readOnly ? " draftMail" : "")
         }
         key={m.key}
       >
-        {!drafts && (
+        {!readOnly && (
           <input
             type="checkbox"
             aria-label={title(m)}
@@ -686,7 +701,7 @@ function Mailbox({ profile, back, log }: Props) {
         </button>
       </div>
       <div className="tools mailTools">
-        {!drafts ? (
+        {!readOnly ? (
           <label>
             {toggleGroup(visible, tr("Выбрать доступные письма"))}
             {tabs[filters.tab]}{" "}
@@ -696,7 +711,8 @@ function Mailbox({ profile, back, log }: Props) {
           </label>
         ) : (
           <b>
-            {tabs.drafts} <span className="quantity">{visible.length}</span>
+            {tabs[filters.tab]}{" "}
+            <span className="quantity">{visible.length}</span>
           </b>
         )}
         <label className="search">
@@ -745,6 +761,13 @@ function Mailbox({ profile, back, log }: Props) {
         <small>
           {tr(
             "Черновики доступны только для просмотра. Окончательное удаление черновика в Gmail необратимо.",
+          )}
+        </small>
+      )}
+      {trash && (
+        <small>
+          {tr(
+            "Письма в корзине выбранного аккаунта доступны только для просмотра. Очистка корзины Windows их не затрагивает.",
           )}
         </small>
       )}
@@ -872,11 +895,11 @@ function Mailbox({ profile, back, log }: Props) {
               {tr("Снять выбор")}
             </button>
           </div>
-          {!drafts &&
+          {!readOnly &&
             !spam &&
             canArchive.length > 0 &&
             actionButton("archive", canArchive)}
-          {!drafts &&
+          {!readOnly &&
             canRemove.length > 0 &&
             actionButton(spam ? "spam" : "trash", canRemove)}
           {active.length > 100 && (
@@ -910,7 +933,7 @@ function Mailbox({ profile, back, log }: Props) {
             </>
           }
         >
-          {!drafts && !spam && (
+          {!readOnly && !spam && (
             <div className="line">
               <b>{tr("Показывать")}</b>
               <Select
@@ -1029,7 +1052,7 @@ function Mailbox({ profile, back, log }: Props) {
           </p>
           <p>
             {tr(
-              "Google запросит разрешение на чтение почты. Получим описание частей письма без текста и содержимого вложений.",
+              "Google запросит разрешение на чтение почты. Получим названия и размеры вложений без текста письма и содержимого файлов.",
             )}
           </p>
           {errorText}
@@ -1060,7 +1083,7 @@ function Mailbox({ profile, back, log }: Props) {
         >
           <h3 className="accountText">{title(letter)}</h3>
           <p className="accountText">
-            {from(letter)} {when(letter)}
+            {from(letter)} <span className="readout">{when(letter)}</span>
           </p>
           {body ? (
             <>
@@ -1069,27 +1092,47 @@ function Mailbox({ profile, back, log }: Props) {
             </>
           ) : (
             <>
-              <div className="line">
+              <div className="line mailFact">
                 <small>{tr("Размер письма")}</small>
                 <b>
                   {letter.size == null ? tr("Нет данных") : size(letter.size)}
                 </b>
               </div>
-              <div className="line">
-                <small>{tr("Вложения")}</small>
-                <b>
-                  {letter.attachment == null
-                    ? tr("Не проверены")
-                    : letter.attachment
-                      ? size(letter.attachment)
-                      : tr("Без вложений")}
-                </b>
-              </div>
-              {(tags.get(letter.key) ?? []).map((t) => (
-                <div key={t} className="line">
-                  {groupLabels[t]}
+              {letter.files?.length === 1 ? null : (
+                <div className="line mailFact">
+                  <small>{tr("Вложения")}</small>
+                  <b>
+                    {letter.attachment == null
+                      ? tr("Не проверены")
+                      : letter.attachment
+                        ? size(letter.attachment)
+                        : tr("Без вложений")}
+                  </b>
+                </div>
+              )}
+              {letter.files?.map((file, i) => (
+                <div className="line attachmentMeta" key={i}>
+                  <span className="text">
+                    <b className="selectable">
+                      {file.name || tr("Без названия")}
+                    </b>
+                  </span>
+                  <span>
+                    {file.bytes == null ? tr("Нет данных") : size(file.bytes)}
+                  </span>
                 </div>
               ))}
+              {letter.files?.length === 100 && (
+                <small>{tr("Показаны первые 100 вложений")}</small>
+              )}
+              {!!tags.get(letter.key)?.length && (
+                <p>
+                  {tags
+                    .get(letter.key)!
+                    .map((t) => groupLabels[t])
+                    .join(", ")}
+                </p>
+              )}
               <p>
                 {tr(
                   "Чтобы прочитать это письмо, подтвердите доступ к чтению в браузере. Покажем только текст. Картинки, ссылки и вложения не открываются.",

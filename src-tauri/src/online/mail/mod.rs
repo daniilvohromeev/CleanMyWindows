@@ -333,11 +333,11 @@ impl Inbox {
                 continue;
             }
             match lookup(client, account, &id) {
-                Ok(m) if !m.has("TRASH") => {
+                Ok(m) => {
                     self.messages.insert(m.key.clone(), m.clone());
                     items.push(m);
                 }
-                Ok(_) | Err(Error::Changed | Error::Invalid) => self.skipped += 1,
+                Err(Error::Changed | Error::Invalid) => self.skipped += 1,
                 Err(Error::Cancelled) => {
                     stopped = true;
                     break;
@@ -408,7 +408,13 @@ pub struct Outcome {
     pub error: Option<Error>,
 }
 #[derive(Serialize, Debug)]
+pub struct Attachment {
+    pub name: String,
+    pub bytes: Option<u64>,
+}
+#[derive(Serialize, Debug)]
 pub struct Sizes {
+    pub files: Vec<Attachment>,
     pub key: String,
     pub bytes: Option<u64>,
     pub size: Option<u64>,
@@ -508,6 +514,7 @@ impl Registry {
                 s.check().and_then(|_| full(&client, &row, false))
             };
             let mut result = Sizes {
+                files: Vec::new(),
                 key: row.key.clone(),
                 bytes: None,
                 size: None,
@@ -517,6 +524,7 @@ impl Registry {
                 Ok(data) => {
                     let bytes = content::measure(&data["payload"]);
                     let size = number(&data["sizeEstimate"]);
+                    result.files = content::attachments(&data["payload"]);
                     result.bytes = bytes;
                     result.size = size;
                     if let Some(entry) = inbox.messages.get_mut(&row.key) {
@@ -610,15 +618,10 @@ impl Registry {
             if result.is_ok() || matches!(result, Err(Error::Changed | Error::Unconfirmed)) {
                 inbox.messages.remove(&row.key);
             }
-            let updated = result
-                .as_ref()
-                .ok()
-                .filter(|_| action == Action::Archive)
-                .cloned()
-                .map(|mut message| {
-                    message.attachment = row.attachment;
-                    message
-                });
+            let updated = result.as_ref().ok().cloned().map(|mut message| {
+                message.attachment = row.attachment;
+                message
+            });
             if let Some(item) = &updated {
                 inbox.messages.insert(item.key.clone(), item.clone());
             }
@@ -708,8 +711,9 @@ mod tests {
                 json!({"messages":[{"id":"a"},{"id":"a"}],"resultSizeEstimate":3,"nextPageToken":"cursor"}),
             ),
             Ok(v.clone()),
-            Ok(json!({"messages":[{"id":"a"},{"id":"b"}]})),
+            Ok(json!({"messages":[{"id":"a"},{"id":"b"},{"id":"c"}]})),
             Ok(message("b", &["DRAFT"])),
+            Ok(message("c", &["TRASH", "SPAM"])),
         ]);
         let mut inbox = Inbox::default();
         let first = inbox.read(&api.client(), "1", false).unwrap();
@@ -726,7 +730,12 @@ mod tests {
         assert_eq!(target.host_str(), Some("mail.google.com"));
         assert!(!target.as_str().contains("irrelevant"));
         let second = inbox.read(&api.client(), "1", true).unwrap();
-        assert_eq!(second.count, 2);
+        assert_eq!(second.count, 3);
+        let trashed = &second.items[1];
+        assert!(trashed.has("TRASH"));
+        for action in [Action::Archive, Action::Trash, Action::Spam] {
+            assert!(inbox.review(vec![trashed.key.clone()], action).is_err());
+        }
         assert!(!second.more);
         let draft = second.items.first().unwrap();
         assert!(inbox

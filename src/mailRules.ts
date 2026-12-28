@@ -7,6 +7,7 @@ export type Letter = {
   size?: number | null;
   date?: number | null;
   attachment?: number | null;
+  files?: { name: string; bytes?: number | null }[];
   subscription: boolean;
   automated: boolean;
   bulk: boolean;
@@ -15,7 +16,13 @@ export type Letter = {
 };
 export type MailAction = "archive" | "trash" | "spam";
 export type MailTab =
-  "letters" | "suggestions" | "senders" | "subscriptions" | "spam" | "drafts";
+  | "letters"
+  | "suggestions"
+  | "senders"
+  | "subscriptions"
+  | "spam"
+  | "drafts"
+  | "trash";
 export type MailFilters = {
   year: string;
   attachment: string;
@@ -116,12 +123,14 @@ export function matches(
   if (f.attachment !== "all" && f.attachment !== attachmentBucket(m))
     return false;
   if (
-    ![m.address, m.sender, m.subject]
+    ![m.address, m.sender, m.subject, ...(m.files?.map((f) => f.name) ?? [])]
       .join(" ")
       .toLowerCase()
       .includes(f.query.trim().toLowerCase())
   )
     return false;
+  if (f.tab === "trash") return label(m, "TRASH");
+  if (label(m, "TRASH")) return false;
   if (f.tab === "spam")
     return label(m, "SPAM") && !label(m, "DRAFT") && !label(m, "INBOX");
   if (f.tab === "drafts") return label(m, "DRAFT");
