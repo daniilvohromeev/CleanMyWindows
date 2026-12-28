@@ -217,6 +217,12 @@ export const size = (n: number) => {
     [tr("Б"), tr("КБ"), tr("МБ"), tr("ГБ"), tr("ТБ")][j]
   );
 };
+export const canRelease = (item: Item) =>
+  item.cloud?.status === "local" &&
+  item.cloud.provider === "OneDrive" &&
+  (item.cloud.local_bytes ?? 0) > 0;
+export const releaseBytes = (items: Item[]) =>
+  items.reduce((n, i) => n + (canRelease(i) ? i.cloud!.local_bytes! : 0), 0);
 export const sum = (a: { size: number }[]) => a.reduce((s, i) => s + i.size, 0);
 export const date = (n: number) =>
   new Date(n).toLocaleString(locale(), {

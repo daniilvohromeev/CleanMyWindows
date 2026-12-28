@@ -2537,4 +2537,8 @@ export const en: Record<string, string> = {
     "No usable revisions found. Check the file in your editor. Automatic reset is unavailable.",
   "Проверьте параметры в самой программе. Без подтверждённой копии сброс недоступен.":
     "Check settings in the application. A verified backup is required for a reset.",
+  "На ПК": "On PC",
+  "Папки нескольких аккаунтов пересекаются. Доступен только просмотр, локальные копии защищены.":
+    "The folders of multiple accounts overlap. This view is read-only and local copies are protected.",
+  "Общая папка, только чтение": "Shared folder, read-only",
 };

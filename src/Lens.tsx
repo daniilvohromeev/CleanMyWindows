@@ -1277,9 +1277,18 @@ export function PersonalLens({
           <footer>
             <div>
               <b>
-                {tr("Выбрано ")}
-                {selection.selected.size}{" "}
-                <span className="readout">{size(total)}</span>
+                {selection.selected.size ? (
+                  <>
+                    {tr("Выбрано ")}
+                    {selection.selected.size}{" "}
+                    <span className="readout">
+                      {cloud ? tr("На ПК ") : ""}
+                      {size(total)}
+                    </span>
+                  </>
+                ) : (
+                  tr("Ничего не выбрано")
+                )}
               </b>
               {selection.selected.size > 0 && (
                 <button className="link" onClick={clear}>

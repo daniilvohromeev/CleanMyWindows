@@ -14,6 +14,7 @@ export type CloudAccount = {
   name: string;
   available: boolean;
   active?: boolean;
+  ambiguous?: boolean;
   manual: boolean;
   release: boolean;
 };
@@ -180,11 +181,13 @@ export function CloudSources({
                   <small>
                     {!a.available
                       ? tr("Недоступно")
-                      : a.active === false
-                        ? tr("Клиент не запущен")
-                        : a.release
-                          ? tr("Можно освободить место")
-                          : tr("Только чтение")}
+                      : a.ambiguous
+                        ? tr("Общая папка, только чтение")
+                        : a.active === false
+                          ? tr("Клиент не запущен")
+                          : a.release
+                            ? tr("Можно освободить место")
+                            : tr("Только чтение")}
                   </small>
                   {a.id === current?.id ? (
                     <Check size={17} />

@@ -17,6 +17,8 @@ pub struct CloudInfo {
     pub account: String,
     pub provider: String,
     pub local_bytes: Option<u64>,
+    #[serde(skip)]
+    pub(crate) placeholder_id: Option<(i64, i64)>,
 }
 
 #[derive(Clone, Copy)]
@@ -64,7 +66,10 @@ fn attrs(p: &Path) -> Option<Attr> {
     };
     let path: Vec<_> = p.as_os_str().encode_wide().chain(Some(0)).collect();
     // No wildcards: p is an existing entry in an enumerated sync root.
-    if p.to_string_lossy().contains(['*', '?']) {
+    if p.to_string_lossy()
+        .trim_start_matches(r"\\?\")
+        .contains(['*', '?'])
+    {
         return None;
     }
     unsafe {
@@ -218,7 +223,7 @@ pub fn list(
                     receipt::resident(&p)
                 };
                 let label = if label == "local" {
-                    if resident.is_none_or(|v| v == 0) {
+                    if resident.is_none_or(|(bytes, _)| bytes == 0) {
                         "unknown"
                     } else if account.release {
                         "local"
@@ -240,7 +245,8 @@ pub fn list(
                         status: label.into(),
                         account: account.id.clone(),
                         provider: account.provider.to_owned(),
-                        local_bytes: resident,
+                        local_bytes: resident.map(|(bytes, _)| bytes),
+                        placeholder_id: resident.map(|(_, id)| id),
                     }),
                     id: format!("{epoch}-{}", out.checked),
                     path: p,

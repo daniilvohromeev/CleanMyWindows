@@ -3,7 +3,7 @@ import {
   call,
   kinds,
   size,
-  sum,
+  releaseBytes,
   type Item,
   type Outcome,
   type Report,
@@ -156,7 +156,9 @@ export function fileResults(items: Item[], result?: Outcome): Detail[] {
       : pending.has(i.id)
         ? "pending"
         : (result?.errors?.[i.id] ?? "busy"),
-    bytes: result?.confirmed?.[i.id] ?? i.size,
+    bytes:
+      result?.confirmed?.[i.id] ??
+      (i.kind === "cloud" ? (i.cloud?.local_bytes ?? 0) : i.size),
   }));
 }
 export function operationStats(e: Operation) {
@@ -267,7 +269,8 @@ export function useActivity() {
       ...facts,
       code: facts?.code ?? operationCode(title, source),
     };
-    if (requested != null) pending.current.set(id, entry);
+    if (requested != null && entry.rows?.some((r) => r.status === "pending"))
+      pending.current.set(id, entry);
     summarize((old) => include(old, entry));
     setLog((prev) => recent([entry, ...prev], days));
     return id;
@@ -306,15 +309,24 @@ export function useActivity() {
   };
 }
 
-type CloudJob = { id: string; items: Item[]; result: Outcome; started: number };
+type CloudJob = {
+  id: string;
+  items: Item[];
+  result: Outcome;
+  started: number;
+  source: SourceLog;
+};
+
 export function useCloudReceipts(
   revise: (id: string, patch: Partial<Operation>) => void,
   setReport: React.Dispatch<React.SetStateAction<Report | undefined>>,
-  finish: (detail: string) => void,
+  finish: (detail: string, source: SourceLog) => void,
 ) {
+  const latestFinish = useRef(finish);
+  latestFinish.current = finish;
   const jobs = useRef(new Map<string, CloudJob>());
   const active = useRef(false);
-  const [status, show] = useState<Operation>();
+  const [last, show] = useState<Record<string, Operation>>({});
   async function poll() {
     if (active.current || !jobs.current.size) return;
     active.current = true;
@@ -370,10 +382,11 @@ export function useCloudReceipts(
         );
         const entry: Operation = {
           id,
-          title: "OneDrive",
+          title: job.source.provider,
+          source: job.source,
           t: job.started,
           detail: "",
-          requested: sum(job.items),
+          requested: releaseBytes(job.items),
           confirmed: Object.values(result.confirmed ?? {}).reduce(
             (s, n) => s + n,
             0,
@@ -386,10 +399,14 @@ export function useCloudReceipts(
           confirmed: entry.confirmed,
           finished: entry.finished,
         });
-        show((prev) => (prev?.id === id ? entry : prev));
+        show((prev) =>
+          prev[job.source.id]?.id === id
+            ? { ...prev, [job.source.id]: entry }
+            : prev,
+        );
         if (!pending) {
           jobs.current.delete(id);
-          finish(cloudDetail(entry));
+          latestFinish.current(cloudDetail(entry), job.source);
         }
       }
     } finally {
@@ -402,21 +419,32 @@ export function useCloudReceipts(
   }, []);
   function track(id: string, items: Item[], result: Outcome) {
     const started = Date.now();
+    const source: SourceLog = {
+      provider: items[0]?.cloud?.provider ?? "OneDrive",
+      id: items[0]?.cloud?.account ?? "",
+      action: "local",
+    };
     const entry: Operation = {
+      source,
       id,
       t: started,
       title: "OneDrive",
       detail: "",
-      requested: sum(items),
+      requested: releaseBytes(items),
       confirmed: 0,
       rows: compact(fileResults(items, result)),
     };
-    show(entry);
+    show((prev) => ({ ...prev, [source.id]: entry }));
     if (result.pending?.length)
-      jobs.current.set(id, { id, items, result, started });
+      jobs.current.set(id, { id, items, result, started, source });
     return entry;
   }
-  return { status, track, poll, clear: () => show(undefined) };
+  return {
+    forAccount: (id?: string) => (id ? last[id] : undefined),
+    track,
+    poll,
+    clear: () => show({}),
+  };
 }
 export type DiagnosticEvent = { action: string; ok: boolean; ms: number };
 export const exportRow = (r: Detail) => ({

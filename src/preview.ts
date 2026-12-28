@@ -176,13 +176,19 @@ let files: Item[] = list.map(([kind, path, n, g], i) => ({
           root: demoCloud[0].root,
           account: "personal",
           provider: "OneDrive",
-          local_bytes: i < 3 ? n * mb : 0,
+          local_bytes:
+            i === 0 && location.search.includes("smallLocal")
+              ? 512 * mb
+              : i < 3
+                ? n * mb
+                : 0,
           status: ["local", "local", "local", "pinned", "online", "unknown"][i],
         }
       : undefined,
   group: g || null,
   staged: null,
 }));
+const localCopies = new Map<string, Item>();
 let stopped = false;
 const login = sys.startup.map((name, i) => ({
   id: String(i),
@@ -2139,10 +2145,18 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     stopped = true;
     return;
   }
-  if (cmd === "cloud_sources") return demoCloud;
+  if (cmd === "cloud_sources") {
+    if (location.search.includes("overlapCloud")) {
+      for (const entry of demoCloud.slice(0, 2)) {
+        entry.root = demoCloud[0].root;
+        Object.assign(entry, { release: false, ambiguous: true });
+      }
+    }
+    return demoCloud;
+  }
   if (cmd === "cloud_folder") return;
   if (cmd === "cloud_preview")
-    return files.find(
+    return [...localCopies.values()].find(
       (i) =>
         i.id === data.id &&
         i.cloud?.status === "local" &&
@@ -2187,7 +2201,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       const picks = files
         .filter((i) => i.kind === "cloud")
         .map((i) =>
-          sync.id === "personal"
+          sync.id === "personal" && sync.release
             ? i
             : {
                 ...i,
@@ -2205,7 +2219,12 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
                       : i.cloud?.status,
                 },
               },
-        );
+        )
+        .map((item) => {
+          const row = localCopies.get(item.id) ?? (item as Item);
+          localCopies.set(item.id, row);
+          return row;
+        });
       return {
         sync,
         files: picks,
@@ -2345,15 +2364,17 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     };
   }
   if (cmd === "cloud_receipts") {
-    const success = data.ids as string[];
-    const confirmed = Object.fromEntries(
-      files.filter((i) => success.includes(i.id)).map((f) => [f.id, f.size]),
-    );
-    files = files.map((i) =>
-      success.includes(i.id) && i.cloud
-        ? { ...i, cloud: { ...i.cloud, status: "online" } }
-        : i,
-    );
+    const success = data.ids as string[],
+      confirmed: Record<string, number> = {};
+    for (const id of success) {
+      const item = localCopies.get(id);
+      if (!item?.cloud) continue;
+      confirmed[id] = item.cloud.local_bytes ?? 0;
+      localCopies.set(id, {
+        ...item,
+        cloud: { ...item.cloud, status: "online", local_bytes: 0 },
+      });
+    }
     return { success, pending: [], failed: 0, confirmed };
   }
   if (cmd === "apply") {
@@ -2365,11 +2386,14 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         .filter((f) => success.includes(f.id))
         .reduce((n, f) => n + f.size, 0);
     if (data.action === "release") {
-      files = files.map((i) =>
-        success.includes(i.id) && i.cloud
-          ? { ...i, cloud: { ...i.cloud, status: "pending" } }
-          : i,
-      );
+      for (const id of success) {
+        const item = localCopies.get(id);
+        if (item?.cloud)
+          localCopies.set(id, {
+            ...item,
+            cloud: { ...item.cloud, status: "pending" },
+          });
+      }
       return { success: [], failed: 0, pending: success };
     }
     if (

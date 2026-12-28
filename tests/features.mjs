@@ -765,6 +765,58 @@ async function onlineDrive({ page, nav, click, button, snap, sheet, choice }) {
   );
   await snap("cloud-remote-log");
 }
+async function accountOverlap({ page, nav, click, sheet, snap }) {
+  await page.goto(url + "/?overlapCloud");
+  await nav("Облако");
+  await click("Выбрать облачную папку");
+  await sheet.getByText("Общая папка, только чтение").nth(1).waitFor();
+  await sheet
+    .locator(".cloudSource")
+    .filter({ hasText: "OneDrive Рабочий" })
+    .click();
+  await page.getByText(/Папки нескольких аккаунтов/).waitFor();
+  assert.equal(await page.locator(".line.file input").count(), 0);
+  assert.equal(await page.locator("footer .accent").count(), 0);
+  await snap("cloud-overlap");
+}
+async function residentCloud({ page, nav, click, sheet, snap }) {
+  await page.goto(url + "/?smallLocal");
+  await nav("Облако");
+  await click("Сканировать");
+  await page.locator(".line.file input").first().check();
+  await page.locator("footer").getByText("На ПК 512 МБ").waitFor();
+  await click("Карта OneDrive");
+  await page.locator(".lens footer").getByText("На ПК 512 МБ").waitFor();
+  await click("Только в облаке");
+  await sheet.getByText("На ПК 512 МБ").waitFor();
+  await sheet.locator(".accent").click();
+  await click("К списку");
+  await page
+    .locator(".cloudReceipt")
+    .filter({ hasText: "Подтверждено 512 МБ" })
+    .waitFor();
+  await click("Выбрать облачную папку");
+  await sheet
+    .locator(".cloudSource")
+    .filter({ hasText: "OneDrive Рабочий" })
+    .click();
+  await page
+    .locator(".file")
+    .filter({ hasText: "OneDrive Studio" })
+    .first()
+    .waitFor();
+  assert.equal(await page.locator(".cloudReceipt").count(), 0);
+  assert.equal(await page.locator(".line.file:has(.cloudStatus)").count(), 3);
+  await nav("История");
+  await page
+    .locator(".activityRow")
+    .filter({ hasText: "Подтверждено" })
+    .first()
+    .click();
+  assert.match(await sheet.innerText(), /Запрошено 512 МБ/);
+  assert.match(await sheet.innerText(), /Подтверждено 512 МБ/);
+  await snap("cloud-physical");
+}
 async function cloudSources({ page, nav, click, button, snap, sheet, choice }) {
   await nav("Облако");
   await click("Выбрать облачную папку");
@@ -2470,6 +2522,8 @@ const scenarios = [
   mailbox,
   mailEnglish,
   onlineDrive,
+  accountOverlap,
+  residentCloud,
   cloudSources,
   upkeep,
   launchItems,

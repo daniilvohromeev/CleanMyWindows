@@ -174,6 +174,8 @@ import {
 } from "./Glyphs";
 import {
   call,
+  canRelease,
+  releaseBytes,
   category,
   date,
   kinds,
@@ -486,10 +488,21 @@ function App() {
     detail,
     rows,
   ) => record(title, detail, 0, 0, rows, undefined, undefined, source);
-  const receipts = useCloudReceipts(activity.revise, setReport, (detail) => {
-    setDisk(undefined);
-    setToast(detail);
-  });
+  const receipts = useCloudReceipts(
+    activity.revise,
+    setReport,
+    (detail, source) => {
+      setDisk(undefined);
+      if (
+        page === "cloud" &&
+        !online &&
+        !preferences &&
+        rawReport?.sync?.id === source.id
+      )
+        setToast(detail);
+    },
+  );
+  const receipt = receipts.forAccount(rawReport?.sync?.id);
   const last = log.find((e) => historyTitle(e.title) === names.smart);
   const modal = useRef<HTMLDialogElement>(null);
   const notify = (x: unknown) => setToast(String(x));
@@ -1081,7 +1094,7 @@ function App() {
     item.locked || (filter === "installers" && setupMode !== "checked")
       ? true
       : item.kind === "cloud"
-        ? item.cloud?.status !== "local"
+        ? cloudReadOnly || !canRelease(item)
         : !inVault &&
           !!item.group &&
           !selected.has(item.id) &&
@@ -1158,7 +1171,7 @@ function App() {
       ? bulk.length -
         new Set(bulk.filter((i) => i.group).map((i) => i.group)).size
       : isCloud
-        ? bulk.filter((i) => i.cloud?.status === "local").length
+        ? bulk.filter(canRelease).length
         : bulk.length;
   const allMarked =
     bulk.some((i) => selected.has(i.id)) &&
@@ -1174,7 +1187,8 @@ function App() {
         (i.locked || (filter === "installers" && setupMode !== "checked"))
       )
         continue;
-      if (value && i.kind === "cloud" && i.cloud?.status !== "local") continue;
+      if (value && i.kind === "cloud" && (cloudReadOnly || !canRelease(i)))
+        continue;
       if (value && i.group && kept[i.group] === i.id) continue;
       if (value && i.group && !inVault && !selected.has(i.id)) {
         const left = available.get(i.group) || 0;
@@ -1217,7 +1231,7 @@ function App() {
         deleting ? sum(picked.filter((i) => done.has(i.id))) : 0,
         deleting ? done.size : 0,
         fileResults(picked, result),
-        action === "release" ? sum(picked) : undefined,
+        action === "release" ? releaseBytes(picked) : undefined,
         result.volumes,
         action === "release" && report?.sync
           ? {
@@ -1917,7 +1931,15 @@ function App() {
                     : scopeLabel(i)}
           </small>
         )}
-        <b>{size(i.size)}</b>
+        <b
+          title={
+            canRelease(i)
+              ? tr("На ПК ") + size(i.cloud!.local_bytes!)
+              : undefined
+          }
+        >
+          {size(i.size)}
+        </b>
         {(category(i) === "files" || isCloud) && !inVault && (
           <InspectButton item={i} />
         )}
@@ -1997,7 +2019,7 @@ function App() {
               )
             }
             remove={() => confirm(isCloud ? "release" : "delete")}
-            total={sum(picked)}
+            total={isCloud ? releaseBytes(picked) : sum(picked)}
           />
         </>
       );
@@ -2036,13 +2058,7 @@ function App() {
         "  " +
         (report?.sync?.release === false
           ? tr("Только чтение")
-          : tr("Доступно к освобождению") +
-            " " +
-            size(
-              visible
-                .filter((i) => i.cloud?.status === "local")
-                .reduce((n, i) => n + (i.cloud?.local_bytes ?? i.size), 0),
-            )),
+          : tr("Доступно к освобождению") + " " + size(releaseBytes(visible))),
       vault:
         tr("Файлы занимают место до окончательного удаления ") +
         size(sum(items)),
@@ -2122,17 +2138,16 @@ function App() {
           )}
         {isCloud && (
           <>
-            {receipts.status && (
+            {receipt && (
               <button
                 className="link cloudReceipt"
                 onClick={() =>
                   activity.open(
-                    log.find((e) => e.id === receipts.status?.id) ??
-                      receipts.status,
+                    log.find((e) => e.id === receipt?.id) ?? receipt,
                   )
                 }
               >
-                {cloudDetail(receipts.status)}
+                {cloudDetail(receipt)}
                 <ChevronRight size={16} />
               </button>
             )}
@@ -2207,13 +2222,17 @@ function App() {
                 ? tr(
                     "Метка доступа Windows приблизительна. Файлы без даты не попадут в выборку по давности.",
                   )
-                : report?.sync?.release === false
+                : report?.sync?.ambiguous
                   ? tr(
-                      "Доступен просмотр имён и размеров. Статус синхронизации не позволяет освободить копии на этом ПК.",
+                      "Папки нескольких аккаунтов пересекаются. Доступен только просмотр, локальные копии защищены.",
                     )
-                  : tr(
-                      "Освободить можно только синхронизированные локальные копии. Закреплённые файлы и неподтверждённые статусы защищены.",
-                    )}
+                  : report?.sync?.release === false
+                    ? tr(
+                        "Доступен просмотр имён и размеров. Статус синхронизации не позволяет освободить копии на этом ПК.",
+                      )
+                    : tr(
+                        "Освободить можно только синхронизированные локальные копии. Закреплённые файлы и неподтверждённые статусы защищены.",
+                      )}
             </small>
           </>
         )}
@@ -2581,7 +2600,11 @@ function App() {
                       <>
                         {tr("Выбрано ")}
                         {picked.length}{" "}
-                        <span className="readout">{size(sum(picked))}</span>
+                        <span className="readout">
+                          {isCloud
+                            ? tr("На ПК ") + size(releaseBytes(picked))
+                            : size(sum(picked))}
+                        </span>
                       </>
                     ) : (
                       tr("Ничего не выбрано")
@@ -4429,7 +4452,11 @@ function App() {
                       <>
                         {tr("Выбрано ")}
                         {picked.length}{" "}
-                        <span className="readout">{size(sum(picked))}</span>
+                        <span className="readout">
+                          {isCloud
+                            ? tr("На ПК ") + size(releaseBytes(picked))
+                            : size(sum(picked))}
+                        </span>
                       </>
                     ) : (
                       tr("Ничего не выбрано")

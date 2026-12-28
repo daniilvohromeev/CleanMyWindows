@@ -93,10 +93,18 @@ fn sample(path: &Path) -> Option<Sample> {
 fn sample(_: &Path) -> Option<Sample> {
     None
 }
-pub(super) fn resident(path: &Path) -> Option<u64> {
+pub(super) fn resident(path: &Path) -> Option<(u64, (i64, i64))> {
     sample(path)
-        .filter(|s| s.synced && !s.online)
-        .map(|s| s.bytes)
+        .filter(|s| s.synced && !s.online && !s.pinned)
+        .map(|s| (s.bytes, s.id))
+}
+fn reviewed(s: Sample, c: &super::CloudInfo) -> bool {
+    s.bytes > 0
+        && s.synced
+        && !s.online
+        && !s.pinned
+        && c.placeholder_id == Some(s.id)
+        && c.local_bytes == Some(s.bytes)
 }
 pub fn local_preview(i: &Item, rules: &Rules) -> Option<String> {
     let c = i.cloud.as_ref()?;
@@ -110,17 +118,12 @@ pub fn local_preview(i: &Item, rules: &Rules) -> Option<String> {
         return None;
     }
     let before = sample(&i.path)?;
-    if !before.synced
-        || before.online
-        || before.pinned
-        || before.bytes == 0
-        || attrs(&i.path).is_none_or(|a| status(a) != "local")
-    {
+    if !reviewed(before, c) || attrs(&i.path).is_none_or(|a| status(a) != "local") {
         return None;
     }
     let thumb = crate::media::cached_picture(&i.path)?;
     let after = sample(&i.path)?;
-    (before.id == after.id && after.synced && !after.online && unchanged(i, rules)).then_some(thumb)
+    (reviewed(after, c) && unchanged(i, rules)).then_some(thumb)
 }
 fn request(path: &Path) -> bool {
     #[cfg(windows)]
@@ -190,6 +193,9 @@ impl Receipts {
                 let before = sample(&i.path)
                     .filter(|s| s.synced && s.bytes > 0 && !s.pinned && !s.online)
                     .ok_or("unsynced")?;
+                if !i.cloud.as_ref().is_some_and(|c| reviewed(before, c)) {
+                    return Err("changed");
+                }
                 if !request(&i.path) {
                     return Err("busy");
                 }
@@ -267,6 +273,18 @@ mod tests {
             online: false,
             pinned: false,
         };
+        let cloud = super::super::CloudInfo {
+            provider: "OneDrive".into(),
+            account: "one".into(),
+            status: "local".into(),
+            root: "root".into(),
+            local_bytes: Some(155),
+            placeholder_id: Some((1, 9)),
+        };
+        assert!(reviewed(s, &cloud));
+        assert!(!reviewed(Sample { id: (1, 11), ..s }, &cloud));
+        assert!(!reviewed(Sample { bytes: 156, ..s }, &cloud));
+        assert!(!reviewed(Sample { pinned: true, ..s }, &cloud));
         for sample in [
             None,
             Some(s),

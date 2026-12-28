@@ -15,12 +15,13 @@ pub struct Account {
     pub available: bool,
     pub release: bool,
     pub manual: bool,
+    pub ambiguous: bool,
     #[serde(skip)]
     identity: Option<(u64, u64)>,
 }
 fn normalize(path: &Path) -> String {
-    path.to_string_lossy()
-        .to_lowercase()
+    crate::protection::normalized(path)
+        .to_string_lossy()
         .replace('/', "\\")
         .trim_end_matches('\\')
         .to_owned()
@@ -98,6 +99,7 @@ impl Account {
             available,
             manual,
             release: false,
+            ambiguous: false,
             identity,
         }
     }
@@ -117,10 +119,33 @@ fn collect(
     if !local_path(&root) || root.parent().is_none() {
         return;
     }
-    if out.iter().any(|a| normalize(&a.root) == normalize(&root)) {
+    let candidate = Account::build(provider, root, kind, key, false);
+    // Fallback environment aliases and OS registrations are not additional accounts.
+    let specific = provider == "OneDrive" && key.contains('/');
+    if out.iter().any(|a| {
+        a.id == candidate.id
+            || (provider == a.provider
+                && normalize(&a.root) == normalize(&candidate.root)
+                && !specific
+                && (a.kind == kind || kind == "registered" || a.kind == "registered"))
+    }) {
         return;
     }
-    out.push(Account::build(provider, root, kind, key, false));
+    out.push(candidate);
+}
+fn guard_roots(accounts: &mut [Account]) {
+    let roots: Vec<PathBuf> = accounts
+        .iter()
+        .map(|a| crate::protection::normalized(&a.root))
+        .collect();
+    for (i, account) in accounts.iter_mut().enumerate() {
+        account.ambiguous = roots.iter().enumerate().any(|(j, other)| {
+            i != j && (other.starts_with(&roots[i]) || roots[i].starts_with(other))
+        });
+        if account.ambiguous {
+            account.release = false;
+        }
+    }
 }
 #[cfg(windows)]
 fn providers(out: &mut Vec<Account>) {
@@ -243,6 +268,7 @@ pub fn list() -> Vec<Account> {
             && a.available
             && a.active == Some(true);
     }
+    guard_roots(&mut out);
     out.sort_by_key(|a| {
         (
             !a.available,
@@ -284,6 +310,51 @@ pub fn pick(mode: &str) -> Result<Option<Account>, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn overlapping_accounts_are_visible_but_cannot_release_local_data() {
+        let mut out = vec![];
+        let d = tempfile::tempdir().unwrap();
+        let base = d.path().canonicalize().unwrap();
+        let root = base.join("Drive");
+        collect(&mut out, "OneDrive", root.clone(), "personal", "Personal/A");
+        collect(
+            &mut out,
+            "OneDrive",
+            root.clone(),
+            "business",
+            "Business1/B",
+        );
+        collect(&mut out, "OneDrive", root, "registered", "OneDrive");
+        collect(
+            &mut out,
+            "OneDrive",
+            base.join("Drive2"),
+            "business",
+            "Business2/C",
+        );
+        collect(
+            &mut out,
+            "Dropbox",
+            base.join("Drive2/Sub"),
+            "personal",
+            "personal",
+        );
+        collect(
+            &mut out,
+            "OneDrive",
+            base.join("Clean"),
+            "business",
+            "Business3/D",
+        );
+        assert_eq!(out.len(), 5);
+        for a in &mut out {
+            a.release = true;
+        }
+        guard_roots(&mut out);
+        assert!(out[..4].iter().all(|a| a.ambiguous && !a.release));
+        assert!(out.last().is_some_and(|a| !a.ambiguous && a.release));
+        assert_ne!(out[0].id, out[1].id);
+    }
     #[test]
     fn one_inventory_per_root_and_no_name_inference() {
         let mut out = vec![];
