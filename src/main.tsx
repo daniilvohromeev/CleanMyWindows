@@ -2585,6 +2585,8 @@ function App() {
                             : size(sum(picked))}
                         </span>
                       </>
+                    ) : hiddenCount > 0 ? (
+                      tr("Выбор скрыт фильтром")
                     ) : (
                       tr("Ничего не выбрано")
                     )}

@@ -673,10 +673,12 @@ export function Lens({
               <Glyph row={current} />
               <span>
                 <b title={navigationLabel}>{navigationLabel}</b>
-                <small>
-                  {size(current.bytes)}
-                  {tr(" Файлов ")}
-                  {count(current.files)}
+                <small className="factLine">
+                  <span>{size(current.bytes)}</span>
+                  <span>
+                    {tr("Файлов ")}
+                    {count(current.files)}
+                  </span>
                 </small>
               </span>
               {(onDeleted || selection?.branch) && (
@@ -795,12 +797,18 @@ export function Lens({
                 </div>
               )}
             </ScrollBox>
-            <small className="lensTotals">
-              {tr("Объектов ")}
-              {count(items)} {size(total)}
-              {current.skipped
-                ? tr(" Пропущено ") + count(current.skipped)
-                : ""}
+            <small className="lensTotals factLine">
+              <span>
+                {query ? tr("Найдено ") : tr("Объектов ")}
+                {count(items)}
+              </span>
+              {(!!query || pos.offset > 0) && <span>{size(total)}</span>}
+              {current.skipped > 0 && (
+                <span>
+                  {tr("Пропущено ")}
+                  {count(current.skipped)}
+                </span>
+              )}
             </small>
           </div>
         </div>
@@ -977,30 +985,46 @@ export function Lens({
                 <Glyph row={picked} />
                 <div className="lensDetails" role="tooltip" id="lens-details">
                   <b title={picked.name}>{picked.name}</b>
-                  <small>
-                    {size(picked.bytes)} {percent(picked.bytes)}
-                    {picked.folder ? tr(" Файлов ") + count(picked.files) : ""}
-                    {picked.id === -1
-                      ? tr(" Объектов ") + count(picked.files)
-                      : ""}
-                    {picked.skipped
-                      ? tr(" Пропущено ") + count(picked.skipped)
-                      : ""}
-                    {picked.file?.cloud
-                      ? " " +
-                        (
-                          {
-                            pinned: tr("Закреплено"),
-                            local: tr("На этом ПК"),
-                            resident: tr("На ПК, защищён"),
-                            online: tr("Онлайн"),
-                            unknown: tr("Не подтверждено"),
-                            pending: tr("Синхронизация"),
-                          } as Record<string, string>
-                        )[picked.file.cloud.status]
-                      : picked.file && selection?.protectedCopy(picked.file)
-                        ? tr(" Последняя копия")
-                        : ""}
+                  <small className="factLine">
+                    <span>{size(picked.bytes)}</span>
+                    <span>{percent(picked.bytes)}</span>
+                    {picked.id === -1 ? (
+                      <span>
+                        {tr("Объектов ")}
+                        {count(picked.files)}
+                      </span>
+                    ) : (
+                      picked.folder && (
+                        <span>
+                          {tr("Файлов ")}
+                          {count(picked.files)}
+                        </span>
+                      )
+                    )}
+                    {picked.skipped > 0 && (
+                      <span>
+                        {tr("Пропущено ")}
+                        {count(picked.skipped)}
+                      </span>
+                    )}
+                    {picked.file?.cloud ? (
+                      <span>
+                        {
+                          (
+                            {
+                              pinned: tr("Закреплено"),
+                              local: tr("На этом ПК"),
+                              resident: tr("На ПК, защищён"),
+                              online: tr("Онлайн"),
+                              unknown: tr("Не подтверждено"),
+                              pending: tr("Синхронизация"),
+                            } as Record<string, string>
+                          )[picked.file.cloud.status]
+                        }
+                      </span>
+                    ) : picked.file && selection?.protectedCopy(picked.file) ? (
+                      <span>{tr("Последняя копия")}</span>
+                    ) : null}
                   </small>
                 </div>
                 {picked.id !== -1 && (

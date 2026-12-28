@@ -304,6 +304,8 @@ export function Recycle({
               {chosen.length}{" "}
               <span className="readout">{size(bytes(chosen))}</span>
             </>
+          ) : selected.size > 0 ? (
+            tr("Выбор скрыт фильтром")
           ) : (
             tr("Ничего не выбрано")
           )}

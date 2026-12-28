@@ -141,6 +141,7 @@ async function safety({ page, button, click, nav, sheet, snap }) {
   await page.getByRole("checkbox", { name: /ветку Видео/ }).check();
   await click("Установщики");
   assert.ok(await button("Удалить").isDisabled());
+  await page.locator("footer").getByText("Выбор скрыт фильтром").waitFor();
   await snap("hidden");
   await click("Область проверки");
   await snap("coverage");
@@ -957,7 +958,9 @@ async function upgrades({ page, nav, click, choice, sheet, snap }) {
   await click("Проверить");
   await page.locator(".upgradeRow").last().waitFor();
   await click("Свойства Example Editor");
-  await sheet.getByText("3.4.1", { exact: true }).last().waitFor();
+  await sheet.getByRole("button", { name: "Копировать ссылку" }).waitFor();
+  assert.match(await sheet.locator(".versionPair").innerText(), /3\.4\.1/);
+  assert.equal((await sheet.innerText()).match(/3\.4\.1/g)?.length, 1);
   await snap("package-info");
   await click("Готово");
   await click(/Проверить вручную/);
@@ -965,6 +968,17 @@ async function upgrades({ page, nav, click, choice, sheet, snap }) {
   await click("Готово");
   await choice("Сортировка", "По версии");
   await click("Выбрать видимые");
+  const find = page.getByPlaceholder("Поиск программ");
+  await find.fill("Example Editor");
+  await page.getByText("Скрыто фильтром 2").waitFor();
+  await click("Обновить выбранные 1");
+  assert.doesNotMatch(await sheet.innerText(), /Example Viewer|Third App/);
+  await sheet
+    .getByRole("button", { name: "Установить 1", exact: true })
+    .waitFor();
+  await page.keyboard.press("Escape");
+  await sheet.waitFor({ state: "detached" });
+  await find.fill("");
   await click("Обновить выбранные 3");
   await click("Установить 3");
   await sheet.getByRole("button", { name: "Повторить оставшиеся 1" }).waitFor();
@@ -1111,6 +1125,7 @@ async function catalog({ page, nav, click, snap, choice, button, sheet }) {
   assert.ok((await page.locator(".appPublisher").count()) > 4);
   await click("Свойства Figma");
   assert.match(await sheet.innerText(), /Нет истории/);
+  assert.doesNotMatch(await sheet.innerText(), /Общие 0|Пропущено 0/);
   await snap("app-properties");
   assert.ok(
     await sheet

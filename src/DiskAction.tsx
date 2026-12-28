@@ -146,10 +146,14 @@ export function DiskAction({
                 >
                   <b>{entry.path}</b>
                 </button>
-                <small>
-                  {size(entry.item.bytes)}
-                  {tr(" Файлов ")}
-                  {entry.item.files}
+                <small className="factLine">
+                  <span>{size(entry.item.bytes)}</span>
+                  {entry.item.folder && (
+                    <span>
+                      {tr("Файлов ")}
+                      {entry.item.files.toLocaleString(locale())}
+                    </span>
+                  )}
                 </small>
               </div>
               <button
@@ -172,19 +176,19 @@ export function DiskAction({
           {review?.path ?? path}
         </button>
       )}
-      <b>
-        {size(row.bytes)}
+      <b className="factLine">
+        <span>{size(row.bytes)}</span>
         {row.folder && (
-          <>
-            {tr(" Файлов ")}
+          <span>
+            {tr("Файлов ")}
             {row.files.toLocaleString(locale())}
-            {review && (
-              <>
-                {tr(" Папок ")}
-                {review.folders.toLocaleString(locale())}
-              </>
-            )}
-          </>
+          </span>
+        )}
+        {row.folder && review && (
+          <span>
+            {tr("Папок ")}
+            {review.folders.toLocaleString(locale())}
+          </span>
         )}
       </b>
       {!remove && (

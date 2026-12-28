@@ -627,3 +627,15 @@ details[open] > summary > .disclosure {
     max-width: 28%;
   }
 }
+
+.factLine {
+  display: flex;
+  gap: 2px 12px;
+  flex-wrap: wrap;
+  align-items: baseline;
+  font-variant-numeric: tabular-nums;
+}
+.factLine > span {
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}

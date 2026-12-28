@@ -450,7 +450,7 @@ dialog .review {
   max-height: 30vh;
   margin-top: 12px;
 }
-dialog .review small {
+:where(dialog .review) small {
   display: block;
   overflow-wrap: anywhere;
   margin-bottom: 6px;

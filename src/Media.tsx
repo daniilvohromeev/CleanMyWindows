@@ -299,20 +299,23 @@ function Viewer({ view, close }: { view: View; close: () => void }) {
           <b>{leaf(item.path)}</b>
           <small>{item.path}</small>
           {data && !properties && (
-            <small>
-              {size(data.size)}
-              {data.width ? " " + data.width + " × " + data.height : ""}{" "}
-              {new Date(data.modified / 1e6).toLocaleString(locale())}
-              {data.pages
-                ? " " +
-                  tr("Первая страница") +
-                  " " +
-                  tr("из") +
-                  " " +
-                  data.pages
-                : ""}
-              {data.duration ? " " + clock(data.duration) : ""}
-              {data.truncated ? tr(" Показано начало файла") : ""}
+            <small className="factLine">
+              <span>{size(data.size)}</span>
+              {!!data.width && !!data.height && (
+                <span>
+                  {data.width} × {data.height}
+                </span>
+              )}
+              <span>
+                {new Date(data.modified / 1e6).toLocaleString(locale())}
+              </span>
+              {!!data.pages && (
+                <span>
+                  {tr("Первая страница")} {tr("из")} {data.pages}
+                </span>
+              )}
+              {!!data.duration && <span>{clock(data.duration)}</span>}
+              {data.truncated && <span>{tr("Показано начало файла")}</span>}
             </small>
           )}
         </div>
@@ -825,6 +828,8 @@ export function Similar({
               {selected.length}{" "}
               <span className="readout">{size(sum(selected))}</span>
             </>
+          ) : chosen.size > 0 ? (
+            tr("Выбор скрыт фильтром")
           ) : (
             tr("Ничего не выбрано")
           )}

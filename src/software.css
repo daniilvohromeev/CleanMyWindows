@@ -73,11 +73,6 @@
 .installSize {
   margin-block: 14px;
 }
-.installIdentity .gem {
-  width: 44px;
-  height: 44px;
-  margin: 0;
-}
 .osInfo summary {
   cursor: pointer;
   list-style: none;

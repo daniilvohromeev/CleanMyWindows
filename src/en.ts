@@ -265,8 +265,8 @@ export const en: Record<string, string> = {
   "Анализируем весь том": "Analyzing the entire volume",
   Папок: "Folders",
   "Удаление с диска": "Disk deletion",
-  "ПКМ или ⋯ — действия с объектом. Delete — перейти к удалению.":
-    "Right-click or use ⋯ for actions. Press Delete to review removal.",
+  "Правый клик открывает меню. Delete открывает окно удаления.":
+    "Right-click for actions. Press Delete to review removal.",
   "Повторно проверяем связи перед удалением":
     "Rechecking app connections before deletion",
   "Ищем следы удалённых программ": "Looking for leftovers",
@@ -2543,4 +2543,6 @@ export const en: Record<string, string> = {
   "Общая папка, только чтение": "Shared folder, read-only",
   Максимум: "Peak",
   "Локальные модели": "Local models",
+  "Выбор скрыт фильтром": "Selection hidden by filters",
+  "Дней активности": "Active days",
 };

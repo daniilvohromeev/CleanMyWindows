@@ -94,10 +94,16 @@ export function usePackages(rules: Rule[]) {
   return { list: visible, scan, error, checking, checked, install };
 }
 export type Packages = ReturnType<typeof usePackages>;
-export function VersionLine({ upgrade: p }: { upgrade: Upgrade }) {
+export function VersionLine({
+  upgrade: p,
+  showName = true,
+}: {
+  upgrade: Upgrade;
+  showName?: boolean;
+}) {
   return (
     <span className="text">
-      <b>{p.name}</b>
+      {showName && <b>{p.name}</b>}
       <small className="appMeta">
         <span>{p.id}</span>
         <span>{p.source}</span>
@@ -128,7 +134,6 @@ export function PackageScreen({
   const [batch, queue] = useState<Upgrade[]>();
   const [manual, showManual] = useState(false);
   useEffect(() => select(new Set()), [list?.token]);
-  const chosen = (list?.packages ?? []).filter((p) => selected.has(p.id));
   const [query, search] = useState(initial || "");
   const [item, pick] = useState<Upgrade>();
   const [busy, working] = useState(false);
@@ -152,6 +157,11 @@ export function PackageScreen({
         { numeric: true },
       ),
     );
+  // Keep the user's marks across searches, but review only the matching set.
+  const chosen = rows.filter((p) => selected.has(p.id));
+  const hidden =
+    (list?.packages ?? []).filter((p) => selected.has(p.id)).length -
+    chosen.length;
   useEffect(() => more(60), [query]);
   async function install() {
     if (!item || busy) return;
@@ -180,7 +190,12 @@ export function PackageScreen({
       <div className="tools">
         <b>
           {tr("Обновления WinGet")}
-          {list ? " " + list.packages.length : ""}
+          {list && (
+            <>
+              {" "}
+              <span className="quantity">{rows.length}</span>
+            </>
+          )}
         </b>
         {list && (
           <label className="search">
@@ -228,11 +243,22 @@ export function PackageScreen({
         )}
       </small>
       {list && checked && (
-        <small>
-          {tr("Проверено ")}
-          {date(checked)}
-          {tr(" Пропущено ")}
-          {list.skipped}
+        <small className="factLine">
+          <span>
+            {tr("Проверено ")}
+            {date(checked)}
+          </span>
+          {list.skipped > 0 && (
+            <span>
+              {tr("Пропущено ")}
+              {list.skipped}
+            </span>
+          )}
+          {hidden > 0 && (
+            <span>
+              {tr("Скрыто фильтром")} <span className="quantity">{hidden}</span>
+            </span>
+          )}
         </small>
       )}
       <ScrollBox label={tr("Обновления WinGet")}>
@@ -329,8 +355,13 @@ export function PackageScreen({
             disabled={!chosen.length || checking}
             onClick={() => queue(chosen)}
           >
-            {tr("Обновить выбранные")}{" "}
-            <span className="quantity">{chosen.length}</span>
+            {tr("Обновить выбранные")}
+            {!!chosen.length && (
+              <>
+                {" "}
+                <span className="quantity">{chosen.length}</span>
+              </>
+            )}
           </button>
         </footer>
       )}
@@ -475,18 +506,23 @@ function PackageCard({
     <Sheet title={item.name} close={close} wide>
       <div className="line">
         <PackageCheck size={23} />
-        <VersionLine upgrade={item} />
+        <VersionLine upgrade={item} showName={false} />
       </div>
       {details ? (
         <>
-          <p>
-            {details.publisher || tr("Издатель неизвестен")}{" "}
-            {details.bytes
-              ? Math.ceil(details.bytes / 1024 / 1024) + " " + tr("МБ")
-              : tr("Размер неизвестен")}
+          <p className="factLine">
+            <span>{details.publisher || tr("Издатель неизвестен")}</span>
+            <span>
+              {details.bytes
+                ? Math.ceil(details.bytes / 1024 / 1024) + " " + tr("МБ")
+                : tr("Размер неизвестен")}
+            </span>
           </p>
           <p>{details.summary || tr("Описание отсутствует")}</p>
-          {details.release && <p>{details.release}</p>}
+          {details.release &&
+            ![item.name, item.available, details.summary].includes(
+              details.release.trim(),
+            ) && <p>{details.release}</p>}
           {details.url && (
             <div className="line">
               <span className="text">

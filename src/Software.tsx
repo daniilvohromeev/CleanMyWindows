@@ -29,7 +29,6 @@ import { tr, locale } from "./i18n";
 import { ScrollBox, Select } from "./Controls";
 import { Protections, Protect, Sheet } from "./Safety";
 import { Uninstall } from "./Uninstall";
-import { Gem } from "./Scene";
 import {
   appSize,
   vendor,
@@ -252,6 +251,8 @@ export function Applications({
   const checked = roster.rows.filter(
     (a) => selected.has(a.id) && !blocked(a) && a.registered,
   );
+  const shown = new Set(displayed.map((a) => a.id));
+  const hidden = checked.filter((a) => !shown.has(a.id)).length;
   const focused =
     chosen && (roster.rows.find((r) => r.id === chosen.id) ?? chosen);
   const packageUpdate =
@@ -579,6 +580,11 @@ export function Applications({
           {tr("Потеряшки")}
           <ChevronRight size={16} />
         </button>
+        {hidden > 0 && (
+          <small>
+            {tr("Скрыто фильтром")} <span className="quantity">{hidden}</span>
+          </small>
+        )}
         {checked.length ? (
           <button
             className="soft accent"
@@ -708,9 +714,12 @@ export function Applications({
           }
         >
           <div className="line installIdentity">
-            <Gem name="apps" />
+            <AppMark app={focused} />
             <span className="text">
-              <b>{vendor(focused)}</b>
+              <b>
+                {focused.publisher && <>{tr("Издатель")} </>}
+                {vendor(focused)}
+              </b>
               <small>
                 {[focused.source, focused.version, focused.native]
                   .filter(Boolean)
@@ -742,10 +751,23 @@ export function Applications({
                   </div>
                 ))}
               </div>
-              <small>
-                {tr("Файлы")} {focused.footprint.files} {tr("Общие")}{" "}
-                {focused.footprint.shared} {tr("Пропущено ")}
-                {focused.footprint.skipped}
+              <small className="factLine">
+                <span>
+                  {tr("Файлы")}{" "}
+                  {focused.footprint.files.toLocaleString(locale())}
+                </span>
+                {focused.footprint.shared > 0 && (
+                  <span>
+                    {tr("Общие")}{" "}
+                    {focused.footprint.shared.toLocaleString(locale())}
+                  </span>
+                )}
+                {focused.footprint.skipped > 0 && (
+                  <span>
+                    {tr("Пропущено ")}
+                    {focused.footprint.skipped.toLocaleString(locale())}
+                  </span>
+                )}
               </small>
             </>
           ) : (
@@ -757,14 +779,18 @@ export function Applications({
                 : tr("Размер неизвестен")}
             </p>
           )}
-          <p>
-            {tr("Последний замеченный запуск")}{" "}
-            {usage.data[focused.id]?.last
-              ? date(usage.data[focused.id].last) +
-                " " +
-                usage.data[focused.id].days +
-                tr(" дней")
-              : tr("Нет истории")}
+          <p className="factLine">
+            <span>{tr("Последний замеченный запуск")}</span>
+            {usage.data[focused.id]?.last ? (
+              <>
+                <span>{date(usage.data[focused.id].last)}</span>
+                <span>
+                  {tr("Дней активности")} {usage.data[focused.id].days}
+                </span>
+              </>
+            ) : (
+              <span>{tr("Нет истории")}</span>
+            )}
           </p>
           {usage.data[focused.id]?.last > 0 && (
             <small>

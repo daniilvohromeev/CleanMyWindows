@@ -207,10 +207,17 @@ export function GrowthButton({
                 </>
               )}
               {data.partial && (
-                <p className="growthNote">
-                  {tr("Сравнение неполное")} {tr("Пропущено папок")}{" "}
-                  {data.omitted.toLocaleString(locale())} {tr("Лимит снимка")}{" "}
-                  {Number(4096).toLocaleString(locale())}
+                <p className="growthNote factLine">
+                  <span>{tr("Сравнение неполное")}</span>
+                  {data.omitted > 0 && (
+                    <span>
+                      {tr("Пропущено папок")}{" "}
+                      {data.omitted.toLocaleString(locale())}
+                    </span>
+                  )}
+                  <span>
+                    {tr("Лимит снимка")} {Number(4096).toLocaleString(locale())}
+                  </span>
                 </p>
               )}
             </>

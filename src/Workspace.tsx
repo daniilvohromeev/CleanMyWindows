@@ -217,12 +217,14 @@ export function DiskView({
             ? source.root
             : (source?.system === false ? tr("Диск ") : tr("Системный том ")) +
               drive}
-          {!source?.folder && volume?.total
-            ? tr(" Свободно ") +
-              size(volume.free) +
-              tr(" из ") +
-              size(volume.total)
-            : ""}
+          {!source?.folder && volume?.total ? (
+            <span className="readout">
+              {tr(" Свободно ")}
+              {size(volume.free)}
+              {tr(" из ")}
+              {size(volume.total)}
+            </span>
+          ) : null}
         </p>
       </div>
       {!scanning && (
@@ -295,7 +297,7 @@ export function DiskView({
           <div className="diskNotice">
             <small>
               {tr(
-                "ПКМ или ⋯ — действия с объектом. Delete — перейти к удалению.",
+                "Правый клик открывает меню. Delete открывает окно удаления.",
               )}
             </small>
             <button className="link" onClick={openFiles}>
@@ -734,6 +736,8 @@ export function Remnants({
                 {picked.length}{" "}
                 <span className="readout">{size(sum(picked))}</span>
               </>
+            ) : allPicked.length > 0 ? (
+              tr("Выбор скрыт фильтром")
             ) : (
               tr("Ничего не выбрано")
             )}
@@ -791,7 +795,8 @@ export function Remnants({
           </p>
           <b>
             {tr("Выбрано ")}
-            {num(picked.length)} {size(sum(picked))}
+            {num(picked.length)}{" "}
+            <span className="readout">{size(sum(picked))}</span>
           </b>
           <p>
             {tr(

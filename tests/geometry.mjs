@@ -87,8 +87,17 @@ export async function assertStorageRows(page) {
         c = rect(".driveRow > span"),
         d = rect(".driveRow > b"),
         e = rect(".rowMore");
+      const track = el.closest(".scrollBox").querySelector(".scrollTrack");
+      const row = el.getBoundingClientRect();
       return {
         name: el.innerText,
+        trackGap:
+          (track.hidden ? row.right : track.getBoundingClientRect().left) -
+          e.right,
+        insetDelta:
+          (a.left + a.right) / 2 -
+          row.left -
+          (row.right - (e.left + e.right) / 2),
         gaps: [
           b.left - a.right,
           c.left - b.right,
@@ -106,7 +115,10 @@ export async function assertStorageRows(page) {
   assert.ok(rows.length > 1);
   for (const row of rows)
     assert.ok(
-      row.gaps.every((x) => x >= 4) && row.offset < 0.7,
+      row.gaps.every((x) => x >= 4) &&
+        row.offset < 0.7 &&
+        row.trackGap >= -0.15 &&
+        Math.abs(row.insetDelta) < 0.15,
       JSON.stringify(row),
     );
 }
@@ -247,6 +259,17 @@ export async function assertMaterials(page, screen) {
         Math.abs((r.top + r.bottom - p.top - p.bottom) / 2) > 1
       )
         issues.push("link baseline " + el.innerText);
+    }
+    for (const facts of visible(".factLine")) {
+      const blocks = [...facts.children].map((c) => c.getBoundingClientRect());
+      for (let i = 1; i < blocks.length; i++)
+        if (
+          Math.abs(blocks[i - 1].top - blocks[i].top) < 1 &&
+          blocks[i].left - blocks[i - 1].right < 8
+        )
+          issues.push("joined values " + facts.innerText);
+      if (facts.scrollWidth > facts.clientWidth + 1)
+        issues.push("values overflow " + facts.innerText);
     }
     const duplicateRows = visible(".treeBranch:has(.selectExtras)");
     for (const selector of [".branchToggle > small", ".branchToggle > b"]) {
