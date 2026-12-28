@@ -1,9 +1,11 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
+  "pub_date": "2026-12-28T00:00:00.000Z",
+  "notes": "[ru] Обновили дерево файлов и карту диска. В плане уборки сохраняется выбор. Добавили историю по месяцам, обзор связей приложений, подключение облачных дисков и Gmail по запросу, расширение для браузера и отдельный терминал.\n[en] Updated the file tree and disk map. Cleanup plans remember your choices. Added monthly activity, related app components, optional cloud and Gmail connections, a browser extension and a standalone command-line tool.",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.0.0/CleanMyWindows-Setup-x64.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRenZOOGMxZjRLZnozNG5JVldjQnRIZVd6SXVLWS8vU1p5TXZtTzByenRtbzlEQnA5YWNNM1E2eFdYMFF4ZmRQN0JhZUxVbVNBOUhoemo0MUVYaUN0ZG5RQUZoNnVEMWdjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Mzk2MjA3CWZpbGU6Q2xlYW5NeVdpbmRvd3MtU2V0dXAteDY0LmV4ZQl2ZXJzaW9uOjEuMC4wClIxNm8zTndqckI4YW5raGtRMERnN1ZpOGZrMGttMXFCam1QYWFXWHZOWjNISGE1UzNabWk5WkQydXpoUVZ6Qy82U0hlbFFZNy95NEFhQi9mZTU0VENBPT0K"
+      "url": "https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.0/CleanMyWindows-Setup-x64.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRenZOOGMxZjRLZjVZbk1KTFNTT0xpVUc2MCtyQ3huVUQ3N1BMa2NqWVZPb2tpeUhhckJCN0ZpZGIxT2Rqb1lseDlhUUdhZ1d5SUhoWFM0NkRHVWlKeDRWVU1INjN0SGdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDIyNjgyCWZpbGU6Q2xlYW5NeVdpbmRvd3MtU2V0dXAteDY0LmV4ZQl2ZXJzaW9uOjEuMS4wCjJ1K3JkUHdsNFVsTGtaRi9OQTZOTFdkQ0NKVmdjSy9Hb0VQNEt0WXJWSkorTWxpYWdENkVZVjFBRWp2Nk5SM3JLZlNYaWliYXFxTVFmbkJTWHgxREJnPT0K"
     }
   }
 }
