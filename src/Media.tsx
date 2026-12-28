@@ -1,3 +1,4 @@
+import { fileGlyph, typeOf } from "./fileGlyph";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
   ExternalLink,
@@ -8,7 +9,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Eye,
-  File,
   Images,
   ShieldCheck,
   SlidersHorizontal,
@@ -88,6 +88,7 @@ function Viewer({ view, close }: { view: View; close: () => void }) {
   const [properties, details] = useState(!!view.properties);
   const [mediaError, badAudio] = useState(false);
   const item = view.group[index];
+  const FileKind = fileGlyph(item.path);
   const [data, setData] = useState<Preview>();
   const [error, warn] = useState("");
   const move = (by: number) => {
@@ -283,7 +284,7 @@ function Viewer({ view, close }: { view: View; close: () => void }) {
               <pre>{data.text}</pre>
             ) : (
               <>
-                <File size={48} />
+                <FileKind size={48} />
                 <p>
                   {tr(
                     data.message ??
@@ -893,22 +894,6 @@ export const clearLimits: Limits = {
   days: "",
   selected: false,
 };
-export function typeOf(file: Item) {
-  const ext = file.path.split(".").at(-1)?.toLowerCase() || "";
-  if (
-    /^(jpg|jpeg|png|bmp|heic|heif|dng|cr2|nef|arw|rw2|gif|webp|tif|tiff|raw|avif)$/.test(
-      ext,
-    )
-  )
-    return "image";
-  if (/^(wmv|mp4|mov|avi|mkv|webm|m4v)$/.test(ext)) return "video";
-  if (/^(mp3|wav|flac|m4a|ogg|aac)$/.test(ext)) return "audio";
-  if (/^(zip|rar|gz|7z|tar|bz2|xz)$/.test(ext)) return "archive";
-  if (/^(exe|msi|msix|msixbundle|appx)$/.test(ext)) return "installer";
-  if (/^(doc|docx|pdf|xls|xlsx|pptx|rtf|txt|odt|md|csv)$/.test(ext))
-    return "doc";
-  return "other";
-}
 export function allowedBy(file: Item, l: Limits) {
   return (
     (l.type === "all" || l.type === typeOf(file)) &&

@@ -1,3 +1,4 @@
+import { fileGlyph } from "./fileGlyph";
 import { version as appVersion } from "../package.json";
 import {
   Preferences,
@@ -82,7 +83,6 @@ import {
   type Comparison,
   clearLimits,
   allowedBy,
-  typeOf,
   FileFilters,
   InspectButton,
 } from "./Media";
@@ -117,7 +117,7 @@ import { createRoot } from "react-dom/client";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
-  Play,
+  Motion,
   Languages,
   CircleDot,
   Cloud,
@@ -147,10 +147,7 @@ import {
   ArrowUpRight,
   Copy,
   File,
-  FileVideo,
   FileArchive,
-  FileImage,
-  Music,
   Clock3,
   Monitor,
   Layers,
@@ -1859,27 +1856,7 @@ function App() {
     );
   }
   function fileRow(i: Item) {
-    const ByExtension = (
-      {
-        image: FileImage,
-        video: FileVideo,
-        archive: FileArchive,
-        audio: Music,
-        doc: FileText,
-        installer: Download,
-      } as Record<string, Glyph>
-    )[typeOf(i)];
-    const I =
-      ByExtension ??
-      (i.group
-        ? Copy
-        : i.kind === "videos"
-          ? FileVideo
-          : i.kind === "downloads"
-            ? Download
-            : i.kind === "logs"
-              ? FileText
-              : File);
+    const I = fileGlyph(i.path, i.kind === "logs" ? FileText : File);
     return (
       <div
         className={"line file" + (protectedCopy(i) ? " kept" : "")}
@@ -1913,7 +1890,7 @@ function App() {
               onChange={(e) => mark([i], e.target.checked)}
             />
           )}
-          <I size={20} style={iconTint(i.group ? "#c6a9ff" : "#8accff")} />
+          <I size={20} />
           <div className="text">
             <b>{filename(i)}</b>
             <small title={i.path}>{i.path}</small>
@@ -3675,7 +3652,7 @@ function App() {
                   />,
                 )}
                 {line(
-                  Play,
+                  Motion,
                   tr("Анимации"),
                   tr("Движение иллюстрации и переходы"),
                   <input

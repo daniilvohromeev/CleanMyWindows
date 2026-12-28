@@ -1,3 +1,4 @@
+import { fileGlyph } from "./fileGlyph";
 import { HelpLink } from "./Help";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { call, date, size, preview } from "./api";
@@ -12,12 +13,6 @@ import {
   Search,
   ArrowUpRight,
   TrashRed,
-  File,
-  FileImage,
-  FileVideo,
-  Music,
-  FileArchive,
-  FileText,
   Info,
 } from "./Glyphs";
 import { FolderGlyph } from "./StorageArt";
@@ -447,18 +442,7 @@ export function Accounts({
 }
 function TypeIcon({ row }: { row: DriveFile }) {
   if (row.folder) return <FolderGlyph size={23} />;
-  const ext = row.name.split(".").at(-1)?.toLowerCase() ?? "";
-  const Icon = /^(png|jpg|jpeg|gif|webp|heic|tiff)$/.test(ext)
-    ? FileImage
-    : /^(mov|mkv|avi|mp4|wmv)$/.test(ext)
-      ? FileVideo
-      : /^(wav|mp3|ogg|flac)$/.test(ext)
-        ? Music
-        : /^(zip|rar|7z|gz)$/.test(ext)
-          ? FileArchive
-          : /^(pdf|txt|docx|doc)$/.test(ext)
-            ? FileText
-            : File;
+  const Icon = fileGlyph(row.name);
   return <Icon size={21} />;
 }
 function modified(row: DriveFile) {

@@ -8,11 +8,12 @@ import {
   type ClockKey,
   type Setup,
 } from "./fileFacts";
-import { InspectButton, Keep, Look, Thumbnail, typeOf } from "./Media";
+import { fileGlyph, typeOf } from "./fileGlyph";
+import { InspectButton, Keep, Look, Thumbnail } from "./Media";
 import { useContext } from "react";
 import { Protect } from "./Safety";
 import { useMemo, useState, useId, type KeyboardEvent } from "react";
-import { ChevronRight, Copy, File, LockKeyhole } from "./Glyphs";
+import { ChevronRight, Copy, LockKeyhole } from "./Glyphs";
 import { kinds, size, sum, type Item } from "./api";
 import { locale, tr, fileCount } from "./i18n";
 import "./fileTree.css";
@@ -220,6 +221,7 @@ function TreeLevel<T extends Entry>({
         const toggle = () =>
           setChanges((prev) => new Map(prev).set(g.key, !open));
         const first = g.files[0];
+        const GroupFile = g.duplicate ? fileGlyph(first.path, Copy) : Copy;
         const lost = "app" in first;
         const pinned =
           "group" in first && first.group
@@ -301,7 +303,7 @@ function TreeLevel<T extends Entry>({
                       <Thumbnail item={first} />
                     </span>
                   ) : (
-                    <Copy className="treeFolder" size={20} />
+                    <GroupFile className="treeFolder" size={20} />
                   )
                 ) : (
                   <FolderGlyph open={!!open} size={22} />
@@ -370,7 +372,7 @@ function TreeLevel<T extends Entry>({
       })}
       {leaves.slice(0, Math.max(0, limit - rows.length)).map((f) => {
         const kept = !!blocked?.(f);
-        const Icon = "group" in f && f.group ? Copy : File;
+        const Icon = fileGlyph(f.path);
         const info =
           "app" in f
             ? tr(f.reason)

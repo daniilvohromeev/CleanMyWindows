@@ -1,15 +1,9 @@
+import { fileGlyph } from "./fileGlyph";
 import { useEffect, useRef, useState } from "react";
 import { call, size, date, type Outcome } from "./api";
 import { tr, locale } from "./i18n";
 import { DriveGlyph, FolderGlyph } from "./StorageArt";
-import {
-  CheckCircle2,
-  File,
-  RefreshCw,
-  Search,
-  Trash2,
-  AlertCircle,
-} from "./Glyphs";
+import { CheckCircle2, RefreshCw, Search, Trash2, AlertCircle } from "./Glyphs";
 import { Sheet } from "./Safety";
 import { ScrollBox } from "./Controls";
 
@@ -23,6 +17,11 @@ type Deleted = {
   bytes: number;
   folder: boolean;
 };
+function BinItemIcon({ item }: { item: Deleted }) {
+  if (item.folder) return <FolderGlyph />;
+  const Icon = fileGlyph(item.name);
+  return <Icon size={20} />;
+}
 type Review = { rows: Deleted[]; skipped: number };
 const bytes = (rows: { bytes: number }[]) =>
   rows.reduce((n, r) => n + r.bytes, 0);
@@ -245,7 +244,7 @@ export function Recycle({
                   disabled={busy}
                   aria-label={route(f)}
                 />
-                {f.folder ? <FolderGlyph /> : <File size={20} />}
+                <BinItemIcon item={f} />
                 <span className="text">
                   <b>{f.name}</b>
                   <small>{f.source}</small>

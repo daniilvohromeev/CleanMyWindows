@@ -658,6 +658,14 @@ const symbols = {
       {bar("M16 3V19M9 12L16 19L23 12", 3.9, "cobalt")}
     </>
   ),
+  Motion: (
+    <>
+      {form(panel(2, 4, 21, 17, 4), "navy")}
+      {form(panel(6, 8, 21, 17, 4), "cobalt")}
+      {form(panel(10, 12, 20, 16, 3.5), "pearl")}
+      {mark("M14 17H26M14 21H21", 2, "#1d619e")}
+    </>
+  ),
   Play: form("M7 5Q7 1 11 3L28 13Q31 15 28 17L11 27Q7 29 7 25Z", "jade"),
   Camera: (
     <>
@@ -987,6 +995,7 @@ export const Package = glyph("Package");
 export const PackageCheck = glyph("PackageCheck");
 export const PackageMinus = glyph("PackageMinus");
 export const PackageSearch = glyph("PackageSearch");
+export const Motion = glyph("Motion");
 export const Play = glyph("Play");
 export const Plug = glyph("Plug");
 export const Power = glyph("Power");

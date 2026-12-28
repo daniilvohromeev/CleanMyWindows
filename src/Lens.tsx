@@ -1,3 +1,4 @@
+import { fileGlyph } from "./fileGlyph";
 import { DiskUsage } from "./DiskUsage";
 import { useActions } from "./Actions";
 import { ListChecks, Cloud } from "./Glyphs";
@@ -29,11 +30,6 @@ import {
   ExternalLink,
   Search,
   Copy,
-  File,
-  FileArchive,
-  FileVideo,
-  FileImage,
-  Music,
   Ellipsis,
   Check,
   X,
@@ -78,16 +74,7 @@ const limit = 14;
 function Glyph({ row }: { row: Row }) {
   if (row.id === -1) return <Ellipsis />;
   if (!row.folder) {
-    const ext = row.name.split(".").at(-1)?.toLowerCase();
-    const I = ext?.match(/^(zip|rar|7z|gz)$/)
-      ? FileArchive
-      : ext?.match(/^(mov|avi|mkv|mp4)$/)
-        ? FileVideo
-        : ext?.match(/^(jpg|png|heic|gif|webp|raw|psd)$/)
-          ? FileImage
-          : ext?.match(/^(mp3|wav|flac)$/)
-            ? Music
-            : File;
+    const I = fileGlyph(row.name);
     return <I className="lensFile" />;
   }
   return <FolderGlyph className="lensFolder" />;

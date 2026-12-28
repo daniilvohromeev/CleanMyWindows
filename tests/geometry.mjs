@@ -248,6 +248,21 @@ export async function assertMaterials(page, screen) {
       )
         issues.push("link baseline " + el.innerText);
     }
+    const duplicateRows = visible(".treeBranch:has(.selectExtras)");
+    for (const selector of [".branchToggle > small", ".branchToggle > b"]) {
+      const edges = duplicateRows.map(
+        (row) => row.querySelector(selector).getBoundingClientRect().right,
+      );
+      if (edges.some((x) => Math.abs(x - edges[0]) > 0.15))
+        issues.push("misaligned duplicate columns " + selector);
+    }
+    for (const el of visible(".settingsGroup .line, .line.utilityRow")) {
+      if (
+        getComputedStyle(el).boxShadow !== "none" &&
+        !el.matches(":focus-within,:hover")
+      )
+        issues.push("extra row divider " + el.className);
+    }
     for (const row of visible(".appMeta")) {
       const first = row.firstElementChild;
       if (

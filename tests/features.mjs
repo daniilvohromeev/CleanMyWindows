@@ -315,12 +315,32 @@ async function pinPriority({ page, nav, click, choice, snap }) {
       has: page.locator(".treeBranch").filter({ hasText: "Архив.zip" }),
     })
     .first();
+  await box.locator(".treeLeaf").first().waitFor();
+  assert.equal(await box.locator('[data-glyph="FileArchive"]').count(), 3);
+  assert.ok(
+    (await page
+      .locator('.treeLeaf:has-text(".psd") [data-glyph="FileImage"]')
+      .count()) > 0,
+  );
   const pick = box.locator('.keepButton[aria-label*="Downloads"]');
   await pick.click();
   await choice("Какую копию оставить", "Оставить в документах");
   assert.ok(await pick.evaluate((el) => el.classList.contains("active")));
+  const edges = () =>
+    box
+      .locator(".branchToggle > small, .branchToggle > b")
+      .evaluateAll((nodes) =>
+        nodes.map((n) => n.getBoundingClientRect().right),
+      );
+  const before = await edges();
+  assert.equal(before.length, 2);
   await box.locator(".selectExtras").click();
   assert.equal(await box.locator(".treeLeaf input:checked").count(), 1);
+  assert.deepEqual(
+    await edges(),
+    before,
+    "Changing the group action moved the count or total",
+  );
   assert.equal(
     await box.locator('.treeLeaf input[aria-label*="Downloads"]').isChecked(),
     false,
