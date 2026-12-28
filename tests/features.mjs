@@ -144,6 +144,32 @@ async function safety({ page, button, click, nav, sheet, snap }) {
   await snap("hidden");
   await click("Область проверки");
   await snap("coverage");
+  const totals = await sheet
+    .locator(".scopeTable tr")
+    .evaluateAll((rows) =>
+      rows
+        .slice(1)
+        .reduce(
+          (s, r) =>
+            s.map(
+              (v, i) =>
+                v + Number(r.cells[i + 1].textContent.replace(/\s/g, "")),
+            ),
+          [0, 0],
+        ),
+    );
+  const summary = await sheet
+    .locator(".scanFigures")
+    .first()
+    .locator("b")
+    .allTextContents();
+  assert.deepEqual(
+    totals,
+    summary.slice(0, 2).map((s) => Number(s.replace(/\s/g, ""))),
+  );
+  assert.doesNotMatch(await sheet.innerText(), /Google Chrome/);
+  assert.doesNotMatch(await sheet.innerText(), /Пропущено 0|Исключено 0/);
+  await sheet.getByRole("columnheader", { name: "Проверено" }).waitFor();
   await click("Готово");
   await click("Все файлы");
   await click(/Добавить в исключения .*Videos$/);
@@ -829,6 +855,45 @@ async function upgrades({ page, nav, click, choice, sheet, snap }) {
     .getByText(/Example.Editor 3.4.1/)
     .waitFor();
 }
+async function appReturn({ page, nav, click, button, choice, field, snap }) {
+  await page.goto(url + "/?similar-owner");
+  await nav("Приложения");
+  await button("Свойства Photos").waitFor();
+  await choice("Сортировка", "По имени");
+  await page.getByPlaceholder("Поиск программ").fill("Figma");
+  await page
+    .getByRole("checkbox", { name: "В очередь Figma", exact: true })
+    .check();
+  await click("Свойства Figma");
+  await click("Проверить остатки");
+  await click("Начать поиск");
+  await page
+    .getByText("Для этой программы подходящих остатков не найдено")
+    .waitFor();
+  assert.equal(await page.locator(".orphan").count(), 0);
+  assert.equal(await button(/Прежние установки/).count(), 0);
+  await snap("focused-leftovers");
+  await click("Все программы");
+  await page.locator(".orphan").filter({ hasText: "Figma Legacy" }).waitFor();
+  await click("К программам");
+  await button("Свойства Figma").waitFor();
+  await page.locator(".appRow input:checked").waitFor();
+  assert.equal(
+    await page.getByPlaceholder("Поиск программ").inputValue(),
+    "Figma",
+  );
+  assert.equal(await field("Сортировка").innerText(), "По имени");
+  assert.equal(await page.locator(".appRow").count(), 1);
+  await snap("restored-apps");
+  await page.getByPlaceholder("Поиск программ").fill("");
+  await choice("Источник", "Steam");
+  await click("Свойства Slay the Spire II");
+  await click("Проверить остатки");
+  await click("К программам");
+  await button("Свойства Slay the Spire II").waitFor();
+  assert.equal(await field("Источник").innerText(), "Steam");
+  assert.equal(await page.locator(".appRow").count(), 1);
+}
 async function catalog({ page, nav, click, snap, choice, button, sheet }) {
   await nav("Приложения");
   await button("Свойства Photos").waitFor();
@@ -925,6 +990,8 @@ async function operation({ page, nav, click, sheet, snap, choice }) {
   await page.locator(".activityRow").first().click();
   assert.match(await sheet.innerText(), /Подтверждено [1-9]/);
   await snap("operation");
+  assert.doesNotMatch(await sheet.innerText(), /[a-f0-9]{8}-[a-f0-9]{4}-/i);
+  assert.equal(await sheet.getByRole("combobox").count(), 0);
   await click("Экспорт отчёта");
   const report = JSON.parse(await sheet.locator("pre").innerText());
   assert.equal(report.rows[0].status, "ok");
@@ -1026,6 +1093,27 @@ async function continuation({ page, click, sheet, snap }) {
   await click("Смотреть");
   assert.equal(await page.locator(".scanLimit").count(), 0);
   assert.equal(await page.locator(".file").count(), count);
+}
+async function continueViews({ page, nav, click, snap, sheet }) {
+  await page.goto(url + "/?partial=1");
+  await click("Сканировать");
+  await page.locator(".complete").waitFor();
+  await click(/План действий/);
+  await sheet.getByRole("button", { name: "Продолжить проверку" }).click();
+  await page.locator(".complete").waitFor();
+  await page.locator(".scanLimit").waitFor({ state: "detached" });
+  await page.goto(url + "/?partial=2");
+  await click("Сканировать");
+  await page.locator(".complete").waitFor();
+  await nav("Мои файлы");
+  await click("Карта");
+  await snap("partial-file-map");
+  await click("Продолжить проверку");
+  await page.locator(".lens").waitFor();
+  await page.getByText("Неполный результат").waitFor({ state: "detached" });
+  await click("К списку");
+  await click("К сводке");
+  await page.locator(".complete").waitFor();
 }
 async function draft({ page, click, sheet }) {
   await click("Сканировать");
@@ -2160,6 +2248,14 @@ async function shortcuts({ page, nav, click, snap, button }) {
   await search.fill("Windows");
   await button("В Windows Центр обновления Windows").waitFor();
   await snap("tool-search");
+  assert.ok(
+    await page.locator(".utilityHeading .search").evaluate((el) => {
+      const host = el.getBoundingClientRect(),
+        clear = el.querySelector("button").getBoundingClientRect(),
+        icon = el.querySelector(":scope>svg").getBoundingClientRect();
+      return Math.abs(icon.left - host.left - (host.right - clear.right)) <= 2;
+    }),
+  );
 }
 async function keyboard({ page, nav, click, sheet, button, snap }) {
   await nav("Мои файлы");
@@ -2239,11 +2335,13 @@ const scenarios = [
   growth,
   surfaces,
   upgrades,
+  appReturn,
   catalog,
   operation,
   traceSelection,
   scope,
   continuation,
+  continueViews,
   draft,
   care,
   permissions,

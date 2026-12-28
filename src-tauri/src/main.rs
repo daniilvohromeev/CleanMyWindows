@@ -43,6 +43,7 @@ struct Store {
     measurements: Mutex<software::Measurements>,
     products: Mutex<()>,
     files: Mutex<Vec<Item>>,
+    continuation: Mutex<cleanup::Continuation>,
     roots: Mutex<Vec<Root>>,
     receipts: Mutex<cloud::receipt::Receipts>,
     cloud_roots: Mutex<Vec<cloud::accounts::Account>>,
@@ -375,7 +376,8 @@ async fn analyze(
             .scan
             .start(scope == "smart", quick.unwrap_or_default());
         let rules = state.exclusions()?;
-        let limit = batch_limit(previous, current.len());
+        let mut continuation = state.continuation.try_lock().map_err(|_| busy())?;
+        let limit = continuation.next(&scope, target.as_deref(), previous)?;
         let mut allowed = state.roots.try_lock().map_err(|_| busy())?;
         if scope == "cloud" {
             let selected = cloud::accounts::resolve(
@@ -395,6 +397,7 @@ async fn analyze(
             *state.scope.try_lock().map_err(|_| busy())? = None;
             state.scanned_cleanup.store(false, Ordering::Relaxed);
             *current = result.files.clone();
+            continuation.remember(&scope, &result);
             return Ok(result);
         }
         if !matches!(scope.as_str(), "smart" | "clean" | "privacy" | "files") {
@@ -431,6 +434,7 @@ async fn analyze(
             Ordering::Relaxed,
         );
         *current = report.files.clone();
+        continuation.remember(&scope, &report);
         if let Some(run) = shared {
             run.finish(report.checked)
         }

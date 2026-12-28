@@ -126,3 +126,51 @@
   text-align: end;
   font-variant-numeric: tabular-nums;
 }
+
+.utilityHeading .search {
+  width: clamp(240px, 32%, 320px);
+}
+.scroll .line.utilityRow {
+  gap: 10px;
+  padding-block: 0;
+}
+.utilityHeading .search input {
+  flex: 1;
+  min-width: 0;
+  width: auto;
+}
+.utilityHeading .search button {
+  flex: none;
+}
+.utilityAction {
+  flex: 1;
+  min-width: 0;
+  gap: 14px;
+  min-height: 60px;
+  align-self: stretch;
+  padding-block: 10px;
+  text-align: left;
+  justify-content: flex-start;
+  border-radius: 8px;
+}
+.utilityAction > svg {
+  flex: none;
+}
+.utilityAction .text {
+  flex: 1;
+}
+.utilityVerb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ice);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.utilityAction:active:not(:disabled) {
+  transform: none;
+}
+.line.utilityRow:has(.utilityAction:hover) {
+  background: var(--hover);
+}

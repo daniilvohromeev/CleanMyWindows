@@ -189,7 +189,12 @@ import {
 import { MonitorArt, Gem, paint, RailIcon } from "./Scene";
 import { useTheme, themes } from "./theme";
 import { Select, ScrollBox } from "./Controls";
-import { Applications, Components, UsageSettings } from "./Software";
+import {
+  Applications,
+  Components,
+  UsageSettings,
+  type CatalogView,
+} from "./Software";
 import { useObservations } from "./appCenter";
 import { Uninstall } from "./Uninstall";
 import { type Product } from "./api";
@@ -427,6 +432,8 @@ function App() {
   }
   const clearProgress = () => setProgress([0, ""]);
   const [owner, setOwner] = useState("");
+  const [fromApps, setFromApps] = useState<CatalogView>();
+  const [catalogView, resumeCatalog] = useState<CatalogView>();
   const [revision, invalidate] = useState(0);
   const [uninstall, setUninstall] = useState<Product>();
   const [favs, setFavs] = useState<string[]>(() =>
@@ -741,6 +748,8 @@ function App() {
     shortcut("");
     setAppTab("installed");
     setOwner("");
+    setFromApps(undefined);
+    resumeCatalog(undefined);
     setMapView(false);
     setMode("overview");
     setHome(k === "smart");
@@ -769,8 +778,11 @@ function App() {
       });
       return;
     }
+    const module = previous ? scope : page;
+    const age = previous ? (report?.days ?? days) : days;
+    if (previous && plan) showPlan(false);
     const disabled =
-      page === "smart"
+      module === "smart"
         ? previous
           ? (report?.disabled ?? [])
           : (blocked[profileKey] ?? [])
@@ -781,19 +793,20 @@ function App() {
     setToast("");
     if (page === "smart") {
       if (!disabled.includes("speed")) void info();
-      if (checkUpdates && !disabled.includes("apps")) void packages.scan();
+      if (!previous && checkUpdates && !disabled.includes("apps"))
+        void packages.scan();
     }
     try {
       const result = await call<Report>("analyze", {
-        days,
-        scope: page,
-        quick: page === "smart" && (previous ? report?.quick : quick),
+        days: age,
+        scope: module,
+        quick: module === "smart" && (previous ? report?.quick : quick),
         disabled,
         previous,
         target:
-          page === "files"
+          module === "files"
             ? location?.id
-            : page === "cloud"
+            : module === "cloud"
               ? (cloudId ?? report?.sync?.id)
               : null,
       });
@@ -803,9 +816,9 @@ function App() {
       draft.reset();
       chooseCopy({});
       setStrategy("custom");
-      if (page === "files" || page === "smart")
+      if (module === "files" || module === "smart")
         setFileSource(result.source ?? undefined);
-      if (page === "smart")
+      if (module === "smart")
         addTask(
           new Set(
             ["clean", "privacy"].filter(
@@ -820,14 +833,14 @@ function App() {
       setOverview(page === "smart");
       totalLost(undefined);
       setSeries(undefined);
-      setReport(result);
+      setReport({ ...result, days: age });
       markScan(Date.now());
       signal();
       setMapView(showMap);
-      setScope(page);
+      setScope(module);
       setHome(false);
       record(
-        names[page],
+        names[module],
         result.checked.toLocaleString(locale()) + tr(" файлов проверено"),
         0,
         0,
@@ -840,7 +853,7 @@ function App() {
         undefined,
         undefined,
         {
-          code: page === "smart" ? "smart" : "scan",
+          code: module === "smart" ? "smart" : "scan",
           elapsed: performance.now() - start,
         },
       );
@@ -1346,7 +1359,7 @@ function App() {
         report &&
         filter !== "lost" &&
         ["files", "smart", "clean", "privacy", "cloud"].includes(section) && (
-          <CoverageButton report={report} />
+          <CoverageButton report={report} section={section} />
         )}
       {section === "cloud" && known && (
         <>
@@ -1419,7 +1432,7 @@ function App() {
       <I size={22} style={iconTint(color)} />
       <div className="text">
         <b>{name}</b>
-        <small>{sub}</small>
+        {sub && <small>{sub}</small>}
       </div>
       {right}
     </div>
@@ -1756,7 +1769,7 @@ function App() {
         {!scanning && report && (
           <ScanLimit
             report={report}
-            more={() => scan(false, null, report.files.length)}
+            more={() => scan(false, null, report.limit ?? report.files.length)}
           />
         )}
         {!scanning &&
@@ -1915,11 +1928,22 @@ function App() {
                 {isCloud
                   ? tr("Логический размер файлов")
                   : report.limited
-                    ? tr("Показаны первые 100 000 записей проверки")
+                    ? tr("Неполный результат")
                     : tr("Карта личных папок")}{" "}
                 {size(sum(isCloud ? visible : personal))}
               </p>
             </div>
+            {report.limited && (
+              <button
+                className="soft"
+                disabled={busy}
+                onClick={() =>
+                  scan(true, report.source, report.limit ?? report.files.length)
+                }
+              >
+                {tr("Продолжить проверку")}
+              </button>
+            )}
             <button className="soft" disabled={busy} onClick={() => scan(true)}>
               <RefreshCw size={16} />
               {tr("Проверить снова")}
@@ -1974,7 +1998,10 @@ function App() {
         tr(" Кэш и временные файлы ") +
         size(sum(tech)),
       clean:
-        tr("Временные данные старше ") + days + tr(" дн. ") + size(sum(items)),
+        tr("Временные данные старше ") +
+        (report?.days ?? days) +
+        tr(" дн. ") +
+        size(sum(items)),
       privacy: tr("Перед очисткой кэша закройте браузеры"),
       files:
         (report?.source ? report.source.root + "  " : tr("В личных папках ")) +
@@ -2015,11 +2042,21 @@ function App() {
               {report.limited && (
                 <ScanLimit
                   report={report}
-                  more={() => scan(false, report.source, report.files.length)}
+                  more={() =>
+                    scan(
+                      false,
+                      report.source,
+                      report.limit ?? report.files.length,
+                    )
+                  }
                 />
               )}
-              {tr("Недоступных объектов ")}
-              {report.skipped}
+              {report.skipped > 0 && (
+                <span>
+                  {tr("Недоступных объектов ")}
+                  {report.skipped}
+                </span>
+              )}
             </div>
           )}
         {page === "files" && report?.quick && filter !== "lost" && (
@@ -2778,9 +2815,11 @@ function App() {
             usage={usage}
             revision={revision}
             settings={() => go("settings")}
-            showLost={(owner) => {
+            initial={catalogView}
+            showLost={(owner, view) => {
               go("files");
               setFilter("lost");
+              setFromApps(view);
               setOwner(owner);
             }}
             complete={appRemoved}
@@ -3257,70 +3296,87 @@ function App() {
     const tools = entries.filter(([, , name, hint]) =>
       (name + " " + hint).toLowerCase().includes(query.trim().toLowerCase()),
     );
+    const pinned = tools.filter(([id]) => favs.includes(id));
+    const remaining = tools.filter(([id]) => !favs.includes(id));
     return (
       <>
-        {title(tr("Закрепите нужные инструменты в избранном."))}
-        <div className="tools">
-          <b>
-            {tr("Инструменты")} <span className="quantity">{tools.length}</span>
-          </b>
+        <header className="utilityHeading">
+          <Gem name="tools" />
+          <div className="headingText">
+            <h2>{names.tools}</h2>
+            {query.trim() && (
+              <p role="status">
+                {tr("Найдено")} <span className="quantity">{tools.length}</span>
+              </p>
+            )}
+          </div>
           {search(tr("Поиск инструментов"))}
-        </div>
+        </header>
         <ScrollBox label={names[page]}>
           {!tools.length && (
             <div className="empty">{tr("Инструменты не найдены")}</div>
           )}
-          {[true, false].map((flag) => (
-            <React.Fragment key={String(flag)}>
-              {tools.some(([id]) => favs.includes(id) === flag) && (
-                <h3>{flag ? tr("Избранное") : tr("Другие инструменты")}</h3>
-              )}
-              {tools
-                .filter(([id]) => favs.includes(id) === flag)
-                .map(([id, I, label, sub], i) =>
-                  line(
-                    I,
-                    label,
-                    sub,
-                    <>
+          {[pinned, remaining].map((group, idx) => {
+            const flag = idx === 0;
+            return (
+              <React.Fragment key={idx}>
+                {!!pinned.length && !!remaining.length && (
+                  <h3>{flag ? tr("Избранное") : tr("Остальные")}</h3>
+                )}
+                {group.map(([id, I, label, sub]) => {
+                  const action = toolAction(id);
+                  const pinLabel =
+                    (flag ? tr("Открепить ") : tr("Закрепить ")) + label;
+                  return (
+                    <div key={id} className="line utilityRow">
                       <button
-                        className="link"
+                        className="utilityAction"
                         data-tool={id}
-                        aria-label={toolAction(id) + " " + label}
+                        aria-label={action + " " + label}
                         onClick={(e) => openTool(id, e.currentTarget)}
                       >
-                        {toolAction(id)}
-                        {!windowsTools.includes(id) ? (
-                          <ChevronRight size={16} />
-                        ) : (
-                          <ArrowUpRight size={16} />
-                        )}
+                        <I size={22} />
+                        <span className="text">
+                          <b>{label}</b>
+                          <small>{sub}</small>
+                        </span>
+                        <span className="utilityVerb">
+                          {action !== tr("Открыть") && action}
+                          {windowsTools.includes(id) ? (
+                            <ArrowUpRight size={16} />
+                          ) : (
+                            <ChevronRight size={16} />
+                          )}
+                        </span>
                       </button>
                       <button
                         className="plain"
-                        aria-label={
-                          (flag ? tr("Открепить ") : tr("Закрепить ")) + label
-                        }
+                        aria-label={pinLabel}
+                        title={pinLabel}
+                        aria-pressed={flag}
                         onClick={() => {
                           const updated = flag
                             ? favs.filter((x) => x !== id)
                             : [...favs, id];
                           setFavs(updated);
                           save("favorites", updated);
+                          requestAnimationFrame(() =>
+                            document
+                              .querySelector<HTMLElement>(
+                                '[data-tool="' + id + '"] + button',
+                              )
+                              ?.focus(),
+                          );
                         }}
                       >
-                        <Pin
-                          size={18}
-                          fill={flag ? "#ffc251" : "none"}
-                          style={iconTint(flag ? "#ffc251" : "currentColor")}
-                        />
+                        <Pin size={18} fill={flag ? "#ffc251" : "none"} />
                       </button>
-                    </>,
-                    colors[i % 6],
-                  ),
-                )}
-            </React.Fragment>
-          ))}
+                    </div>
+                  );
+                })}
+              </React.Fragment>
+            );
+          })}
         </ScrollBox>
       </>
     );
@@ -3520,7 +3576,7 @@ function App() {
                 {line(
                   Monitor,
                   tr("Тема оформления"),
-                  tr("Системная, светлая или тёмная"),
+                  theme.preference === "system" ? themes[theme.current] : "",
                   <Select
                     label={tr("Тема оформления")}
                     value={theme.preference}
@@ -3531,7 +3587,11 @@ function App() {
                 {line(
                   Languages,
                   tr("Язык"),
-                  tr("Язык интерфейса"),
+                  language.value === "system"
+                    ? locale() === "ru"
+                      ? "Русский"
+                      : "English"
+                    : "",
                   <Select
                     label={tr("Язык")}
                     value={language.value}
@@ -3734,7 +3794,7 @@ function App() {
                 <p>CleanMyWindows 1.0.0 Rust + Tauri</p>
                 <p>
                   {tr(
-                    "Карта диска охватывает весь системный том. В быстрой проверке анализируем до 100 000 файлов в личных папках, кэше и временных данных. Большие файлы занимают от 100 МБ, давние не менялись более 180 дней. Дубликаты определяем по размеру и SHA-256.",
+                    "Карта показывает весь выбранный диск. Умная проверка выводит до 100 000 результатов за проход. Чтобы увидеть больше, продолжите проверку. Большими считаются файлы от 100 МБ, давними — не менявшиеся более 180 дней.",
                   )}
                 </p>
               </>
@@ -3799,6 +3859,11 @@ function App() {
     }
     if (preferences) {
       showPreferences(false);
+      return;
+    }
+    if (fromApps && page === "files") {
+      go("apps");
+      resumeCatalog(fromApps);
       return;
     }
     if (adviceSource && page !== "assistant") {
@@ -3976,35 +4041,37 @@ function App() {
                 >
                   {(preferences ||
                     !hero ||
-                    ((adviceSource || toolSource) && !scanning) ||
+                    ((adviceSource || toolSource || fromApps) && !scanning) ||
                     (board && !scanning)) && (
                     <button className="plain" disabled={busy} onClick={back}>
                       <ArrowLeft size={16} />
-                      {toolSource && !preferences
-                        ? tr("К инструментам")
-                        : preferences
-                          ? tr("Назад")
-                          : adviceSource && page !== "assistant"
-                            ? tr("К помощнику")
-                            : online
-                              ? page === "tools"
-                                ? tr("Мои инструменты")
-                                : tr("К локальным файлам")
-                              : page === "tools" && diagnostic
-                                ? tr("Мои инструменты")
-                                : mapView
-                                  ? tr("К списку")
-                                  : page === "speed" && mode !== "overview"
-                                    ? tr("К обзору")
-                                    : filter === "lost"
-                                      ? tr("К файлам")
-                                      : inVault
-                                        ? tr("К настройкам")
-                                        : board
-                                          ? tr("Начать заново")
-                                          : hasSummary
-                                            ? tr("К сводке")
-                                            : tr("На главную")}
+                      {fromApps && !preferences && page === "files"
+                        ? tr("К программам")
+                        : toolSource && !preferences
+                          ? tr("К инструментам")
+                          : preferences
+                            ? tr("Назад")
+                            : adviceSource && page !== "assistant"
+                              ? tr("К помощнику")
+                              : online
+                                ? page === "tools"
+                                  ? tr("Мои инструменты")
+                                  : tr("К локальным файлам")
+                                : page === "tools" && diagnostic
+                                  ? tr("Мои инструменты")
+                                  : mapView
+                                    ? tr("К списку")
+                                    : page === "speed" && mode !== "overview"
+                                      ? tr("К обзору")
+                                      : filter === "lost"
+                                        ? tr("К файлам")
+                                        : inVault
+                                          ? tr("К настройкам")
+                                          : board
+                                            ? tr("Начать заново")
+                                            : hasSummary
+                                              ? tr("К сводке")
+                                              : tr("На главную")}
                     </button>
                   )}
                   {preview && <small>{tr("Деморежим")}</small>}
@@ -4159,6 +4226,9 @@ function App() {
             {plan && report && (
               <CarePlan
                 chosen={include}
+                extend={() =>
+                  void scan(false, null, report.limit ?? report.files.length)
+                }
                 draft={draft}
                 kept={kept}
                 packages={packages}

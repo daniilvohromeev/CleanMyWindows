@@ -8,7 +8,6 @@ import {
   AlertTriangle,
   LoaderCircle,
   RefreshCw,
-  ShieldCheck,
 } from "./Glyphs";
 import {
   call,
@@ -115,6 +114,7 @@ export function Explain({ item }: { item: Item }) {
 type Props = {
   report: Report;
   chosen: Set<string>;
+  extend: () => void;
   draft: PlanDraft;
   kept: Record<number, string>;
   packages: Packages;
@@ -133,6 +133,7 @@ type Failure = { label: string; message: string };
 export function CarePlan({
   report,
   chosen,
+  extend,
   draft,
   kept,
   packages,
@@ -415,16 +416,20 @@ export function CarePlan({
         </>
       ) : (
         <>
-          <ScanLimit report={report} />
+          <ScanLimit
+            report={report}
+            more={phase === "edit" ? extend : undefined}
+          />
           <div className="planTotal">
-            <ShieldCheck size={18} />
             {tr("Выбрано ")}
             {selected.length}{" "}
             <span className="readout">{size(sum(selected))}</span>{" "}
-            <span className="otherTotal">
-              {tr("Других действий")}{" "}
-              <span className="quantity">{count - selected.length}</span>
-            </span>
+            {count > selected.length && (
+              <span className="otherTotal">
+                {tr("Других действий")}{" "}
+                <span className="quantity">{count - selected.length}</span>
+              </span>
+            )}
           </div>
           {phase === "edit" ? (
             <>

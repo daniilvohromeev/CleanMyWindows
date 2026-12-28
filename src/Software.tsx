@@ -1,4 +1,10 @@
-import { useContext, useEffect, useState } from "react";
+import {
+  useContext,
+  useEffect,
+  useState,
+  useLayoutEffect,
+  useRef,
+} from "react";
 import {
   ShieldCheck,
   Search,
@@ -121,15 +127,27 @@ export function UsageSettings({ usage }: { usage: Observations }) {
     </>
   );
 }
+export type CatalogView = {
+  source: string;
+  subset: string;
+  sort: string;
+  query: string;
+  limit: number;
+  position: number;
+  focus?: string;
+  choices: Pick<Installed, "id" | "version" | "path">[];
+};
 type Props = {
+  initial?: CatalogView;
   apps: Product[];
   usage: Observations;
   revision: number;
-  showLost: (name: string) => void;
+  showLost: (name: string, from: CatalogView) => void;
   complete: (p: Product, r: RemovalResult) => void;
   settings: () => void;
 };
 export function Applications({
+  initial,
   apps,
   usage,
   revision,
@@ -139,11 +157,13 @@ export function Applications({
 }: Props) {
   const { rules } = useContext(Protections);
   const roster = useApplications(apps, revision);
-  const [source, filter] = useState("all");
-  const [subset, pick] = useState("all");
-  const [sort, order] = useState("size");
-  const [query, search] = useState("");
-  const [limit, more] = useState(70);
+  const resume = useRef(initial);
+  const position = useRef<HTMLDivElement>(null);
+  const [source, filter] = useState(initial?.source ?? "all");
+  const [subset, pick] = useState(initial?.subset ?? "all");
+  const [sort, order] = useState(initial?.sort ?? "size");
+  const [query, search] = useState(initial?.query ?? "");
+  const [limit, more] = useState(initial?.limit ?? 70);
   const [selected, select] = useState(new Set<string>());
   const [chosen, inspect] = useState<Installed>();
   const [queue, schedule] = useState<Installed[]>([]);
@@ -239,7 +259,48 @@ export function Applications({
     warn("");
     inspect(p);
   };
-  useEffect(() => more(70), [source, subset, query, sort]);
+  useEffect(() => {
+    if (!resume.current) more(70);
+  }, [source, subset, query, sort]);
+  function leftovers(name: string, focus?: string) {
+    const scroller = position.current?.parentElement?.querySelector(".scroll");
+    showLost(name, {
+      source,
+      subset,
+      sort,
+      query,
+      limit,
+      focus,
+      position: scroller?.scrollTop ?? 0,
+      choices: checked.map(({ id, version, path }) => ({ id, version, path })),
+    });
+  }
+  useLayoutEffect(() => {
+    const view = resume.current;
+    if (!view || roster.loading) return;
+    resume.current = undefined;
+    const valid = new Map(roster.rows.map((r) => [r.id, r]));
+    const retained = view.choices.filter((prev) => {
+      const active = valid.get(prev.id);
+      return (
+        active?.registered &&
+        active.version === prev.version &&
+        active.path === prev.path &&
+        !blocked(active)
+      );
+    });
+    select(new Set(retained.map((r) => r.id)));
+    const pane =
+      position.current?.parentElement?.querySelector<HTMLElement>(".scroll");
+    if (pane) pane.scrollTop = view.position;
+    if (view.focus) {
+      const target = Array.from(
+        pane?.querySelectorAll<HTMLButtonElement>(".appInspect") ?? [],
+      ).find((b) => b.dataset.product === view.focus);
+      target?.focus({ preventScroll: true });
+      target?.scrollIntoView({ block: "nearest" });
+    }
+  }, [roster.loading]);
   function done(p: Installed, r: RemovalResult) {
     complete(p, r);
     add((prev) => ({
@@ -295,7 +356,7 @@ export function Applications({
   const measured = queue.filter((a) => a.footprint?.inspected);
   return (
     <>
-      <div className="tools appFilters">
+      <div className="tools appFilters" ref={position}>
         <label className="search">
           <Search size={16} />
           <input
@@ -403,6 +464,7 @@ export function Applications({
                 />
                 <button
                   className="appInspect"
+                  data-product={a.id}
                   aria-label={tr("Свойства") + " " + a.name}
                   onClick={() => notify(a)}
                 >
@@ -474,7 +536,7 @@ export function Applications({
         )}
       </ScrollBox>
       <footer className="appFooter">
-        <button className="link" onClick={() => showLost("")}>
+        <button className="link" onClick={() => leftovers("")}>
           {tr("Потеряшки")}
           <ChevronRight size={16} />
         </button>
@@ -533,7 +595,7 @@ export function Applications({
                       {p.version} {date(p.absent!)}
                     </small>
                   </span>
-                  <button className="link" onClick={() => showLost(p.name)}>
+                  <button className="link" onClick={() => leftovers(p.name)}>
                     {tr("Потеряшки")}
                     <ChevronRight size={15} />
                   </button>
@@ -677,7 +739,10 @@ export function Applications({
               {tr("Статус обновления проверяется вручную в Microsoft Store.")}
             </p>
           )}
-          <button className="link" onClick={() => showLost(focused.name)}>
+          <button
+            className="link"
+            onClick={() => leftovers(focused.name, focused.id)}
+          >
             {tr("Проверить остатки")}
             <ChevronRight size={16} />
           </button>

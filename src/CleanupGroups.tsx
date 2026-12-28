@@ -1,3 +1,4 @@
+import { fileCount } from "./i18n";
 import { useState, type ReactNode } from "react";
 import { ChevronRight } from "./Glyphs";
 import { kinds, size, sum, type Item } from "./api";
@@ -80,9 +81,9 @@ function Section({
             {category && <small>{category}</small>}
           </span>
           <small>
-            {picked.length}
-            {tr(" из ")}
-            {files.length}
+            {picked.length && picked.length < files.length
+              ? picked.length + tr(" из ") + files.length
+              : fileCount(files.length)}
           </small>
           <b>{size(sum(plan ? picked : files))}</b>
         </button>

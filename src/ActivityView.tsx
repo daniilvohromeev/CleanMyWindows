@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { ShieldCheck, Download, ChevronRight, Activity } from "./Glyphs";
-import { tr, historyTitle, historyDetail } from "./i18n";
+import { duration, tr, historyTitle, historyDetail } from "./i18n";
 import { Sheet, outcomeReason } from "./Safety";
 import { traceStatus } from "./Uninstall";
 import { kinds, call, preview, size, date } from "./api";
 import {
   cloudDetail,
+  cloudFigures,
   operationStats,
   exportRow,
   type Operation,
@@ -156,6 +157,7 @@ export function ActivityReport({
   };
   const status = (k: string) => labels[k] ?? outcomeReason(k);
   const rows = e.rows ?? [];
+  const multiple = rows.length > 1 || (rows[0]?.count ?? 0) > 1;
   const shown =
     filter === "all" ? rows : rows.filter((r) => r.status === filter);
   const options = Object.fromEntries(
@@ -184,22 +186,33 @@ export function ActivityReport({
         </>
       }
     >
-      <small>
-        {date(e.t)}
-        {e.finished ? " → " + date(e.finished) : ""}
-        {e.id && " " + e.id}
-      </small>
-      {e.source && (
-        <p>
-          {e.source.provider}{" "}
-          {e.source.action === "local"
-            ? tr("Локальная копия")
-            : e.source.action === "remote"
-              ? tr("Облачный оригинал")
-              : tr("Почта")}
-        </p>
+      <div className="reportTime">
+        <time title={e.id}>{date(e.t)}</time>
+        {e.elapsed != null || e.finished ? (
+          <span>{duration(e.elapsed ?? Math.max(0, e.finished! - e.t))}</span>
+        ) : null}
+        {e.source && (
+          <span>
+            {e.source.action === "local"
+              ? tr("Локальная копия")
+              : e.source.action === "remote"
+                ? tr("Облачный оригинал")
+                : tr("Почта")}{" "}
+            {e.source.provider}
+          </span>
+        )}
+      </div>
+      {e.requested != null ? (
+        <div className="scanFigures reportProgress">
+          {cloudFigures(e).map(([label, value]) => (
+            <span key={label}>
+              {label} <b>{value}</b>
+            </span>
+          ))}
+        </div>
+      ) : (
+        <p>{activityDetail(e)}</p>
       )}
-      <p>{activityDetail(e)}</p>
       {e.volumes?.map((v) => (
         <div className="line driveMeasure" key={v.drive}>
           <b>{v.drive}</b>
@@ -213,36 +226,44 @@ export function ActivityReport({
       ))}
       {!!rows.length && (
         <>
-          <div className="line auditHead">
-            <ShieldCheck size={18} />
-            <span className="text">
-              <small>
-                {tr(
-                  "Номера соответствуют порядку при подтверждении. Имена не сохраняются.",
-                )}
-              </small>
-            </span>
-            <Select
-              label={tr("Итог действия")}
-              value={filter}
-              options={options}
-              change={(k) => {
-                set(k);
-                more(60);
-              }}
-            />
-          </div>
+          {multiple && (
+            <div className="line auditHead">
+              <span className="text">
+                <small>
+                  {tr(
+                    "Номера соответствуют порядку при подтверждении. Имена не сохраняются.",
+                  )}
+                </small>
+              </span>
+              {Object.keys(options).length > 2 && (
+                <Select
+                  label={tr("Итог действия")}
+                  value={filter}
+                  options={options}
+                  change={(k) => {
+                    set(k);
+                    more(60);
+                  }}
+                />
+              )}
+            </div>
+          )}
           {shown.slice(0, limit).map((r, i) => (
             <div key={i} className="line">
-              <small>
-                {r.ordinal}
-                {(r.count ?? 1) > 1 ? "–" + (r.ordinal! + r.count! - 1) : ""}
-              </small>
+              {multiple && (
+                <small>
+                  {r.ordinal}
+                  {(r.count ?? 1) > 1 ? "–" + (r.ordinal! + r.count! - 1) : ""}
+                </small>
+              )}
               <span className="text">
                 <b>{type[r.kind] ?? tr("Файлы")}</b>
                 <small>{status(r.status)}</small>
               </span>
-              {!!r.bytes && <b>{size(r.bytes)}</b>}
+              {!!r.bytes &&
+                (multiple ||
+                  e.requested == null ||
+                  r.bytes !== e.confirmed) && <b>{size(r.bytes)}</b>}
             </div>
           ))}
           {shown.length > limit && (

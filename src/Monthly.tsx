@@ -1,3 +1,4 @@
+import { duration } from "./i18n";
 import { useState } from "react";
 import { Sheet } from "./Safety";
 import { Select } from "./Controls";
@@ -30,14 +31,6 @@ function names(): Record<Code, string> {
     settings: tr("Обслуживание"),
     other: tr("Другие действия"),
   };
-}
-function duration(ms: number) {
-  const seconds = Math.round(ms / 1000);
-  if (!seconds) return tr("Меньше секунды");
-  if (seconds < 60) return seconds + tr(" с");
-  return (
-    Math.floor(seconds / 60) + " " + tr("мин") + " " + (seconds % 60) + tr(" с")
-  );
 }
 const difference = (value: number) =>
   (value > 0 ? "+" : value < 0 ? "−" : "") + size(Math.abs(value));

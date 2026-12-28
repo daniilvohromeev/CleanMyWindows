@@ -81,5 +81,5 @@ export function useTheme() {
       // The selected palette still applies for this session.
     }
   }
-  return { preference, choose };
+  return { preference, current, choose };
 }

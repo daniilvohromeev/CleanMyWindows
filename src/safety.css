@@ -123,3 +123,74 @@ button.line.activityRow {
   max-width: 48%;
   white-space: normal;
 }
+
+.scanFigures,
+.reportTime {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+.scanFigures span {
+  white-space: nowrap;
+}
+.scanFigures b {
+  color: var(--text);
+  margin-left: 4px;
+}
+.scopeTable {
+  margin-top: 18px;
+  width: 100%;
+  border-spacing: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.scopeTable th,
+.scopeTable td {
+  padding: 8px 0;
+  vertical-align: top;
+}
+.scopeTable thead th {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.scopeTable th:first-child {
+  text-align: left;
+}
+.scopeTable th[scope="row"] {
+  font-weight: 400;
+  overflow-wrap: anywhere;
+  max-width: 320px;
+}
+.scopeTable td,
+.scopeTable th + th {
+  width: 106px;
+  white-space: nowrap;
+}
+.scopeTable td:last-child {
+  font-weight: 600;
+}
+.scopeTable th small {
+  display: block;
+  color: var(--muted);
+  margin-top: 3px;
+}
+.scopeTable th .scanFigures {
+  display: flex;
+  gap: 4px 16px;
+}
+.scopeTable th .scanFigures span {
+  white-space: normal;
+}
+.reportTime {
+  font-size: 13px;
+}
+.reportTime span:last-child:not(:only-child) {
+  margin-inline-start: auto;
+}
+.reportProgress {
+  margin-block: 16px;
+}

@@ -632,13 +632,6 @@ aside {
   position: relative;
   overflow: hidden;
 }
-aside::after {
-  position: absolute;
-  content: "";
-  inset: 7% 0 7% auto;
-  background: linear-gradient(transparent, #b2d8ff2b, transparent);
-  width: 1px;
-}
 .brand {
   height: clamp(47px, 7.6vh, 78px);
   display: flex;
@@ -1420,9 +1413,6 @@ header > .gem {
 }
 :root[data-theme="light"] aside {
   background: #f9fcff57;
-}
-:root[data-theme="light"] aside:after {
-  background: linear-gradient(transparent, #487bb32e, transparent);
 }
 :root[data-theme="light"] .nav.chosen {
   color: #054e9e;

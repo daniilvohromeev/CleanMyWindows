@@ -36,6 +36,44 @@ pub fn kinds() -> std::collections::BTreeSet<&'static str> {
     catalog().rules.iter().map(|r| r.kind.as_str()).collect()
 }
 
+/// Continuation uses the native snapshot limit, never the number of rows
+/// that remain visible after exclusions, filters or a partial cleanup.
+#[derive(Default)]
+pub struct Continuation {
+    scope: String,
+    source: Option<String>,
+    last: usize,
+}
+impl Continuation {
+    pub fn remember(&mut self, scope: &str, report: &crate::Report) {
+        self.scope = scope.to_owned();
+        self.source = report
+            .source
+            .as_ref()
+            .map(|s| s.id.clone())
+            .or_else(|| report.sync.as_ref().map(|a| a.id.clone()));
+        self.last = if report.limited { report.limit } else { 0 };
+    }
+    pub fn next(
+        &self,
+        scope: &str,
+        target: Option<&str>,
+        previous: Option<usize>,
+    ) -> Result<usize, String> {
+        if previous.is_none() {
+            return Ok(crate::BATCH);
+        }
+        if self.scope != scope
+            || target != self.source.as_deref()
+            || self.last < crate::BATCH
+            || previous != Some(self.last)
+        {
+            return Err("Проверка уже изменилась. Обновите результаты.".into());
+        }
+        Ok(crate::batch_limit(previous, self.last))
+    }
+}
+
 /// A single, shared definition of a scan for the desktop and terminal.
 pub struct Request<'a> {
     pub scope: &'a str,
@@ -422,6 +460,26 @@ mod tests {
             .iter()
             .any(|Root(k, p)| profile(k, p).as_deref() == Some("Profile 1")));
         assert!(roots.iter().all(|Root(k, _)| browser(k)));
+    }
+    #[test]
+    fn continuation_respects_the_source_and_native_limit_after_cleanup() {
+        let mut cursor = Continuation::default();
+        let report = crate::Report {
+            limited: true,
+            limit: crate::BATCH,
+            ..Default::default()
+        };
+        cursor.remember("smart", &report);
+        assert!(report.files.is_empty());
+        assert_eq!(cursor.next("smart", None, Some(100000)).unwrap(), 200000);
+        assert!(cursor.next("smart", None, Some(200000)).is_err());
+        assert!(cursor
+            .next("smart", Some("new-source"), Some(100000))
+            .is_err());
+        assert!(cursor.next("files", None, Some(100000)).is_err());
+        cursor.remember("smart", &crate::Report::default());
+        assert!(cursor.next("smart", None, Some(100000)).is_err());
+        assert_eq!(cursor.next("files", None, None).unwrap(), 100000);
     }
     #[test]
     fn disabled_sources_are_not_opened() {

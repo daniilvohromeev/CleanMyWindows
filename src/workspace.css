@@ -431,3 +431,17 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+.focusedOwner {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+.focusedOwner b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.focusedOwner .link {
+  align-self: center;
+}

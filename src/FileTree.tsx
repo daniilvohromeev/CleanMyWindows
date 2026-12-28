@@ -1,3 +1,4 @@
+import { fileCount } from "./i18n";
 import { menuKey, type FileMenu } from "./Actions";
 import { FolderGlyph } from "./StorageArt";
 import {
@@ -57,25 +58,6 @@ type Options<T extends Entry> = {
   searching?: boolean;
 };
 const batch = 80;
-const plurals = {
-  ru: new Intl.PluralRules("ru"),
-  en: new Intl.PluralRules("en"),
-};
-function fileCount(n: number, copies = false) {
-  const form = plurals[locale()].select(n);
-  const unit = copies
-    ? form === "one"
-      ? tr("копия")
-      : form === "few"
-        ? tr("копии")
-        : tr("копий")
-    : form === "one"
-      ? tr("файл")
-      : form === "few"
-        ? tr("файла")
-        : tr("файлов");
-  return num(n) + " " + unit;
-}
 function name(path: string) {
   return path.split(/[\\/]/).at(-1)!;
 }

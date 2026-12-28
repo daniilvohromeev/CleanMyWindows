@@ -131,3 +131,32 @@ export function historyDetail(detail: string) {
   }
   return (split?.[1] ?? "") + value;
 }
+
+export function duration(ms: number) {
+  const seconds = Math.round(ms / 1000);
+  if (!seconds) return tr("Меньше секунды");
+  if (seconds < 60) return seconds + tr(" с");
+  return (
+    Math.floor(seconds / 60) + " " + tr("мин") + " " + (seconds % 60) + tr(" с")
+  );
+}
+
+const plurals = {
+  ru: new Intl.PluralRules("ru"),
+  en: new Intl.PluralRules("en"),
+};
+export function fileCount(n: number, copies = false) {
+  const form = plurals[locale()].select(n);
+  const unit = copies
+    ? form === "one"
+      ? tr("копия")
+      : form === "few"
+        ? tr("копии")
+        : tr("копий")
+    : form === "one"
+      ? tr("файл")
+      : form === "few"
+        ? tr("файла")
+        : tr("файлов");
+  return n.toLocaleString(locale()) + " " + unit;
+}

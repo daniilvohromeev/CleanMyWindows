@@ -358,7 +358,12 @@ export function Remnants({
   const [prior, showPrior] = useState(false);
   const [excluded, showExcluded] = useState(false);
   const [selected, select] = useState(new Set<string>());
-  const [query, setQuery] = useState(owner ?? "");
+  const [query, setQuery] = useState("");
+  const [product, focus] = useState(owner ?? "");
+  const normalize = (s: string) =>
+    s.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase();
+  const belongs = (name: string) =>
+    !product || normalize(name) === normalize(product);
   const [waiting, setWaiting] = useState("");
   const [confirm, ask] = useState(false);
   const [limit, setLimit] = useState(80);
@@ -377,14 +382,22 @@ export function Remnants({
     () =>
       files.filter(
         (f) =>
+          belongs(f.app) &&
           (!onlySelected || selected.has(f.id)) &&
           includes(f.app + " " + f.path),
       ),
-    [files, query, onlySelected, onlySelected ? selected : null],
+    [files, product, query, onlySelected, onlySelected ? selected : null],
   );
   const picked = matches.filter((i) => selected.has(i.id));
-  const hidden = (data?.excluded ?? []).filter((f) =>
-    includes(f.path + " " + tr(f.reason) + " " + (f.proof || "")),
+  const related = (data?.prior ?? []).filter(
+    (f) => belongs(f.app) && includes(f.app + " " + f.path),
+  );
+  const hidden = (data?.excluded ?? []).filter(
+    (f) =>
+      (!product ||
+        belongs(f.proof ?? "") ||
+        f.path.split(/[\\/]/).some(belongs)) &&
+      includes(f.path + " " + tr(f.reason) + " " + (f.proof || "")),
   );
   const showingExcluded =
     data &&
@@ -449,10 +462,21 @@ export function Remnants({
   if (waiting) return <Working title={waiting} progress={progress} />;
   return (
     <>
-      {owner && query === owner && (
-        <small>
-          {tr("Фильтр по программе")} {owner}
-        </small>
+      {product && (
+        <div className="focusedOwner">
+          <b title={product}>{product}</b>
+          <button
+            className="link"
+            onClick={() => {
+              focus("");
+              setLimit(80);
+              showExcluded(false);
+              viewSelected(false);
+            }}
+          >
+            {tr("Все программы")}
+          </button>
+        </div>
       )}
       {prior && data && (
         <Sheet
@@ -465,19 +489,17 @@ export function Remnants({
               "Эти пути встречались при установленной программе. Сейчас её запуск и установка не обнаружены. Это общие данные и ключи реестра, поэтому они доступны только для просмотра.",
             )}
           </p>
-          {data.prior
-            ?.filter((f) => includes(f.app + " " + f.path))
-            .map((f) => (
-              <div key={f.path} className="line">
-                <LockKeyhole size={17} />
-                <span className="text">
-                  <b>
-                    {f.app} {f.source === "registry" ? tr("Реестр") : f.source}
-                  </b>
-                  <small>{f.path}</small>
-                </span>
-              </div>
-            ))}
+          {related.map((f) => (
+            <div key={f.path} className="line">
+              <LockKeyhole size={17} />
+              <span className="text">
+                <b>
+                  {f.app} {f.source === "registry" ? tr("Реестр") : f.source}
+                </b>
+                <small>{f.path}</small>
+              </span>
+            </div>
+          ))}
         </Sheet>
       )}
       <div className="tools lostTools">
@@ -529,10 +551,10 @@ export function Remnants({
       </div>
       {data ? (
         <div className="lostViews">
-          {!!data.prior?.length && (
+          {!!related.length && (
             <button onClick={() => showPrior(true)}>
               {tr("Прежние установки")}{" "}
-              <span className="quantity">{data.prior.length}</span>
+              <span className="quantity">{related.length}</span>
             </button>
           )}
           <button
@@ -627,9 +649,11 @@ export function Remnants({
             <ScanSearch />
             {!data
               ? tr("Запустите поиск остатков удалённых программ")
-              : query
-                ? tr("Нет совпадений")
-                : tr("Подходящих файлов не найдено")}
+              : product && !query
+                ? tr("Для этой программы подходящих остатков не найдено")
+                : query
+                  ? tr("Нет совпадений")
+                  : tr("Подходящих файлов не найдено")}
           </div>
         )}
         {showingExcluded ? (

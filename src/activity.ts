@@ -184,16 +184,20 @@ export function operationStats(e: Operation) {
   }
   return { failed, pending, done };
 }
-export function cloudDetail(e: Operation) {
+export function cloudFigures(e: Operation) {
   const { failed, pending } = operationStats(e);
-  return [
-    tr("Запрошено") + " " + size(e.requested ?? 0),
-    tr("Подтверждено") + " " + size(e.confirmed ?? 0),
-    pending ? tr("Ожидают") + " " + pending : "",
-    failed ? tr("Без подтверждения") + " " + failed : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
+  const items: [string, string][] = [
+    [tr("Запрошено"), size(e.requested ?? 0)],
+    [tr("Подтверждено"), size(e.confirmed ?? 0)],
+  ];
+  if (pending) items.push([tr("Ожидают"), String(pending)]);
+  if (failed) items.push([tr("Без подтверждения"), String(failed)]);
+  return items;
+}
+export function cloudDetail(e: Operation) {
+  return cloudFigures(e)
+    .map((row) => row.join(" "))
+    .join("  ");
 }
 export function useActivity() {
   const [log, setLog] = useState<Operation[]>(read);

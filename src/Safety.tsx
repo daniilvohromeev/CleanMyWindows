@@ -3,6 +3,7 @@ import {
   createContext,
   useEffect,
   useRef,
+  useMemo,
   useState,
   type ReactNode,
 } from "react";
@@ -15,7 +16,15 @@ import {
   X,
   RotateCcw,
 } from "./Glyphs";
-import { call, kinds, size, type Report, type Outcome, type Item } from "./api";
+import {
+  call,
+  groupFor,
+  kinds,
+  size,
+  type Report,
+  type Outcome,
+  type Item,
+} from "./api";
 import { tr, locale } from "./i18n";
 import { Select } from "./Controls";
 import "./safety.css";
@@ -438,9 +447,50 @@ export function useProtectionManager(notify: (s: unknown) => void) {
   );
   return { rules, ask, settings, prompt };
 }
-export function CoverageButton({ report }: { report: Report }) {
+export function CoverageButton({
+  report,
+  section = "smart",
+}: {
+  report: Report;
+  section?: string;
+}) {
   const [open, show] = useState(false);
-  const rows = report.coverage ?? [];
+  const all = useMemo(() => {
+    const raw = report.coverage ?? [];
+    if (
+      !open ||
+      raw.reduce((n, r) => n + (r.candidates ?? 0), 0) === report.files.length
+    )
+      return raw;
+    const groups = new Map<string, number>();
+    const adjusted = raw.map((r, i) => {
+      if (r.path && ["complete", "partial", "limit"].includes(r.status))
+        groups.set(r.kind + "\0" + canonical(r.path), i);
+      return { ...r, candidates: 0 };
+    });
+    for (const item of report.files) {
+      let dir = canonical(item.path);
+      while (dir.includes("\\")) {
+        dir = dir.slice(0, dir.lastIndexOf("\\"));
+        const index = groups.get(item.kind + "\0" + dir);
+        if (index !== undefined) {
+          adjusted[index].candidates++;
+          break;
+        }
+      }
+    }
+    return adjusted;
+  }, [report, open]);
+  const rows =
+    section === "smart" ? all : all.filter((r) => groupFor(r.kind) === section);
+  const totals = rows.reduce(
+    (c, r) => ({
+      skipped: c.skipped + r.skipped,
+      checked: c.checked + r.checked,
+      listed: c.listed + (r.candidates ?? 0),
+    }),
+    { skipped: 0, checked: 0, listed: 0 },
+  );
   const states: Record<string, string> = {
     complete: tr("Проверено"),
     disabled: tr("Отключено"),
@@ -466,34 +516,74 @@ export function CoverageButton({ report }: { report: Report }) {
       </button>
       {open && (
         <Sheet title={tr("Область проверки")} wide close={() => show(false)}>
-          <p>
-            {tr("Проверено файлов ")}
-            {report.checked.toLocaleString(locale())}
-            {" " +
-              tr("В списке") +
-              " " +
-              report.files.length.toLocaleString(locale())}
-            {tr(" Пропущено ")}
-            {report.skipped.toLocaleString(locale())}
-          </p>
-          {rows.map((r, i) => (
-            <div className="line scopeRow" key={i}>
-              <div className="text">
-                <b>
-                  {kinds[r.kind] || r.kind}{" "}
-                  {r.status === "complete" && !r.checked
-                    ? tr("Папка пуста")
-                    : states[r.status]}
-                </b>
-                <small>{r.path}</small>
-                <small>
-                  {tr("В списке")} {r.candidates ?? 0} {tr("Пропущено ")}
-                  {r.skipped} {tr("Исключено")} {r.excluded}
-                </small>
-              </div>
-              <b>{r.checked.toLocaleString(locale())}</b>
-            </div>
-          ))}
+          <div className="scanFigures">
+            <span>
+              {tr("Проверено файлов ")}
+              <b>{totals.checked.toLocaleString(locale())}</b>
+            </span>
+            <span>
+              {tr("В списке")} <b>{totals.listed.toLocaleString(locale())}</b>
+            </span>
+            {totals.skipped > 0 && (
+              <span>
+                {tr("Пропущено ")}
+                <b>{totals.skipped.toLocaleString(locale())}</b>
+              </span>
+            )}
+          </div>
+          <table className="scopeTable">
+            <thead>
+              <tr>
+                <th scope="col">{tr("Источник")}</th>
+                <th scope="col">{tr("Проверено")}</th>
+                <th scope="col">{tr("В списке")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r, i) => {
+                const read = ["complete", "limit", "partial"].includes(
+                  r.status,
+                );
+                const reason =
+                  r.status === "complete"
+                    ? !r.checked && !r.excluded
+                      ? tr("Папка пуста")
+                      : ""
+                    : states[r.status];
+                return (
+                  <tr key={i}>
+                    <th scope="row">
+                      <b>{kinds[r.kind] || r.kind}</b>
+                      {r.path && <small>{r.path}</small>}
+                      {(reason || r.skipped > 0 || r.excluded > 0) && (
+                        <small className="scanFigures">
+                          {reason && <span>{reason}</span>}
+                          {r.skipped > 0 && read && (
+                            <span>
+                              {tr("Пропущено ")}
+                              {r.skipped.toLocaleString(locale())}
+                            </span>
+                          )}
+                          {r.excluded > 0 && read && (
+                            <span>
+                              {tr("Исключено")}{" "}
+                              {r.excluded.toLocaleString(locale())}
+                            </span>
+                          )}
+                        </small>
+                      )}
+                    </th>
+                    <td>{read ? r.checked.toLocaleString(locale()) : "—"}</td>
+                    <td>
+                      {read && r.candidates != null
+                        ? r.candidates.toLocaleString(locale())
+                        : "—"}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </Sheet>
       )}
     </>

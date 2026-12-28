@@ -94,10 +94,17 @@ export function NoticeList({
           <div key={n.uid} className="line noticeLine">
             {icon(n.kind)}
             <span className="text">
-              <b className={n.read ? "noticeRead" : undefined}>{message(n)}</b>
+              <b
+                className={n.read ? "noticeRead" : undefined}
+                aria-description={n.read ? tr("Прочитано") : undefined}
+              >
+                {message(n)}
+              </b>
               <small>
-                {date(n.timestamp)}{" "}
-                {n.resolved ? tr("Завершено") : n.read ? tr("Прочитано") : ""}
+                {date(n.timestamp)}
+                {n.resolved && (
+                  <span className="readout">{tr("Завершено")}</span>
+                )}
               </small>
             </span>
             {all && !n.read && (

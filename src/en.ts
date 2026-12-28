@@ -2455,4 +2455,11 @@ export const en: Record<string, string> = {
     "Screens will turn black for two minutes. Press Esc or choose Finish to exit early. Your keyboard and mouse will keep working.",
   "В деморежиме затемнится только это окно.":
     "The demo only darkens this window.",
+  "Карта показывает весь выбранный диск. Умная проверка выводит до 100 000 результатов за проход. Чтобы увидеть больше, продолжите проверку. Большими считаются файлы от 100 МБ, давними — не менявшиеся более 180 дней.":
+    "Disk Analysis covers the selected drive. Smart Scan shows up to 100,000 results per batch. Continue the scan to see more. Large files start at 100 MB. Old files have been unchanged for over 180 days.",
+  Найдено: "Found",
+  "К программам": "Back to apps",
+  "Все программы": "All apps",
+  "Для этой программы подходящих остатков не найдено":
+    "No eligible leftovers were found for this app",
 };

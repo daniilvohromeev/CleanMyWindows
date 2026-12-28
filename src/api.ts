@@ -55,6 +55,7 @@ export type Coverage = {
   candidates?: number;
 };
 export type Report = {
+  days?: number;
   sync?: import("./CloudSources").CloudAccount;
   quick?: boolean;
   recycle?: number | null;

@@ -2014,7 +2014,18 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       reason,
     }));
     return {
-      files: [...lost],
+      files: location.search.includes("similar-owner")
+        ? [
+            ...lost,
+            {
+              ...lost[0],
+              id: "figma-clone",
+              app: "Figma Legacy",
+              root: "C:\\Users\\Alex\\AppData\\Local\\Figma Legacy",
+              path: "C:\\Users\\Alex\\AppData\\Local\\Figma Legacy\\Cache\\data.tmp",
+            },
+          ]
+        : [...lost],
       excluded: excluded.map((v, i) => ({
         ...v,
         proof: i === 1 ? "Epic Games Live Title" : undefined,
@@ -2179,6 +2190,69 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     const disabled = (data.disabled ?? []) as string[];
     const testLimit =
       new URLSearchParams(location.search).has("partial") && !data.previous;
+    const visibleFiles = files.filter(
+      (i) =>
+        !i.staged &&
+        !disabled.includes(i.kind) &&
+        !disabled.includes(category(i)) &&
+        (!data.quick || category(i) !== "files" || i.kind === "downloads") &&
+        ((data.scope === "smart" && i.kind !== "cloud") ||
+          category(i) === data.scope),
+    );
+    const sourcesByPath = new Map<
+      string,
+      { kind: string; path: string; members: string[] }
+    >();
+    for (const [kind, path] of list) {
+      const area = category({ kind } as Item);
+      if (kind === "cloud" || !(data.scope === "smart" || area === data.scope))
+        continue;
+      const folder =
+        area === "files"
+          ? path.split("/")[0]
+          : path.slice(0, path.lastIndexOf("/"));
+      const root = "C:\\Users\\Alex\\" + folder.replaceAll("/", "\\");
+      if (!sourcesByPath.has(root))
+        sourcesByPath.set(root, { path: root, kind, members: [] });
+      sourcesByPath
+        .get(root)!
+        .members.push("C:\\Users\\Alex\\" + path.replaceAll("/", "\\"));
+    }
+    const coverage = Array.from(sourcesByPath.values()).map(
+      ({ kind, path, members }, i) => {
+        const area = category({ kind } as Item);
+        const status =
+          disabled.includes(kind) || disabled.includes(area)
+            ? "disabled"
+            : data.quick && area === "files" && kind !== "downloads"
+              ? "deferred"
+              : testLimit
+                ? "limit"
+                : "complete";
+        const available = ["complete", "limit"].includes(status);
+        return {
+          kind,
+          path,
+          status,
+          checked: available ? 153 + i * 91 : 0,
+          candidates: visibleFiles.filter((f) => members.includes(f.path))
+            .length,
+          skipped: 0,
+          excluded: 0,
+        };
+      },
+    );
+    const checked = coverage.reduce((sum, r) => sum + r.checked, 0);
+    if (checked && data.scope === "smart" && !disabled.length) {
+      const target = testLimit ? 100001 : data.quick ? 8412 : 24760;
+      const active = coverage.filter((r) => r.checked);
+      let remainder = target;
+      for (const row of active) {
+        row.checked = Math.floor((target * row.checked) / checked);
+        remainder -= row.checked;
+      }
+      active[0].checked += remainder;
+    }
     return {
       disabled,
       recycle:
@@ -2194,15 +2268,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
           ? 45 * mb
           : null,
       quick: !!data.quick,
-      files: files.filter(
-        (i) =>
-          !i.staged &&
-          !disabled.includes(i.kind) &&
-          !disabled.includes(category(i)) &&
-          (!data.quick || category(i) !== "files" || i.kind === "downloads") &&
-          ((data.scope === "smart" && i.kind !== "cloud") ||
-            category(i) === data.scope),
-      ),
+      files: visibleFiles,
       folders: Object.fromEntries(
         [
           "Downloads",
@@ -2213,26 +2279,9 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
           "Music",
         ].map((key) => [key.toLowerCase(), "C:\\Users\\Alex\\" + key]),
       ),
-      coverage: ["downloads", "desktop", "documents", "chrome", "temp"].map(
-        (kind) => ({
-          kind,
-          path: "C:\\Users\\Alex\\" + kind,
-          status:
-            disabled.includes(kind) ||
-            disabled.includes(category({ kind } as Item))
-              ? "disabled"
-              : testLimit
-                ? "limit"
-                : data.quick && ["desktop", "documents"].includes(kind)
-                  ? "deferred"
-                  : "complete",
-          checked: 864,
-          candidates: files.filter((f) => f.kind === kind).length,
-          skipped: 0,
-          excluded: 0,
-        }),
-      ),
-      checked: testLimit ? 100001 : data.quick ? 8412 : 24760,
+      coverage,
+      limit: data.previous ? Number(data.previous) + 100000 : 100000,
+      checked: coverage.reduce((sum, r) => sum + r.checked, 0),
       limited: testLimit,
       skipped: 0,
     };
