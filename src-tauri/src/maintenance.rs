@@ -149,6 +149,51 @@ pub async fn asset_list(
     .await
     .map_err(|e| e.to_string())?
 }
+fn reviewed_asset(state: &Store, kind: &str, id: &str) -> Result<super::library::Asset, String> {
+    if !matches!(kind, "settings" | "versions" | "backups") {
+        return Err("Обновите список".into());
+    }
+    state
+        .assets
+        .try_lock()
+        .map_err(|_| busy())?
+        .get(kind)
+        .and_then(|inv| inv.rows.iter().find(|f| f.id == id))
+        .cloned()
+        .ok_or_else(|| "Обновите список".into())
+}
+#[tauri::command]
+pub async fn asset_folder(app: AppHandle, kind: String, id: String) -> Result<(), String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let asset = reviewed_asset(&state, &kind, &id)?;
+        let folder = asset.location(&state.exclusions()?.for_scope("resources"))?;
+        super::win("explorer.exe")
+            .arg(folder)
+            .spawn()
+            .map_err(|_| "Не удалось открыть папку")?;
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
+pub async fn settings_diagnosis(
+    app: AppHandle,
+    id: String,
+) -> Result<super::library::settings::Check, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let asset = reviewed_asset(&state, "settings", &id)?;
+        let rules = state.exclusions()?.for_scope("resources");
+        state
+            .stop
+            .store(false, std::sync::atomic::Ordering::Relaxed);
+        asset.diagnose(&rules, &state.stop)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
 #[tauri::command]
 pub async fn attachment_preview(
     app: AppHandle,

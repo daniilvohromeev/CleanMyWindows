@@ -3,7 +3,7 @@ import { useContext, useEffect, useState } from "react";
 import { ScrollBox, Select } from "./Controls";
 import { call, date, size, type Outcome } from "./api";
 import { tr } from "./i18n";
-import { Eye, Search, RefreshCw, FolderOpen } from "./Glyphs";
+import { Eye, Search, RefreshCw, FolderOpen, ChevronRight } from "./Glyphs";
 import { Sheet } from "./Safety";
 import { Look } from "./Media";
 import type { Source } from "./Storage";
@@ -46,7 +46,7 @@ const hints = (): Record<string, string> => ({
     "Файлы миниатюр контролирует Проводник. Освободить их можно через временные файлы в параметрах хранилища Windows.",
   ),
   settings: tr(
-    "Проверяем структуру файлов настроек. Синтаксис JSON с комментариями может не поддерживаться. Исправляйте ошибки в самом приложении.",
+    "Проверяем JSON и настройки редакторов с комментариями. Содержимое файлов не сохраняется.",
   ),
   versions: tr(
     "Редакции из локальной истории редакторов. Восстановление доступно в редакторе. Эти копии не участвуют в поиске дубликатов.",
@@ -88,6 +88,7 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
   const [group, pick] = useState(
     tool === "mail" ? "mail" : tool === "build" ? "build" : "thumbnails",
   );
+  const [diagnosis, checkFile] = useState<Asset>();
   const [project, selectProject] = useState<Source>();
   const [data, set] = useState<Data>();
   const [busy, work] = useState(false),
@@ -294,11 +295,14 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
         ) : null}
         {shown.slice(0, limit).map((f, i) => (
           <div key={f.id}>
-            {group !== "profiles" && f.owner !== shown[i - 1]?.owner && (
-              <h3 className="assetOwner" title={f.owner}>
-                {f.owner || tr("Нет данных")}
-              </h3>
-            )}
+            {group !== "profiles" &&
+              group !== "settings" &&
+              group !== "thumbnails" &&
+              f.owner !== shown[i - 1]?.owner && (
+                <h3 className="assetOwner" title={f.owner}>
+                  {f.owner || tr("Нет данных")}
+                </h3>
+              )}
             <div className="line bulkRow">
               {group === "build" && (
                 <input
@@ -315,7 +319,9 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
                 />
               )}
               <span className="text">
-                <b title={f.path}>{f.name || f.path}</b>
+                <b title={f.path}>
+                  {group === "settings" ? f.owner : f.name || f.path}
+                </b>
                 <small>
                   {group === "build" && f.locked
                     ? tr("Завершите сборку и проверьте доступ")
@@ -327,6 +333,30 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
               </span>
               {!!f.time && <small>{date(f.time)}</small>}
               {group !== "profiles" && <b>{size(f.bytes)}</b>}
+              {group === "settings" && (
+                <button
+                  className="link"
+                  aria-label={tr("Сведения") + " " + f.owner}
+                  onClick={() => checkFile(f)}
+                >
+                  {tr("Сведения")}
+                  <ChevronRight size={16} />
+                </button>
+              )}
+              {(group === "backups" || group === "versions") && (
+                <button
+                  className="plain"
+                  title={tr("Открыть папку")}
+                  aria-label={tr("Открыть папку") + " " + f.name}
+                  onClick={() =>
+                    call("asset_folder", { id: f.id, kind: group }).catch(
+                      notify,
+                    )
+                  }
+                >
+                  <FolderOpen size={18} />
+                </button>
+              )}
               {group === "mail" && (
                 <button
                   className="plain"
@@ -372,6 +402,9 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
           </button>
         )}
       </footer>
+      {diagnosis && (
+        <ConfigDetail item={diagnosis} close={() => checkFile(undefined)} />
+      )}
       {pending && (
         <Sheet
           title={tr("Удалить выбранные файлы?")}
@@ -410,5 +443,107 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
         </Sheet>
       )}
     </>
+  );
+}
+
+type Diagnosis = {
+  line?: number;
+  column?: number;
+  partial: boolean;
+  editor: boolean;
+  versions: { time: number; bytes: number }[];
+};
+function ConfigDetail({ item, close }: { item: Asset; close: () => void }) {
+  const [details, show] = useState<Diagnosis>();
+  const [problem, warn] = useState("");
+  useEffect(() => {
+    let live = true;
+    void call<Diagnosis>("settings_diagnosis", { id: item.id }).then(
+      (result) => {
+        if (live) show(result);
+      },
+      (e) => {
+        if (live) warn(String(e));
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [item.id]);
+  return (
+    <Sheet
+      title={item.owner}
+      close={close}
+      wide
+      actions={
+        <>
+          <button
+            className="soft"
+            disabled={!details}
+            onClick={() =>
+              call("asset_folder", { kind: "settings", id: item.id }).catch(
+                (e) => warn(String(e)),
+              )
+            }
+          >
+            <FolderOpen size={16} />
+            {tr("Открыть папку")}
+          </button>
+          <button className="soft accent" onClick={close}>
+            {tr("Готово")}
+          </button>
+        </>
+      }
+    >
+      <p className="accountText selectable">{item.path}</p>
+      {!details && !problem && <p role="status">{tr("Получаем сведения…")}</p>}
+      {details && (
+        <>
+          <div className="helpLine">
+            <b>{statuses()[item.status]}</b>
+            {!!details.line && (
+              <span>
+                {tr("Строка")} {details.line}{" "}
+                <span className="readout">
+                  {tr("Позиция")} {details.column}
+                </span>
+              </span>
+            )}
+          </div>
+          {details.editor ? (
+            <>
+              <h3>{tr("Локальная история документов")}</h3>
+              {details.versions.map(({ time, bytes }, i) => (
+                <div className="helpLine configRevision" key={i}>
+                  <span>{date(time)}</span>
+                  <b>{size(bytes)}</b>
+                </div>
+              ))}
+              {details.versions.length ? (
+                <p>
+                  {tr(
+                    "Откройте settings.json и панель Timeline в редакторе. Сравните версии по датам и выберите нужную для восстановления.",
+                  )}
+                </p>
+              ) : (
+                <p>
+                  {tr(
+                    "Подходящих версий не найдено. Проверьте файл в редакторе. Автоматический сброс недоступен.",
+                  )}
+                </p>
+              )}
+              {details.partial && <small>{tr("Проверено частично")}</small>}
+            </>
+          ) : (
+            <p>
+              {tr(
+                "Проверьте параметры в самой программе. Без подтверждённой копии сброс недоступен.",
+              )}
+            </p>
+          )}
+        </>
+      )}
+      {problem && <p role="alert">{problem}</p>}
+    </Sheet>
   );
 }

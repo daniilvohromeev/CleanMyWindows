@@ -1550,6 +1550,18 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     demoAccess = "allowed";
     return;
   }
+  if (cmd === "settings_diagnosis")
+    return {
+      line: data.id === "a2" ? 7 : null,
+      column: 12,
+      partial: false,
+      editor: data.id !== "a0",
+      versions:
+        data.id === "a2"
+          ? [{ time: Date.now() - 3 * 86400000, bytes: 4210 }]
+          : [],
+    };
+  if (cmd === "asset_folder") return;
   if (cmd === "asset_list") {
     const examples: Record<string, string[][]> = {
       settings: [
@@ -1587,7 +1599,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         status,
         path: "C:\\Users\\Alex\\AppData\\Local\\" + owner + "\\" + name,
         time: Date.now() - i * 86400000,
-        bytes: (i ? 24 : 21) * mb,
+        bytes: data.kind === "settings" ? (i + 3) * 1298 : (i ? 24 : 21) * mb,
         locked: status !== "build",
         count: 1,
       })),

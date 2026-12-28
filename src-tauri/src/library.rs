@@ -12,6 +12,8 @@ use std::{
 use walkdir::WalkDir;
 #[derive(Clone, Serialize, Default)]
 pub struct Asset {
+    #[serde(skip)]
+    pub document: Option<PathBuf>,
     pub id: String,
     pub name: String,
     pub path: PathBuf,
@@ -67,20 +69,28 @@ fn tag(v: &plist::Dictionary, key: &str) -> String {
         .map(|v| v.chars().take(128).collect())
         .unwrap_or_default()
 }
-fn valid_schema(b: &[u8], jsonc: bool) -> &'static str {
-    match serde_json::from_slice::<serde_json::Value>(b) {
-        Ok(v) if v.is_object() => "valid",
-        Ok(_) => "foreign",
-        Err(_) if jsonc => "foreign",
-        Err(_) => "damaged",
-    }
-}
+pub mod settings;
+use settings::valid_schema;
 
 impl Inventory {
     fn push(&mut self, mut row: Asset) {
         if self.rows.len() >= 20000 {
             self.limited = true;
             return;
+        }
+        if row.identity.is_none()
+            && matches!(
+                row.status.as_str(),
+                "damaged" | "valid" | "foreign" | "backup" | "latest" | "incomplete" | "version"
+            )
+        {
+            row.identity = crate::removal::file_identity(&row.path);
+            row.modified = row
+                .path
+                .metadata()
+                .ok()
+                .and_then(|m| stamp(&m))
+                .unwrap_or_default();
         }
         row.id = format!("{}-{}", now(), self.rows.len());
         self.rows.push(row)
@@ -247,6 +257,7 @@ impl Inventory {
                 group.push(Asset {
                     path: p,
                     name: label(&document),
+                    document: Some(document.clone()),
                     owner: format!("{owner}  {}", document.display()),
                     bytes: m.len(),
                     count: 1,
@@ -386,6 +397,7 @@ impl Inventory {
                 name,
                 path: p.into(),
                 owner: owner.into(),
+                document: None,
                 status: kind.into(),
                 count: 1,
                 bytes: m.len(),
@@ -647,6 +659,7 @@ fn developer_scan(
                 id: String::new(),
                 path: path.into(),
                 owner: owner.into(),
+                document: None,
                 name: label(path),
                 status: "build".into(),
                 count: 1,
@@ -774,7 +787,7 @@ mod tests {
             .remove(&HashSet::from([list.rows[0].id.clone()]), &Rules::default())
             .is_err());
         assert_eq!(valid_schema(b"{broken", false), "damaged");
-        assert_eq!(valid_schema(b"{broken", true), "foreign");
+        assert_eq!(valid_schema(b"{broken", true), "damaged");
         assert_eq!(valid_schema(b"[]", false), "foreign");
         assert_eq!(valid_schema(b"{}", true), "valid");
     }

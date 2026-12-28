@@ -2527,4 +2527,14 @@ export const en: Record<string, string> = {
     "No shared layers found among local models.",
   "Описания локальных слоёв недоступны. Общий объём не рассчитан.":
     "Local layer manifests are unavailable. Combined size is unknown.",
+  "Проверяем JSON и настройки редакторов с комментариями. Содержимое файлов не сохраняется.":
+    "Checks JSON and editor settings with comments. File contents are never stored.",
+  Строка: "Line",
+  Позиция: "Column",
+  "Откройте settings.json и панель Timeline в редакторе. Сравните версии по датам и выберите нужную для восстановления.":
+    "Open settings.json in your editor and use Timeline to compare revisions by date. Restore your choice in the editor. The current file is unchanged.",
+  "Подходящих версий не найдено. Проверьте файл в редакторе. Автоматический сброс недоступен.":
+    "No usable revisions found. Check the file in your editor. Automatic reset is unavailable.",
+  "Проверьте параметры в самой программе. Без подтверждённой копии сброс недоступен.":
+    "Check settings in the application. A verified backup is required for a reset.",
 };

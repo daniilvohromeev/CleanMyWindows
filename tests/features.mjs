@@ -1392,6 +1392,13 @@ async function assets({ page, click, nav, choice, sheet, snap }) {
   await choice("Что проверить", "Проверка настроек");
   await page.getByText("Синтаксическая ошибка JSON").waitFor();
   await snap("settings-check");
+  await click("Сведения Cursor");
+  await sheet.getByText(/Строка 7/).waitFor();
+  await sheet.getByText(/Timeline/).waitFor();
+  assert.equal(await sheet.locator(".danger").count(), 0);
+  await snap("settings-history");
+  await click("Открыть папку");
+  await click("Готово");
   await choice("Что проверить", "Резервные копии устройств");
   await page.getByText("Последняя успешная копия").waitFor();
   assert.equal(await page.locator(".bulkRow input").count(), 0);

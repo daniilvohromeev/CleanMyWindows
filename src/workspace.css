@@ -479,3 +479,8 @@
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
+
+.configRevision {
+  padding-block: 6px;
+  font-variant-numeric: tabular-nums;
+}

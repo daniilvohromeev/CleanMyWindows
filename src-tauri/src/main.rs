@@ -1345,6 +1345,8 @@ fn main() {
             model_list,
             model_remove,
             maintenance::asset_list,
+            maintenance::asset_folder,
+            maintenance::settings_diagnosis,
             maintenance::attachment_preview,
             maintenance::clean_build,
             maintenance::local_profiles,
