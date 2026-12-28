@@ -44,6 +44,7 @@
 | Датчики | [Открыть](images/sensors-light.png) | [Открыть](images/sensors.png) |
 | Виджет | [Открыть](images/tray-light.png) | [Открыть](images/tray.png) |
 | Настройки | [Открыть](images/settings-light.png) | [Открыть](images/settings.png) |
+| О программе | [Открыть](images/about-light.png) | [Открыть](images/about.png) |
 | Выбор языка | [Открыть](images/language-light.png) | [Открыть](images/language.png) |
 | Выбор оформления | [Открыть](images/menu-light.png) | [Открыть](images/menu.png) |
 | Английский язык | [Открыть](images/english-light.png) | [Открыть](images/english.png) |

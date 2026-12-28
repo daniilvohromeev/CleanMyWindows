@@ -81,6 +81,32 @@ async function audit([
         [el.className, el.ariaLabel || el.textContent.trim().slice(0, 52)].join(
           " ",
         );
+      for (const el of visible(".settingsAbout, .settingsEmpty")) {
+        const panel = el.closest(".scrollBox").getBoundingClientRect();
+        const inset = parseFloat(
+          getComputedStyle(el).getPropertyValue("--inset"),
+        );
+        const title = el.querySelector("h3");
+        const text = el.querySelector("p") ?? el;
+        const range = document.createRange();
+        range.selectNodeContents(text);
+        const copy = range.getBoundingClientRect();
+        const offsets = [copy.left - panel.left];
+        if (title) {
+          const version = el.querySelector("small").getBoundingClientRect();
+          offsets.push(
+            title.getBoundingClientRect().left - panel.left,
+            panel.right - version.right,
+          );
+        }
+        if (
+          !offsets.every((x) => Math.abs(x - inset) <= 0.5) ||
+          copy.right > panel.right - inset + 0.5 ||
+          copy.bottom > el.getBoundingClientRect().bottom - inset + 0.5 ||
+          (name === "settings-end" && copy.bottom > panel.bottom - inset + 0.5)
+        )
+          problems.push(["settings text insets", offsets, copy.toJSON()]);
+      }
       for (const el of visible(
         "aside,main,.stage,.panel,.tabs,.tools,.headingText,header,footer,.line,.sheetHead,.buttons,.nav.chosen,.choice,.popupSurface,.popupSurface button,.popupSurface [role=option],.loadGraphs,.loadSeries,.driveCapacity,.widgetLine,.lensNav,.lensEntry,.summary,.branchToggle,.dupNote,.updateSettings,.healthCaption,.complete .module,.planCheck,.orb,.top",
       )) {
@@ -204,6 +230,21 @@ async function audit([
     await combo("Тема оформления", "Theme").click();
     await snap("theme", true);
     await page.keyboard.press("Escape");
+    const settings = page.locator(".settingsHeader input");
+    const about = page.locator(".settingsAbout");
+    await about.scrollIntoViewIfNeeded();
+    await snap("settings-end", true);
+    await settings.fill(ru ? "О программе" : "About");
+    await snap("settings-about");
+    assert.ok(await about.isVisible());
+    assert.equal(await page.locator(".settingsGroup .line:visible").count(), 0);
+    await settings.fill(ru ? "Обратная связь" : "Feedback");
+    await snap("settings-feedback");
+    assert.ok(await about.isHidden());
+    await settings.fill("no-such-setting-123");
+    await page.locator(".settingsEmpty").waitFor();
+    await snap("settings-no-matches");
+    await settings.clear();
     await nav("files");
     await page.locator(".orb.start").click();
     await page.locator(".branchToggle").first().waitFor();

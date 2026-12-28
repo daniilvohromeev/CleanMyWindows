@@ -319,7 +319,7 @@ export function TrayWidget({
     }
   }
   useEffect(() => {
-    if (preview) return;
+    if (preview || onOpen) return;
     let active = true;
     let polling = false;
     async function poll() {
@@ -370,7 +370,7 @@ export function TrayWidget({
       void open("summary");
       return;
     }
-    if (preview) {
+    if (preview || onOpen) {
       void open("scan");
       return;
     }

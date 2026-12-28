@@ -47,7 +47,7 @@ mockIPC(
         if (window.check === "offline") throw "update-check";
         if (window.check === "invalid") throw "update-invalid";
         return {
-          version: "1.1.1",
+          version: "1.1.2",
           installed: window.check !== "portable",
           notes: "[ru] Улучшено сравнение.\n[en] Better comparisons.",
           published: Date.UTC(2026, 11, 28)
@@ -96,6 +96,7 @@ mockIPC(
         return { disks: [], gpus: [], temperatures: [], batteryHealth: null };
       case "background_items":
         return { items: [], issues: ["task", "service"] };
+      case "monitor_show":
       case "monitor_open":
         return;
       case "monitor_scan":

@@ -1273,6 +1273,7 @@ fn main() {
             tray::network_test,
             tray::network_stop,
             tray::monitor_open,
+            tray::monitor_show,
             tray::monitor_quit,
             diagnostics::save_report,
             diagnostics::disk_growth,

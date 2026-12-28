@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.1.0"><b>Download 1.1.0 Preview</b></a> &nbsp;&nbsp;&nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.1.1"><b>Download 1.1.1 Preview</b></a> &nbsp;&nbsp;&nbsp;
   <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.0.0">Stable 1.0.0</a> &nbsp;&nbsp;&nbsp;
   <a href="docs/GUIDE.ru.md#gallery">Screenshots</a> &nbsp;&nbsp;&nbsp;
   <a href="CHANGELOG.md">Changelog</a> &nbsp;&nbsp;&nbsp;
@@ -25,13 +25,13 @@
 
 CleanMyWindows is a Rust and Tauri 2 desktop utility for Windows 10 and 11 x64. The graphical interface needs [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). English and Russian are supported. Language and theme follow Windows until you change them.
 
-| Version 1.1.0 Preview | Contents |
+| Version 1.1.1 Preview | Contents |
 | --- | --- |
-| [Installer](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.0/CleanMyWindows-Setup-x64.exe) | Desktop app and console in the current user's profile |
-| [Portable app](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.0/CleanMyWindows-x64.exe) | Desktop interface without installation |
-| [Standalone CLI](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.0/CleanMyWindows-CLI-x64.exe) | [Terminal commands](docs/CLI.md) and JSON reports without WebView2 |
+| [Installer](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.1/CleanMyWindows-Setup-x64.exe) | Desktop app and console in the current user's profile |
+| [Portable app](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.1/CleanMyWindows-x64.exe) | Desktop interface without installation |
+| [Standalone CLI](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.1/CleanMyWindows-CLI-x64.exe) | [Terminal commands](docs/CLI.md) and JSON reports without WebView2 |
 
-**Confirmed local file removal bypasses the Recycle Bin.** Try the app with disposable data first. These executables have no Authenticode signature. [Verify your download](SECURITY.md) against the [release checksums](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.0/SHA256SUMS.txt). In-app updates verify the Tauri signature and the signed version.
+**Confirmed local file removal bypasses the Recycle Bin.** Try the app with disposable data first. These executables have no Authenticode signature. [Verify your download](SECURITY.md) against the [release checksums](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.1/SHA256SUMS.txt). In-app updates verify the Tauri signature and the signed version.
 
 This preview was tested using Chromium, PowerShell fixtures and CrossOver. [Native Windows and live account testing](docs/WINDOWS-QA.md) is still pending. The default update channel remains Stable. To try the preview from an installed 1.0.0 copy, open Settings, select the Preview channel under Updates, then choose **Check**.
 

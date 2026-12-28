@@ -4,6 +4,7 @@ pub mod consumers;
 pub mod counters;
 mod events;
 pub mod history;
+pub mod popup;
 pub use events::{Alerts, Notice, Preferences};
 pub mod scan;
 pub mod speed;

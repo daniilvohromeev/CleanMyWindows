@@ -1,6 +1,6 @@
 # Native Windows verification
 
-The 1.1.0 Preview Windows binaries were cross-compiled. Windows-targeted Rust tests, an installer round trip in CrossOver, Playwright and mocked Tauri calls are recorded in [the audit](AUDIT.md). The checks below need real Windows sessions. They are open until evidence is recorded.
+The 1.1.1 Preview Windows binaries were cross-compiled. Windows-targeted Rust tests, an installer round trip in CrossOver, Playwright and mocked Tauri calls are recorded in [the audit](AUDIT.md). The checks below need real Windows sessions. They are open until evidence is recorded.
 
 Use a disposable local account in a resettable VM or on a test PC. Keep cloud files, registry entries and sample programs isolated from personal data. Record Windows build, WebView2 version, app version, language, display scaling and pass or fail for each step. Share only redacted screenshots and logs.
 
@@ -13,7 +13,7 @@ Use a disposable local account in a resettable VM or on a test PC. Keep cloud fi
 
 1. Compare all three EXE downloads with the release's SHA-256 file. Launch the portable build from a folder with spaces and non-ASCII characters. Check that the selected language and theme survive a restart.
 2. Install for the current user. Check the Start menu shortcut, both executable files, the registered version and the uninstaller. Check the WebView2 prompt on a clean test image without the runtime. Declining to open the download page should leave runtime installation under user control.
-3. In a separate fresh profile install 1.0.0, select Preview and check for updates. Confirm the upgrade to 1.1.0. Check that the new process starts, the version changes in Settings and saved exclusions remain active.
+3. In a separate fresh profile install 1.1.0, select Preview and check for updates. Confirm the upgrade to 1.1.1. Check that the new process starts, the version changes in Settings and saved exclusions remain active.
 4. Test offline startup, cancellation, manual updates and opt-in updates on startup. Launching the portable copy should never silently overwrite its own file.
 5. Exit via the tray. Uninstall and verify that the application shortcut, executable and registration disappear. An unrelated marker file in the install directory should remain.
 
@@ -34,7 +34,7 @@ Use a disposable local account in a resettable VM or on a test PC. Keep cloud fi
 6. Use only a test OneDrive account with a verified remote copy. Compare online-only, unsynced, pinned and synced local states. Check that releasing a synced copy preserves the remote object.
 7. Test a disposable startup shortcut, an ordinary app window and read-only services and an eligible test task. Check that WinGet updates require explicit version review. Use a disposable local model for any Ollama removal test.
 
-## Release-specific checks for 1.1.0 Preview
+## Release-specific checks for 1.1.1 Preview
 
 Use the [13 release checks](FEATURES.md#release-checks) to record results. CrossOver covers the installer payload and registration. The following still require Windows.
 
@@ -47,3 +47,15 @@ Use the [13 release checks](FEATURES.md#release-checks) to record results. Cross
 7. Test a valid transition for an owned scheduled task. Repeat after changing its principal. A system service, multi-action task or busy target must stay protected. Check that the Explorer command opens a review without running the selected program.
 8. Check the screen cleaning mode with mixed DPI, a mirrored display and a secondary monitor left of the primary display. Test Escape, visible exit, timeout and disconnected monitor recovery. Close the app fully and confirm the tray and screen windows also exit.
 9. Run the [same-tree benchmark](DISK-BENCHMARK.md) and a separate cold and warm scan on SSD and HDD. Record first useful UI progress, time to usable map, errors, memory and cancellation latency. Report changes in coverage separately from changes in throughput.
+
+## Tray and settings regression check
+
+The Windows tray test creates a temporary test icon on an interactive desktop. It sends the four button messages to its own window, checks delivery and dismisses its own context menu without selecting any command.
+
+```powershell
+cargo test --locked --manifest-path src-tauri/Cargo.toml --release --test windows_tray -- --ignored --nocapture
+```
+
+1. Try left and right clicks with the icon both pinned and in the overflow area. Left-click once, wait for the first readings and verify the popup remains open. Check its position on each screen. Open a detail, press Escape twice and reopen it.
+2. With the widget open, right-click the icon. Only one native menu should remain. Choose **Show widget**, dismiss the widget by clicking elsewhere and try **Settings → Monitor and notifications → Show widget**. Opening the main app should dismiss the popup. Disabling the monitor should remove the icon.
+3. At 960 × 640, open Settings and search for **About** and **Feedback** separately. The About description should appear only for the first search. Verify the About heading, body, version and no-match result use the same inset as other settings. Repeat in Russian and with a larger window.

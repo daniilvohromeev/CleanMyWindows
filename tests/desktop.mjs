@@ -88,7 +88,7 @@ async function main() {
   await label.getByText("Invalid update package.").waitFor();
   await page.evaluate(() => (window.check = "available"));
   await label.getByRole("button", { name: "Check", exact: true }).click();
-  await label.getByText("Available version 1.1.1").waitFor();
+  await label.getByText("Available version 1.1.2").waitFor();
   assert.deepEqual(
     await page.evaluate(() =>
       window.commands
@@ -124,6 +124,16 @@ async function main() {
   await toggle.check();
   await page.getByRole("switch", { name: "Windows notifications" }).check();
   await page.getByRole("combobox", { name: "Disk threshold" }).waitFor();
+  await button("Show widget").click();
+  await page.waitForFunction(() =>
+    window.commands.some((c) => c.name === "monitor_show"),
+  );
+  // A failed native child-window launch opens the same monitor in the main view.
+  await send("widget");
+  await page.locator("dialog.widgetPreview .driveCapacity").waitFor();
+  await assertTray(page);
+  await page.locator(".widgetTop button[aria-label=Close]").click();
+  await page.locator("dialog.widgetPreview").waitFor({ state: "detached" });
   await send("health");
   await page.locator(".loadSeries").first().waitFor();
   await page.getByText("Low disk space", { exact: true }).waitFor();

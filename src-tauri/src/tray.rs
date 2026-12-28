@@ -1,7 +1,10 @@
 use super::{busy, Store};
 use cleanmywindows::{
     cleanup,
-    monitor::{Alerts, Notice, Preferences, Sample, Sampler},
+    monitor::{
+        popup::{Popup, BLUR_SETTLE},
+        Alerts, Notice, Preferences, Sample, Sampler,
+    },
     removal, scan_with, volumes,
 };
 use std::sync::{
@@ -32,7 +35,7 @@ pub struct Runtime {
     alerts: Mutex<Alerts>,
     worker: Mutex<Option<Worker>>,
     changing: Mutex<()>,
-    opening: AtomicBool,
+    popup: Mutex<Popup>,
     widget_stop: AtomicBool,
     quick: Mutex<()>,
     exiting: AtomicBool,
@@ -113,6 +116,7 @@ pub fn hidden_memory(state: tauri::State<Runtime>) -> Option<(u64, u64)> {
     state.last_hidden.lock().ok().and_then(|x| *x)
 }
 pub(super) fn restore(app: &AppHandle, route: &str) {
+    dismiss_widget(app);
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
@@ -123,19 +127,37 @@ pub(super) fn restore(app: &AppHandle, route: &str) {
     }
 }
 
-fn open_widget(app: &AppHandle, x: f64, y: f64) -> tauri::Result<()> {
-    let state = app.state::<Runtime>();
-    if !state.options().enabled {
-        return Ok(());
+fn dismiss_widget(app: &AppHandle) {
+    if let Ok(mut popup) = app.state::<Runtime>().popup.lock() {
+        popup.reset();
     }
     if let Some(w) = app.get_webview_window(WIDGET) {
-        if w.is_visible()? {
-            w.destroy()?;
-            return Ok(());
-        }
-        w.show()?;
-        return w.set_focus();
+        let _ = w.destroy();
     }
+}
+
+fn widget_anchor(app: &AppHandle) -> tauri::Result<PhysicalPosition<f64>> {
+    if let Some(icon) = app.tray_by_id(ID) {
+        if let Ok(Some(rect)) = icon.rect() {
+            let p = rect.position.to_physical::<f64>(1.);
+            let s = rect.size.to_physical::<f64>(1.);
+            return Ok(PhysicalPosition::new(
+                p.x + s.width / 2.,
+                p.y + s.height / 2.,
+            ));
+        }
+    }
+    app.cursor_position()
+}
+
+fn build_widget(
+    app: &AppHandle,
+    point: Option<PhysicalPosition<f64>>,
+) -> tauri::Result<WebviewWindow> {
+    let PhysicalPosition { x, y } = match point {
+        Some(p) => p,
+        None => widget_anchor(app)?,
+    };
     let display = app.monitor_from_point(x, y)?.or(app.primary_monitor()?);
     let scale = display.as_ref().map_or(1.0, |m| m.scale_factor()).max(0.5);
     let mut width = 386.0f64;
@@ -172,17 +194,75 @@ fn open_widget(app: &AppHandle, x: f64, y: f64) -> tauri::Result<()> {
         .maximizable(false)
         .minimizable(false)
         .visible(false)
+        .focused(false)
+        .background_color(tauri::window::Color(16, 38, 74, 255))
         .inner_size(width, height)
         .build()?;
-    if !state.options().enabled {
-        return w.destroy();
-    }
     if let Some(p) = origin {
         w.set_position(p)?;
         w.set_size(tauri::LogicalSize::new(width, height))?;
     }
-    w.show()?;
-    w.set_focus()
+    Ok(w)
+}
+
+// Building a WebView2 window inside a synchronous tray callback can deadlock.
+// The actual show/focus transition is serialized with window and menu events.
+fn request_widget(app: &AppHandle, point: Option<PhysicalPosition<f64>>) {
+    let state = app.state::<Runtime>();
+    if !state.options().enabled {
+        return;
+    }
+    if let Some(w) = app.get_webview_window(WIDGET) {
+        if w.is_visible().unwrap_or(false) {
+            if point.is_some() {
+                dismiss_widget(app);
+            } else {
+                let _ = w.set_focus();
+            }
+            return;
+        }
+    }
+    let Some(ticket) = state.popup.lock().ok().and_then(|mut p| p.begin()) else {
+        return;
+    };
+    let app = app.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let result = build_widget(&app, point);
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            let state = handle.state::<Runtime>();
+            let show = state.options().enabled
+                && state
+                    .popup
+                    .lock()
+                    .is_ok_and(|mut p| p.shown(ticket, Instant::now()));
+            if !show {
+                if let Ok(w) = result {
+                    let _ = w.destroy();
+                }
+                return;
+            }
+            if let Ok(w) = result {
+                if w.show().is_ok() {
+                    let _ = w.set_focus();
+                    let _ = w.as_ref().set_focus();
+                    return;
+                }
+            }
+            // If a second webview cannot be created, keep the same monitor
+            // available inside the main window.
+            restore(&handle, "widget");
+        });
+    });
+}
+
+#[tauri::command]
+pub fn monitor_show(app: AppHandle) -> Result<(), String> {
+    if !app.state::<Runtime>().options().enabled {
+        return Err(PREFS.into());
+    }
+    request_widget(&app, None);
+    Ok(())
 }
 
 pub fn click(app: &AppHandle, event: TrayIconEvent) {
@@ -190,29 +270,24 @@ pub fn click(app: &AppHandle, event: TrayIconEvent) {
         return;
     }
     if let TrayIconEvent::Click {
-        button: MouseButton::Left,
-        button_state: MouseButtonState::Up,
+        button,
+        button_state,
         position,
         ..
     } = event
     {
-        if app.state::<Runtime>().opening.swap(true, Ordering::AcqRel) {
-            return;
+        match (button, button_state) {
+            (MouseButton::Left, MouseButtonState::Up) => request_widget(app, Some(position)),
+            // Dismiss before the system starts tracking the right-click menu.
+            (MouseButton::Right, MouseButtonState::Down) => dismiss_widget(app),
+            _ => {}
         }
-        let app = app.clone();
-        tauri::async_runtime::spawn_blocking(move || {
-            if open_widget(&app, position.x, position.y).is_err() {
-                restore(&app, "health");
-            }
-            app.state::<Runtime>()
-                .opening
-                .store(false, Ordering::Release);
-        });
     }
 }
 
 pub fn menu_action(app: &AppHandle, event: tauri::menu::MenuEvent) {
     match event.id().as_ref() {
+        "cmw_widget" => request_widget(app, None),
         "cmw_open" => restore(app, ""),
         "cmw_disk" => restore(app, "space"),
         "cmw_health" => restore(app, "health"),
@@ -225,13 +300,14 @@ fn menu(app: &AppHandle, english: bool) -> tauri::Result<Menu<tauri::Wry>> {
     let row = |id: &str, ru: &str, en: &str| {
         MenuItem::with_id(app, id, if english { en } else { ru }, true, None::<&str>)
     };
+    let widget = row("cmw_widget", "Показать виджет", "Show widget")?;
     let show = row("cmw_open", "Открыть CleanMyWindows", "Open CleanMyWindows")?;
     let health = row("cmw_health", "Состояние компьютера", "PC health")?;
     let disk = row("cmw_disk", "Анализ диска", "Disk Analysis")?;
     let scan = row("cmw_scan", "Запустить умную проверку", "Start Smart Scan")?;
     let sep = PredefinedMenuItem::separator(app)?;
     let quit = row("cmw_quit", "Выйти", "Quit")?;
-    Menu::with_items(app, &[&show, &health, &disk, &scan, &sep, &quit])
+    Menu::with_items(app, &[&widget, &show, &health, &disk, &scan, &sep, &quit])
 }
 fn set_icon(app: &AppHandle, p: &Preferences) -> tauri::Result<()> {
     let m = menu(app, p.lang == "en")?;
@@ -241,6 +317,7 @@ fn set_icon(app: &AppHandle, p: &Preferences) -> tauri::Result<()> {
     let mut builder = TrayIconBuilder::with_id(ID)
         .tooltip("CleanMyWindows")
         .show_menu_on_left_click(false)
+        .show_menu_on_right_click(true)
         .menu(&m);
     if let Some(icon) = app.default_window_icon() {
         builder = builder.icon(icon.clone());
@@ -248,14 +325,63 @@ fn set_icon(app: &AppHandle, p: &Preferences) -> tauri::Result<()> {
     builder.build(app)?;
     Ok(())
 }
+fn is_current_window(window: &WebviewWindow) -> bool {
+    #[cfg(windows)]
+    {
+        // WebView2 has child HWNDs. Check the actual foreground top-level
+        // window before treating an internal focus transfer as a dismissal.
+        let Ok(hwnd) = window.hwnd() else {
+            return true;
+        };
+        // SAFETY: this getter has no parameters and we never dereference the handle.
+        let foreground =
+            unsafe { windows_sys::Win32::UI::WindowsAndMessaging::GetForegroundWindow() };
+        foreground.is_null() || foreground == hwnd.0
+    }
+    #[cfg(not(windows))]
+    window.is_focused().unwrap_or(true)
+}
+
 pub fn window_event(window: &Window, event: &WindowEvent) {
     let state = window.state::<Runtime>();
     if window.label() == WIDGET {
         match event {
-            WindowEvent::Focused(false) => {
-                let _ = window.destroy();
+            WindowEvent::Focused(active) => {
+                let Some(ticket) = state
+                    .popup
+                    .lock()
+                    .ok()
+                    .and_then(|mut p| p.focus(*active, Instant::now()))
+                else {
+                    return;
+                };
+                let app = window.app_handle().clone();
+                tauri::async_runtime::spawn_blocking(move || {
+                    std::thread::sleep(BLUR_SETTLE);
+                    let handle = app.clone();
+                    let _ = app.run_on_main_thread(move || {
+                        if !handle
+                            .state::<Runtime>()
+                            .popup
+                            .lock()
+                            .is_ok_and(|p| p.should_close(ticket))
+                        {
+                            return;
+                        }
+                        if let Some(w) = handle.get_webview_window(WIDGET) {
+                            if !is_current_window(&w) {
+                                dismiss_widget(&handle);
+                            }
+                        }
+                    });
+                });
             }
-            WindowEvent::Destroyed => state.widget_stop.store(true, Ordering::Release),
+            WindowEvent::Destroyed => {
+                if let Ok(mut popup) = state.popup.lock() {
+                    popup.reset();
+                }
+                state.widget_stop.store(true, Ordering::Release);
+            }
             _ => {}
         }
         return;
@@ -498,9 +624,6 @@ pub async fn monitor_configure(app: AppHandle, prefs: Preferences) -> Result<(),
             if prev.enabled {
                 restore(&app, "");
             }
-            if let Some(w) = app.get_webview_window(WIDGET) {
-                let _ = w.destroy();
-            }
             app.remove_tray_by_id(ID);
         }
         let mut worker = state.worker.lock().map_err(|_| PREFS)?;
@@ -635,14 +758,14 @@ pub async fn monitor_quick(
     window: WebviewWindow,
     days: u32,
 ) -> Result<serde_json::Value, String> {
-    if window.label() != WIDGET {
+    if !matches!(window.label(), WIDGET | "main") {
         return Err(PREFS.into());
     }
     tauri::async_runtime::spawn_blocking(move || {
         let rt = app.state::<Runtime>();
         let _permit = rt.quick.try_lock().map_err(|_| busy())?;
         rt.widget_stop.store(false, Ordering::Release);
-        if !rt.options().enabled || app.get_webview_window(WIDGET).is_none() {
+        if !rt.options().enabled || app.get_webview_window(window.label()).is_none() {
             return Err(PREFS.into());
         }
         let state = app.state::<Store>();

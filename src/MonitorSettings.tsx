@@ -197,7 +197,7 @@ export function MonitorSettings({
         "enabled",
         MonitorCog,
         tr("Монитор в трее"),
-        tr("Сводка по клику на значок, пока приложение запущено"),
+        tr("Левый клик по значку открывает виджет, правый — меню."),
       )}
       {error && (
         <p className="warn" role="alert">
@@ -211,11 +211,17 @@ export function MonitorSettings({
             tr("Состояние компьютера"),
             tr("Процессор, графика, память, сеть и диски"),
             <>
-              {preview && (
-                <button className="soft" onClick={showWidget}>
-                  {tr("Показать виджет")}
-                </button>
-              )}
+              <button
+                className="soft"
+                disabled={pending}
+                onClick={() => {
+                  if (preview) showWidget();
+                  else
+                    void call("monitor_show").catch((e) => notify(String(e)));
+                }}
+              >
+                {tr("Показать виджет")}
+              </button>
               <button className="link" onClick={health}>
                 {tr("Открыть")}
                 <ChevronRight size={16} />

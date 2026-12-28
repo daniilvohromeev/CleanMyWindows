@@ -99,7 +99,7 @@ export function Preferences({
       region.hidden = !match || (section !== "all" && section !== id);
       if (!region.hidden) visible++;
       const entries = Array.from(
-        region.querySelectorAll<HTMLElement>(".line"),
+        region.querySelectorAll<HTMLElement>(".line, .settingsAbout"),
       ).filter((node) => !node.closest("dialog"));
       const actual = entries.filter((node) => {
         const normalized = (node.textContent ?? "")
@@ -174,7 +174,11 @@ export function Preferences({
               {sections[k]}
             </div>
           ))}
-          {none && <p role="status">{tr("Совпадений нет")}</p>}
+          {none && (
+            <p className="settingsEmpty" role="status">
+              {tr("Совпадений нет")}
+            </p>
+          )}
         </div>
       </ScrollBox>
     </>

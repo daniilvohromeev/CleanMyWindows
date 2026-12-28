@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.1](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.1.1)
+
+- Deliver tray clicks even when the shell cannot locate the icon. Left-click opens the monitor and right-click opens its menu.
+- Keep the widget open during short focus changes at startup. Add Show widget to the tray menu and Settings, with a fallback in the main window.
+- Align the About heading, description and version with the rest of Settings. Keep the section out of unrelated search results.
+
 ## [1.1.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.1.0)
 
 - Keep Smart Scan selections across the summary and plan. Review coverage, exclusions and retryable failures.

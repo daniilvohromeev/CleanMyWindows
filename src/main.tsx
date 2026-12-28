@@ -574,6 +574,10 @@ function App() {
         void call("monitor_open", { target: "current" }).catch(notify);
       return;
     }
+    if (target === "widget") {
+      previewWidget(true);
+      return;
+    }
     if (target === "scan" || target === "summary") {
       if (target === "scan" && draft.dirty && !preview)
         void call("monitor_open", { target: "current" }).catch(notify);
@@ -3840,13 +3844,17 @@ function App() {
                   <ChevronRight size={16} />
                 </button>
                 <Diagnostics log={log} meter={measurements} />
-                <h3>{tr("О программе")}</h3>
-                <p>CleanMyWindows {appVersion}</p>
-                <p>
-                  {tr(
-                    "Карта показывает весь выбранный диск. Умная проверка выводит до 100 000 результатов за проход. Чтобы увидеть больше, продолжите проверку. Большими считаются файлы от 100 МБ, давними — не менявшиеся более 180 дней.",
-                  )}
-                </p>
+                <div className="settingsAbout">
+                  <h3>{tr("О программе")}</h3>
+                  <small>
+                    {tr("Версия")} {appVersion}
+                  </small>
+                  <p>
+                    {tr(
+                      "CleanMyWindows находит дубликаты, временные файлы и остатки удалённых программ.",
+                    )}
+                  </p>
+                </div>
               </>
             ),
           }}
@@ -4274,7 +4282,7 @@ function App() {
             )}
             {menu.menu}
             {quickLook.modal}
-            {preview && widget && (
+            {widget && (
               <WidgetPreview
                 dismiss={() => previewWidget(false)}
                 open={route}

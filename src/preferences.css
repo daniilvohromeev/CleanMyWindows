@@ -31,14 +31,49 @@
   place-items: center;
 }
 .settingsGroup[hidden],
-.settingsGroup .line[hidden] {
+.settingsGroup :is(.line, .settingsAbout)[hidden] {
   display: none;
 }
-.settingsGroup > h3:first-child {
+.settingsGroup > h3 {
   margin: 20px var(--inset) 7px;
+}
+/* An About-only search result already has its own heading. */
+[data-setting="support"]:not(:has(> .line:not([hidden]))) > h3 {
+  display: none;
+}
+.settingsGroup > h3,
+.settingsAbout h3 {
   font-size: 16px;
   line-height: 1.4;
   color: var(--text);
+}
+.settingsAbout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 7px 12px;
+  padding: 20px var(--inset) var(--inset);
+}
+.settingsAbout h3,
+.settingsAbout p,
+.settingsEmpty {
+  margin: 0;
+}
+.settingsAbout p {
+  grid-column: 1 / -1;
+}
+.settingsAbout small {
+  font-variant-numeric: tabular-nums;
+  user-select: text;
+}
+.settingsEmpty {
+  padding: var(--inset);
+}
+.settingsGroup > small[role="alert"],
+.settingsGroup :is(.guardSettings, .monitorSettings) > p.warn {
+  display: block;
+  margin-inline: var(--inset);
+  overflow-wrap: anywhere;
 }
 .settingsGroup > .line .text,
 .settingsGroup .updateSettings .line .text {

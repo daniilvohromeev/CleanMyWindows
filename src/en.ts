@@ -214,8 +214,8 @@ export const en: Record<string, string> = {
     "Restore or delete previously moved files",
   "Только на этом компьютере": "Only on this PC",
   "О программе": "About",
-  "Карта диска охватывает весь системный том. В быстрой проверке анализируем до 100 000 файлов в личных папках, кэше и временных данных. Большие файлы занимают от 100 МБ, давние не менялись более 180 дней. Дубликаты определяем по размеру и SHA-256.":
-    "Disk Analysis covers the entire system volume. Quick scans check up to 100,000 files in personal folders, caches and temporary storage. Large files are at least 100 MB. Old files have been unchanged for over 180 days. Duplicates are identified by size and SHA-256.",
+  "CleanMyWindows находит дубликаты, временные файлы и остатки удалённых программ.":
+    "CleanMyWindows finds duplicate files, temporary files and data left behind by uninstalled apps.",
   "Оставить файлы только в OneDrive?": "Keep files only in OneDrive?",
   "Windows получит запрос освободить локальные копии. Для повторного открытия потребуется интернет. Перед подтверждением дождитесь завершения синхронизации.":
     "Windows will be asked to free up local copies. You will need an internet connection to open them again. Wait for sync to finish before confirming.",
@@ -1033,11 +1033,11 @@ export const en: Record<string, string> = {
   "Удалить снимки дисков?": "Delete disk snapshots?",
   "Забыть историю приложений?": "Forget app history?",
   "Локальная история удалена": "Local history cleared",
-  "Сводка по клику на значок, пока приложение запущено":
-    "Click the taskbar tray icon while the app is running",
+  "Левый клик по значку открывает виджет, правый — меню.":
+    "Left-click the tray icon for the widget. Right-click for the menu.",
   "Процессор, графика, память, сеть и диски":
     "CPU, graphics, memory, network and drives",
-  "Показать виджет": "Preview widget",
+  "Показать виджет": "Show widget",
   "Оставлять в трее при закрытии": "Keep in tray when closed",
   "Для полного выхода нажмите правой кнопкой на значок и выберите «Выйти»":
     "Right-click the icon and choose Quit to exit completely",
@@ -1283,7 +1283,7 @@ export const en: Record<string, string> = {
   "Повторить оставшиеся": "Retry remaining",
   "Сохраните работу. Проверим каждую версию перед запуском. Установщики будут открываться по одному.":
     "Save your work. Each version is checked before starting its installer. Installers run one at a time.",
-  "Уведомлять о версиях программ": "Notify about app updates",
+  "Уведомлять о версиях программ": "App update notifications",
   "Проверять WinGet раз в сутки, пока CleanMyWindows открыт. Установка только после подтверждения.":
     "Check WinGet daily while CleanMyWindows is open. Installation requires confirmation.",
   "Состав серии изменился. Повторите сравнение.":
@@ -2455,8 +2455,6 @@ export const en: Record<string, string> = {
     "Screens will turn black for two minutes. Press Esc or choose Finish to exit early. Your keyboard and mouse will keep working.",
   "В деморежиме затемнится только это окно.":
     "The demo only darkens this window.",
-  "Карта показывает весь выбранный диск. Умная проверка выводит до 100 000 результатов за проход. Чтобы увидеть больше, продолжите проверку. Большими считаются файлы от 100 МБ, давними — не менявшиеся более 180 дней.":
-    "Disk Analysis covers the selected drive. Smart Scan shows up to 100,000 results per batch. Continue the scan to see more. Large files start at 100 MB. Old files have been unchanged for over 180 days.",
   Найдено: "Found",
   "К программам": "Back to apps",
   "Все программы": "All apps",

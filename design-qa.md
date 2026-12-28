@@ -1,5 +1,11 @@
 # Проверка интерфейса CleanMyWindows
 
+## 1.1.1 Preview
+
+В «Настройках» заголовок и текст «О программе» стояли у левой границы. Теперь описание и версия привязаны к сетке списка с отступами 16 пикселей при ширине 960 и 20 при ширине 1160. Текст сокращён до одного предложения. Пустая выдача поиска и сообщения об ошибках получили те же боковые отступы. [Светлая тема](docs/images/about-light.png) &nbsp;&nbsp; [Тёмная тема](docs/images/about.png).
+
+В проверку геометрии добавлены нижняя часть настроек, раздельный поиск описания и обратной связи, отсутствие результатов. В обеих темах проверены русская и английская локализации. В настройках включённого монитора появилась команда «Показать виджет» и подсказка о кнопках мыши.
+
 ## 1.1.0 Preview
 
 Задача проверки — сохранить объём у предметных значков и сделать управление спокойнее. За ориентир взяли [экран дубликатов CleanMyMac](https://cleanmymac.com/blog/duplicate-file-finder-mac). Для ревью использовали [Anti-Slop Design](https://github.com/redactdeveloper/anti-slop-design), [OpenAI Product Design Audit](https://github.com/openai/plugins/tree/main/plugins/product-design/skills/audit) и [OpenAI Design QA](https://github.com/openai/plugins/tree/main/plugins/product-design/skills/design-qa). Графика и палитра CleanMyWindows собственные.
