@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
-  - name: "Report a security vulnerability privately · Сообщить об уязвимости приватно"
+  - name: "Report a security vulnerability privately  Сообщить об уязвимости приватно"
     url: https://github.com/daniilvohromeev/CleanMyWindows/security/advisories/new
     about: "Use a private report for vulnerabilities that could expose files or allow unintended changes."

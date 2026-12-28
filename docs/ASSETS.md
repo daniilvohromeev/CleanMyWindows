@@ -7,3 +7,54 @@
 - Формы и градиенты папок и накопителей находятся в [StorageArt.tsx](../src/StorageArt.tsx). Общее оформление меню, состояние выбора и движения обложки описаны в [surfaces.css](../src/surfaces.css).
 - Файлы, архивы, щиты и значки действий собраны в общей векторной библиотеке [Glyphs.tsx](../src/Glyphs.tsx). У кнопок и списков отдельные, более спокойные [стили](../src/materials.css). Визуальный ориентир для панели управления взят из [разбора поиска дубликатов у MacPaw](https://cleanmymac.com/blog/duplicate-file-finder-mac).
 - [Запись карты](images/map.webp) снята на демонстрационных данных в Chromium. Круги, переходы и пиктограммы папок отрисованы самим приложением.
+
+## Сравнение тем и размеров
+
+Вместе с приложением обновляется [таблица типов файлов](../src/fileGlyph.ts). Все снимки ниже получены с демонстрационными данными. Для сравнения выберите одинаковый раздел в каждой теме. Изображения расширения сняты с отдельным тестовым профилем без данных пользователя.
+
+| Экран | Светлая тема | Тёмная тема |
+| --- | --- | --- |
+| Умная проверка | [Открыть](images/home-light.png) | [Открыть](images/home.png) |
+| Сводка | [Открыть](images/care-light.png) | [Открыть](images/care.png) |
+| Список результатов | [Открыть](images/review-light.png) | [Открыть](images/review.png) |
+| План действий | [Открыть](images/plan-light.png) | [Открыть](images/plan.png) |
+| Подтверждение удаления | [Открыть](images/confirm-light.png) | [Открыть](images/confirm.png) |
+| Дерево | [Открыть](images/files-light.png) | [Открыть](images/files.png) |
+| Дубликаты | [Открыть](images/duplicates-light.png) | [Открыть](images/duplicates.png) |
+| Потеряшки | [Открыть](images/remnants-light.png) | [Открыть](images/remnants.png) |
+| Исключённые папки | [Открыть](images/excluded-light.png) | [Открыть](images/excluded.png) |
+| Подтверждение ветки | [Открыть](images/tree-confirm-light.png) | [Открыть](images/tree-confirm.png) |
+| Данные приложения | [Открыть](images/uninstall-light.png) | [Открыть](images/uninstall.png) |
+| Реестр | [Открыть](images/registry-light.png) | [Открыть](images/registry.png) |
+| Связи | [Открыть](images/links-light.png) | [Открыть](images/links.png) |
+| Выбор диска | [Открыть](images/drives-light.png) | [Открыть](images/drives.png) |
+| Карта тома | [Открыть](images/space-light.png) | [Открыть](images/space.png) |
+| Папка Windows | [Открыть](images/windows-light.png) | [Открыть](images/windows.png) |
+| System32 | [Открыть](images/system-map-light.png) | [Открыть](images/system-map.png) |
+| Плотное размещение кругов | [Открыть](images/dense-map-light.png) | [Открыть](images/dense-map.png) |
+| Личные папки | [Открыть](images/personal-map-light.png) | [Открыть](images/personal-map.png) |
+| Загрузки | [Открыть](images/downloads-map-light.png) | [Открыть](images/downloads-map.png) |
+| Сведения при наведении | [Открыть](images/lens-preview-light.png) | [Открыть](images/lens-preview.png) |
+| Меню папки | [Открыть](images/disk-menu-light.png) | [Открыть](images/disk-menu.png) |
+| Сверка перед удалением | [Открыть](images/disk-confirm-light.png) | [Открыть](images/disk-confirm.png) |
+| Изменения на диске | [Открыть](images/growth-light.png) | [Открыть](images/growth.png) |
+| Автозагрузка | [Открыть](images/startup-light.png) | [Открыть](images/startup.png) |
+| Диспетчер задач | [Открыть](images/tasks-light.png) | [Открыть](images/tasks.png) |
+| Состояние компьютера | [Открыть](images/health-light.png) | [Открыть](images/health.png) |
+| Датчики | [Открыть](images/sensors-light.png) | [Открыть](images/sensors.png) |
+| Виджет | [Открыть](images/tray-light.png) | [Открыть](images/tray.png) |
+| Настройки | [Открыть](images/settings-light.png) | [Открыть](images/settings.png) |
+| Выбор языка | [Открыть](images/language-light.png) | [Открыть](images/language.png) |
+| Выбор оформления | [Открыть](images/menu-light.png) | [Открыть](images/menu.png) |
+| Английский язык | [Открыть](images/english-light.png) | [Открыть](images/english.png) |
+| Автообновления | [Открыть](images/updates-light.png) | [Открыть](images/updates.png) |
+
+## Отдельные состояния
+
+| Проверка | Снимки |
+| --- | --- |
+| Минимальное окно | [Старт](images/small.png) &nbsp; [Сводка](images/small-care.png) &nbsp; [Результаты](images/small-review.png) &nbsp; [Карта](images/small-space.png) &nbsp; [Настройки](images/settings-small.png) |
+| Изменение высоты | [Облако](images/cloudStart.png) &nbsp; [Облако в высоком окне](images/tall-cloud-light.png) |
+| Работа с программами | [Сортировка](images/sort.png) &nbsp; [Раскрытая группа](images/expanded.png) &nbsp; [Результат удаления](images/done.png) |
+| Проверка файлов | [Сканирование](images/scan.png) &nbsp; [Исключения на английском](images/excluded-en-light.png) |
+| Подключаемые функции | [Вкладки браузера](images/browser-tabs.png) &nbsp; [Подтверждение удаления облачного оригинала](images/cloud-remote-confirm.png) |

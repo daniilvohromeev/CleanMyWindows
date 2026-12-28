@@ -1,104 +1,88 @@
-<p align="center"><b>Русский</b> &nbsp; / &nbsp; <a href="README.en.md">English</a></p>
+<p align="center"><b>Русский</b> &nbsp;&nbsp;&nbsp; <a href="README.en.md">English</a></p>
 
 <p align="center">
-  <img src="docs/images/banner.svg" width="100%" alt="CleanMyWindows">
+  <img src="docs/images/banner.svg" width="100%" alt="CleanMyWindows. Очистка диска и управление файлами в Windows">
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.0.0"><img alt="1.0.0" src="https://img.shields.io/badge/release-v1.0.0-0969da?style=flat-square"></a>
-  <img alt="Windows 10 and 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-227ce6?style=flat-square">
-  <img alt="Rust" src="https://img.shields.io/badge/Rust-core-d26c43?style=flat-square&amp;logo=rust">
-  <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-218e9b?style=flat-square&amp;logo=tauri">
-  <img alt="React and TypeScript" src="https://img.shields.io/badge/React-TypeScript-3468a8?style=flat-square&amp;logo=react&amp;logoColor=white">
+  <b>Посмотрите, что занимает место на диске, и проверьте каждый файл перед удалением.</b>
 </p>
 
 <p align="center">
-  <strong>Узнайте, что занимает место на диске, и выберите, какие файлы удалить.</strong>
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.1.0"><b>Скачать 1.1.0 Preview</b></a> &nbsp;&nbsp;&nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.0.0">Стабильная 1.0.0</a> &nbsp;&nbsp;&nbsp;
+  <a href="docs/GUIDE.ru.md">Руководство</a> &nbsp;&nbsp;&nbsp;
+  <a href="docs/GUIDE.ru.md#gallery">Галерея</a> &nbsp;&nbsp;&nbsp;
+  <a href="CHANGELOG.md">Что нового</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.0.0/CleanMyWindows-Setup-x64.exe"><strong>Скачать установщик</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.0.0/CleanMyWindows-x64.exe">Без установки</a> &nbsp; · &nbsp;
-  <a href="CHANGELOG.md">Что нового</a> &nbsp; · &nbsp;
-  <a href="docs/GUIDE.ru.md#gallery">Галерея</a> &nbsp; · &nbsp;
-  <a href="CONTRIBUTING.md">Разработка</a>
+  <img src="docs/images/tour.webp" width="100%" alt="Переход от умной проверки к плану действий и анализу диска">
+  <br><sub>Запись приложения на демонстрационных данных &nbsp;&nbsp; <a href="docs/images/tour.webp">WebP 1740 × 1140</a> &nbsp;&nbsp; <a href="docs/images/tour.gif">GIF</a> &nbsp;&nbsp; <a href="docs/images/home-light.png">Светлая тема</a></sub>
 </p>
 
-<p align="center">
-  <img src="docs/images/tour.webp" width="100%" alt="Умная проверка, результаты и анализ диска">
-  <br><sub>Демонстрационные данные · <a href="docs/images/tour.webp">1740 × 1140 WebP</a> · <a href="docs/images/tour.gif">GIF</a> · <a href="docs/images/home.png">Снимок экрана</a></sub>
-</p>
+## Установка
 
-> [!IMPORTANT]
-> **1.0.0 для Windows 10 и 11 x64.** Нужен [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). Установщик и переносимый EXE пока без Authenticode. [Сверьте SHA-256](SECURITY.md). Проверка выполнена в Chromium и CrossOver. [Полного прогона на Windows пока не было](docs/AUDIT.md). После подтверждения файлы удаляются **без корзины**.
+CleanMyWindows написан на Rust и Tauri 2 для Windows 10 и 11 x64. Для графического интерфейса нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Язык и тема следуют настройкам Windows. Их можно изменить в приложении.
 
-## Как найти лишние файлы
-
-Откройте **Анализ диска**, выберите том или папку и нажмите на круг, чтобы перейти внутрь. При наведении на маленький круг под картой появятся название, объём и доля занятого места. Нажмите правой кнопкой или выберите **⋯**, чтобы открыть папку в Проводнике, скопировать путь, защитить его от очистки или проверить удаление. Для нескольких папок поставьте галочки в списке.
-
-![От системного тома до вложенной папки](docs/images/map.webp)
-
-| Экран | Что можно сделать |
+| Версия 1.1.0 Preview | Что входит |
 | --- | --- |
-| [Умная проверка](docs/images/care-light.png) | Собрать план очистки, посмотреть его состав и подтвердить действия |
-| [Мои файлы](docs/images/duplicates.png) | Сравнить дубликаты и похожие фотографии, просмотреть файл пробелом, выбрать папку целиком |
-| [Приложения](docs/images/registry-light.png) | Просмотреть игры, обновления WinGet и подтверждённые следы программ, включая реестр |
-| [Быстродействие](docs/images/startup-light.png) | Управлять автозагрузкой и просматривать нагрузку процессов |
-| [OneDrive](docs/images/cloud.png) | Освободить место на компьютере, сохранив синхронизированные файлы в облаке |
+| [Установщик](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.0/CleanMyWindows-Setup-x64.exe) | Приложение и терминал в профиле пользователя |
+| [Переносимая версия](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.0/CleanMyWindows-x64.exe) | Графический интерфейс без установки |
+| [Командная строка](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.0/CleanMyWindows-CLI-x64.exe) | [Отдельный терминал](docs/CLI.md) без WebView2, обзор и отчёты JSON |
 
-## От проверки до удаления
+**Локальная очистка удаляет выбранные файлы без корзины.** Для первого запуска используйте тестовые данные. EXE пока без подписи Windows Authenticode. [Сверьте SHA-256](SECURITY.md) с [контрольными суммами выпуска](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.0/SHA256SUMS.txt). Автообновления проверяют подпись Tauri и номер версии.
 
-В **Умной проверке** выберите быструю или полную проверку. Поставьте галочки на нужных карточках и откройте **План действий**. Внутри можно снять отметки, исключить файлы и просмотреть итоговый список. Личные файлы и обновления требуют явного выбора.
+Это предварительный выпуск. Сборку проверяли в Chromium и CrossOver. Проверка на Windows с WebView2 и подключёнными аккаунтами остаётся открытой. [Результаты тестов](docs/AUDIT.md). Канал по умолчанию остаётся стабильным. Чтобы перейти с 1.0.0, откройте **Настройки → Обновления**, выберите **Preview** и нажмите **Проверить**.
 
-| План действий | Выбор источника |
-| :-: | :-: |
-| [![Проверка выбранных задач](docs/images/plan.png)](docs/images/plan.png) | [![Локальные диски и папки](docs/images/drives-light.png)](docs/images/drives-light.png) |
+## Анализ диска
 
-## Монитор и история дисков
+Откройте весь том или отдельную папку. Чем крупнее круг, тем больше места занимает объект. Наведите указатель, чтобы узнать имя и точный размер. Нажмите на папку, чтобы перейти внутрь. Правый клик и **Shift + F10** открывают меню. Для проверки нескольких веток отметьте их в списке.
 
-В **Быстродействие → Состояние ПК** проверьте нагрузку, доступную память и состояние накопителей. Чтобы видеть сводку из области уведомлений, включите **Монитор в трее**. Для сравнения папок откройте **Анализ диска → Изменения на диске**, сохраните первый снимок и повторите анализ позже. Показания датчиков зависят от оборудования. История дисков и фоновое наблюдение по умолчанию выключены.
+![Переходы по карте диска, от системного тома до вложенных папок](docs/images/map.webp)
 
-| Монитор в трее | Изменения после повторного анализа |
-| :-: | :-: |
-| [![Виджет монитора](docs/images/tray.png)](docs/images/tray.png) | [![Изменения размеров папок](docs/images/growth-light.png)](docs/images/growth-light.png) |
+Размер по файлам и реальное изменение свободного места могут отличаться. Перед удалением программа повторно проверяет выбранные пути. [Как устроен обход диска](docs/DISK-BENCHMARK.md).
 
-## Дерево файлов
+## Файлы, которые можно проверить по отдельности
 
-Откройте **Мои файлы** и раскройте папку по стрелке. Галочка выбирает все доступные файлы в ветке, включая свёрнутые подпапки. Минус означает частичный выбор. При поиске в выбор попадают только совпадения. В «Дубликатах» одинаковые файлы собраны в группы, последняя копия защищена.
+| Дубликаты | Остатки удалённых приложений |
+| --- | --- |
+| [![Выбор сохраняемой копии в светлой теме](docs/images/duplicates-light.png)](docs/images/duplicates-light.png) | [![Ветки данных удалённой игры в тёмной теме](docs/images/remnants.png)](docs/images/remnants.png) |
 
-| Выбор подпапки | Дубликаты |
-| :-: | :-: |
-| [![Папки и файлы](docs/images/files-light.png)](docs/images/files-light.png) | [![Группы копий](docs/images/duplicates.png)](docs/images/duplicates.png) |
+В **Дубликатах** синим щитом закрепите копию, которую нужно оставить. В **Потеряшках** раскройте папку игры или программы и выберите нужные ветки. Совпадение имени или отсутствие EXE само по себе не доказывает, что файл лишний. У пропущенных объектов можно проверить причину. [Сообщить о неверной находке](https://github.com/daniilvohromeev/CleanMyWindows/issues/new?template=01-leftovers.yml).
 
-### Потеряшки
+## От сканирования до результата
 
-У каждой игры и программы своя ветка. Выберите приложение целиком или раскройте его до отдельного файла. После повторной проверки удаляются выбранные остатки и опустевшие папки приложения. Для личных папок за пределами «Потеряшек» удаляются только выбранные файлы.
+| Раздел | Возможности |
+| --- | --- |
+| [Умная проверка](docs/images/care-light.png) | Выбрать источники, проверить охват, снять отметки и вернуться к тому же плану |
+| [Очистка](docs/images/clean.png) | Разобрать кэши, временные файлы и журналы по [правилам приложения](docs/RULES.md) |
+| [Приложения](docs/images/registry-light.png) | Проверить папки, реестр, ярлыки и связанные задачи. Обновить подходящие пакеты WinGet |
+| [Быстродействие](docs/images/launch-filters.png) | Управлять личной автозагрузкой, открыть встроенный диспетчер задач и посмотреть зависимости служб |
+| [Монитор в трее](docs/images/tray.png) | Следить за нагрузкой и местом на диске, открыть подробности показателя или начать проверку |
+| [История](docs/images/monthly.png) | Сравнить месяцы, увидеть результаты операций и [изменения папок](docs/images/growth.png) |
 
-В **Мои файлы → Потеряшки** введите имя игры, студии или часть пути. Поиск проверяет вложенные кэши, журналы и дампы в AppData. Во вкладке **Исключённые папки** видно, почему каталог пропущен. Для недавно удалённых приложений можно уменьшить срок с 30 до 7 дней и повторить поиск.
+| Выбор источников | Связанные данные приложения |
+| --- | --- |
+| [![Настройка проверки браузерных профилей](docs/images/scan-options.png)](docs/images/scan-options.png) | [![Папки и записи перед удалением программы](docs/images/uninstall-light.png)](docs/images/uninstall-light.png) |
 
-| Что найдено | Почему папка пропущена |
-| :-: | :-: |
-| [![Примеры файлов](docs/images/remnants.png)](docs/images/remnants.png) | [![Защищённые каталоги](docs/images/excluded-light.png)](docs/images/excluded-light.png) |
+## Дополнительные подключения
 
-Имена EXE, процессы и записи Windows помогают проверить связь с программой. Приложения с другого диска можно пропустить. Ничего не выбрано заранее. [Как устроена проверка](docs/GUIDE.ru.md) · [Сообщить о пропуске](https://github.com/daniilvohromeev/CleanMyWindows/issues/new?template=01-leftovers.yml)
+Локальные проверки работают без регистрации. Для [OneDrive, Google Drive, Dropbox и Gmail через интернет](docs/ONLINE.md) потребуется собственный OAuth-клиент. Удаление облачного оригинала запрашивается отдельно и затрагивает синхронизированные устройства. Команда **Только в облаке** освобождает подтверждённую локальную копию OneDrive. В Gmail архив и корзина имеют разные результаты.
 
-## Настройки
+| Локальные папки синхронизации | Письма одного отправителя |
+| --- | --- |
+| [![Выбор профиля и корня синхронизации](docs/images/cloud-accounts.png)](docs/images/cloud-accounts.png) | [![Выбор сообщений Gmail по группам](docs/images/mail-sender.png)](docs/images/mail-sender.png) |
 
-Программа учитывает язык и тему Windows. Можно выбрать русский или английский язык и светлое или тёмное оформление. По умолчанию приложение сообщает о стабильных выпусках. Установленная копия может обновляться автоматически при запуске, если разрешить это в настройках. Канал Preview можно выбрать отдельно. Обновления проверяются по подписи Tauri с привязкой к версии.
+[Browser Care для Chrome и Edge](docs/BROWSER-CARE.md) загружается по желанию. Можно проверить дубликаты вкладок, приостановить неактивные страницы и выборочно очистить данные сайтов. Перед очисткой проверьте синхронизацию профиля.
 
-| Светлая тема | Тёмная тема |
-| :-: | :-: |
-| ![Стартовый экран](docs/images/home-light.png) | ![Стартовый экран](docs/images/home.png) |
+## Запуск демоверсии
 
-## Попробовать без доступа к файлам
-
-Для демо нужны Node.js 22.12+ и npm. В браузере используются примеры в памяти. Программа не читает диск и не удаляет файлы.
+Для проекта нужны Node.js 22.18 или новее и npm. Деморежим использует [тестовые данные](src/preview.ts), которые не связаны с файлами на компьютере.
 
 ```sh
-git clone https://github.com/daniilvohromeev/CleanMyWindows.git
-cd CleanMyWindows
 npm ci
 npm run dev
 ```
 
-[Сборка под Windows](docs/GUIDE.ru.md#build) · [Тесты и ограничения](docs/AUDIT.md) · [Выпуски](https://github.com/daniilvohromeev/CleanMyWindows/releases) · [Предложить улучшение](https://github.com/daniilvohromeev/CleanMyWindows/issues/new/choose) · [Безопасность](SECURITY.md)
+Откройте [локальное приложение](http://127.0.0.1:1420/). [Сборка для Windows](docs/GUIDE.ru.md#build) &nbsp;&nbsp; [Разработка и тесты](CONTRIBUTING.md) &nbsp;&nbsp; [Проверка 243 пунктов](docs/FEATURES.md) &nbsp;&nbsp; [Дизайн](design-qa.md) &nbsp;&nbsp; [Безопасность](SECURITY.md)

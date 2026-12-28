@@ -1,4 +1,4 @@
-name: "Leftovers · Потеряшки"
+name: "Leftovers  Потеряшки"
 description: "Report missed files or an incorrect suggestion. Можно писать по-русски."
 title: "[Leftovers] "
 labels: ["leftovers", "data safety"]
@@ -11,25 +11,25 @@ body:
   - type: input
     id: version
     attributes:
-      label: "CleanMyWindows and Windows versions · Версии приложения и Windows"
-      placeholder: "1.0.0 · Windows 11 x64"
+      label: "CleanMyWindows and Windows versions  Версии приложения и Windows"
+      placeholder: "1.1.0 Preview, Windows 11 x64"
     validations:
       required: true
   - type: dropdown
     id: issue
     attributes:
-      label: "What happened? · Что произошло?"
+      label: "What happened?  Что произошло?"
       options:
-        - "Expected files are missing · Файлы не нашлись"
-        - "A file should be protected · Файл предложен ошибочно"
-        - "The exclusion reason is unclear · Непонятна причина исключения"
-        - "Other · Другое"
+        - "Expected files are missing  Файлы не нашлись"
+        - "A file should be protected  Файл предложен ошибочно"
+        - "The exclusion reason is unclear  Непонятна причина исключения"
+        - "Other  Другое"
     validations:
       required: true
   - type: textarea
     id: sample
     attributes:
-      label: "App and anonymized paths · Приложение и обезличенные пути"
+      label: "App and anonymized paths  Приложение и обезличенные пути"
       description: "Include installation source, whether the app is installed and approximate file age."
       placeholder: |
         App removed via Steam. Last changed 42 days ago.
@@ -39,7 +39,7 @@ body:
   - type: textarea
     id: explanation
     attributes:
-      label: "Scan result · Что показывает проверка"
+      label: "Scan result  Что показывает проверка"
       description: "Include the age filter and any text in Excluded folders. Укажите выбранный срок и текст из «Исключённых папок»."
     validations:
       required: true

@@ -1,94 +1,86 @@
-<p align="center"><a href="README.md">Русский</a> &nbsp; / &nbsp; <b>English</b></p>
+<p align="center"><a href="README.md">Русский</a> &nbsp;&nbsp;&nbsp; <b>English</b></p>
 
 <p align="center">
-  <img src="docs/images/banner-en.svg" width="100%" alt="CleanMyWindows">
+  <img src="docs/images/banner-en.svg" width="100%" alt="CleanMyWindows. Disk cleanup and file management for Windows">
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.0.0"><img alt="1.0.0" src="https://img.shields.io/badge/release-v1.0.0-0969da?style=flat-square"></a>
-  <img alt="Windows 10 and 11 x64" src="https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-227ce6?style=flat-square">
-  <img alt="Rust" src="https://img.shields.io/badge/Rust-core-d26c43?style=flat-square&amp;logo=rust">
-  <img alt="Tauri 2" src="https://img.shields.io/badge/Tauri-2-218e9b?style=flat-square&amp;logo=tauri">
-  <img alt="React and TypeScript" src="https://img.shields.io/badge/React-TypeScript-3468a8?style=flat-square&amp;logo=react&amp;logoColor=white">
+  <b>See what occupies your disk and review each file before removing it.</b>
 </p>
 
 <p align="center">
-  <strong>See what takes up disk space and choose which files to remove.</strong>
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.1.0"><b>Download 1.1.0 Preview</b></a> &nbsp;&nbsp;&nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.0.0">Stable 1.0.0</a> &nbsp;&nbsp;&nbsp;
+  <a href="docs/GUIDE.ru.md#gallery">Screenshots</a> &nbsp;&nbsp;&nbsp;
+  <a href="CHANGELOG.md">Changelog</a> &nbsp;&nbsp;&nbsp;
+  <a href="CONTRIBUTING.md">Build and test</a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.0.0/CleanMyWindows-Setup-x64.exe"><strong>Download installer</strong></a> &nbsp; · &nbsp;
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.0.0/CleanMyWindows-x64.exe">Portable EXE</a> &nbsp; · &nbsp;
-  <a href="CHANGELOG.md">Changelog</a> &nbsp; · &nbsp;
-  <a href="docs/GUIDE.ru.md#gallery">Gallery</a> &nbsp; · &nbsp;
-  <a href="CONTRIBUTING.md">Contribute</a>
+  <img src="docs/images/tour.webp" width="100%" alt="Smart Scan, the review screen and disk analysis using sample data">
+  <br><sub>Recorded in demo mode &nbsp;&nbsp; <a href="docs/images/tour.webp">WebP 1740 × 1140</a> &nbsp;&nbsp; <a href="docs/images/tour.gif">GIF</a> &nbsp;&nbsp; <a href="docs/images/english-light.png">Light theme</a></sub>
 </p>
 
-<p align="center">
-  <img src="docs/images/tour.webp" width="100%" alt="Smart Scan, scan results and disk analysis">
-  <br><sub>Demo data · <a href="docs/images/tour.webp">1740 × 1140 WebP</a> · <a href="docs/images/tour.gif">GIF</a> · <a href="docs/images/home.png">Screenshot</a></sub>
-</p>
+## Installation
 
-> [!IMPORTANT]
-> **1.0.0 for Windows 10 and 11 x64.** Requires [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/). The executables have no Authenticode signature. [Verify your download](SECURITY.md). Tested in Chromium and CrossOver. [Native Windows verification is pending](docs/AUDIT.md). Confirmed file deletion **bypasses the Recycle Bin**.
+CleanMyWindows is a Rust and Tauri 2 desktop utility for Windows 10 and 11 x64. The graphical interface needs [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). English and Russian are supported. Language and theme follow Windows until you change them.
 
-## Explore your disk
-
-Open **Disk Analysis**, choose a volume or local folder, then click a bubble to explore it. Hover over a small bubble to see its name, size and share of the parent folder. Right-click a bubble or use ⋯ in the list to open File Explorer, copy the path or review a deletion.
-
-![Navigating the system volume and nested folders](docs/images/map.webp)
-
-| Screen | What you can do |
+| Version 1.1.0 Preview | Contents |
 | --- | --- |
-| [Smart Scan](docs/images/care-light.png) | Choose a quick or full scan, review the action plan, and confirm the selected tasks |
-| [My Files](docs/images/duplicates.png) | Compare duplicates and similar photos, press Space to preview files and choose entire branches |
-| [Applications](docs/images/registry-light.png) | Review games, WinGet updates and verified leftovers including registry entries |
-| [Performance](docs/images/startup-light.png) | Manage startup items and see process memory and CPU usage |
-| [OneDrive](docs/images/cloud.png) | Free up local storage while keeping synced files online |
+| [Installer](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.0/CleanMyWindows-Setup-x64.exe) | Desktop app and console in the current user's profile |
+| [Portable app](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.0/CleanMyWindows-x64.exe) | Desktop interface without installation |
+| [Standalone CLI](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.0/CleanMyWindows-CLI-x64.exe) | [Terminal commands](docs/CLI.md) and JSON reports without WebView2 |
 
-## PC health and disk history
+**Confirmed local file removal bypasses the Recycle Bin.** Try the app with disposable data first. These executables have no Authenticode signature. [Verify your download](SECURITY.md) against the [release checksums](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.0/SHA256SUMS.txt). In-app updates verify the Tauri signature and the signed version.
 
-Open **Performance → PC health** for resource usage and available drive health indicators. Enable the **Tray monitor** to see a compact summary while the app runs. To track folder growth, open **Disk Analysis → Disk changes**, save a first snapshot and analyze the same location later. Sensors depend on hardware support. Monitoring and snapshots are off by default.
+This preview was tested using Chromium, PowerShell fixtures and CrossOver. [Native Windows and live account testing](docs/WINDOWS-QA.md) is still pending. The default update channel remains Stable. To try the preview from an installed 1.0.0 copy, open Settings, select the Preview channel under Updates, then choose **Check**.
+
+## Explore the whole drive
+
+Pick a local volume or directory. Larger circles represent larger objects. Hover for names and sizes, open a folder to zoom in, or search the whole map. Right-click and **Shift + F10** open actions. Select several branches in the list to review them together.
+
+![From the system volume to nested folders](docs/images/map.webp)
+
+File size, allocated disk space and the change in free space can differ. The app checks paths and volume identity before applying a selection. [Disk scan benchmark and source](docs/DISK-BENCHMARK.md).
+
+## Review duplicates and leftovers
+
+| Keep a copy | Review a game folder |
+| --- | --- |
+| [![Pin a duplicate and select the other copies](docs/images/duplicates-light.png)](docs/images/duplicates-light.png) | [![Pick individual branches of a former installation](docs/images/remnants-en.png)](docs/images/remnants-en.png) |
+
+Pin the copy to keep with the blue shield. In **Leftovers**, select a branch or expand it to inspect individual files. A missing executable alone cannot establish that a file is safe to remove. Check excluded folders to see why an item was skipped. [Report a missed or incorrect suggestion](https://github.com/daniilvohromeev/CleanMyWindows/issues/new?template=01-leftovers.yml).
+
+| Area | Actions |
+| --- | --- |
+| [Smart Scan](docs/images/plan.png) | Choose sources, review coverage, deselect items and return to the same plan |
+| [Cleanup](docs/images/clean.png) | Inspect app caches, temporary data and logs using a [versioned rule catalog](src/rules.json) |
+| [Applications](docs/images/registry-light.png) | Review residual folders, registry entries and tasks. Check eligible WinGet packages |
+| [Performance](docs/images/launch-filters.png) | Manage personal startup items, use the built-in task manager and inspect service dependencies |
+| [Monitor](docs/images/tray-en.png) | Inspect CPU, memory, GPU, drive and network readings or start a scan |
+| [Activity](docs/images/monthly.png) | Compare months, review operation results and see [folder growth](docs/images/growth.png) |
 
 | Tray monitor | PC health |
-| :-: | :-: |
-| [![Compact resource monitor](docs/images/tray-en.png)](docs/images/tray-en.png) | [![Resource details](docs/images/health-en.png)](docs/images/health-en.png) |
+| --- | --- |
+| [![Tray monitor and quick scan](docs/images/tray-en.png)](docs/images/tray-en.png) | [![Resource charts and disk usage](docs/images/health-en.png)](docs/images/health-en.png) |
 
-## File trees
+## Optional connections
 
-In **My Files**, click a folder to expand it or check its box to select all eligible files in that branch. A dash means some files are selected. When searching, checking a folder selects only matching files. The Duplicates tab groups identical files and protects the last copy.
+Local scans work without an online account. [OneDrive, Google Drive, Dropbox and Gmail](docs/ONLINE.md) web access requires your own registered OAuth client. Releasing a verified local OneDrive copy keeps the cloud original. Removing an online original requires a separate review and affects synced devices. Gmail archive and trash are separate operations.
 
-### Leftovers
+[Browser Care for Chrome and Edge](docs/BROWSER-CARE.md) is an optional unpacked extension. Review duplicate tabs, pause inactive pages and manage site data with browser permissions. Check browser sync before clearing history or site data.
 
-Each app or game has its own branch. Select the app, a subfolder or individual files. After rechecking, the app removes selected leftovers and their newly empty app folders. In other personal folders, only selected files are removed.
-
-In **My Files → Leftovers**, search for a game, publisher or part of a path. The scanner checks nested caches, logs and crash dumps in AppData. **Excluded folders** explains why a folder was skipped. For recently uninstalled apps, try reducing the minimum age from 30 days to 7 and scanning again.
-
-| Cleanup candidates | Excluded folders |
-| :-: | :-: |
-| [![Reviewing files](docs/images/remnants-en.png)](docs/images/remnants-en.png) | [![Reasons for exclusions](docs/images/excluded-en-light.png)](docs/images/excluded-en-light.png) |
-
-EXE names, processes and Windows registrations help identify active apps. Apps on other drives may be missed. Nothing is selected by default. [Report an incorrect result](https://github.com/daniilvohromeev/CleanMyWindows/issues/new?template=01-leftovers.yml).
-
-## Preferences
-
-The app follows the Windows locale and theme. Choose English or Russian, and switch between light and dark themes. Stable release notifications are on by default. Choose Preview to receive pre-releases. Installed copies can opt in to updates at launch. The updater verifies a Tauri signature bound to the release version.
-
-| Light | Dark |
-| :-: | :-: |
-| ![Preferences](docs/images/english-light.png) | ![Preferences](docs/images/english.png) |
+| Gmail subscriptions | Browser tabs |
+| --- | --- |
+| [![Reviewing senders in Gmail](docs/images/mail-en.png)](docs/images/mail-en.png) | [![Reviewing tabs in Chrome](docs/images/browser-tabs-en.png)](docs/images/browser-tabs-en.png) |
 
 ## Try the browser demo
 
-With Node.js 22.12+ and npm, run the demo on in-memory examples. It has no access to the native cleanup commands.
+With Node.js 22.18 or later and npm installed, run the following commands in the repository. The demo uses [sample data](src/preview.ts) and cannot remove local files.
 
 ```sh
-git clone https://github.com/daniilvohromeev/CleanMyWindows.git
-cd CleanMyWindows
 npm ci
 npm run dev
 ```
 
-The Windows app is cross-compiled on macOS. Testing includes Rust fixtures, Windows binaries in CrossOver and Chromium UI tests. Installation, WebView2 and updates still need verification on a Windows machine.
-
-[Build and test](CONTRIBUTING.md) · [Releases](https://github.com/daniilvohromeev/CleanMyWindows/releases) · [Feedback](https://github.com/daniilvohromeev/CleanMyWindows/issues/new/choose) · [Security](SECURITY.md)
+Open the [local app](http://127.0.0.1:1420/). [Development](CONTRIBUTING.md) &nbsp;&nbsp; [Feature review in Russian](docs/FEATURES.md) &nbsp;&nbsp; [Design system](DESIGN.md) &nbsp;&nbsp; [Security](SECURITY.md)

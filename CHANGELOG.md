@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.1.0)
+
+- Keep Smart Scan selections across the summary and plan. Review coverage, exclusions and retryable failures.
+- Compare duplicate files and similar images, group leftovers in a tree, and review multiple folders on the disk map.
+- Inspect installation data, registry traces and shared resources. Filter WinGet updates before reviewing a batch.
+- Manage personal startup items and eligible scheduled tasks. Review sensor history, alerts, monthly totals and local model storage.
+- Add optional Browser Care, cloud and Gmail connections, a screen cleaning mode and a standalone CLI.
+- Align file artwork, controls, counters and selection states across both themes and languages.
+
 ## [1.0.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.0.0)
 
 - Bring together reviewed cleanup plans, local volume analysis, file previews, duplicate protection, game libraries, app traces, WinGet updates and optional health monitoring.

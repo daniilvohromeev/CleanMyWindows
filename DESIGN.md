@@ -79,7 +79,7 @@ At widths up to 1020px, the compact rail shrinks to 66px. At heights up to 700px
 
 ## Elevation & Depth
 
-Use inset highlights for selected navigation and a soft, tinted glow behind each sculpted tool. Review lists sit in a recessed panel with fine dividers. Confirmation dialogs sit over a dim backdrop with a 6px blur.
+Use a low-contrast highlight for selected navigation. Keep each file type recognizable at row size. Review lists use a shared surface. Group short settings and tools with alignment and spacing. Confirmation dialogs sit over a dim backdrop with a 6px blur.
 
 ## Shapes
 
@@ -122,7 +122,7 @@ Check both themes, keyboard focus, Russian and English, the minimum window and t
 
 Use the light source above the left edge of the monitor for all controls. The upper rim catches light. Files, archives, folders and the five module illustrations keep sculpted edges. Control surfaces use low-contrast translucent fills, a fine upper highlight and a faint contact shadow. Avoid raised lower rims, dark bevels and glossy tracks. On press, the shadow moves inside the control while the text stays aligned. Search, inactive checkbox wells and switch tracks use the inverse light direction. Selection stays flush to both sides of the list.
 
-Use the shared surfaces from [materials.css](src/materials.css) for actions, selectors, active tabs and menus. Use [Glyphs.tsx](src/Glyphs.tsx) for toolbar and row icons. Each small object uses a front face, a deeper edge and a highlight. Share the artwork through SVG definitions in each webview. Keep control glyphs free from image filters so they remain sharp at fractional display scales. Folder and disk artwork lives in [StorageArt.tsx](src/StorageArt.tsx).
+Use the shared surfaces from [materials.css](src/materials.css) for actions, selectors, active tabs and menus. Use [Glyphs.tsx](src/Glyphs.tsx) for toolbar and row icons and [fileGlyph.ts](src/fileGlyph.ts) to identify file types across views. Each small object uses a front face, a deeper edge and a highlight. Share the artwork through SVG definitions in each webview. Keep control glyphs free from image filters so they remain sharp at fractional display scales. Folder and disk artwork lives in [StorageArt.tsx](src/StorageArt.tsx).
 
 Keep labels, counts and sizes legible as separate fields. Use aligned columns for measurements and typography for counts. Keep counts unboxed with tabular digits, spacing and a common baseline.
 
@@ -131,5 +131,7 @@ Keep labels, counts and sizes legible as separate fields. Use aligned columns fo
 Show only information, navigation and actions. Omit decorative dots, sparkles, triangles, diamonds and arbitrary shapes. Do not separate interface values with bullets, middle dots, pipes, colons or parentheses. Preserve punctuation inside genuine data such as a drive path, local time, URL or model identifier. Never edit user data to satisfy a typography rule.
 
 Every icon must identify an object, explain a state or provide an action. Group related controls with proximity and shared alignment. Reserve bounded surfaces for interactive selection, scrolling, focus and explicit review. Remove any extra tile, border, divider or badge that adds no meaning.
+
+Keep each numeric field in its own column or in a wrapping `factLine`. Use the same width for an action before and after toggling it. The disk list has a dedicated 14px lane for the overlay scrollbar. A filter may hide selections. Show this explicitly and scope destructive actions to the reviewed items.
 
 Verify these choices by comparing rendered captures in both themes. The shared geometry tests check icon centering, depth on interactive controls, material definitions and separator-free interface text.

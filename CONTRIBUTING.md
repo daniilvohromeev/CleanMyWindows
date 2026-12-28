@@ -4,7 +4,7 @@ English and Russian are both welcome. [Report an issue](https://github.com/danii
 
 ## Browser demo
 
-Use Node.js 22.12+ with npm. The browser demo uses in-memory examples in [preview.ts](src/preview.ts), so you can test the interface without changing Windows files.
+Use Node.js 22.18+ with npm. The browser demo uses in-memory examples in [preview.ts](src/preview.ts), so you can test the interface without changing Windows files.
 
 ```sh
 npm ci
@@ -22,13 +22,22 @@ Use Windows x64, the [Tauri prerequisites](https://v2.tauri.app/start/prerequisi
 ```sh
 npm run build
 npx playwright install chromium
+npm run test:assessment
+npm run test:ledger
+npm run test:profile
+npm run test:usage
+npm run test:mail
+npm run test:browser
 npm run test:ui
 npm run test:features
 npm run test:layout
 npm run test:desktop
 pwsh -NoProfile -File tests/providers.ps1
+pwsh -NoProfile -File tests/ownership.ps1
 cargo fmt --manifest-path src-tauri/Cargo.toml -- --check
 cargo test --locked --manifest-path src-tauri/Cargo.toml --lib
+cargo build --locked --manifest-path src-tauri/Cargo.toml --release --bin cleanmywindows-cli
+npm run test:cli
 ```
 
 The desktop test runs a production build against Tauri mock responses. The PowerShell checks use local fixtures. Native validation still requires Windows with WebView2. See [the Windows checklist](docs/WINDOWS-QA.md).
@@ -36,3 +45,5 @@ The desktop test runs a production build against Tauri mock responses. The Power
 For UI work, check both themes, Russian and English, keyboard access and the 960 × 640 minimum window. Keep user filenames and app names unchanged when translating.
 
 For a new cleanup rule, add examples to [the Rust tests](src-tauri/src/remnants/tests.rs). Include a matching file, an installed or active app, protected user content, and a file that changes before deletion. Keep path validation on the Rust side. Never include a real user profile or signing key in a pull request.
+
+The packaged installer includes both programs. See the [Windows packaging script](packaging/windows.ps1), [release guide](docs/UPDATES.md) and [disk benchmark](docs/DISK-BENCHMARK.md). Test the optional [browser extension](docs/BROWSER-CARE.md) in a temporary profile. Use disposable test accounts for [online connections](docs/ONLINE.md).

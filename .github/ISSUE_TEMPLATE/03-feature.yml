@@ -1,15 +1,15 @@
-name: "Feature request · Предложение"
+name: "Feature request  Предложение"
 description: "Describe a workflow that could be easier. Можно писать по-русски."
 labels: ["enhancement"]
 body:
   - type: textarea
     id: goal
     attributes:
-      label: "What are you trying to do? · Какую задачу хотите решить?"
+      label: "What are you trying to do?  Какую задачу хотите решить?"
     validations:
       required: true
   - type: textarea
     id: proposal
     attributes:
-      label: "How should the app work? · Как это должно работать?"
+      label: "How should the app work?  Как это должно работать?"
       description: "For cleanup suggestions, include examples of files to keep as well as files to remove."

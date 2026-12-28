@@ -1,6 +1,6 @@
 # Native Windows verification
 
-The 1.0.0 Windows binaries were cross-compiled. Windows-targeted Rust tests, an installer round trip in CrossOver, Playwright and mocked Tauri calls are recorded in [the audit](AUDIT.md). The checks below need real Windows sessions. They are open until evidence is recorded.
+The 1.1.0 Preview Windows binaries were cross-compiled. Windows-targeted Rust tests, an installer round trip in CrossOver, Playwright and mocked Tauri calls are recorded in [the audit](AUDIT.md). The checks below need real Windows sessions. They are open until evidence is recorded.
 
 Use a disposable local account in a resettable VM or on a test PC. Keep cloud files, registry entries and sample programs isolated from personal data. Record Windows build, WebView2 version, app version, language, display scaling and pass or fail for each step. Share only redacted screenshots and logs.
 
@@ -11,9 +11,9 @@ Use a disposable local account in a resettable VM or on a test PC. Keep cloud fi
 
 ## Installation and updates
 
-1. Compare both EXE downloads with the release's SHA-256 file. Launch the portable build from a folder with spaces and non-ASCII characters. Check that the selected language and theme survive a restart.
-2. Install for the current user. Check the Start menu shortcut, the registered version and the uninstaller. Check the WebView2 prompt on a clean test image without the runtime. Declining to open the download page should leave runtime installation under user control.
-3. In a separate fresh profile install 0.11.0, select Stable and check for updates. Confirm the upgrade to 1.0.0. Check that the new process starts, the version changes in Settings and saved exclusions remain active.
+1. Compare all three EXE downloads with the release's SHA-256 file. Launch the portable build from a folder with spaces and non-ASCII characters. Check that the selected language and theme survive a restart.
+2. Install for the current user. Check the Start menu shortcut, both executable files, the registered version and the uninstaller. Check the WebView2 prompt on a clean test image without the runtime. Declining to open the download page should leave runtime installation under user control.
+3. In a separate fresh profile install 1.0.0, select Preview and check for updates. Confirm the upgrade to 1.1.0. Check that the new process starts, the version changes in Settings and saved exclusions remain active.
 4. Test offline startup, cancellation, manual updates and opt-in updates on startup. Launching the portable copy should never silently overwrite its own file.
 5. Exit via the tray. Uninstall and verify that the application shortcut, executable and registration disappear. An unrelated marker file in the install directory should remain.
 
@@ -32,4 +32,18 @@ Use a disposable local account in a resettable VM or on a test PC. Keep cloud fi
 4. Enable disk snapshots. Add a known file to a subfolder. Repeat the analysis and check that its parent does not count the same growth. Clear the snapshots.
 5. Test a fixture program with a private install folder and a registry key. Confirm the default empty selection of residual groups. Cancel its uninstaller, then repeat with a completed uninstall. Unrelated paths and changed registry entries should survive.
 6. Use only a test OneDrive account with a verified remote copy. Compare online-only, unsynced, pinned and synced local states. Check that releasing a synced copy preserves the remote object.
-7. Test a disposable startup shortcut, an ordinary app window and read-only service/task listings. Check that WinGet updates require explicit version review. Use a disposable local model for any Ollama removal test.
+7. Test a disposable startup shortcut, an ordinary app window and read-only services and an eligible test task. Check that WinGet updates require explicit version review. Use a disposable local model for any Ollama removal test.
+
+## Release-specific checks for 1.1.0 Preview
+
+Use the [13 release checks](FEATURES.md#release-checks) to record results. CrossOver covers the installer payload and registration. The following still require Windows.
+
+1. Start 1.0.0 with a saved theme, language, permanent exclusion and an unrelated marker in the program directory. Upgrade through the Preview channel, confirm the new app launches once and run the installed console with `--version --json`. Ensure the exclusion is respected in both programs. Test the disabled tray update setting while the window is hidden and the manual mode with a network monitor.
+2. Select a temporary file, clear its check mark, visit the summary and reopen the same plan. Ensure it stays deselected. Filter a three-package WinGet selection to one package. Only the match should appear in the confirmation. Cancel and clear the search to recover the other marks.
+3. Exercise an MSI, a standalone EXE installer and an eligible Store package. Cancel before modifying any data in one run. In another run leave one shared folder, edit a test registry entry after review and simulate a restart request. Check each outcome against the final review.
+4. Use two disposable OneDrive tenants with pinned, unsynced, unknown and verified copies. Verify the remote original independently before and after releasing a local copy. Test interrupted sync and a disconnected volume. Keep cloud deletions limited to expendable single-file samples with a separate backup.
+5. For [web access](ONLINE.md) test login cancellation, switching identities on a second consent screen, token expiry, interrupted requests and disconnect. Check Gmail filters, protected labels and hidden selection before any change. Never include a real message, token or account name in the report.
+6. In fresh Chrome and Edge profiles, test [Browser Care](BROWSER-CARE.md) with no optional permissions, a rejected permission, a paired desktop and a disconnected desktop. Verify a download with and without messenger attribution, a private window, a moved file and a modified file.
+7. Test a valid transition for an owned scheduled task. Repeat after changing its principal. A system service, multi-action task or busy target must stay protected. Check that the Explorer command opens a review without running the selected program.
+8. Check the screen cleaning mode with mixed DPI, a mirrored display and a secondary monitor left of the primary display. Test Escape, visible exit, timeout and disconnected monitor recovery. Close the app fully and confirm the tray and screen windows also exit.
+9. Run the [same-tree benchmark](DISK-BENCHMARK.md) and a separate cold and warm scan on SSD and HDD. Record first useful UI progress, time to usable map, errors, memory and cancellation latency. Report changes in coverage separately from changes in throughput.
