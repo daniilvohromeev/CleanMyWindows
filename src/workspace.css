@@ -465,3 +465,17 @@
   user-select: text;
   margin: 6px 0 12px;
 }
+
+.modelLayers {
+  display: grid;
+  gap: 8px;
+  margin-block: 14px;
+}
+.modelMeasure {
+  margin: 14px 0 6px;
+}
+.modelLayers b,
+.modelMeasure b {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}

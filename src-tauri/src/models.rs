@@ -1,6 +1,7 @@
 // The local Ollama endpoint serves explicit inventory and optional advice requests.
 // No proxy, redirects, custom hosts, API keys or uploaded file content.
 pub mod advice;
+pub mod layers;
 pub mod studio;
 use serde::{Deserialize, Serialize};
 #[derive(Clone, Deserialize, Serialize, Default, Debug, PartialEq, Eq)]
@@ -51,6 +52,12 @@ fn valid(model: &Model) -> bool {
         && model.digest.len() == 64
         && model.digest.bytes().all(|c| c.is_ascii_hexdigit())
         && model.size > 0
+}
+#[derive(Serialize)]
+pub struct Catalog {
+    #[serde(flatten)]
+    pub plan: Plan,
+    pub layers: std::collections::BTreeMap<String, layers::Usage>,
 }
 impl Plan {
     pub fn approve(&self, token: &str, digest: &str, name: &str) -> Result<Model, String> {

@@ -1483,6 +1483,12 @@ async function careTools({ page, nav, click, sheet, snap, choice }) {
   const active = page.getByRole("button", { name: "Удалить sample-chat:7b" });
   await active.waitFor();
   assert.ok(await active.isDisabled());
+  await click("Свойства sample-code:3b");
+  await sheet
+    .getByText("Общие слои останутся при удалении одной версии.")
+    .waitFor();
+  await snap("model-layers");
+  await click("Готово");
   await click("Удалить sample-code:3b");
   await snap("model-review");
   await click("Отмена");

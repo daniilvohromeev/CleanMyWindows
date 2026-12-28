@@ -1,9 +1,8 @@
 // Explanations use a fixed, general question. Never forward a filename,
 // device, counter, suggestion text, command, credential or account.
-use super::{valid, Model, UNAVAILABLE};
+use super::{layers::local_model, UNAVAILABLE};
 use futures_util::future::{AbortHandle, Abortable};
 use serde::Serialize;
-use std::path::Path;
 use std::sync::{
     atomic::{AtomicBool, Ordering},
     Mutex,
@@ -42,71 +41,6 @@ fn question(key: &str, english: bool) -> Option<String> {
     let language = if english { "English" } else { "Russian" };
     Some(format!("In {language}, give a general explanation in two short sentences of {subject} in Windows. No commands, links, diagnoses or instructions to delete data. Plain text."))
 }
-fn local(root: &Path, model: &Model) -> bool {
-    if !valid(model)
-        || model.name.to_ascii_lowercase().contains("cloud")
-        || model.size < 1024 * 1024
-        || !crate::protection::local_path(root)
-        || !crate::valid(root)
-    {
-        return false;
-    }
-    let Some((name, tag)) = model.name.split_once(':') else {
-        return false;
-    };
-    if name.contains(['/', ':']) || tag.contains(['/', ':']) || name.is_empty() || tag.is_empty() {
-        return false;
-    }
-    let file = root
-        .join("manifests/registry.ollama.ai/library")
-        .join(name)
-        .join(tag);
-    if !crate::valid(&file)
-        || !file
-            .metadata()
-            .is_ok_and(|m| m.is_file() && m.len() <= 1024 * 1024)
-    {
-        return false;
-    }
-    let Ok(data) = std::fs::read(&file) else {
-        return false;
-    };
-    use sha2::{Digest, Sha256};
-    let digest = Sha256::digest(&data)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect::<String>();
-    if digest != model.digest {
-        return false;
-    }
-    let Ok(metadata) = serde_json::from_slice::<serde_json::Value>(&data) else {
-        return false;
-    };
-    if !metadata["remote_model"].is_null() || !metadata["remote_host"].is_null() {
-        return false;
-    }
-    metadata["layers"].as_array().is_some_and(|layers| {
-        layers.iter().any(|entry| {
-            if entry["mediaType"] != "application/vnd.ollama.image.model" {
-                return false;
-            }
-            let Some(part) = entry["digest"]
-                .as_str()
-                .and_then(|s| s.strip_prefix("sha256:"))
-            else {
-                return false;
-            };
-            if part.len() != 64 || !part.bytes().all(|c| c.is_ascii_hexdigit()) {
-                return false;
-            }
-            let blob = root.join("blobs").join(format!("sha256-{part}"));
-            crate::valid(&blob)
-                && blob.metadata().is_ok_and(|m| {
-                    m.is_file() && m.len() >= 1024 * 1024 && Some(m.len()) == entry["size"].as_u64()
-                })
-        })
-    })
-}
 impl Advice {
     pub fn enable(&self, value: bool) {
         self.enabled.store(value, Ordering::Release);
@@ -134,7 +68,7 @@ impl Advice {
         Ok(data
             .models
             .into_iter()
-            .filter(|m| local(&root, m))
+            .filter(|m| local_model(&root, m))
             .map(|m| Choice {
                 name: m.name,
                 digest: m.digest,

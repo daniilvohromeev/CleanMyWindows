@@ -180,11 +180,22 @@ async fn advice_explain(
     state.advice.answer(&key, &digest, english).await
 }
 #[tauri::command]
-async fn model_list(app: tauri::AppHandle) -> Result<models::Plan, String> {
-    let plan = models::list().await?;
+async fn model_list(app: tauri::AppHandle) -> Result<models::Catalog, String> {
     let state = app.state::<Store>();
-    *state.models.try_lock().map_err(|_| busy())? = plan.clone();
-    Ok(plan)
+    let rules = state.exclusions()?.for_scope("resources");
+    let root = resources::models_root().ok_or(protection::LOCKED)?;
+    if rules.intersects(&root) || rules.product("", "Ollama") {
+        return Err(protection::LOCKED.into());
+    }
+    let plan = models::list().await?;
+    let catalog = tauri::async_runtime::spawn_blocking(move || {
+        let layers = models::layers::compare(&root, &plan.models, &rules);
+        models::Catalog { plan, layers }
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    *state.models.try_lock().map_err(|_| busy())? = catalog.plan.clone();
+    Ok(catalog)
 }
 #[tauri::command]
 async fn model_remove(

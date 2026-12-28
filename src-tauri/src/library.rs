@@ -468,13 +468,22 @@ impl Inventory {
                     data.rows
                         .retain(|r| seen.insert(r.path.to_string_lossy().to_lowercase()));
                     for row in &mut data.rows {
-                        if let Some(subdir)=row.path.parent().and_then(|p|p.strip_prefix(&cache).ok()).and_then(|p|p.iter().next()).and_then(|v|v.to_str()){
-                            if subdir.chars().all(|c|c.is_ascii_alphanumeric()) && subdir.len()<=32 {
-                                row.owner=format!("Outlook  {subdir}");
+                        if let Some(subdir) = row
+                            .path
+                            .parent()
+                            .and_then(|p| p.strip_prefix(&cache).ok())
+                            .and_then(|p| p.iter().next())
+                            .and_then(|v| v.to_str())
+                        {
+                            if subdir.chars().all(|c| c.is_ascii_alphanumeric())
+                                && subdir.len() <= 32
+                            {
+                                row.owner = format!("Outlook  {subdir}");
                             }
                         }
                     }
-                    data.rows.sort_by(|a,b|a.owner.cmp(&b.owner).then(b.time.cmp(&a.time)));
+                    data.rows
+                        .sort_by(|a, b| a.owner.cmp(&b.owner).then(b.time.cmp(&a.time)));
                 }
                 // Thunderbird stores original MIME parts inside the mailbox. They
                 // cannot be identified as redundant local copies from a filename.

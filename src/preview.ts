@@ -1629,7 +1629,23 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     return data.english
       ? "A sample explanation from a local model."
       : "Пример пояснения от локальной модели.";
-  if (cmd === "model_list") return { models: demoModels, token: "models" };
+  if (cmd === "model_list")
+    return {
+      models: demoModels,
+      token: "models",
+      layers: Object.fromEntries(
+        demoModels.map((m) => [
+          m.name,
+          {
+            count: 5,
+            shared: demoModels.length > 1 ? 2 : 0,
+            bytes: m.size,
+            shared_bytes: 116 * mb,
+            incomplete: false,
+          },
+        ]),
+      ),
+    };
   if (cmd === "model_remove") {
     if (
       data.token !== "models" ||

@@ -38,6 +38,16 @@ type Entry = {
   details?: Details;
 };
 type Catalog = {
+  layers?: Record<
+    string,
+    {
+      count: number;
+      bytes: number;
+      shared: number;
+      shared_bytes: number;
+      incomplete: boolean;
+    }
+  >;
   token?: string;
   models: Entry[];
   skipped?: number;
@@ -165,6 +175,7 @@ export function Models({ lock, done, notify }: ToolProps) {
         (prev) =>
           prev && {
             ...prev,
+            layers: undefined,
             models: prev.models.filter((m) => key(m) !== key(current)),
           },
       );
@@ -179,6 +190,7 @@ export function Models({ lock, done, notify }: ToolProps) {
       ask((prev) => prev.slice(1));
     }
   }
+  const layers = info ? data?.layers?.[info.name] : undefined;
   const estimate = info
     ? Math.ceil(info.size * 1.12 + Number(context) * 2 * 2 * 32 * 8 * 128)
     : 0;
@@ -365,7 +377,49 @@ export function Models({ lock, done, notify }: ToolProps) {
               {tr("Открыть папку")}
             </button>
           )}
-          {info.shared && (
+          {layers && (
+            <div className="modelLayers">
+              <div className="helpLine">
+                <span>
+                  {tr("Проверено слоёв")}{" "}
+                  <b className="quantity">{layers.count}</b>
+                </span>
+                <b>{size(layers.bytes)}</b>
+              </div>
+              {!!layers.shared && (
+                <div className="helpLine">
+                  <span>
+                    {tr("Используют и другие версии")}{" "}
+                    <b className="quantity">{layers.shared}</b>
+                  </span>
+                  <b>{size(layers.shared_bytes)}</b>
+                </div>
+              )}
+              {layers.incomplete ? (
+                <small>
+                  {tr(
+                    "Сопоставлена только часть моделей. Фактическая экономия неизвестна.",
+                  )}
+                </small>
+              ) : layers.shared ? (
+                <small>
+                  {tr("Общие слои останутся при удалении одной версии.")}
+                </small>
+              ) : (
+                <small>
+                  {tr("Общих слоёв с другими локальными моделями не найдено.")}
+                </small>
+              )}
+            </div>
+          )}
+          {!layers && !studio && !info.shared && (
+            <p>
+              {tr(
+                "Описания локальных слоёв недоступны. Общий объём не рассчитан.",
+              )}
+            </p>
+          )}
+          {info.shared && !layers && (
             <p>
               {tr(
                 "Другой тег использует те же данные. Освобождение места не гарантировано.",
@@ -388,17 +442,19 @@ export function Models({ lock, done, notify }: ToolProps) {
               change={tokens}
             />
           </div>
-          <p>
-            {tr("Оценка памяти")} <b>{size(estimate)}</b>
-          </p>
+          <div className="helpLine modelMeasure">
+            <span>{tr("Оценка памяти")}</span>
+            <b>{size(estimate)}</b>
+          </div>
           <small>
             {tr(
               "Ориентир для одного сеанса. Веса модели, 12 % на служебные данные и кэш ключей и значений для 32 слоёв, 8 голов по 128 элементов в FP16. Реальная архитектура может отличаться.",
             )}
           </small>
-          <p>
-            {tr("Свободная память")} {ram ? size(ram) : tr("Нет данных")}
-          </p>
+          <div className="helpLine modelMeasure">
+            <span>{tr("Свободная память")}</span>
+            <b>{ram != null ? size(ram) : tr("Нет данных")}</b>
+          </div>
           <small>
             {info.size_vram
               ? tr("Сейчас в видеопамяти") + " " + size(info.size_vram)

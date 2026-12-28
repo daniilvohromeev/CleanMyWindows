@@ -2517,4 +2517,14 @@ export const en: Record<string, string> = {
   "Показаны первые 100 вложений": "Showing the first 100 attachments",
   "Вложения сгруппированы по временной папке Outlook. Она не доказывает принадлежность к ящику. Копии защищены от удаления, почтовые базы не открываются.":
     "Attachments are grouped by Outlook cache folder. It cannot identify the mailbox. Local copies are protected, and mailbox databases stay closed.",
+  "Проверено слоёв": "Layers checked",
+  "Используют и другие версии": "Also used by other versions",
+  "Сопоставлена только часть моделей. Фактическая экономия неизвестна.":
+    "Only some models could be compared. Actual savings are unknown.",
+  "Общие слои останутся при удалении одной версии.":
+    "Shared layers stay on disk when one version is removed.",
+  "Общих слоёв с другими локальными моделями не найдено.":
+    "No shared layers found among local models.",
+  "Описания локальных слоёв недоступны. Общий объём не рассчитан.":
+    "Local layer manifests are unavailable. Combined size is unknown.",
 };
