@@ -137,6 +137,64 @@ export function personalTree(report: Report, cloud = false) {
 }
 
 type Circle = { x: number; y: number; r: number };
+// Stay beside the highlighted circle. Prefer open space, then a position
+// furthest from neighbouring icons. Never cover the target or any centre.
+export function hintPosition(
+  circles: Circle[],
+  index: number,
+  box: { width: number; height: number },
+  width: number,
+  height: number,
+) {
+  const anchor = circles[index];
+  const pad = 8;
+  const right = box.width - width - pad,
+    bottom = box.height - height - pad;
+  if (!anchor || right < pad || bottom < pad) return;
+  let best: { x: number; y: number } | undefined;
+  let score = Infinity;
+  // Sample the perimeter of the rounded rectangle swept out by the hint.
+  const test = (left: number, top: number) => {
+    const x = Math.min(right, Math.max(pad, left));
+    const y = Math.min(bottom, Math.max(pad, top));
+    let cost = Math.hypot(anchor.x - x - width / 2, anchor.y - y - height / 2);
+    for (const c of circles) {
+      const d = Math.hypot(
+        Math.max(x - c.x, 0, c.x - x - width),
+        Math.max(y - c.y, 0, c.y - y - height),
+      );
+      if (c === anchor) {
+        if (d < c.r + 5) return;
+      } else {
+        if (d < Math.min(c.r, 16)) return;
+        cost += Math.max(0, c.r + 4 - d) * 8;
+      }
+    }
+    if (cost < score) {
+      score = cost;
+      best = { x, y };
+    }
+  };
+  const { x, y, r } = anchor;
+  const radius = r + pad;
+  for (const shift of [0.5, 0.25, 0.75, 0, 1]) {
+    test(x - width * shift, y - radius - height);
+    test(x - width * shift, y + radius);
+    test(x - radius - width, y - height * shift);
+    test(x + radius, y - height * shift);
+  }
+  for (const signX of [-1, 1])
+    for (const signY of [-1, 1]) {
+      for (const angle of [Math.PI / 6, Math.PI / 4, Math.PI / 3]) {
+        test(
+          x + signX * radius * Math.cos(angle) - (signX < 0 ? width : 0),
+          y + signY * radius * Math.sin(angle) - (signY < 0 ? height : 0),
+        );
+      }
+    }
+  return best;
+}
+
 type Bounds = { x0: number; x1: number; y0: number; y1: number };
 function include(b: Bounds, c: Circle): Bounds {
   return {

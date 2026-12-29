@@ -19,7 +19,7 @@ import { call, size, sum, type Item, type Outcome } from "./api";
 import { fileCount, locale, tr } from "./i18n";
 import { useActions, menuKey } from "./Actions";
 import { Sheet, Protections } from "./Safety";
-import { Select, ScrollBox } from "./Controls";
+import { Select, ScrollBox, ShowMore } from "./Controls";
 import { type ClockKey, type Grouping, types, fileDate } from "./fileFacts";
 import "./media.css";
 
@@ -814,9 +814,7 @@ export function Similar({
           );
         })}
         {matched.length > limit && (
-          <button className="soft" onClick={() => more(limit + 12)}>
-            {tr("Показать ещё")}
-          </button>
+          <ShowMore onClick={() => more(limit + 12)} />
         )}
       </ScrollBox>
       <footer>

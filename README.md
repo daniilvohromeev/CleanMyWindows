@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.3.0"><b>Скачать 1.3.0 Preview</b></a> &nbsp;&nbsp;&nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.3.1"><b>Скачать 1.3.1 Preview</b></a> &nbsp;&nbsp;&nbsp;
   <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.0.0">Стабильная 1.0.0</a> &nbsp;&nbsp;&nbsp;
   <a href="docs/GUIDE.ru.md">Руководство</a> &nbsp;&nbsp;&nbsp;
   <a href="docs/GUIDE.ru.md#gallery">Галерея</a> &nbsp;&nbsp;&nbsp;
@@ -21,7 +21,7 @@
   <br><sub>Запись приложения на демонстрационных данных &nbsp;&nbsp; <a href="docs/images/tour.webp">WebP 1800 × 1350</a> &nbsp;&nbsp; <a href="docs/images/tour.gif">GIF</a> &nbsp;&nbsp; <a href="docs/images/home-light.png">Светлая тема</a></sub>
 </p>
 
-**[Попробовать без установки](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.3.0/CleanMyWindows-Preview.html)** &nbsp;&nbsp; [Видео обеих тем, 24 секунды](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.3.0/CleanMyWindows-Motion.mp4)
+**[Попробовать без установки](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.3.1/CleanMyWindows-Preview.html)** &nbsp;&nbsp; [Списки и карта диска за 12 секунд](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.3.1/CleanMyWindows-Lists-Map.mp4)
 
 Скачайте HTML и откройте его в браузере. Демо показывает проверку на примере вымышленного компьютера. Можно открыть результаты и выполнить план. Сеть и доступ к вашим файлам не нужны.
 
@@ -29,13 +29,13 @@
 
 CleanMyWindows написан на Rust и Tauri 2 для Windows 10 и 11 x64. Для графического интерфейса нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Язык и тема следуют настройкам Windows. Их можно изменить в приложении.
 
-| Версия 1.3.0 Preview | Что входит |
+| Версия 1.3.1 Preview | Что входит |
 | --- | --- |
-| [Установщик](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.3.0/CleanMyWindows-Setup-x64.exe) | Приложение и терминал в профиле пользователя |
-| [Переносимая версия](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.3.0/CleanMyWindows-x64.exe) | Графический интерфейс без установки |
-| [Командная строка](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.3.0/CleanMyWindows-CLI-x64.exe) | [Отдельный терминал](docs/CLI.md) без WebView2, обзор и отчёты JSON |
+| [Установщик](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.3.1/CleanMyWindows-Setup-x64.exe) | Приложение и терминал в профиле пользователя |
+| [Переносимая версия](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.3.1/CleanMyWindows-x64.exe) | Графический интерфейс без установки |
+| [Командная строка](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.3.1/CleanMyWindows-CLI-x64.exe) | [Отдельный терминал](docs/CLI.md) без WebView2, обзор и отчёты JSON |
 
-**Локальная очистка удаляет выбранные файлы без корзины.** Для первого запуска используйте тестовые данные. EXE пока без подписи Windows Authenticode. [Сверьте SHA-256](SECURITY.md) с [контрольными суммами выпуска](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.3.0/SHA256SUMS.txt). Автообновления проверяют подпись Tauri и номер версии.
+**Локальная очистка удаляет выбранные файлы без корзины.** Для первого запуска используйте тестовые данные. EXE пока без подписи Windows Authenticode. [Сверьте SHA-256](SECURITY.md) с [контрольными суммами выпуска](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.3.1/SHA256SUMS.txt). Автообновления проверяют подпись Tauri и номер версии.
 
 Это предварительный выпуск. Сборку проверяли в Chromium и CrossOver. Проверка на Windows с WebView2 и подключёнными аккаунтами остаётся открытой. [Результаты тестов](docs/AUDIT.md). Канал по умолчанию остаётся стабильным. Чтобы перейти с 1.0.0, откройте **Настройки → Обновления**, выберите **Preview** и нажмите **Проверить**.
 

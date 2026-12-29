@@ -5,7 +5,7 @@ import { tr, locale } from "./i18n";
 import { DriveGlyph, FolderGlyph } from "./StorageArt";
 import { CheckCircle2, RefreshCw, Search, Trash2, AlertCircle } from "./Glyphs";
 import { Sheet } from "./Safety";
-import { ScrollBox } from "./Controls";
+import { ScrollBox, ShowMore } from "./Controls";
 
 type Bin = { source: string; drive: string; bytes: number; count: number };
 type Deleted = {
@@ -282,9 +282,7 @@ export function Recycle({
               </div>
             ))}
         {mode === "items" && filtered.length > limit && (
-          <button className="soft" onClick={() => more(limit + 60)}>
-            {tr("Показать ещё")}
-          </button>
+          <ShowMore onClick={() => more(limit + 60)} />
         )}
         {!(mode === "items" ? filtered : drives).length && (
           <div className="empty">

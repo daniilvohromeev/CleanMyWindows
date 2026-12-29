@@ -3,7 +3,7 @@ import { HelpLink } from "./Help";
 import { useEffect, useState } from "react";
 import { call, size } from "./api";
 import { tr, locale } from "./i18n";
-import { ScrollBox, Select } from "./Controls";
+import { ScrollBox, Select, ShowMore } from "./Controls";
 import { Sheet } from "./Safety";
 import {
   BrainCircuit,
@@ -348,11 +348,7 @@ export function Models({ lock, done, notify }: ToolProps) {
             </button>
           </div>
         ))}
-        {rows.length > limit && (
-          <button className="soft" onClick={() => more(limit + 60)}>
-            {tr("Показать ещё")}
-          </button>
-        )}
+        {rows.length > limit && <ShowMore onClick={() => more(limit + 60)} />}
       </ScrollBox>
       {!!chosen.length && (
         <footer>

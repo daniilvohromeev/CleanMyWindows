@@ -7,6 +7,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
+import { tr } from "./i18n";
 import { Check, ChevronDown } from "./Glyphs";
 
 export function Select({
@@ -200,6 +201,18 @@ export function Select({
           ref.current?.closest("dialog") ?? document.body,
         )}
     </>
+  );
+}
+
+// Keep the full-width rows intact. Only the pagination control needs a
+// separate inset, including when a group ends at a rounded scroll edge.
+export function ShowMore({ onClick }: { onClick: () => void }) {
+  return (
+    <div className="listMore">
+      <button type="button" className="soft" onClick={onClick}>
+        {tr("Показать ещё")}
+      </button>
+    </div>
   );
 }
 

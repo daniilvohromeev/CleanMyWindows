@@ -18,5 +18,10 @@
     "published": "2026-12-29T20:50:00Z",
     "ru": "Разделы показывают ход проверки и результат работы. Во время проверки активная карточка расширяется. Из сводки можно открыть подробности и вернуться к той же карточке. Меню помещается в окне без прокрутки.",
     "en": "The sidebar shows scan progress and completed tasks. The active scan panel grows as its checks run. Open a result to inspect it and return to the same panel. All sections stay visible without scrolling."
+  },
+  "1.3.1": {
+    "published": "2026-12-29T22:00:00Z",
+    "ru": "Кнопка «Показать ещё» полностью видна в длинных списках. На карте диска сведения появляются рядом с кругом. Действия доступны в меню строки и по правому клику.",
+    "en": "Show more stays clear of rounded list corners. Disk map details appear next to a circle. Use the row menu or right-click for actions."
   }
 }

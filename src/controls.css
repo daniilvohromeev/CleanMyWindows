@@ -81,6 +81,16 @@
   display: flex;
   flex-direction: column;
 }
+.listMore {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  padding: 14px var(--inset);
+  overflow-anchor: none;
+}
+.listMore > button {
+  scroll-margin-block: 14px;
+}
 .scrollContent > .empty {
   flex: 1;
 }

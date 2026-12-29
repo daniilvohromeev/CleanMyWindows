@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { call, size } from "./api";
 import { tr, locale } from "./i18n";
-import { Select, ScrollBox } from "./Controls";
+import { Select, ScrollBox, ShowMore } from "./Controls";
 import { Sheet } from "./Safety";
 import {
   ChevronRight,
@@ -633,9 +633,7 @@ function Mailbox({ profile, back, log }: Props) {
         </div>
         {open && rows.slice(0, limit).map((m) => row(m, true))}
         {open && rows.length > limit && (
-          <button className="link" onClick={() => more(limit + 80)}>
-            {tr("Показать ещё")}
-          </button>
+          <ShowMore onClick={() => more(limit + 80)} />
         )}
       </div>
     );
@@ -817,9 +815,7 @@ function Mailbox({ profile, back, log }: Props) {
         )}
         {list}
         {(author ? groups.length : visible.length) > limit && (
-          <button className="link" onClick={() => more(limit + 80)}>
-            {tr("Показать ещё")}
-          </button>
+          <ShowMore onClick={() => more(limit + 80)} />
         )}
       </ScrollBox>
       <div className="tools mailProgress">

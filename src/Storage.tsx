@@ -18,7 +18,7 @@ import {
 } from "./Glyphs";
 import { call, size, type Product } from "./api";
 import { Sheet } from "./Safety";
-import { ScrollBox, Select } from "./Controls";
+import { ScrollBox, Select, ShowMore } from "./Controls";
 import { tr, locale } from "./i18n";
 import type { Row } from "./lensModel";
 import "./storage.css";
@@ -531,9 +531,7 @@ export function Libraries({
           ))
         )}
         {!busy && filtered.length > limit && (
-          <button className="soft" onClick={() => more(limit + 80)}>
-            {tr("Показать ещё")}
-          </button>
+          <ShowMore onClick={() => more(limit + 80)} />
         )}
       </ScrollBox>
       <small>

@@ -1,7 +1,7 @@
 import { showLocation, pickFolder } from "./Locations";
 import { HelpLink } from "./Help";
 import { useContext, useEffect, useState } from "react";
-import { ScrollBox, Select } from "./Controls";
+import { ScrollBox, Select, ShowMore } from "./Controls";
 import { call, date, size, type Outcome } from "./api";
 import { tr } from "./i18n";
 import { Eye, Search, RefreshCw, FolderOpen, ChevronRight } from "./Glyphs";
@@ -389,11 +389,7 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
             </div>
           </div>
         ))}
-        {shown.length > limit && (
-          <button className="soft" onClick={() => more(limit + 60)}>
-            {tr("Показать ещё")}
-          </button>
-        )}
+        {shown.length > limit && <ShowMore onClick={() => more(limit + 60)} />}
       </ScrollBox>
       <footer>
         <b>

@@ -25,7 +25,7 @@ import {
 } from "./api";
 import { Sheet } from "./Safety";
 import { Gem } from "./Scene";
-import { Select, ScrollBox } from "./Controls";
+import { Select, ScrollBox, ShowMore } from "./Controls";
 
 type Phase = "loading" | "review" | "working" | "pending" | "done" | "error";
 
@@ -426,12 +426,7 @@ export function Uninstall({
                           <small>{tr("Пустая папка или раздел")}</small>
                         )}
                         {g.details.length > limit && (
-                          <button
-                            className="link"
-                            onClick={() => setLimit(limit + 60)}
-                          >
-                            {tr("Показать ещё")}
-                          </button>
+                          <ShowMore onClick={() => setLimit(limit + 60)} />
                         )}
                       </div>
                     )}
@@ -739,11 +734,7 @@ function TraceReport({ rows }: { rows: RemovalLine[] }) {
             {e.size > 0 && <small>{size(e.size)}</small>}
           </div>
         ))}
-        {max < shown.length && (
-          <button className="link" onClick={() => more(max + 60)}>
-            {tr("Показать ещё")}
-          </button>
-        )}
+        {max < shown.length && <ShowMore onClick={() => more(max + 60)} />}
       </ScrollBox>
     </>
   );

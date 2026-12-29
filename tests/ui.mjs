@@ -281,12 +281,51 @@ async function run(width, height, theme) {
     const info = page.getByRole("tooltip");
     await info.waitFor();
     assert.ok((await info.innerText()).includes("hiberfil.sys"));
-    const noCover = await info.evaluate(
-      (el) =>
-        el.getBoundingClientRect().top >=
-        document.querySelector(".bubbleField").getBoundingClientRect().bottom,
-    );
-    assert.ok(noCover);
+    const geometry = await info.evaluate((el) => {
+      const tip = el.getBoundingClientRect();
+      const hit = document.querySelector(".volumeBubble.lit");
+      const hovered = hit.getBoundingClientRect();
+      const split = el.closest(".lensSplit").getBoundingClientRect();
+      const gap = (r) =>
+        Math.hypot(
+          Math.max(
+            tip.left - r.x - r.width / 2,
+            0,
+            r.x + r.width / 2 - tip.right,
+          ),
+          Math.max(
+            tip.top - r.y - r.height / 2,
+            0,
+            r.y + r.height / 2 - tip.bottom,
+          ),
+        );
+      return {
+        outsideTarget: gap(hovered) >= hovered.width / 2 + 3,
+        clearCentres: [...document.querySelectorAll(".volumeBubble")].every(
+          (b) => gap(b.getBoundingClientRect()) > 0,
+        ),
+        inside:
+          tip.left >= split.left &&
+          tip.right <= split.right &&
+          tip.top >= split.top &&
+          tip.bottom <= split.bottom,
+        static:
+          !el.querySelector("button") &&
+          !document.querySelector(".lensStatus") &&
+          [...el.querySelectorAll("*")].every(
+            (n) => n.scrollHeight <= n.clientHeight + 1 || !n.clientHeight,
+          ),
+      };
+    });
+    assert.ok(Object.values(geometry).every(Boolean), JSON.stringify(geometry));
+    await info.hover();
+    await wait(210);
+    assert.ok(await info.isVisible());
+    await page.keyboard.press("Escape");
+    await info.waitFor({ state: "hidden" });
+    await tiny.focus();
+    await info.waitFor();
+    assert.ok((await info.innerText()).includes("hiberfil.sys"));
     await diskBubble("Windows").hover();
     await page.getByRole("tooltip").waitFor();
     assert.equal(await page.locator(".driveRow.lit").count(), 1);

@@ -193,7 +193,7 @@ import {
 } from "./api";
 import { MonitorArt, Gem, paint } from "./Scene";
 import { useTheme, themes } from "./theme";
-import { Select, ScrollBox } from "./Controls";
+import { Select, ScrollBox, ShowMore } from "./Controls";
 import {
   Applications,
   Components,
@@ -2740,12 +2740,7 @@ function App() {
                     visible.slice(0, limit).map(fileRow)
                   )}
                   {page !== "clean" && visible.length > limit && (
-                    <button
-                      className="soft"
-                      onClick={() => setLimit(limit + 100)}
-                    >
-                      {tr("Показать ещё")}
-                    </button>
+                    <ShowMore onClick={() => setLimit(limit + 100)} />
                   )}
                 </>
               )}

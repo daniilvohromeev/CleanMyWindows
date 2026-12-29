@@ -26,7 +26,7 @@ import {
   ScanSearch,
 } from "./Glyphs";
 import { call, size, sum, type Outcome, type Info } from "./api";
-import { Select, ScrollBox } from "./Controls";
+import { Select, ScrollBox, ShowMore } from "./Controls";
 import { Gem } from "./Scene";
 import "./workspace.css";
 
@@ -724,9 +724,7 @@ export function Remnants({
             />
           )}
           {showingExcluded && count > limit && (
-            <button className="soft" onClick={() => setLimit(limit + 80)}>
-              {tr("Показать ещё")}
-            </button>
+            <ShowMore onClick={() => setLimit(limit + 80)} />
           )}
         </ScrollBox>
       )}

@@ -26,7 +26,7 @@ import {
   type Item,
 } from "./api";
 import { tr, locale } from "./i18n";
-import { Select } from "./Controls";
+import { Select, ShowMore } from "./Controls";
 import "./safety.css";
 
 type Target = {
@@ -659,11 +659,7 @@ export function OperationResult({
           </div>
         </div>
       ))}
-      {failed.length > limit && (
-        <button className="link" onClick={() => more(limit + 60)}>
-          {tr("Показать ещё")}
-        </button>
-      )}
+      {failed.length > limit && <ShowMore onClick={() => more(limit + 60)} />}
     </Sheet>
   );
 }

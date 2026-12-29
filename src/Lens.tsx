@@ -38,6 +38,7 @@ import { call, size, type Info, type Item, type Report } from "./api";
 import { ScrollBox } from "./Controls";
 import {
   pack,
+  hintPosition,
   personalTree,
   type Row,
   type DiskPage,
@@ -151,8 +152,19 @@ export function Lens({
   );
   const plane = useRef<HTMLDivElement>(null);
   const transition = useRef<Animation | undefined>(undefined);
-  function enterBubble(row: Row) {
+  const tip = useRef<HTMLDivElement>(null);
+  const leaving = useRef<number | undefined>(undefined);
+  function keepHighlight() {
+    window.clearTimeout(leaving.current);
+  }
+  function leave() {
+    keepHighlight();
+    leaving.current = window.setTimeout(() => highlight(undefined), 150);
+  }
+  function enter(row: Row, bubble = false) {
+    keepHighlight();
     highlight(row.id);
+    if (!bubble) return;
     const line = field.current
       ?.closest(".lens")
       ?.querySelector<HTMLElement>('.driveRow[data-entry="' + row.id + '"]');
@@ -308,10 +320,57 @@ export function Lens({
   }
   function quick(r: Row) {
     if (r.id < 0 || r.folder || r.cloud) return;
+    highlight(undefined);
     setMenu(undefined);
     preview(r.file || { token: root.token, id: String(r.id), path: path(r) });
   }
   const picked = menu?.row ?? rows.find((r) => r.id === (active ?? focus));
+  const showTip =
+    !!picked && picked.id === active && !menu && !action && !loading;
+  useLayoutEffect(() => {
+    const el = tip.current,
+      map = field.current;
+    if (!showTip || !el || !map) return;
+    const point = hintPosition(
+      layout,
+      rows.indexOf(picked),
+      box,
+      el.offsetWidth,
+      el.offsetHeight,
+    );
+    // The map and the list share a positioned parent. If the level is too
+    // dense for the hint, use the list side, away from the focused row.
+    if (point) {
+      el.style.left = map.offsetLeft + point.x + "px";
+      el.style.top = map.offsetTop + point.y + "px";
+    } else {
+      const split = el.parentElement!.getBoundingClientRect();
+      const list = map.closest(".lensSplit")!.querySelector(".lensList")!;
+      const area = list.getBoundingClientRect();
+      const row = list.querySelector(".driveRow.lit")?.getBoundingClientRect();
+      const top =
+        row && row.top - area.top >= el.offsetHeight + 12
+          ? row.top - el.offsetHeight - 6
+          : (row?.bottom ?? area.top) + 6;
+      el.style.left =
+        area.left - split.left + (area.width - el.offsetWidth) / 2 + "px";
+      el.style.top =
+        Math.max(
+          area.top + 6,
+          Math.min(top, area.bottom - el.offsetHeight - 6),
+        ) -
+        split.top +
+        "px";
+    }
+  }, [showTip, picked, box, layout, rows, locale()]);
+  useEffect(() => {
+    if (!showTip) return;
+    const dismiss = (e: KeyboardEvent) => {
+      if (e.key === "Escape") highlight(undefined);
+    };
+    window.addEventListener("keydown", dismiss);
+    return () => window.removeEventListener("keydown", dismiss);
+  }, [showTip]);
   const items = page.matches - pos.offset;
   const total = page.matched_bytes - pos.omitted;
   const context = selection
@@ -327,6 +386,7 @@ export function Lens({
     () => () => {
       seq.current++;
       clearTimeout(timer.current);
+      window.clearTimeout(leaving.current);
       transition.current?.cancel();
     },
     [],
@@ -475,6 +535,7 @@ export function Lens({
     if (trail.length > 1) go(trail[trail.length - 2].id);
   }
   function hit(r: Row) {
+    highlight(undefined);
     setMenu(undefined);
     if (r.id === -1) {
       go(current.id, -1, undefined, true);
@@ -502,6 +563,7 @@ export function Lens({
   function inspect(row: Row, remove: boolean) {
     if (!onDeleted || row.id < 0 || loading || query !== pos.query || action)
       return;
+    highlight(undefined);
     setMenu(undefined);
     if (remove && row.blocked) {
       notify(tr(row.blocked));
@@ -512,6 +574,7 @@ export function Lens({
   function contextMenu(r: Row, x: number, y: number, el: HTMLElement) {
     if (r.id < 0 || loading || query !== pos.query) return;
     trigger.current = el;
+    highlight(undefined);
     if (!x && !y) {
       const rect = el.getBoundingClientRect();
       x = rect.x + 10;
@@ -573,10 +636,20 @@ export function Lens({
       window.removeEventListener("resize", close);
     };
   }, [menu]);
-  const events = (r: Row) => ({
-    onMouseEnter: () => highlight(r.id),
-    onMouseLeave: () => highlight(undefined),
-    onFocus: () => highlight(r.id),
+  const events = (r: Row, bubble = false) => ({
+    // Scrolling the matching row into view can move another row under
+    // a stationary mouse. Do not let that steal the keyboard highlight.
+    onMouseEnter: () => {
+      if (bubble || !field.current?.contains(document.activeElement))
+        enter(r, bubble);
+    },
+    onMouseMove: (e: React.MouseEvent) => {
+      if (!bubble && active !== r.id && (e.movementX || e.movementY)) enter(r);
+    },
+    onMouseLeave: () => {
+      if (active === r.id) leave();
+    },
+    onFocus: () => enter(r, bubble),
     onBlur: () => highlight(undefined),
     onContextMenu: (e: React.MouseEvent) => {
       e.preventDefault();
@@ -722,7 +795,13 @@ export function Lens({
             >
               {rows.map((r) => (
                 <div
-                  className={onDeleted && r.id >= 0 ? "lensEntry" : undefined}
+                  className={
+                    r.id < 0
+                      ? undefined
+                      : onDeleted
+                        ? "lensEntry"
+                        : "personalEntry"
+                  }
                   key={r.id}
                 >
                   {onDeleted && r.id >= 0 && (
@@ -749,7 +828,9 @@ export function Lens({
                       (selected(r) ? "marked" : "")
                     }
                     {...events(r)}
-                    title={describe(r)}
+                    aria-describedby={
+                      showTip && picked === r ? "lens-details" : undefined
+                    }
                     data-entry={r.id}
                     aria-label={describe(r)}
                   >
@@ -771,10 +852,10 @@ export function Lens({
                       <span />
                     )}
                   </button>
-                  {onDeleted && r.id >= 0 && (
+                  {r.id >= 0 && (
                     <button
                       className="rowMore"
-                      {...events(r)}
+                      onContextMenu={events(r).onContextMenu}
                       aria-label={tr("Действия ") + r.name}
                       aria-haspopup="true"
                       onClick={(e) =>
@@ -910,6 +991,7 @@ export function Lens({
                 parent();
             }}
             aria-label={tr("Карта размеров")}
+            aria-busy={loading}
           >
             <div className="lensPlane" ref={plane}>
               {layout.map(({ x, y, r: radius }, i) => {
@@ -940,7 +1022,7 @@ export function Lens({
                     data-y={y}
                     aria-label={describe(row)}
                     aria-describedby={
-                      picked === row ? "lens-details" : undefined
+                      showTip && picked === row ? "lens-details" : undefined
                     }
                     aria-pressed={row.file ? !!selected(row) : undefined}
                     style={
@@ -956,11 +1038,7 @@ export function Lens({
                           Math.max(10, Math.min(16, d * 0.101)) + "px",
                       } as CSSProperties
                     }
-                    {...events(row)}
-                    onMouseEnter={() => enterBubble(row)}
-                    onMouseLeave={() => {
-                      highlight(undefined);
-                    }}
+                    {...events(row, true)}
                   >
                     <span className="bubbleFace">
                       <Glyph row={row} />
@@ -978,82 +1056,60 @@ export function Lens({
               </div>
             )}
           </div>
-          <div className="lensStatus" role="status">
-            {picked ? (
-              <>
-                <Glyph row={picked} />
-                <div className="lensDetails" role="tooltip" id="lens-details">
-                  <b title={picked.name}>{picked.name}</b>
-                  <small className="factLine">
-                    <span>{size(picked.bytes)}</span>
-                    <span>{percent(picked.bytes)}</span>
-                    {picked.id === -1 ? (
-                      <span>
-                        {tr("Объектов ")}
-                        {count(picked.files)}
-                      </span>
-                    ) : (
-                      picked.folder && (
-                        <span>
-                          {tr("Файлов ")}
-                          {count(picked.files)}
-                        </span>
-                      )
-                    )}
-                    {picked.skipped > 0 && (
-                      <span>
-                        {tr("Пропущено ")}
-                        {count(picked.skipped)}
-                      </span>
-                    )}
-                    {picked.file?.cloud ? (
-                      <span>
-                        {
-                          (
-                            {
-                              pinned: tr("Закреплено"),
-                              local: tr("На этом ПК"),
-                              resident: tr("На ПК, защищён"),
-                              online: tr("Онлайн"),
-                              unknown: tr("Не подтверждено"),
-                              pending: tr("Синхронизация"),
-                            } as Record<string, string>
-                          )[picked.file.cloud.status]
-                        }
-                      </span>
-                    ) : picked.file && selection?.protectedCopy(picked.file) ? (
-                      <span>{tr("Последняя копия")}</span>
-                    ) : null}
-                  </small>
-                </div>
-                {picked.id !== -1 && (
-                  <button
-                    className="plain"
-                    title={tr("Действия")}
-                    aria-label={tr("Действия")}
-                    onClick={(e) =>
-                      contextMenu(picked, e.clientX, e.clientY, e.currentTarget)
-                    }
-                  >
-                    <Ellipsis size={18} />
-                  </button>
-                )}
-              </>
-            ) : (
-              <small>
-                {loading
-                  ? tr("Открываем…")
-                  : selection?.cloud && !selection.branch
-                    ? tr("Нажмите на файл, чтобы посмотреть сведения.")
-                    : selection
-                      ? tr(
-                          "Папка открывается по щелчку, файл отмечается для проверки.",
-                        )
-                      : tr("Нажмите на папку, чтобы увидеть её содержимое.")}
-              </small>
-            )}
-          </div>
         </div>
+        {showTip && (
+          <div
+            className="lensDetails"
+            role="tooltip"
+            id="lens-details"
+            ref={tip}
+            onMouseEnter={keepHighlight}
+            onMouseLeave={leave}
+          >
+            <b dir="auto">{picked.name}</b>
+            <small className="factLine">
+              <span>{size(picked.bytes)}</span>
+              <span>{percent(picked.bytes)}</span>
+              {picked.id === -1 ? (
+                <span>
+                  {tr("Объектов ")}
+                  {count(picked.files)}
+                </span>
+              ) : (
+                picked.folder && (
+                  <span>
+                    {tr("Файлов ")}
+                    {count(picked.files)}
+                  </span>
+                )
+              )}
+              {picked.skipped > 0 && (
+                <span>
+                  {tr("Пропущено ")}
+                  {count(picked.skipped)}
+                </span>
+              )}
+              {picked.file?.cloud ? (
+                <span>
+                  {
+                    (
+                      {
+                        pinned: tr("Закреплено"),
+                        local: tr("На этом ПК"),
+                        resident: tr("На ПК, защищён"),
+                        online: tr("Онлайн"),
+                        unknown: tr("Не подтверждено"),
+                        pending: tr("Синхронизация"),
+                      } as Record<string, string>
+                    )[picked.file.cloud.status]
+                  }
+                </span>
+              ) : picked.file && selection?.protectedCopy(picked.file) ? (
+                <span>{tr("Последняя копия")}</span>
+              ) : null}
+            </small>
+          </div>
+        )}
       </div>
       {onDeleted && marks.size ? (
         <footer className="selectionBar">

@@ -23,7 +23,7 @@ import {
 } from "./Glyphs";
 import { call, date, size, type Product, type RemovalResult } from "./api";
 import { tr, locale } from "./i18n";
-import { ScrollBox, Select } from "./Controls";
+import { ScrollBox, Select, ShowMore } from "./Controls";
 import { Protections, Protect, Sheet } from "./Safety";
 import { Uninstall } from "./Uninstall";
 import {
@@ -519,9 +519,7 @@ export function Applications({
           );
         })}
         {displayed.length > limit && (
-          <button className="link" onClick={() => more(limit + 70)}>
-            {tr("Показать ещё")}
-          </button>
+          <ShowMore onClick={() => more(limit + 70)} />
         )}
         {!displayed.length && (
           <div className="empty">

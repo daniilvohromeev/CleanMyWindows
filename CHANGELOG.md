@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.3.1](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.3.1)
+
+- Centre **Show more** and leave room for the entire button and focus ring in long lists, nested groups and reports.
+- Replace the disk map’s bottom panel with a tooltip that wraps long names. Open actions from the row, by right-click or with **Shift + F10**. Use **Esc** to dismiss the tooltip.
+
 ## [1.3.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.3.0)
 
 - Follow a scan from any section. The active panel expands, the sidebar shows progress and successful actions receive a checkmark.

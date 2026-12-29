@@ -13,10 +13,10 @@ window.failTray = false;
 window.check = "offline";
 window.install = "update-download";
 window.counters = 0;
-const installed=()=>window.removedFixture?[]:[
+const installed=()=>window.longCatalog ?? (window.removedFixture?[]:[
  {id:"owned",name:"Sample Editor",version:"3.1",size:4096,publisher:"Fixture",block:""},
  {id:"legacy",name:"Classic Player",version:"2.0",size:8192,publisher:"Fixture",block:""}
-];
+]);
 mockIPC(
   async (name, args = {}) => {
     window.commands.push({ name, args });
@@ -64,7 +64,7 @@ mockIPC(
         if (window.check === "offline") throw "update-check";
         if (window.check === "invalid") throw "update-invalid";
         return {
-          version: "1.3.1",
+          version: "1.3.2",
           installed: window.check !== "portable",
           notes: "[ru] Улучшено сравнение.\n[en] Better comparisons.",
           published: Date.UTC(2026, 11, 28)

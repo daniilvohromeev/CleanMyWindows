@@ -13,7 +13,7 @@ import {
   type Operation,
   type DiagnosticEvent,
 } from "./activity";
-import { Select } from "./Controls";
+import { Select, ShowMore } from "./Controls";
 import catalog from "./rules.json";
 import { version } from "../package.json";
 
@@ -276,9 +276,7 @@ export function ActivityReport({
             </div>
           ))}
           {shown.length > limit && (
-            <button className="link" onClick={() => more(limit + 60)}>
-              {tr("Показать ещё")}
-            </button>
+            <ShowMore onClick={() => more(limit + 60)} />
           )}
         </>
       )}

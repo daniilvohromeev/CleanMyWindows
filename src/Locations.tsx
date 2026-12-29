@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { call, date, size } from "./api";
 import { tr } from "./i18n";
-import { ScrollBox } from "./Controls";
+import { ScrollBox, ShowMore } from "./Controls";
 import { Sheet } from "./Safety";
 import { DriveGlyph, FolderGlyph } from "./StorageArt";
 import { fileGlyph } from "./fileGlyph";
@@ -342,9 +342,7 @@ function LocationReview({
             })
           )}
           {visible.length > limit && (
-            <button className="soft" onClick={() => more(limit + 90)}>
-              {tr("Показать ещё")}
-            </button>
+            <ShowMore onClick={() => more(limit + 90)} />
           )}
         </ScrollBox>
         {page?.limited && (

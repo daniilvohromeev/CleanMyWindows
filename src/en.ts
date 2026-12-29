@@ -329,11 +329,6 @@ export const en: Record<string, string> = {
   "Карта размеров": "Size map",
   "Нет доступных файлов": "No available files",
   "Последняя копия": "Last copy",
-  "Открываем…": "Opening…",
-  "Папка открывается по щелчку, файл отмечается для проверки.":
-    "Click a folder to open it or a file to select it for review.",
-  "Нажмите на папку, чтобы увидеть её содержимое.":
-    "Click a folder to see its contents.",
   "Путь скопирован": "Path copied",
   "Не удалось скопировать путь": "Could not copy path",
   "Скопировать путь": "Copy path",
@@ -1652,8 +1647,6 @@ export const en: Record<string, string> = {
   "Google Drive с потоковым доступом": "Google Drive streaming",
   "Копия Google Drive": "Google Drive mirror",
   "Сохранённая миниатюра Windows": "Cached Windows thumbnail",
-  "Нажмите на файл, чтобы посмотреть сведения.":
-    "Select a file to view its details.",
   "Локальная копия": "Local copy",
   "Через интернет": "Online access",
   "Действия на ПК": "PC actions",
@@ -2323,8 +2316,8 @@ export const en: Record<string, string> = {
     "Review the application, files, registry entries and shortcuts before uninstalling. Profiles can contain personal data. We check ownership again after the uninstaller finishes.",
   "Перед проверкой кэша закройте браузер. Данные сайтов, история и расширения требуют отдельного доступа. Удаление данных сайта может завершить сеанс на этом сайте.":
     "Close the browser before scanning cache. Site data, history and extensions require separate access. Clearing site data can sign you out.",
-  "Круги показывают размер папок и файлов. Наведите указатель для просмотра пути. Нажмите правой кнопкой или Shift+F10, чтобы открыть меню. Перед удалением папки проверьте её содержимое.":
-    "Circle sizes show how much space files and folders take. Hover for the path. Right-click or press Shift+F10 to open the menu. Check folder contents before deleting.",
+  "Наведите указатель на круг, чтобы увидеть имя и размер. Меню открывается правым кликом, кнопкой в строке или сочетанием Shift+F10. Перед удалением папки проверьте её содержимое.":
+    "Hover over a circle to see its name and size. Right-click, use the row menu or press Shift+F10 for actions. Check folder contents before deleting.",
   "В «Области проверки» видны недоступные и пропущенные источники. Закройте занятые программы и повторите проверку. Очистка после подтверждения необратима.":
     "Scan coverage lists inaccessible and skipped sources. Close busy applications and scan again. Confirmed cleanup is permanent.",
   "Выберите операцию, чтобы сверить результат и пропуски. Перед сохранением обезличенного отчёта вы увидите его содержимое.":

@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { call, date } from "./api";
 import { tr, locale } from "./i18n";
 import { RefreshCw, Search } from "./Glyphs";
-import { ScrollBox, Select } from "./Controls";
+import { ScrollBox, Select, ShowMore } from "./Controls";
 import { BrowserLink } from "./BrowserLink";
 import { Sheet } from "./Safety";
 
@@ -455,11 +455,7 @@ export function PrivacyPanel({
           </>
         )}
         {(tab === "access" ? rows : tab === "networks" ? profiles : recent)
-          .length > limit && (
-          <button className="soft" onClick={() => more(limit + 80)}>
-            {tr("Показать ещё")}
-          </button>
-        )}
+          .length > limit && <ShowMore onClick={() => more(limit + 80)} />}
       </ScrollBox>
       {choice && (
         <Sheet

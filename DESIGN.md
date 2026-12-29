@@ -102,13 +102,13 @@ The circular control keeps the same silhouette for scanning, stopping and review
 
 ## Lists and menus
 
-Paint the full row to both edges of the clipped list. Keep the 20px horizontal inset on the row, reduced to 16px in compact windows. The scrollbar overlays the inset. A single themed combobox handles settings and sorting. The popup lives outside scrolling containers and opens upward when the lower edge is too close.
+Paint the full row to both edges of the clipped list. Keep the 20px horizontal inset on the row, reduced to 16px in compact windows. The scrollbar overlays the inset. Use ShowMore for pagination inside lists, nested branches and sheets. Centre the existing secondary button in its own row with 14px of vertical clearance on both sides. Keep the hit target and focus ring clear of the clipped corners. A single themed combobox handles settings and sorting. The popup lives outside scrolling containers and opens upward when the lower edge is too close.
 
 ## Folder map
 
-The left pane pairs a storage bar, search and file list. The right pane uses a responsive circle layout, cooler hues for folders and warmer hues for files, with exact sizes in the list. At a portrait aspect ratio the map sits above the list. A fixed-height status area prevents hover feedback from moving the circles. Back actions have 10px of clearance above and 18–32px on the left.
+The left pane pairs a storage bar, search and file list. The right pane uses a responsive circle layout, cooler hues for folders and warmer hues for files, with exact sizes in the list. At a portrait aspect ratio the map sits above the list. A floating tooltip keeps the map at full height. Keep all commands on the row or its context menu. Back actions have 10px of clearance above and 18–32px on the left.
 
-Keep at least 12 CSS pixels between resting bubbles. Zoom the entire layout around the chosen folder. Avoid independent position transitions, including during resize. Show the name, size and share of the highlighted item in the detail strip below the circles.
+Keep at least 12 CSS pixels between resting bubbles. Zoom the entire layout around the chosen folder. Avoid independent position transitions, including during resize. Show the name, size and share beside the highlighted circle on hover or keyboard focus. Keep its centre and the neighbouring targets clear. If there is no room, anchor the tooltip beside the corresponding list row. Wrap long names without an inner scrollbar. Escape dismisses the tooltip.
 
 ## Storage and floating controls
 

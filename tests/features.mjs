@@ -1325,13 +1325,18 @@ async function continuation({ page, click, sheet, snap }) {
   assert.match(await sheet.innerText(), /Неполный результат/);
   await click("Отмена");
   await click("Смотреть");
-  await page.locator(".scanLimit").waitFor();
-  const count = await page.locator(".file").count();
+  // The summary also has a scan limit notice. Wait for the list itself
+  // on both sides of the transition before comparing row counts.
+  const files = page.locator(".panel .file");
+  await files.first().waitFor();
+  await page.locator(".panel .scanLimit").waitFor();
+  const count = await files.count();
   await click("Продолжить проверку");
   await page.locator(".complete").waitFor();
   await click("Смотреть");
+  await files.first().waitFor();
   assert.equal(await page.locator(".scanLimit").count(), 0);
-  assert.equal(await page.locator(".file").count(), count);
+  assert.equal(await files.count(), count);
 }
 async function continueViews({ page, nav, click, snap, sheet }) {
   await page.goto(url + "/?partial=1");

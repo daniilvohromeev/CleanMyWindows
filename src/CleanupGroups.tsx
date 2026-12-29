@@ -1,3 +1,4 @@
+import { ShowMore } from "./Controls";
 import { useState, type ReactNode } from "react";
 import { ChevronRight } from "./Glyphs";
 import { kinds, size, sum, type Item } from "./api";
@@ -106,11 +107,7 @@ function Contents({ files, render }: Pick<Props, "files" | "render">) {
   return (
     <>
       {files.slice(0, n).map(render)}
-      {files.length > n && (
-        <button className="link" onClick={() => set(n + 50)}>
-          {tr("Показать ещё")}
-        </button>
-      )}
+      {files.length > n && <ShowMore onClick={() => set(n + 50)} />}
     </>
   );
 }

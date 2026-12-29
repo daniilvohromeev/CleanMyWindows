@@ -484,7 +484,7 @@ dependencies = [
 
 [[package]]
 name = "cleanmywindows"
-version = "1.3.0"
+version = "1.3.1"
 dependencies = [
  "base64 0.22.1",
  "chrono",

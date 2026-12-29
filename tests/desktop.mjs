@@ -88,7 +88,7 @@ async function main() {
   await label.getByText("Invalid update package.").waitFor();
   await page.evaluate(() => (window.check = "available"));
   await label.getByRole("button", { name: "Check", exact: true }).click();
-  await label.getByText("Available version 1.3.1").waitFor();
+  await label.getByText("Available version 1.3.2").waitFor();
   assert.deepEqual(
     await page.evaluate(() =>
       window.commands
@@ -276,7 +276,67 @@ async function inAppManagement() {
   );
   await page.close();
 }
+async function pagination() {
+  const page = await openWindow(false);
+  await page.evaluate(() => {
+    window.longCatalog = Array.from({ length: 151 }, (_, i) => ({
+      id: "app" + i,
+      name: "Program " + (i + 1),
+      version: "1",
+      size: 5000 - i,
+      publisher: "Fixture",
+      block: "",
+    }));
+  });
+  await page.locator('.nav[data-module="apps"]').click();
+  const more = page.getByRole("button", { name: "Show more", exact: true });
+  const rows = page.locator(".appRow");
+  for (const [count, width, height] of [
+    [70, 960, 880],
+    [140, 1200, 900],
+  ]) {
+    await page.setViewportSize({ width, height });
+    await more.waitFor();
+    assert.equal(await rows.count(), count);
+    const list = page.locator(".scroll:has(.appRow)");
+    await list.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    const bounds = await more.evaluate((button) => {
+      const pane = button.closest(".scroll");
+      const b = button.getBoundingClientRect(),
+        r = pane.getBoundingClientRect();
+      const last = [...pane.querySelectorAll(".appRow")]
+        .at(-1)
+        .getBoundingClientRect();
+      return {
+        above: b.top - last.bottom,
+        below: r.bottom - b.bottom,
+        left: b.left - r.left,
+        right: r.right - b.right,
+        hit:
+          document.elementFromPoint(b.left + b.width / 2, b.bottom - 4) ===
+          button,
+        height: b.height,
+      };
+    });
+    assert.ok(
+      bounds.hit &&
+        bounds.height >= 32 &&
+        bounds.below >= 13 &&
+        Math.abs(bounds.above - bounds.below) < 1.1 &&
+        Math.abs(bounds.left - bounds.right) < 1,
+      JSON.stringify(bounds),
+    );
+    if (count === 70) await more.click();
+    else await more.press("Enter");
+  }
+  await more.waitFor({ state: "detached" });
+  assert.equal(await rows.count(), 151);
+  assert.deepEqual(await page.evaluate(() => window.commandErrors), []);
+  console.log("Release UI pagination 70, 140, 151 and rounded list edges PASS");
+  await page.close();
+}
 try {
+  await pagination();
   await inAppManagement();
   await surface();
   await small();

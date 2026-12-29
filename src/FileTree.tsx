@@ -1,3 +1,4 @@
+import { ShowMore } from "./Controls";
 import { menuKey, type FileMenu } from "./Actions";
 import { FolderGlyph } from "./StorageArt";
 import {
@@ -462,9 +463,7 @@ function TreeLevel<T extends Entry>({
         );
       })}
       {rows.length + leaves.length > limit && (
-        <button className="soft moreFiles" onClick={() => more(limit + batch)}>
-          {tr("Показать ещё")}
-        </button>
+        <ShowMore onClick={() => more(limit + batch)} />
       )}
     </>
   );
@@ -541,9 +540,7 @@ function ReviewPaths({ files, root }: { files: Entry[]; root: string }) {
         </small>
       ))}
       {files.length > limit && (
-        <button className="link" onClick={() => setLimit(limit + batch)}>
-          {tr("Показать ещё")}
-        </button>
+        <ShowMore onClick={() => setLimit(limit + batch)} />
       )}
     </>
   );

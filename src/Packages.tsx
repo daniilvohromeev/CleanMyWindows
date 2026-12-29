@@ -15,7 +15,7 @@ import {
 import { call, date } from "./api";
 import { tr } from "./i18n";
 import { Sheet, Protect, type Rule } from "./Safety";
-import { Select, ScrollBox } from "./Controls";
+import { Select, ScrollBox, ShowMore } from "./Controls";
 
 export type Upgrade = {
   name: string;
@@ -320,11 +320,7 @@ export function PackageScreen({
             </button>
           </div>
         ))}
-        {rows.length > limit && (
-          <button className="soft" onClick={() => more(limit + 60)}>
-            {tr("Показать ещё")}
-          </button>
-        )}
+        {rows.length > limit && <ShowMore onClick={() => more(limit + 60)} />}
       </ScrollBox>
       {list && (
         <footer className="packageActions">
