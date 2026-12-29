@@ -16,6 +16,8 @@ const records = [
 const preferences = [
   "language",
   "theme",
+  "cmw.palette.light",
+  "cmw.palette.dark",
   "days",
   "quick",
   "motion",

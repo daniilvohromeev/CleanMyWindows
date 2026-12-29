@@ -262,7 +262,13 @@ function Capacity({
     </button>
   );
 }
-export function TrayWidget({
+export function TrayWidget() {
+  useTheme();
+  return <WidgetBody />;
+}
+
+// The in-app preview already inherits the main window's active palette.
+function WidgetBody({
   dismiss,
   onOpen,
 }: {
@@ -270,7 +276,6 @@ export function TrayWidget({
   onOpen?: Route;
 }) {
   useLanguage();
-  useTheme();
   const opts = readOptions();
   const [detail, inspect] = useState<Reading | "disk">(),
     [volume, chooseDisk] = useState("");
@@ -1012,7 +1017,7 @@ export function WidgetPreview({
         dismiss();
       }}
     >
-      <TrayWidget dismiss={dismiss} onOpen={open} />
+      <WidgetBody dismiss={dismiss} onOpen={open} />
     </dialog>
   );
 }

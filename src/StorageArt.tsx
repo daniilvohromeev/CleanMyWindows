@@ -11,27 +11,39 @@ export function StoragePaint() {
     >
       <defs>
         <linearGradient id="cmw-tab" x2=".22" y2="1">
-          <stop stopColor="#b6faff" />
-          <stop offset=".22" stopColor="#4dd8fa" />
-          <stop offset=".45" stopColor="#2096ea" />
-          <stop offset="1" stopColor="#093790" />
+          <stop stopColor="var(--enamel-top, #b6faff)" />
+          <stop offset=".22" stopColor="var(--enamel-hi, #4dd8fa)" />
+          <stop offset=".45" stopColor="var(--enamel-mid, #2096ea)" />
+          <stop offset="1" stopColor="var(--enamel-base, #093790)" />
         </linearGradient>
         <linearGradient id="cmw-paper" x2="0" y2="1">
           <stop stopColor="#ffffff" />
           <stop offset=".2" stopColor="#daf4ff" />
-          <stop offset="1" stopColor="#3d98df" />
+          <stop offset="1" stopColor="var(--enamel-mid, #3d98df)" />
         </linearGradient>
         <radialGradient id="cmw-folder" cx=".62" cy="-.18" r="1.2">
-          <stop stopColor="#b8ffff" />
+          <stop stopColor="var(--enamel-top, #b8ffff)" />
           <stop offset=".34" stopColor="var(--folder-top)" />
           <stop offset=".72" stopColor="var(--folder-blue)" />
           <stop offset="1" stopColor="var(--folder-base)" />
         </radialGradient>
         <linearGradient id="cmw-edge" x2=".18" y2="1">
           <stop stopColor="white" stopOpacity=".94" />
-          <stop offset=".36" stopColor="#a5f2ff" stopOpacity=".66" />
-          <stop offset=".89" stopColor="#4fbaff" stopOpacity=".38" />
-          <stop offset="1" stopColor="#a1ecff" stopOpacity=".72" />
+          <stop
+            offset=".36"
+            stopColor="var(--enamel-top, #a5f2ff)"
+            stopOpacity=".66"
+          />
+          <stop
+            offset=".89"
+            stopColor="var(--enamel-hi, #4fbaff)"
+            stopOpacity=".38"
+          />
+          <stop
+            offset="1"
+            stopColor="var(--enamel-top, #a1ecff)"
+            stopOpacity=".72"
+          />
         </linearGradient>
         <linearGradient id="cmw-gloss" x2=".5" y2=".6">
           <stop stopColor="#fff" stopOpacity=".55" />
@@ -101,7 +113,7 @@ export function FolderGlyph({
         />
       </g>
       <g className="folderCover">
-        <use href="#cmw-fascia" y="2.6" fill="#1151ae" />
+        <use href="#cmw-fascia" y="2.6" fill="var(--enamel-edge, #1151ae)" />
         <use
           href="#cmw-fascia"
           fill="url(#cmw-folder)"
@@ -116,7 +128,7 @@ export function FolderGlyph({
         <path
           d="M11 68Q13 77 23 77H77Q87 77 89 68"
           fill="none"
-          stroke="#88e8ff"
+          stroke="var(--enamel-top, #88e8ff)"
           strokeOpacity=".47"
           strokeWidth="1.2"
         />

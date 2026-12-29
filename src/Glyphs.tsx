@@ -4,7 +4,13 @@ import type { ReactNode, SVGProps } from "react";
 // when a file list shows many copies. All lighting comes from the upper left.
 const enamels = {
   pearl: ["#fff", "#dff7ff", "#8bbdff", "#4179bb", "#28538e"],
-  cobalt: ["#bceaff", "#52bdff", "#167ef0", "#0042b8", "#002d80"],
+  cobalt: [
+    "var(--enamel-top, #bceaff)",
+    "var(--enamel-hi, #52bdff)",
+    "var(--enamel-mid, #167ef0)",
+    "var(--enamel-base, #0042b8)",
+    "var(--enamel-edge, #002d80)",
+  ],
   navy: ["#9dc8ff", "#6196d8", "#3164af", "#153f86", "#102e66"],
   lagoon: ["#cffffb", "#5ff2e3", "#16bbb5", "#0e758c", "#0b496a"],
   jade: ["#d0ffdf", "#62edb9", "#00b388", "#017882", "#075361"],

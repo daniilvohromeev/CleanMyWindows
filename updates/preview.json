@@ -1,11 +1,11 @@
 {
-  "version": "1.3.1",
-  "pub_date": "2026-12-29T22:00:00.000Z",
-  "notes": "[ru] Кнопка «Показать ещё» полностью видна в длинных списках. На карте диска сведения появляются рядом с кругом. Действия доступны в меню строки и по правому клику.\n[en] Show more stays clear of rounded list corners. Disk map details appear next to a circle. Use the row menu or right-click for actions.",
+  "version": "1.4.0",
+  "pub_date": "2026-12-29T22:24:00.000Z",
+  "notes": "[ru] В настройках интерфейса появились миниатюры тем. Для светлого и тёмного режима можно независимо выбрать Windows Blue, Aurora, Ocean, Nordic, Forest или Sunset. Виджет в трее использует те же цвета.\n[en] Preview themes in Interface settings. Pick Windows Blue, Aurora, Ocean, Nordic, Forest or Sunset independently for light and dark mode. The tray widget follows your choice.",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.3.1/CleanMyWindows-Setup-x64.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRenZOOGMxZjRLZjYxaEdJcXdhVmtyT3dEZ3RkZzZ3ZDR2L05DMWc4ZzhybDMyMnNmWUY5bzRBSGYyeFFhdGNPYTluWDJsK3JwSnFrT3ZDNWVWOHNGaDVZYm1qcnlYL1FNPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTgxODYyCWZpbGU6Q2xlYW5NeVdpbmRvd3MtU2V0dXAteDY0LmV4ZQl2ZXJzaW9uOjEuMy4xCkRQM21JenVKNVFHbXFxZHlsRVExaWl5UURYU1Fua01DdDgvK0N0Nkp3eHN3WHBycnFzVEJxTzA2SHdUc293cW9MMzdzMW1xSnArOEZaTTZZa0hjbUNRPT0K"
+      "url": "https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.0/CleanMyWindows-Setup-x64.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRenZOOGMxZjRLZjhZZnJscjJ0eFNnMTNGK0NVVFI1djZzamN0d2w4enQvZW92WXdRTjlHbXc2ZFBqVXh2Q294L2RkZFg1RjJqb1FoeFByUkF3RjBkaFhDakw0REp6b1E4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTgzNzczCWZpbGU6Q2xlYW5NeVdpbmRvd3MtU2V0dXAteDY0LmV4ZQl2ZXJzaW9uOjEuNC4wCmJXY0ZpYnNrUTVueHNaOHVrN3pnTkVUSW9OeVZFc3V3MjZvVlBjTjFOa1cwaktVSzRQZmVCc1loK2QvQ0srdjk4T1hDbloxRTFpTE5sZ1N4N0V1QUR3PT0K"
     }
   }
 }

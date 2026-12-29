@@ -1,4 +1,5 @@
-:root {
+:root,
+.themeSample[data-palette="windows"] {
   color-scheme: dark;
   font:
     14px "Segoe UI Variable",
@@ -55,7 +56,8 @@
   --smartLo: var(--pcLo);
   --smartLine: #1452ae;
 }
-:root[data-theme="light"] {
+:root[data-theme="light"],
+.themeSample[data-palette="windows"][data-theme="light"] {
   color-scheme: light;
   color: #102643;
   --text: #102643;
@@ -597,7 +599,7 @@ dialog .review {
   opacity: 0.2;
   background: radial-gradient(
     ellipse 45% 64% at 36% 43%,
-    #1dafff,
+    var(--smart-glow, #1dafff),
     transparent 74%
   );
 }

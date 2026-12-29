@@ -3,7 +3,7 @@
 [На главную](../README.md) &nbsp; &nbsp; [Галерея](#gallery) &nbsp; &nbsp; [Сборка](#build) &nbsp; &nbsp; [История версий](../CHANGELOG.md)
 
 > [!IMPORTANT]
-> **Версия 1.3.1 Preview для Windows x64.** Для обновлений проверяется подпись Tauri. Подписи Windows Authenticode у файлов нет. Сборка выполнена на macOS. Проверки в Chromium и CrossOver описаны в [отчёте](AUDIT.md). Полная проверка в Windows 10 и 11 с WebView2 ещё предстоит. **Очистка удаляет выбранные файлы без корзины после подтверждения.** Для первого запуска используйте тестовые данные. Для запуска нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
+> **Версия 1.4.0 Preview для Windows x64.** Для обновлений проверяется подпись Tauri. Подписи Windows Authenticode у файлов нет. Сборка выполнена на macOS. Проверки в Chromium и CrossOver описаны в [отчёте](AUDIT.md). Полная проверка в Windows 10 и 11 с WebView2 ещё предстоит. **Очистка удаляет выбранные файлы без корзины после подтверждения.** Для первого запуска используйте тестовые данные. Для запуска нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/).
 
 ## План действий
 
@@ -278,13 +278,18 @@
 
 ## Светлая и тёмная темы
 
-Оформление по умолчанию меняется вместе с Windows. В разделе **Настройки → Тема оформления** можно выбрать **Светлая** или **Тёмная**. Выбор сохраняется на этом компьютере. Чтобы вернуть автоматическое переключение, выберите **Как в Windows**.
+1. Откройте **Настройки → Интерфейс**. Под строкой **Тема оформления** находятся шесть пар миниатюр. В верхней строке выберите светлую тему, в нижней — тёмную.
+2. Выбор сохраняется сразу. Если вы меняете тему неактивного режима, её цвета появятся при переходе в этот режим. Галочки показывают оба сохранённых варианта. С клавиатуры переходите между строками клавишей Tab, а между вариантами — стрелками.
+3. Оставьте **Как в Windows** для автоматической смены или выберите **Светлая** либо **Тёмная** для постоянного режима. Монитор в трее использует те же цвета.
 
-| Тёмная | Светлая |
-| :-: | :-: |
-| ![Тёмная тема](images/home.png) | ![Светлая тема](images/home-light.png) |
-| ![Сводка на тёмном фоне](images/care.png) | ![Сводка на светлом фоне](images/care-light.png) |
-| ![Настройки на тёмном фоне](images/settings.png) | ![Настройки на светлом фоне](images/settings-light.png) |
+| Выбор тем | Как выглядит результат |
+| --- | --- |
+| [![Превью светлых и тёмных тем](images/theme-choices-light.png)](images/theme-choices-light.png) | [![Файлы в светлой Ocean](images/theme-list-light.png)](images/theme-list-light.png) |
+| [![Те же варианты в тёмном режиме](images/theme-choices-dark.png)](images/theme-choices-dark.png) | [![Сводка в тёмной Aurora](images/theme-results-dark.png)](images/theme-results-dark.png) |
+
+[Сравнить все темы](ASSETS.md#themes) &nbsp;&nbsp; [Попробовать без установки](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.0/CleanMyWindows-Themes.html)
+
+Чтобы вернуть исходное оформление, выберите **Windows Blue** в обеих строках. Сбрасывать остальные настройки не нужно.
 
 ## Первая проверка
 
@@ -391,7 +396,7 @@ npm run tauri dev
 | `cargo test --manifest-path src-tauri/Cargo.toml --lib` | Файловые тесты во временных каталогах |
 | `npm run tauri build` | Приложение и NSIS в `src-tauri/target/release/bundle/nsis/` |
 
-Для выпуска 1.3.1 нужны оба исполняемых файла. В PowerShell на Windows x64 запустите `.\packaging\windows.ps1`. Сценарий проверяет терминал и использует [установщик NSIS](../packaging/portable.nsi). Команда `npm run tauri build` сама по себе не воспроизводит комплект выпуска. [Инструкция для сборки и публикации](UPDATES.md).
+Для выпуска 1.4.0 нужны оба исполняемых файла. В PowerShell на Windows x64 запустите `.\packaging\windows.ps1`. Сценарий проверяет терминал и использует [установщик NSIS](../packaging/portable.nsi). Команда `npm run tauri build` сама по себе не воспроизводит комплект выпуска. [Инструкция для сборки и публикации](UPDATES.md).
 
 ## Карта проекта
 

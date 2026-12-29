@@ -91,7 +91,14 @@ export function Preferences({
       if (!region) continue;
       const match =
         !q ||
-        [catalog[id], aliases[id], region.textContent]
+        [
+          catalog[id],
+          aliases[id],
+          region.textContent,
+          region
+            .querySelector("[data-keywords]")
+            ?.getAttribute("data-keywords"),
+        ]
           .join(" ")
           .toLowerCase()
           .replaceAll("ё", "е")
@@ -102,7 +109,8 @@ export function Preferences({
         region.querySelectorAll<HTMLElement>(".line, .settingsAbout"),
       ).filter((node) => !node.closest("dialog"));
       const actual = entries.filter((node) => {
-        const normalized = (node.textContent ?? "")
+        const normalized = [node.textContent, node.dataset.keywords]
+          .join(" ")
           .toLowerCase()
           .replaceAll("ё", "е");
         if (id === "monitor" && /^(трей|трее|tray)$/.test(q))

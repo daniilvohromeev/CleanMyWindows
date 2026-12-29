@@ -88,7 +88,7 @@ async function main() {
   await label.getByText("Invalid update package.").waitFor();
   await page.evaluate(() => (window.check = "available"));
   await label.getByRole("button", { name: "Check", exact: true }).click();
-  await label.getByText("Available version 1.3.2").waitFor();
+  await label.getByText("Available version 1.4.1").waitFor();
   assert.deepEqual(
     await page.evaluate(() =>
       window.commands
@@ -276,6 +276,50 @@ async function inAppManagement() {
   );
   await page.close();
 }
+async function nativeAppearance() {
+  const page = await openWindow(false);
+  await page.locator('.nav[data-module="settings"]').click();
+  const mode = page.getByRole("combobox", { name: "Theme", exact: true });
+  const expect = (theme, palette) =>
+    page
+      .locator(
+        'html[data-theme="' + theme + '"][data-palette="' + palette + '"]',
+      )
+      .waitFor();
+  await expect("dark", "windows");
+  await page
+    .getByRole("radiogroup", { name: "Light theme" })
+    .getByRole("radio", { name: "Ocean" })
+    .check();
+  await page
+    .getByRole("radiogroup", { name: "Dark theme" })
+    .getByRole("radio", { name: "Aurora" })
+    .check();
+  await expect("dark", "aurora");
+  const notify = (scheme) =>
+    page.evaluate(
+      (value) => window.events("tauri://theme-changed", value),
+      scheme,
+    );
+  await notify("light");
+  await expect("light", "ocean");
+  await mode.click();
+  await page.getByRole("option", { name: "Light", exact: true }).click();
+  await notify("dark");
+  await expect("light", "ocean");
+  await mode.click();
+  await page
+    .getByRole("option", { name: "System default", exact: true })
+    .click();
+  await expect("dark", "aurora");
+  await page.reload();
+  await expect("dark", "aurora");
+  assert.deepEqual(await page.evaluate(() => window.commandErrors), []);
+  console.log(
+    "Release UI follows native appearance and preserves pinned mode PASS",
+  );
+  await page.close();
+}
 async function pagination() {
   const page = await openWindow(false);
   await page.evaluate(() => {
@@ -336,6 +380,7 @@ async function pagination() {
   await page.close();
 }
 try {
+  await nativeAppearance();
   await pagination();
   await inAppManagement();
   await surface();

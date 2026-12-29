@@ -2644,4 +2644,6 @@ export const en: Record<string, string> = {
   "Ищем обновления": "Checking for updates",
   "Сравниваем файлы": "Comparing files",
   "Проверяем папки": "Checking folders",
+  "Светлая тема": "Light theme",
+  "Тёмная тема": "Dark theme",
 };

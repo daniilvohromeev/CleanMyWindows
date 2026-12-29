@@ -3,6 +3,11 @@ name: CleanMyWindows
 description: A Windows utility with a blue monitor, a folding navigation rail and five interactive scan results.
 colors:
   primary: "#0067c0"
+  aurora: "#9033ca"
+  ocean: "#007494"
+  nordic: "#325ec4"
+  forest: "#147255"
+  sunset: "#ac470e"
   link: "#7ddafd"
   focus: "#21a7ff"
   danger: "#b2233a"
@@ -45,7 +50,7 @@ components:
 
 **Windows Blue**
 
-Violet light extends across the window. Pearl icons mark the tools in the rail, while a blue monitor and a circular control draw attention to the scan.
+Windows Blue is the original appearance and the default for both modes. Pearl icons mark the tools in the rail. The monitor and circular control draw attention to the scan in every palette.
 
 When the rail folds, five tinted panels take its place in the visual hierarchy. The results lead to compact lists with aligned sizes and full paths available for review.
 
@@ -57,13 +62,25 @@ When the rail folds, five tinted panels take its place in the visual hierarchy. 
 ## Colors
 
 ### Primary
-Blue identifies actions. A cyan outline marks keyboard focus. Links are pale blue on dark surfaces and deep blue on light surfaces.
+In Windows Blue, blue identifies actions. A cyan outline marks keyboard focus. Links are pale blue on dark surfaces and deep blue on light surfaces. Each additional palette maps these roles to its own accent and a high-contrast ink.
 
 ### Secondary
 Green denotes cleanup, rose privacy, orange performance, blue applications and turquoise personal files. Red marks permanent deletion.
 
 ### Neutral
-Dark mode combines a navy background, pale blue paths and pearl navigation icons. Light mode uses an ice-blue background, navy text and translucent white surfaces. The palette is defined by the root CSS variables in src/style.css. The theme preference is managed by src/theme.ts.
+Dark mode combines a navy background, pale blue paths and pearl navigation icons. Light mode uses an ice-blue background, navy text and translucent white surfaces. These default colours are defined in src/style.css. Additional themes live in src/palettes.css. Keep each wallpaper distinct and temper its colour behind lists and results. The screen glass, primary action, rail, focus outline, menus, selection and widget inherit the palette. Keep red for permanent removal and preserve the meaning of module colours.
+
+### Theme selection
+Use the real MonitorArt at miniature size in two native radio groups. Keep each name centred over its light and dark previews. Mark selected options with a check and a focusable outline. The existing mode preference in src/theme.ts and the two palette preferences are independent. Changing a palette for the inactive mode must never change the current mode. Use the same keys in the main window and tray.
+
+| Palette | Visual direction |
+| --- | --- |
+| Windows Blue | Original Windows 11 blue and ice |
+| Aurora | Orchid and magenta over deep violet |
+| Ocean | Turquoise water and deep marine blues |
+| Nordic | Restrained silver, slate and cool blue |
+| Forest | Warm sage, pine and mint |
+| Sunset | Peach light, copper and plum shadows |
 
 ## Typography
 

@@ -1,6 +1,6 @@
 # Native Windows verification
 
-The 1.3.1 Preview Windows binaries were cross-compiled. Windows-targeted Rust tests, an installer round trip in CrossOver, Playwright and mocked Tauri calls are recorded in [the audit](AUDIT.md). The checks below need real Windows sessions. They are open until evidence is recorded.
+The 1.4.0 Preview Windows binaries were cross-compiled. Windows-targeted Rust tests, an installer round trip in CrossOver, Playwright and mocked Tauri calls are recorded in [the audit](AUDIT.md). The checks below need real Windows sessions. They are open until evidence is recorded.
 
 Use a disposable local account in a resettable VM or on a test PC. Keep cloud files, registry entries and sample programs isolated from personal data. Record Windows build, WebView2 version, app version, language, display scaling and pass or fail for each step. Share only redacted screenshots and logs.
 
@@ -13,7 +13,7 @@ Use a disposable local account in a resettable VM or on a test PC. Keep cloud fi
 
 1. Compare all three EXE downloads with the release's SHA-256 file. Launch the portable build from a folder with spaces and non-ASCII characters. Check that the selected language and theme survive a restart.
 2. Install for the current user. Check the Start menu shortcut, both executable files, the registered version and the uninstaller. Check the WebView2 prompt on a clean test image without the runtime. Declining to open the download page should leave runtime installation under user control.
-3. In a separate fresh profile install 1.3.0, select Preview and check for updates. Confirm the upgrade to 1.3.1. Check that the new process starts, the version changes in Settings and saved exclusions remain active.
+3. In a separate fresh profile install 1.3.1, select Preview and check for updates. Confirm the upgrade to 1.4.0. Check that the new process starts, the version changes in Settings and saved exclusions remain active.
 4. Test offline startup, cancellation, manual updates and opt-in updates on startup. Launching the portable copy should never silently overwrite its own file.
 5. Exit via the tray. Uninstall and verify that the application shortcut, executable and registration disappear. An unrelated marker file in the install directory should remain.
 
@@ -33,6 +33,13 @@ Use a disposable local account in a resettable VM or on a test PC. Keep cloud fi
 5. Test a fixture program with a private install folder and a registry key. Check the default selection of verified program data. Confirm that saves, documents and changed objects are protected. Cancel its uninstaller, then repeat with a completed uninstall. Unrelated paths and changed registry entries should survive.
 6. Use only a test OneDrive account with a verified remote copy. Compare online-only, unsynced, pinned and synced local states. Check that releasing a synced copy preserves the remote object.
 7. Test a disposable startup shortcut, an ordinary app window and read-only services and an eligible test task. Check that WinGet updates require explicit version review. Use a disposable local model for any Ollama removal test.
+
+## Theme selection in 1.4.0 Preview
+
+1. Open a 1.3.1 profile with the mode pinned and verify the same appearance after the upgrade. Windows Blue should be selected in both rows. Check all six preview columns in Russian and English, including at the minimum window size.
+2. Select Ocean for light mode and Aurora for dark mode. With the system preference enabled, switch the Windows theme twice. Verify the main window, open popup and tray widget. The new text colour should appear with the new background.
+3. Pin light mode, change the dark palette and restart. The light theme should remain active. Switch to dark and check the new palette. Clearing history must preserve both palettes. Resetting preferences should restore Windows Blue.
+4. Verify visible focus and keyboard navigation in both radio groups at 125%, 150% and 200% DPI. Test Windows contrast themes, Narrator and the full-screen display-cleaning surface.
 
 ## Lists and disk map in 1.3.1 Preview
 

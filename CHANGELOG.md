@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.4.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.4.0)
+
+- Choose light and dark themes independently in **Settings → Interface**. Preview Aurora, Ocean, Nordic, Forest and Sunset alongside the original Windows Blue.
+- Follow the Windows colour scheme or pin a mode. The main window and tray monitor share the selection. Existing profiles keep their original appearance.
+
 ## [1.3.1](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.3.1)
 
 - Centre **Show more** and leave room for the entire button and focus ring in long lists, nested groups and reports.

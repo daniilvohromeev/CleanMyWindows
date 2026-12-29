@@ -23,5 +23,10 @@
     "published": "2026-12-29T22:00:00Z",
     "ru": "Кнопка «Показать ещё» полностью видна в длинных списках. На карте диска сведения появляются рядом с кругом. Действия доступны в меню строки и по правому клику.",
     "en": "Show more stays clear of rounded list corners. Disk map details appear next to a circle. Use the row menu or right-click for actions."
+  },
+  "1.4.0": {
+    "published": "2026-12-29T22:24:00Z",
+    "ru": "В настройках интерфейса появились миниатюры тем. Для светлого и тёмного режима можно независимо выбрать Windows Blue, Aurora, Ocean, Nordic, Forest или Sunset. Виджет в трее использует те же цвета.",
+    "en": "Preview themes in Interface settings. Pick Windows Blue, Aurora, Ocean, Nordic, Forest or Sunset independently for light and dark mode. The tray widget follows your choice."
   }
 }

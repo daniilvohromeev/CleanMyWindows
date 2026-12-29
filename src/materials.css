@@ -104,7 +104,7 @@
   background: var(--red-face);
 }
 :root[data-theme] button.soft.accent:enabled:hover {
-  background: linear-gradient(#187fe2, #0569ca);
+  background: var(--bright-over, linear-gradient(#187fe2, #0569ca));
 }
 :root[data-theme] button.soft.danger:enabled:hover {
   background: linear-gradient(#dc335b, #c51f48);
@@ -323,7 +323,7 @@ button:is(.accent, .danger) .quantity {
     .line.file
     input[type="checkbox"]:is(:checked, :indeterminate) {
     border-color: transparent;
-    background: linear-gradient(178deg, #1384ec, #086ad7);
+    background: var(--tick-on, linear-gradient(178deg, #1384ec, #086ad7));
     box-shadow: inset 0 1px 0 #ffffff31;
   }
   :root[data-theme] body input[type="checkbox"]:not([role="switch"]):before {
@@ -365,7 +365,7 @@ button:is(.accent, .danger) .quantity {
     box-shadow: var(--track-inner);
   }
   :root[data-theme] input[type="checkbox"][role="switch"]:checked {
-    background: linear-gradient(#1586ed, #0875d8);
+    background: var(--tick-on, linear-gradient(#1586ed, #0875d8));
   }
   :root[data-theme] input[type="checkbox"][role="switch"]:after {
     background: linear-gradient(#fff, #f2f7ff);

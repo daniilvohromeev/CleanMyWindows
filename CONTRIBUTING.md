@@ -30,6 +30,7 @@ npm run test:mail
 npm run test:browser
 npm run test:jobs
 npm run test:motion
+npm run test:palettes
 npm run test:ui
 npm run test:features
 npm run test:layout

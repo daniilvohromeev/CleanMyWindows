@@ -1,0 +1,533 @@
+/* A palette owns its own light and dark wallpapers, neutral and glass ramp.
+   The same definitions paint the full view and its static Settings samples.
+   Windows Blue keeps the original values in style.css and materials.css. */
+:is(:root, .themeSample)[data-palette="aurora"] {
+  --action: #9033ca;
+  --action-deep: #6920ad;
+  --shine: #fa81dc;
+  --accent-light: #d598ff;
+  --glass1: #ffb0de;
+  --glass2: #fa60bc;
+  --glass3: #a336de;
+  --glass4: #4622af;
+}
+[data-palette="aurora"][data-theme="light"] {
+  --base: #f4edff;
+  --ink: #32174f;
+  --link: #77219c;
+  --pcMid: #edacff;
+  --pcLo: #bc6cf6;
+  --welcome:
+    radial-gradient(ellipse 52% 64% at 31% 29%, #ffb6df, transparent 82%),
+    radial-gradient(ellipse 73% 80% at 41% 99%, #c1a8ff, transparent 81%),
+    linear-gradient(134deg, #efe8ff, #f8e6fa 56%, #e1ddff);
+  --results:
+    radial-gradient(ellipse 58% 85% at 11% 22%, #ffd4ed, transparent),
+    linear-gradient(154deg, #f8f1ff, #e3dbfb);
+}
+[data-palette="aurora"][data-theme="dark"] {
+  --base: #29163e;
+  --ink: #fff6ff;
+  --link: #f6bcff;
+  --pcMid: #ff85d6;
+  --pcLo: #b042f5;
+  --welcome:
+    radial-gradient(ellipse 60% 48% at 23% 5%, #b62775cc, transparent 80%),
+    radial-gradient(ellipse 54% 76% at 39% 57%, #7526c2db, transparent 80%),
+    radial-gradient(ellipse 70% 50% at 68% 104%, #3b3296, transparent 80%),
+    linear-gradient(128deg, #370e45, #28143f 58%, #120c26);
+  --results:
+    radial-gradient(ellipse 71% 75% at 5% 10%, #64174d, transparent),
+    radial-gradient(ellipse 66% 80% at 72% 110%, #3e2675, transparent),
+    linear-gradient(125deg, #2c1649, #160f29);
+}
+:is(:root, .themeSample)[data-palette="ocean"] {
+  --action: #007494;
+  --action-deep: #005373;
+  --shine: #1ddacb;
+  --accent-light: #6ee6ee;
+  --glass1: #bcffe8;
+  --glass2: #42ebdc;
+  --glass3: #079abd;
+  --glass4: #07519a;
+}
+[data-palette="ocean"][data-theme="light"] {
+  --base: #e2f8fc;
+  --ink: #073246;
+  --link: #005f77;
+  --pcMid: #8ff6ee;
+  --pcLo: #28c8d4;
+  --welcome:
+    radial-gradient(ellipse 80% 47% at 36% 0%, #aafae9, transparent 83%),
+    radial-gradient(ellipse 66% 79% at 16% 93%, #80d5f3, transparent 89%),
+    linear-gradient(151deg, #d9ffff, #e5fbfe 60%, #b5ebf4);
+  --results:
+    radial-gradient(ellipse 64% 93% at 0% 12%, #b5f2e9, transparent),
+    linear-gradient(148deg, #e1faff, #ccedf7);
+}
+[data-palette="ocean"][data-theme="dark"] {
+  --base: #082e40;
+  --ink: #ebfcff;
+  --link: #88eeff;
+  --pcMid: #32f1dd;
+  --pcLo: #0bb7ce;
+  --welcome:
+    radial-gradient(ellipse 62% 74% at 39% -4%, #058e90, transparent 83%),
+    radial-gradient(ellipse 48% 73% at 20% 62%, #055e88, transparent 88%),
+    linear-gradient(167deg, #043848, #04233c 70%, #04192d);
+  --results:
+    radial-gradient(ellipse 90% 86% at 15% 0%, #075161, transparent 86%),
+    linear-gradient(170deg, #082f45, #05182d);
+}
+:is(:root, .themeSample)[data-palette="nordic"] {
+  --action: #325ec4;
+  --action-deep: #2547a4;
+  --shine: #78b2ff;
+  --accent-light: #a2c2ff;
+  --glass1: #deedff;
+  --glass2: #a4caff;
+  --glass3: #5c91ed;
+  --glass4: #3458b9;
+}
+[data-palette="nordic"][data-theme="light"] {
+  --base: #f3f5f8;
+  --ink: #202a3b;
+  --link: #274ea3;
+  --pcMid: #cfdeed;
+  --pcLo: #98b3db;
+  --welcome:
+    radial-gradient(ellipse 64% 74% at 76% 18%, #fff, transparent 86%),
+    linear-gradient(156deg, #f1f5fa, #dae3ee 72%, #cbd7e8);
+  --results:
+    radial-gradient(ellipse 92% 93% at 95% 0%, #ffffff, transparent),
+    linear-gradient(126deg, #e9edf3, #d5dfec);
+}
+[data-palette="nordic"][data-theme="dark"] {
+  --base: #282e3a;
+  --ink: #f7f9ff;
+  --link: #bbd3ff;
+  --pcMid: #a3bfe9;
+  --pcLo: #667fae;
+  --welcome:
+    radial-gradient(ellipse 60% 88% at 37% 19%, #42506b, transparent 79%),
+    linear-gradient(138deg, #252f40, #191f2a 64%, #171a22);
+  --results:
+    radial-gradient(ellipse 71% 67% at 22% 0%, #35415a, transparent),
+    linear-gradient(140deg, #252d39, #171b23);
+}
+:is(:root, .themeSample)[data-palette="forest"] {
+  --action: #147255;
+  --action-deep: #065339;
+  --shine: #77e1a3;
+  --accent-light: #b5ed9d;
+  --glass1: #e8ffaf;
+  --glass2: #8ae3a3;
+  --glass3: #26ae7e;
+  --glass4: #08604e;
+}
+[data-palette="forest"][data-theme="light"] {
+  --base: #ecf5e9;
+  --ink: #143329;
+  --link: #085c44;
+  --pcMid: #b9efc6;
+  --pcLo: #55bf93;
+  --welcome:
+    radial-gradient(ellipse 67% 86% at 2% 92%, #91c7ac, transparent 83%),
+    radial-gradient(ellipse 63% 65% at 42% 3%, #f3f6ce, transparent 73%),
+    linear-gradient(124deg, #deeddc, #eef6e9 59%, #cbe6d6);
+  --results:
+    radial-gradient(ellipse 61% 80% at 31% 104%, #c1e3cc, transparent),
+    linear-gradient(150deg, #f3f5e3, #d7e9dd);
+}
+[data-palette="forest"][data-theme="dark"] {
+  --base: #16352f;
+  --ink: #f1fff4;
+  --link: #a7f4ce;
+  --pcMid: #91ecc1;
+  --pcLo: #24b389;
+  --welcome:
+    radial-gradient(ellipse 62% 73% at 39% 1%, #586438a8, transparent 76%),
+    radial-gradient(ellipse 48% 83% at 25% 63%, #126651, transparent 83%),
+    linear-gradient(158deg, #133831, #0a2925 57%, #081d20);
+  --results:
+    radial-gradient(ellipse 86% 59% at 26% 0%, #304d3c, transparent),
+    linear-gradient(163deg, #10362e, #081d20);
+}
+:is(:root, .themeSample)[data-palette="sunset"] {
+  --action: #ac470e;
+  --action-deep: #893128;
+  --shine: #ffad68;
+  --accent-light: #ffc286;
+  --glass1: #ffe697;
+  --glass2: #ffa069;
+  --glass3: #ea6368;
+  --glass4: #913978;
+}
+[data-palette="sunset"][data-theme="light"] {
+  --base: #fff0e8;
+  --ink: #462039;
+  --link: #953747;
+  --pcMid: #ffc997;
+  --pcLo: #f88c6f;
+  --welcome:
+    radial-gradient(ellipse 62% 73% at 17% 83%, #ffb88d, transparent 80%),
+    radial-gradient(ellipse 85% 50% at 44% 17%, #fff0c9, transparent 89%),
+    linear-gradient(159deg, #fff1e0, #ffddd1 60%, #d9c4e7);
+  --results:
+    radial-gradient(ellipse 66% 93% at 5% 68%, #ffdbc1, transparent),
+    linear-gradient(155deg, #fff3e5, #f4dadc 68%, #e4d7ed);
+}
+[data-palette="sunset"][data-theme="dark"] {
+  --base: #372034;
+  --ink: #fff8ee;
+  --link: #ffcdab;
+  --pcMid: #ffb36b;
+  --pcLo: #f26763;
+  --welcome:
+    radial-gradient(ellipse 64% 52% at 20% 72%, #c35941d6, transparent 81%),
+    radial-gradient(ellipse 65% 70% at 40% 24%, #7d315a, transparent 82%),
+    linear-gradient(176deg, #231e43, #462237 60%, #24152d);
+  --results:
+    radial-gradient(ellipse 85% 93% at 12% 78%, #733535, transparent 84%),
+    linear-gradient(167deg, #362144, #301b2e 68%, #21162e);
+}
+/* These roles also apply inside each swatch. Never inherit the active
+   palette's monitor finish when rendering a different choice. */
+[data-palette]:not([data-palette="windows"]) {
+  --pcHi: color-mix(in srgb, var(--pcMid) 29%, white);
+  --pcShade: color-mix(in srgb, var(--glass4) 87%, var(--action-deep));
+  --rimFront: color-mix(in srgb, var(--pcLo) 82%, var(--action));
+  --rimShine: var(--pcHi);
+  --rimDeep: var(--glass4);
+  --rimLight: var(--glass1);
+  --coatTop: var(--pcHi);
+  --coatEdge: var(--pcMid);
+  --caseShadow: var(--action-deep);
+  --floorShadow: color-mix(in srgb, var(--glass4) 45%, black);
+  --pcEmblem: var(--action);
+}
+.themeSample[data-palette="windows"] {
+  --rimFront: initial;
+  --rimShine: initial;
+  --rimDeep: initial;
+  --rimLight: initial;
+  --coatTop: initial;
+  --coatEdge: initial;
+  --caseShadow: initial;
+  --floorShadow: initial;
+  --pcEmblem: initial;
+}
+
+/* Application roles. The destructive and success channels, module
+   illustrations and data-series colours keep their established meanings. */
+:root[data-palette]:not([data-palette="windows"]) {
+  color: var(--ink);
+  --text: var(--ink);
+  --tool: color-mix(in srgb, var(--ink) 91%, var(--base));
+  --muted: color-mix(in srgb, var(--ink) 78%, var(--base));
+  --nav: var(--tool);
+  --subtitle: var(--muted);
+  --subtle: var(--muted);
+  --ice: var(--link);
+  --rule: color-mix(in srgb, var(--ink) 14%, transparent);
+  --cardText: var(--tool);
+  --bar: linear-gradient(90deg, var(--action), var(--accent-light));
+  --smart-glow: var(--glow);
+  --smartHi: var(--pcHi);
+  --smartMid: var(--pcMid);
+  --smartLo: var(--pcLo);
+  --smartLine: var(--action-deep);
+  --floating-pane: linear-gradient(143deg, var(--sheet-top), var(--sheet-base));
+  --floating-stroke: var(--key-outline);
+  --floating-shade:
+    0 12px 32px var(--shade), 0 2px 6px var(--panel-shade),
+    inset 0 1px var(--panel-shine);
+  --floating-lit: var(--tab-face);
+  --floating-active: var(--bright-face);
+  --bright-face: linear-gradient(175deg, var(--action), var(--action-deep));
+  --bright-over: linear-gradient(
+    175deg,
+    color-mix(in srgb, var(--action) 95%, white),
+    var(--action)
+  );
+  --accent-depth: inset 0 1px 0 #ffffff31, 0 2px 4px var(--panel-shade);
+  --tick-on: var(--bright-face);
+  --thumb: color-mix(in srgb, var(--muted) 55%, transparent);
+  --tab-ink: var(--tool);
+  --tab-text: var(--text);
+  --tab-face: linear-gradient(
+    165deg,
+    var(--active),
+    color-mix(in srgb, var(--active) 70%, transparent)
+  );
+  --panel-depth:
+    inset 0 1px 2px var(--panel-shade), inset 0 0 0 1px var(--shell-rim);
+  --menu: var(--sheet-base);
+  --menu-hover: var(--active);
+  --notice: var(--dialog);
+  --stroke: var(--key-outline);
+  --key-over: linear-gradient(180deg, var(--hover), var(--control));
+  --key-depth: inset 0 1px 0 var(--panel-shine), 0 1px 2px var(--panel-shade);
+  --key-down: inset 0 1px 2px var(--shade);
+  --track-inner: inset 0 1px 2px var(--panel-shade), 0 1px 0 var(--track-lower);
+  --tick-edge: color-mix(in srgb, var(--ink) 54%, transparent);
+  --toolHi: var(--iconTop);
+  --toolMid: var(--iconMid);
+  --toolLo: var(--iconBase);
+  --toolEdge: var(--iconDepth);
+  --enamel-top: color-mix(in srgb, var(--accent-light) 50%, white);
+  --enamel-hi: var(--pcMid);
+  --enamel-mid: color-mix(in srgb, var(--glass3) 68%, var(--action));
+  --enamel-base: var(--action-deep);
+  --enamel-edge: color-mix(in srgb, var(--action-deep) 74%, black);
+  --folder-top: var(--glass2);
+  --folder-blue: var(--glass3);
+  --folder-base: var(--glass4);
+  --folder-rim: var(--shell-rim);
+  --bevel-focus: var(--link);
+  --usage-used: linear-gradient(
+    var(--accent-light),
+    var(--action) 53%,
+    var(--action-deep)
+  );
+  scrollbar-color: var(--thumb) transparent;
+}
+:root[data-theme="dark"][data-palette]:not([data-palette="windows"]) {
+  --glow: var(--pcLo);
+  --shade: color-mix(in srgb, var(--floorShadow) 52%, transparent);
+  --surface: color-mix(in srgb, var(--base) 65%, transparent);
+  --dialog: var(--base);
+  --active: color-mix(in srgb, var(--accent-light) 19%, transparent);
+  --hover: #ffffff25;
+  --selected: linear-gradient(
+    110deg,
+    color-mix(in srgb, var(--accent-light) 26%, transparent),
+    #ffffff16
+  );
+  --control: #ffffff14;
+  --bowl: linear-gradient(
+    146deg,
+    color-mix(in srgb, var(--base) 53%, transparent),
+    #0608193b
+  );
+  --inner-glass: linear-gradient(155deg, #ffffff17, #ffffff0a);
+  --key-face: linear-gradient(180deg, #ffffff21, #ffffff13);
+  --key-outline: #ffffff2e;
+  --panel-shade: #04091629;
+  --panel-shine: #ffffff24;
+  --shell-rim: #ffffff22;
+  --sheet-top: color-mix(in srgb, var(--base) 86%, var(--accent-light));
+  --sheet-base: var(--base);
+  --track-light: #080a1636;
+  --track-floor: #ffffff11;
+  --track-lower: #ffffff1a;
+  --tick-fill: linear-gradient(#ffffff18, #ffffff0d);
+  --highlight: color-mix(in srgb, var(--accent-light) 16%, transparent);
+  --iconTop: color-mix(in srgb, var(--accent-light) 16%, white);
+  --iconMid: color-mix(in srgb, var(--accent-light) 53%, white);
+  --iconBase: color-mix(in srgb, var(--accent-light) 74%, var(--base));
+  --iconDepth: color-mix(in srgb, var(--accent-light) 39%, var(--base));
+  --toolShine: white;
+  --side-shade: color-mix(in srgb, var(--base) 42%, #06081436);
+}
+:root[data-theme="light"][data-palette]:not([data-palette="windows"]) {
+  --muted: color-mix(in srgb, var(--ink) 83%, var(--base));
+  --glow: color-mix(in srgb, var(--pcLo) 63%, var(--base));
+  --shade: color-mix(in srgb, var(--ink) 18%, transparent);
+  --surface: #ffffff82;
+  --dialog: color-mix(in srgb, white 56%, var(--base));
+  --active: color-mix(in srgb, var(--action) 15%, transparent);
+  --hover: #ffffffce;
+  --selected: linear-gradient(106deg, #fffffff0, #ffffff87);
+  --control: #ffffff9a;
+  --bowl: linear-gradient(146deg, #ffffffae, #ffffff64);
+  --inner-glass: linear-gradient(155deg, #ffffff8a, #ffffff4a);
+  --key-face: linear-gradient(180deg, #ffffffe6, #ffffffba);
+  --key-outline: color-mix(in srgb, var(--ink) 16%, transparent);
+  --panel-shade: color-mix(in srgb, var(--ink) 10%, transparent);
+  --panel-shine: #ffffffee;
+  --shell-rim: #ffffffc2;
+  --sheet-top: #fff;
+  --sheet-base: color-mix(in srgb, var(--base) 74%, white);
+  --track-light: var(--panel-shade);
+  --track-floor: #ffffff96;
+  --track-lower: #ffffffad;
+  --tick-fill: linear-gradient(#ffffffaf, #ffffff46);
+  --highlight: color-mix(in srgb, var(--action) 13%, var(--base));
+  --iconTop: color-mix(in srgb, var(--link) 57%, white);
+  --iconMid: color-mix(in srgb, var(--link) 92%, white);
+  --iconBase: color-mix(in srgb, var(--link) 64%, var(--ink));
+  --iconDepth: var(--ink);
+  --smartHi: var(--shine);
+  --smartMid: var(--glass3);
+  --smartLo: var(--action-deep);
+  --smartLine: white;
+  --toolShine: var(--iconTop);
+  --side-shade: #ffffff52;
+  --bar: linear-gradient(90deg, var(--action-deep), var(--glass3));
+}
+
+/* The scanner and rail are shared by all modules. */
+:root[data-palette]:not([data-palette="windows"]) .shell {
+  --navLip: var(--panel-shine);
+  --navLine: var(--shell-rim);
+  --navShade: var(--panel-shade);
+  --markBase: color-mix(in srgb, var(--base) 76%, var(--accent-light));
+  --markFill: var(--ice);
+  --markGlow: var(--ice);
+}
+:root[data-palette]:not([data-palette="windows"])
+  .shell:not([data-page="smart"])::after {
+  opacity: 0.08;
+}
+:root[data-palette]:not([data-palette="windows"]) aside {
+  background: var(--side-shade);
+}
+:root[data-palette]:not([data-palette="windows"]) .shell .nav.chosen,
+:root[data-palette]:not([data-palette="windows"]) .link:hover {
+  color: var(--ice);
+}
+:root[data-palette]:not([data-palette="windows"]) input {
+  caret-color: var(--ice);
+  accent-color: var(--action);
+}
+:root[data-palette]:not([data-palette="windows"]) ::selection {
+  background: var(--action);
+  color: white;
+}
+:root[data-palette]:not([data-palette="windows"]) .orb {
+  border-color: var(--pcHi);
+  background: radial-gradient(
+    ellipse 75% 67% at 50% 62%,
+    var(--action-deep) 10%,
+    var(--action) 56%,
+    var(--shine)
+  );
+  box-shadow:
+    0 7px 23px var(--shade),
+    inset 0 -7px 12px color-mix(in srgb, var(--shine) 32%, transparent),
+    0 0 34px color-mix(in srgb, var(--action) 28%, transparent);
+}
+:root[data-palette]:not([data-palette="windows"]) .orb.stop {
+  background: radial-gradient(var(--action-deep), var(--action));
+}
+:root[data-palette]:not([data-palette="windows"]) .orbWrap::before {
+  background: conic-gradient(
+    from var(--halo-angle),
+    color-mix(in srgb, var(--accent-light) 67%, transparent),
+    transparent 25%,
+    color-mix(in srgb, var(--shine) 65%, transparent),
+    transparent 52%,
+    color-mix(in srgb, var(--glass3) 63%, transparent),
+    transparent 85%,
+    color-mix(in srgb, var(--accent-light) 67%, transparent)
+  );
+}
+
+/* Two native radio groups share the same six column labels. */
+.scroll .settingsGroup .line.palettePicker:not([hidden]) {
+  --sample-gap: clamp(10px, 1.1vw, 18px);
+  display: grid;
+  gap: 12px;
+  padding-block: 5px 16px;
+  background: transparent;
+}
+.paletteNames,
+.paletteOptions {
+  display: grid;
+  grid-template-columns: clamp(92px, 10vw, 145px) repeat(6, minmax(0, 1fr));
+  align-items: center;
+  gap: var(--sample-gap);
+}
+.paletteNames {
+  font-size: 13px;
+  font-weight: 500;
+  text-align: center;
+}
+.paletteNames span:first-child {
+  grid-column: 2;
+}
+.paletteMode {
+  font-size: 14px;
+  font-weight: 500;
+}
+.paletteOptions label {
+  display: block;
+  position: relative;
+  border-radius: 11px;
+}
+.paletteOptions input[type="radio"] {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.themeSample {
+  display: grid;
+  place-items: center;
+  position: relative;
+  pointer-events: none;
+  border-radius: inherit;
+  height: clamp(61px, 6.1vw, 88px);
+  background: var(--welcome);
+  box-shadow:
+    inset 0 1px 0 #ffffff47,
+    inset 0 0 0 1px #19214d18,
+    0 1px 2px var(--panel-shade);
+}
+.sampleComputer {
+  width: 76%;
+  height: 77%;
+  position: absolute;
+  overflow: visible;
+}
+.themeSample[data-theme="light"] .sampleComputer ellipse[filter] {
+  opacity: 0.25;
+}
+.paletteOptions input:checked + .themeSample {
+  outline: 2px solid var(--choice-ring);
+  outline-offset: 2px;
+}
+.palettePicker {
+  --choice-ring: var(--bevel-focus);
+  --choice-ink: var(--text);
+}
+.paletteOptions input:checked + .themeSample::after {
+  content: "";
+  position: absolute;
+  right: 9px;
+  top: 9px;
+  width: 9px;
+  height: 5px;
+  border: solid white;
+  border-width: 0 0 2px 2px;
+  transform: rotate(-45deg);
+}
+.paletteOptions input:checked + .themeSample[data-theme="light"]::after {
+  border-color: #172137;
+}
+.paletteOptions input:focus-visible + .themeSample {
+  outline: 2px solid var(--choice-ring);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 2px var(--choice-ink);
+}
+.paletteOptions label:hover .sampleComputer {
+  transform: translateY(-2px);
+}
+.sampleComputer {
+  transition: transform 0.19s var(--settle);
+}
+@media (forced-colors: active) {
+  .paletteOptions input:checked + .themeSample {
+    outline: 3px solid Highlight;
+  }
+  .paletteOptions input:checked + .themeSample::after {
+    border-color: Highlight;
+  }
+  .paletteOptions input:focus-visible + .themeSample {
+    outline: 2px dashed CanvasText;
+  }
+}

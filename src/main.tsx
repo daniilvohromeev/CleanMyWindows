@@ -193,6 +193,7 @@ import {
 } from "./api";
 import { MonitorArt, Gem, paint } from "./Scene";
 import { useTheme, themes } from "./theme";
+import { PalettePicker } from "./PalettePicker";
 import { Select, ScrollBox, ShowMore } from "./Controls";
 import {
   Applications,
@@ -218,6 +219,7 @@ import {
 import { GlyphLibrary, Mail, Volume2 } from "./Glyphs";
 import "./materials.css";
 import "./motion.css";
+import "./palettes.css";
 import { useMotion, origin, revealResult, useScanArrival } from "./motion";
 import { NavigationItem } from "./Navigation";
 import { jobs } from "./jobs";
@@ -3845,6 +3847,10 @@ function App() {
                     options={themes}
                   />,
                 )}
+                <PalettePicker
+                  value={theme.colors}
+                  choose={theme.choosePalette}
+                />
                 {line(
                   Languages,
                   tr("Язык"),

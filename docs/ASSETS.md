@@ -12,6 +12,25 @@
 
 [Короткое видео версии 1.3.1](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.3.1/CleanMyWindows-Lists-Map.mp4) показывает прокрутку длинного списка, подсказку у круга и меню строки.
 
+<a id="themes"></a>
+## Шесть тем в двух режимах
+
+![Светлая и тёмная версии каждой темы](images/themes.webp)
+
+| Тема | Светлый режим | Тёмный режим |
+| --- | --- | --- |
+| Windows Blue | [Светлая](images/theme-windows-light.png) | [Тёмная](images/theme-windows-dark.png) |
+| Aurora | [Светлая](images/theme-aurora-light.png) | [Тёмная](images/theme-aurora-dark.png) |
+| Ocean | [Светлая](images/theme-ocean-light.png) | [Тёмная](images/theme-ocean-dark.png) |
+| Nordic | [Светлая](images/theme-nordic-light.png) | [Тёмная](images/theme-nordic-dark.png) |
+| Forest | [Светлая](images/theme-forest-light.png) | [Тёмная](images/theme-forest-dark.png) |
+| Sunset | [Светлая](images/theme-sunset-light.png) | [Тёмная](images/theme-sunset-dark.png) |
+| Выбор оформления | [Настройки](images/theme-choices-light.png) | [Настройки](images/theme-choices-dark.png) |
+| Проверка | [Сводка Ocean](images/theme-results-light.png) | [Сводка Aurora](images/theme-results-dark.png) |
+| Мои файлы | [Дубликаты Ocean](images/theme-list-light.png) | [Дубликаты Aurora](images/theme-list-dark.png) |
+
+Миниатюры используют [монитор главного экрана](../src/Scene.tsx) и [общие цвета](../src/palettes.css). [Запись переключения](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.0/CleanMyWindows-Themes.mp4) показывает настройки, главный экран и автоматический переход из тёмного режима в светлый.
+
 ## Сравнение тем и размеров
 
 Вместе с приложением обновляется [таблица типов файлов](../src/fileGlyph.ts). Все снимки ниже получены с демонстрационными данными. Для сравнения выберите одинаковый раздел в каждой теме. Изображения расширения сняты с отдельным тестовым профилем без данных пользователя.
