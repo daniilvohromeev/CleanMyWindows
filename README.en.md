@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.1.1"><b>Download 1.1.1 Preview</b></a> &nbsp;&nbsp;&nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.2.0"><b>Download 1.2.0 Preview</b></a> &nbsp;&nbsp;&nbsp;
   <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.0.0">Stable 1.0.0</a> &nbsp;&nbsp;&nbsp;
   <a href="docs/GUIDE.ru.md#gallery">Screenshots</a> &nbsp;&nbsp;&nbsp;
   <a href="CHANGELOG.md">Changelog</a> &nbsp;&nbsp;&nbsp;
@@ -25,13 +25,13 @@
 
 CleanMyWindows is a Rust and Tauri 2 desktop utility for Windows 10 and 11 x64. The graphical interface needs [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). English and Russian are supported. Language and theme follow Windows until you change them.
 
-| Version 1.1.1 Preview | Contents |
+| Version 1.2.0 Preview | Contents |
 | --- | --- |
-| [Installer](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.1/CleanMyWindows-Setup-x64.exe) | Desktop app and console in the current user's profile |
-| [Portable app](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.1/CleanMyWindows-x64.exe) | Desktop interface without installation |
-| [Standalone CLI](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.1/CleanMyWindows-CLI-x64.exe) | [Terminal commands](docs/CLI.md) and JSON reports without WebView2 |
+| [Installer](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.2.0/CleanMyWindows-Setup-x64.exe) | Desktop app and console in the current user's profile |
+| [Portable app](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.2.0/CleanMyWindows-x64.exe) | Desktop interface without installation |
+| [Standalone CLI](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.2.0/CleanMyWindows-CLI-x64.exe) | [Terminal commands](docs/CLI.md) and JSON reports without WebView2 |
 
-**Confirmed local file removal bypasses the Recycle Bin.** Try the app with disposable data first. These executables have no Authenticode signature. [Verify your download](SECURITY.md) against the [release checksums](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.1/SHA256SUMS.txt). In-app updates verify the Tauri signature and the signed version.
+**Confirmed local file removal bypasses the Recycle Bin.** Try the app with disposable data first. These executables have no Authenticode signature. [Verify your download](SECURITY.md) against the [release checksums](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.2.0/SHA256SUMS.txt). In-app updates verify the Tauri signature and the signed version.
 
 This preview was tested using Chromium, PowerShell fixtures and CrossOver. [Native Windows and live account testing](docs/WINDOWS-QA.md) is still pending. The default update channel remains Stable. To try the preview from an installed 1.0.0 copy, open Settings, select the Preview channel under Updates, then choose **Check**.
 
@@ -51,11 +51,25 @@ File size, allocated disk space and the change in free space can differ. The app
 
 Pin the copy to keep with the blue shield. In **Leftovers**, select a branch or expand it to inspect individual files. A missing executable alone cannot establish that a file is safe to remove. Check excluded folders to see why an item was skipped. [Report a missed or incorrect suggestion](https://github.com/daniilvohromeev/CleanMyWindows/issues/new?template=01-leftovers.yml).
 
+## Uninstall applications
+
+Choose **Delete** next to an app and review the linked files, shortcuts and registry entries. Once you confirm, CleanMyWindows runs the supported background uninstaller, verifies that the app is gone and removes the selected leftovers. The report explains which items were kept.
+
+| App data | Registry entries |
+| --- | --- |
+| [![Review app data](docs/images/uninstall-en.png)](docs/images/uninstall-en.png) | [![Registry entries in light mode](docs/images/registry-en-light.png)](docs/images/registry-en-light.png) |
+
+Windows may ask for administrator approval. If there is no verified quiet method, the operation stops with an explanation. The app leaves the data in place.
+
+## Tools and results
+
 | Area | Actions |
 | --- | --- |
 | [Smart Scan](docs/images/plan.png) | Choose sources, review coverage, deselect items and return to the same plan |
 | [Cleanup](docs/images/clean.png) | Inspect app caches, temporary data and logs using a [versioned rule catalog](src/rules.json) |
-| [Applications](docs/images/registry-light.png) | Review residual folders, registry entries and tasks. Check eligible WinGet packages |
+| [Updates](docs/images/system-updates-en.png) | Check Windows, Microsoft Store and WinGet, review an individual update and verify its result |
+| [Storage](docs/images/device-storage-light.png) | Compare volumes, browse folders, clear thumbnail caches and review the Recycle Bin |
+| [Privacy](docs/images/permissions.png) | Revoke supported app permissions or forget a disconnected Wi-Fi network |
 | [Performance](docs/images/launch-filters.png) | Manage personal startup items, use the built-in task manager and inspect service dependencies |
 | [Monitor](docs/images/tray-en.png) | Inspect CPU, memory, GPU, drive and network readings or start a scan |
 | [Activity](docs/images/monthly.png) | Compare months, review operation results and see [folder growth](docs/images/growth.png) |

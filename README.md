@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.1.1"><b>Скачать 1.1.1 Preview</b></a> &nbsp;&nbsp;&nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.2.0"><b>Скачать 1.2.0 Preview</b></a> &nbsp;&nbsp;&nbsp;
   <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.0.0">Стабильная 1.0.0</a> &nbsp;&nbsp;&nbsp;
   <a href="docs/GUIDE.ru.md">Руководство</a> &nbsp;&nbsp;&nbsp;
   <a href="docs/GUIDE.ru.md#gallery">Галерея</a> &nbsp;&nbsp;&nbsp;
@@ -25,13 +25,13 @@
 
 CleanMyWindows написан на Rust и Tauri 2 для Windows 10 и 11 x64. Для графического интерфейса нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Язык и тема следуют настройкам Windows. Их можно изменить в приложении.
 
-| Версия 1.1.1 Preview | Что входит |
+| Версия 1.2.0 Preview | Что входит |
 | --- | --- |
-| [Установщик](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.1/CleanMyWindows-Setup-x64.exe) | Приложение и терминал в профиле пользователя |
-| [Переносимая версия](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.1/CleanMyWindows-x64.exe) | Графический интерфейс без установки |
-| [Командная строка](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.1/CleanMyWindows-CLI-x64.exe) | [Отдельный терминал](docs/CLI.md) без WebView2, обзор и отчёты JSON |
+| [Установщик](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.2.0/CleanMyWindows-Setup-x64.exe) | Приложение и терминал в профиле пользователя |
+| [Переносимая версия](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.2.0/CleanMyWindows-x64.exe) | Графический интерфейс без установки |
+| [Командная строка](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.2.0/CleanMyWindows-CLI-x64.exe) | [Отдельный терминал](docs/CLI.md) без WebView2, обзор и отчёты JSON |
 
-**Локальная очистка удаляет выбранные файлы без корзины.** Для первого запуска используйте тестовые данные. EXE пока без подписи Windows Authenticode. [Сверьте SHA-256](SECURITY.md) с [контрольными суммами выпуска](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.1/SHA256SUMS.txt). Автообновления проверяют подпись Tauri и номер версии.
+**Локальная очистка удаляет выбранные файлы без корзины.** Для первого запуска используйте тестовые данные. EXE пока без подписи Windows Authenticode. [Сверьте SHA-256](SECURITY.md) с [контрольными суммами выпуска](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.2.0/SHA256SUMS.txt). Автообновления проверяют подпись Tauri и номер версии.
 
 Это предварительный выпуск. Сборку проверяли в Chromium и CrossOver. Проверка на Windows с WebView2 и подключёнными аккаунтами остаётся открытой. [Результаты тестов](docs/AUDIT.md). Канал по умолчанию остаётся стабильным. Чтобы перейти с 1.0.0, откройте **Настройки → Обновления**, выберите **Preview** и нажмите **Проверить**.
 
@@ -51,13 +51,25 @@ CleanMyWindows написан на Rust и Tauri 2 для Windows 10 и 11 x64. 
 
 В **Дубликатах** синим щитом закрепите копию, которую нужно оставить. В **Потеряшках** раскройте папку игры или программы и выберите нужные ветки. Совпадение имени или отсутствие EXE само по себе не доказывает, что файл лишний. У пропущенных объектов можно проверить причину. [Сообщить о неверной находке](https://github.com/daniilvohromeev/CleanMyWindows/issues/new?template=01-leftovers.yml).
 
+## Удаление приложений
+
+Нажмите **Удалить** рядом с программой. Проверьте найденные папки, ярлыки и ключи реестра. После подтверждения CleanMyWindows запускает фоновое удаление, проверяет регистрацию программы и убирает отмеченные остатки. В отчёте видно, что осталось и почему.
+
+| Выбор связанных данных | Реестр |
+| --- | --- |
+| [![Приложение и его файлы](docs/images/uninstall.png)](docs/images/uninstall.png) | [![Записи реестра в светлой теме](docs/images/registry-light.png)](docs/images/registry-light.png) |
+
+Если у программы нет проверенного способа фонового удаления, CleanMyWindows сообщит об этом и сохранит данные. Для некоторых операций Windows запросит права администратора. [Что удаляется автоматически](docs/GUIDE.ru.md#uninstall).
+
 ## От сканирования до результата
 
 | Раздел | Возможности |
 | --- | --- |
 | [Умная проверка](docs/images/care-light.png) | Выбрать источники, проверить охват, снять отметки и вернуться к тому же плану |
 | [Очистка](docs/images/clean.png) | Разобрать кэши, временные файлы и журналы по [правилам приложения](docs/RULES.md) |
-| [Приложения](docs/images/registry-light.png) | Проверить папки, реестр, ярлыки и связанные задачи. Обновить подходящие пакеты WinGet |
+| [Обновления](docs/images/system-updates.png) | Проверять Windows, Microsoft Store и WinGet, выбирать конкретное обновление и следить за результатом |
+| [Память устройства](docs/images/device-storage-light.png) | Сравнить диски и перейти к очистке временных файлов, миниатюр или корзины |
+| [Приватность](docs/images/permissions.png) | Отозвать доступ у поддерживаемого приложения или забыть [сеть Wi-Fi](docs/images/wifi-light.png) |
 | [Быстродействие](docs/images/launch-filters.png) | Управлять личной автозагрузкой, открыть встроенный диспетчер задач и посмотреть зависимости служб |
 | [Монитор в трее](docs/images/tray.png) | Следить за нагрузкой и местом на диске, открыть подробности показателя или начать проверку |
 | [История](docs/images/monthly.png) | Сравнить месяцы, увидеть результаты операций и [изменения папок](docs/images/growth.png) |

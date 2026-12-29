@@ -21,6 +21,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - run: npm run test:internal
+      - name: Check Windows providers with isolated fixtures
+        shell: pwsh
+        run: |
+          ./tests/providers.ps1
+          ./tests/ownership.ps1
+          ./tests/windows-update.ps1
       - name: Check Windows inventory
         shell: powershell
         run: |

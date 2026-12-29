@@ -8,6 +8,8 @@
 - Файлы, архивы, щиты и значки действий собраны в общей векторной библиотеке [Glyphs.tsx](../src/Glyphs.tsx). У кнопок и списков отдельные, более спокойные [стили](../src/materials.css). Визуальный ориентир для панели управления взят из [разбора поиска дубликатов у MacPaw](https://cleanmymac.com/blog/duplicate-file-finder-mac).
 - [Запись карты](images/map.webp) снята на демонстрационных данных в Chromium. Круги, переходы и пиктограммы папок отрисованы самим приложением.
 
+Снимки удаления программ, папок, обновлений, сетей и разрешений для 1.2.0 получены в обеих темах при масштабе 200% и разрешении 2320 × 1520.
+
 ## Сравнение тем и размеров
 
 Вместе с приложением обновляется [таблица типов файлов](../src/fileGlyph.ts). Все снимки ниже получены с демонстрационными данными. Для сравнения выберите одинаковый раздел в каждой теме. Изображения расширения сняты с отдельным тестовым профилем без данных пользователя.
@@ -27,6 +29,14 @@
 | Данные приложения | [Открыть](images/uninstall-light.png) | [Открыть](images/uninstall.png) |
 | Реестр | [Открыть](images/registry-light.png) | [Открыть](images/registry.png) |
 | Связи | [Открыть](images/links-light.png) | [Открыть](images/links.png) |
+| Выбор личных данных | [Открыть](images/saved-data-light.png) | [Открыть](images/saved-data.png) |
+| Встроенный просмотр папок | [Открыть](images/folder-view-light.png) | [Открыть](images/folder-view.png) |
+| Обновления Windows и Microsoft Store | [Открыть](images/system-updates-light.png) | [Открыть](images/system-updates.png) |
+| Память устройства | [Открыть](images/device-storage-light.png) | [Открыть](images/device-storage.png) |
+| Миниатюры | [Открыть](images/thumbnails-light.png) | [Открыть](images/thumbnails.png) |
+| Сохранённые сети Wi-Fi | [Открыть](images/wifi-light.png) | [Открыть](images/wifi.png) |
+| Разрешения приложений | [Открыть](images/permissions-light.png) | [Открыть](images/permissions.png) |
+| Обслуживание системы | [Открыть](images/upkeep-light.png) | [Открыть](images/upkeep.png) |
 | Выбор диска | [Открыть](images/drives-light.png) | [Открыть](images/drives.png) |
 | Карта тома | [Открыть](images/space-light.png) | [Открыть](images/space.png) |
 | Папка Windows | [Открыть](images/windows-light.png) | [Открыть](images/windows.png) |

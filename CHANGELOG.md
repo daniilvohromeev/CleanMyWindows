@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.2.0)
+
+- Uninstall supported desktop apps and Microsoft Store packages inside CleanMyWindows. Review program files, settings, registry entries and shortcuts before confirming. Personal files and game saves require a separate choice for desktop apps.
+- Recheck the installation and its leftovers after removal. Keep shared or changed items and report what happened. Stop on cancellation or unsupported silent removal.
+- Browse and select folders, clear thumbnail caches, manage eligible permissions, forget disconnected Wi-Fi networks and start maintenance tasks in the app.
+- Review Windows and Store updates, install supported versions in the background and report pending restarts. Windows can still request administrator approval.
+
 ## [1.1.1](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.1.1)
 
 - Deliver tray clicks even when the shell cannot locate the icon. Left-click opens the monitor and right-click opens its menu.

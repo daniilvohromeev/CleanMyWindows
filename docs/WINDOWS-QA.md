@@ -1,6 +1,6 @@
 # Native Windows verification
 
-The 1.1.1 Preview Windows binaries were cross-compiled. Windows-targeted Rust tests, an installer round trip in CrossOver, Playwright and mocked Tauri calls are recorded in [the audit](AUDIT.md). The checks below need real Windows sessions. They are open until evidence is recorded.
+The 1.2.0 Preview Windows binaries were cross-compiled. Windows-targeted Rust tests, an installer round trip in CrossOver, Playwright and mocked Tauri calls are recorded in [the audit](AUDIT.md). The checks below need real Windows sessions. They are open until evidence is recorded.
 
 Use a disposable local account in a resettable VM or on a test PC. Keep cloud files, registry entries and sample programs isolated from personal data. Record Windows build, WebView2 version, app version, language, display scaling and pass or fail for each step. Share only redacted screenshots and logs.
 
@@ -13,7 +13,7 @@ Use a disposable local account in a resettable VM or on a test PC. Keep cloud fi
 
 1. Compare all three EXE downloads with the release's SHA-256 file. Launch the portable build from a folder with spaces and non-ASCII characters. Check that the selected language and theme survive a restart.
 2. Install for the current user. Check the Start menu shortcut, both executable files, the registered version and the uninstaller. Check the WebView2 prompt on a clean test image without the runtime. Declining to open the download page should leave runtime installation under user control.
-3. In a separate fresh profile install 1.1.0, select Preview and check for updates. Confirm the upgrade to 1.1.1. Check that the new process starts, the version changes in Settings and saved exclusions remain active.
+3. In a separate fresh profile install 1.1.1, select Preview and check for updates. Confirm the upgrade to 1.2.0. Check that the new process starts, the version changes in Settings and saved exclusions remain active.
 4. Test offline startup, cancellation, manual updates and opt-in updates on startup. Launching the portable copy should never silently overwrite its own file.
 5. Exit via the tray. Uninstall and verify that the application shortcut, executable and registration disappear. An unrelated marker file in the install directory should remain.
 
@@ -30,11 +30,11 @@ Use a disposable local account in a resettable VM or on a test PC. Keep cloud fi
 2. Review the deletion of a test branch, change one selected file externally and confirm. Verify the refusal before any file in the changed batch is removed. Repeat after changing the drive and adding an exclusion.
 3. Keep one clean duplicate, alter the retained copy and recheck protection. Confirm deletion only for expendable test data. Verify that direct deletion bypasses the Recycle Bin.
 4. Enable disk snapshots. Add a known file to a subfolder. Repeat the analysis and check that its parent does not count the same growth. Clear the snapshots.
-5. Test a fixture program with a private install folder and a registry key. Confirm the default empty selection of residual groups. Cancel its uninstaller, then repeat with a completed uninstall. Unrelated paths and changed registry entries should survive.
+5. Test a fixture program with a private install folder and a registry key. Check the default selection of verified program data. Confirm that saves, documents and changed objects are protected. Cancel its uninstaller, then repeat with a completed uninstall. Unrelated paths and changed registry entries should survive.
 6. Use only a test OneDrive account with a verified remote copy. Compare online-only, unsynced, pinned and synced local states. Check that releasing a synced copy preserves the remote object.
 7. Test a disposable startup shortcut, an ordinary app window and read-only services and an eligible test task. Check that WinGet updates require explicit version review. Use a disposable local model for any Ollama removal test.
 
-## Release-specific checks for 1.1.1 Preview
+## Release-specific checks for 1.2.0 Preview
 
 Use the [13 release checks](FEATURES.md#release-checks) to record results. CrossOver covers the installer payload and registration. The following still require Windows.
 
@@ -47,6 +47,27 @@ Use the [13 release checks](FEATURES.md#release-checks) to record results. Cross
 7. Test a valid transition for an owned scheduled task. Repeat after changing its principal. A system service, multi-action task or busy target must stay protected. Check that the Explorer command opens a review without running the selected program.
 8. Check the screen cleaning mode with mixed DPI, a mirrored display and a secondary monitor left of the primary display. Test Escape, visible exit, timeout and disconnected monitor recovery. Close the app fully and confirm the tray and screen windows also exit.
 9. Run the [same-tree benchmark](DISK-BENCHMARK.md) and a separate cold and warm scan on SSD and HDD. Record first useful UI progress, time to usable map, errors, memory and cancellation latency. Report changes in coverage separately from changes in throughput.
+
+## In-app management checks
+
+Use a fresh snapshot for each destructive exercise. Avoid production devices, managed networks and accounts with real data.
+
+1. From My Tools, open Camera, Microphone, Location, Storage, Windows Update and Microsoft Store. Check the in-app screen, query restoration and keyboard focus. Opening folders and selecting sources must preserve the underlying review.
+2. Run an unsupported interactive-only fixture. Check that the product stays installed, the report explains why, and no Settings, Explorer, Store or wizard window opens. Decline an administrator prompt for a machine MSI. Check that cleanup never begins.
+3. Review a package with a local test cache, then change its version before confirming. Verify the refusal. Repeat on the same version and inspect the removal report for the current account only.
+4. Review two similarly named Recycle Bin entries. Delete one and verify its original location, the other entry and its restore metadata. Confirm an entire disposable volume once. Keep one thumbnail cache open for exclusive access and verify that it is skipped.
+5. Exercise two adapters with similar profile names. Connect to one after review. Recheck active, policy-managed and unknown states. Revoke and restore an explicitly allowed test package capability, then verify the effective permission after restarting the package. Test policy-managed and desktop apps separately.
+6. Confirm the search service handles a reindex request. Test the disabled, running and queued states of built-in maintenance tasks without changing their schedules.
+7. Test a changed revision, license change, blocked source, denied UAC request and pending reboot on a disposable Windows Update image. Run an eligible msstore update in a separate test account and verify the installed version, including an offline rerun.
+
+The isolated Windows Installer and NSIS tests require disposable accounts. The MSI fixture writes a single test value. The NSIS fixture exits unless its own test path and silent flag match.
+
+```powershell
+$env:CMW_TEST_MSI = '1'
+makensis.exe tests\fixtures\quiet-uninstall.nsi
+$env:CMW_TEST_NSIS = (Resolve-Path tests\fixtures\CmwUninstallFixture.exe).Path
+cargo test --locked --manifest-path src-tauri/Cargo.toml --release --lib removal:: -- --include-ignored --test-threads=1
+```
 
 ## Tray and settings regression check
 
