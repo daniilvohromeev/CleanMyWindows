@@ -8,6 +8,11 @@
   outline-offset: -3px;
 }
 .module .moduleTitle {
+  /* Its entrance transform creates a stacking context above the full-card
+     button. Only the checkbox should intercept clicks in this row. */
+  position: relative;
+  z-index: 2;
+  pointer-events: none;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -15,6 +20,7 @@
   max-width: 100%;
 }
 .module .planCheck {
+  pointer-events: auto;
   position: relative;
   z-index: 2;
   margin: 0;

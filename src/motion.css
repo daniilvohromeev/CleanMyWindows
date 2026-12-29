@@ -1313,8 +1313,7 @@ html[data-drill][data-orb-origin]::view-transition-image-pair(cmw-pane) {
   }
 }
 .care.complete[data-resolving] .moduleTitle {
-  position: relative;
-  animation: alignTitle 0.35s var(--settle) both;
+  animation: alignTitle 0.35s var(--settle) backwards;
 }
 .care.complete[data-resolving] .planCheck {
   animation: showTotals 0.24s 0.13s ease-out both;

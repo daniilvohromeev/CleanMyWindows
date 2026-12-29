@@ -152,6 +152,17 @@ function observeBoard() {
             child.bottom > box.bottom + 0.51
           )
             issue("outside");
+        // The animated title can create a stacking context. Its checkbox
+        // must always win the hit test over the full-panel review button.
+        const check = module.querySelector(".planCheck");
+        if (check && !check.disabled) {
+          const c = check.getBoundingClientRect();
+          if (
+            document.elementFromPoint(c.x + c.width / 2, c.y + c.height / 2) !==
+            check
+          )
+            issue("checkbox covered");
+        }
         if (phase === key) {
           const prev = stats.ratios[key] ?? [0, 0];
           stats.ratios[key] = [
@@ -260,6 +271,9 @@ async function audit(width, height, colorScheme, locale, reduced) {
     }
     await status("smart", "ready");
     await status("clean", null);
+    const chosen = page.locator('[data-section="apps"] .planCheck');
+    await chosen.check();
+    await chosen.uncheck();
     const card = page.locator('[data-section="clean"] .moduleOpen');
     await card.focus();
     await page.evaluate(() => {
