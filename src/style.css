@@ -499,6 +499,8 @@ dialog .review {
     transform: translateY(7px);
   }
 }
+.shell.still::before,
+.shell.still::after,
 .still *,
 .still *::before,
 .still *::after,
@@ -523,13 +525,6 @@ dialog .review {
   .summary {
     padding: 12px;
   }
-  .nav {
-    height: 40px;
-  }
-  .lower .nav {
-    height: 32px;
-  }
-
   .intro p {
     margin-bottom: 3vh;
   }
@@ -570,7 +565,7 @@ dialog .review {
 }
 .shell {
   display: grid;
-  grid-template-columns: clamp(205px, 21vw, 275px) 1fr;
+  grid-template-columns: clamp(222px, 21vw, 275px) minmax(0, 1fr);
   height: 100dvh;
   background: var(--welcome);
   position: relative;
@@ -607,7 +602,7 @@ dialog .review {
   );
 }
 .shell.compact {
-  grid-template-columns: 76px 1fr;
+  grid-template-columns: 76px minmax(0, 1fr);
 }
 .compact::before {
   opacity: 1;
@@ -628,12 +623,12 @@ nav {
 }
 aside {
   background: #0d243c33;
-  padding: 0 12px clamp(14px, 3.8vh, 45px);
+  padding: 0 12px var(--railFoot);
   position: relative;
   overflow: hidden;
 }
 .brand {
-  height: clamp(47px, 7.6vh, 78px);
+  height: var(--railHead);
   display: flex;
   align-items: center;
   padding-left: 13px;
@@ -646,30 +641,26 @@ aside {
 }
 .brand span,
 .navname,
-.disk,
-.nav small {
+.disk {
   transition: opacity 0.22s;
   pointer-events: none;
 }
 .disk {
   pointer-events: auto;
 }
-nav,
-.lower {
-  gap: clamp(3px, 0.85vh, 10px);
-}
 .nav {
   justify-content: flex-start;
   gap: 14px;
   padding: 0 14px;
-  min-height: 36px;
-  height: clamp(39px, 6.45vh, 60px);
+  height: var(--itemHeight);
+  width: 100%;
+  flex: none;
   text-align: left;
   color: var(--nav);
   font-weight: 500;
   white-space: nowrap;
   position: relative;
-  border-radius: 13px;
+  border-radius: 17px;
   letter-spacing: -0.18px;
   font-size: clamp(13px, 1.22vw, 16px);
 }
@@ -678,14 +669,6 @@ nav,
 .tabs button:hover {
   background: var(--hover);
   color: var(--text);
-}
-.nav.chosen {
-  color: var(--text);
-  background: var(--selected);
-  box-shadow:
-    inset 1px 0 1px #e4f6ff4d,
-    inset 0 1px 2px #c5eaff35,
-    0 3px 15px #0122550a;
 }
 .badge {
   width: 24px;
@@ -713,24 +696,14 @@ nav,
 .nav:disabled {
   opacity: 0.76;
 }
-.lower {
-  margin-top: auto;
-  gap: 2px;
-}
-.lower .nav {
-  height: clamp(36px, 5.3vh, 52px);
-}
-.nav small {
-  margin-left: auto;
-}
 .disk {
   flex-direction: column;
   align-items: stretch;
   text-align: left;
   border-top: 1px solid var(--rule);
-  margin: clamp(8px, 2vh, 20px) 12px 0;
-  padding-top: clamp(8px, 1.8vh, 20px);
-  gap: 7px;
+  margin: 0 12px;
+  padding-top: 12px;
+  gap: 6px;
   white-space: nowrap;
 }
 .disk b {
@@ -757,16 +730,6 @@ nav,
   border-radius: 8px;
   background: var(--bar);
   transition: width 0.6s;
-}
-.compact :is(.brand span, .navname, .disk, .nav small) {
-  opacity: 0;
-  pointer-events: none;
-}
-.compact .disk {
-  display: none;
-}
-.compact .nav {
-  overflow: hidden;
 }
 main {
   position: relative;
@@ -1053,8 +1016,8 @@ main {
   width: min(87%, 1160px);
   height: min(53vh, 600px);
   display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  grid-template-rows: 1fr 1fr;
+  grid-template-columns: var(--columns);
+  grid-template-rows: var(--rows);
   gap: clamp(11px, 1.35vw, 20px);
   margin-top: clamp(20px, 4vh, 49px);
 }
@@ -1075,8 +1038,6 @@ main {
   background: linear-gradient(145deg, #ffffff1e, #dbefff13);
   --pad: min(clamp(13px, 1.55vw, 23px), 2.3vh);
   padding: var(--pad);
-  animation: land 0.6s calc(var(--i) * 65ms) backwards
-    cubic-bezier(0.22, 1, 0.36, 1);
   transition:
     transform 0.34s cubic-bezier(0.18, 0.95, 0.28, 1),
     box-shadow 0.3s;
@@ -1107,19 +1068,6 @@ main {
 .module.waiting .gem {
   opacity: 0.55;
 }
-.module.working::before,
-.module.reading::before {
-  animation: pulse 1.7s ease-in-out infinite;
-}
-.module.working:after,
-.module.reading:after {
-  position: absolute;
-  content: "";
-  height: 3px;
-  inset: auto 0 0;
-  background: linear-gradient(90deg, transparent, #fff, transparent);
-  animation: move 1.3s linear infinite;
-}
 .module:not(:disabled):hover {
   transform: none;
   box-shadow:
@@ -1130,7 +1078,7 @@ main {
   position: absolute;
   /* Keep the colored artwork inside its own corner, including hover. */
   width: min(30%, 13.2vh, 155px);
-  max-height: calc(100% - var(--pad) * 2 - 39px);
+  max-height: calc(100% - var(--pad) * 2 - 58px);
   right: var(--pad);
   top: var(--pad);
   z-index: -1;
@@ -1278,22 +1226,6 @@ dialog[open] {
   }
 }
 @media (max-height: 700px) {
-  .brand {
-    height: 44px;
-  }
-  nav {
-    gap: 3px;
-  }
-  .disk {
-    margin-top: 8px;
-    padding-top: 9px;
-  }
-  .nav {
-    height: 40px;
-  }
-  .lower .nav {
-    height: 33px;
-  }
   .care {
     padding-top: 8vh;
   }
@@ -1302,9 +1234,6 @@ dialog[open] {
   }
 }
 @media (max-width: 1020px) {
-  .compact {
-    grid-template-columns: 66px 1fr;
-  }
   .board {
     width: 91%;
   }
@@ -1313,10 +1242,6 @@ dialog[open] {
   }
   .copy h1 {
     font-size: 3.58vw;
-  }
-  .nav {
-    gap: 10px;
-    padding: 0 11px;
   }
   .inspect {
     padding: 4px 8px;
@@ -1357,12 +1282,6 @@ dialog[open] {
     width: max-content;
     margin: auto;
   }
-  .board {
-    height: 47vh;
-  }
-  .care .orbWrap {
-    bottom: 8vh;
-  }
 }
 
 .compact .brand {
@@ -1385,8 +1304,8 @@ header > .gem {
 .module.working .reading {
   margin-top: auto;
 }
-.module .reading {
-  padding-right: 60px;
+.complete .module .reading {
+  max-width: calc(100% - 65px);
 }
 .module.checking .reading,
 .checking .module .reading {
@@ -1413,12 +1332,6 @@ header > .gem {
 }
 :root[data-theme="light"] aside {
   background: #f9fcff57;
-}
-:root[data-theme="light"] .nav.chosen {
-  color: #054e9e;
-  box-shadow:
-    inset 1px 1px 1px white,
-    0 1px 8px #2c75af18;
 }
 :root[data-theme="light"] .nav.chosen .badge {
   color: #0067c0;

@@ -1,3 +1,4 @@
+import { jobs as activityJobs } from "./jobs";
 import { useEffect, useRef, useState } from "react";
 import {
   call,
@@ -310,6 +311,7 @@ export function useActivity() {
 }
 
 type CloudJob = {
+  mark: ReturnType<typeof activityJobs.receipt>;
   id: string;
   items: Item[];
   result: Outcome;
@@ -406,6 +408,11 @@ export function useCloudReceipts(
         );
         if (!pending) {
           jobs.current.delete(id);
+          job.mark(
+            result.failed || result.success.length !== job.items.length
+              ? "ready"
+              : "done",
+          );
           latestFinish.current(cloudDetail(entry), job.source);
         }
       }
@@ -436,7 +443,14 @@ export function useCloudReceipts(
     };
     show((prev) => ({ ...prev, [source.id]: entry }));
     if (result.pending?.length)
-      jobs.current.set(id, { id, items, result, started, source });
+      jobs.current.set(id, {
+        id,
+        items,
+        result,
+        started,
+        source,
+        mark: activityJobs.receipt("cloud"),
+      });
     return entry;
   }
   return {

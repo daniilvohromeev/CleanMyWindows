@@ -93,6 +93,7 @@ export function Sheet({
   close,
   busy = false,
   wide = false,
+  heading = true,
   actions,
 }: {
   title: string;
@@ -100,6 +101,7 @@ export function Sheet({
   close: () => void;
   busy?: boolean;
   wide?: boolean;
+  heading?: boolean;
   actions?: ReactNode;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
@@ -120,17 +122,19 @@ export function Sheet({
         if (!busy) close();
       }}
     >
-      <div className="sheetHead">
-        <h2>{title}</h2>
-        <button
-          className="plain"
-          disabled={busy}
-          onClick={close}
-          aria-label={tr("Закрыть окно")}
-        >
-          <X size={19} />
-        </button>
-      </div>
+      {heading && (
+        <div className="sheetHead">
+          <h2>{title}</h2>
+          <button
+            className="plain"
+            disabled={busy}
+            onClick={close}
+            aria-label={tr("Закрыть окно")}
+          >
+            <X size={19} />
+          </button>
+        </div>
+      )}
       <div className="sheetContent">{children}</div>
       <div className="buttons">
         {actions ?? (

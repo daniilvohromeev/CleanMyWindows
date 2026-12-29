@@ -2639,4 +2639,16 @@ export const en: Record<string, string> = {
     "Each device’s last complete backup is marked. Backups are protected from cleanup.",
   "Здесь показаны версии settings.json из истории Timeline. Текущий файл не изменится.":
     "These settings.json revisions come from Timeline. The current file won’t change.",
+  Разделы: "Sections",
+  "Очистка завершена": "Cleanup complete",
+  "Удаляем выбранные файлы": "Removing selected files",
+  "Посмотреть в истории": "View activity",
+  Выполняется: "In progress",
+  "Результаты доступны": "Results available",
+  "Ищем лишние файлы": "Looking for junk",
+  "Проверяем браузеры": "Checking browsers",
+  "Проверяем автозагрузку": "Checking startup items",
+  "Ищем обновления": "Checking for updates",
+  "Сравниваем файлы": "Comparing files",
+  "Проверяем папки": "Checking folders",
 };

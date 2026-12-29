@@ -426,11 +426,11 @@ async fn analyze(
             chosen,
             limit,
         }
-        .run(&state.stop, &rules, |n, kind| {
+        .run_reporting(&state.stop, &rules, |n, kind, completed, stages| {
             if let Some(run) = &shared {
                 run.progress(n)
             }
-            let _ = app.emit("progress", (n, kind));
+            let _ = app.emit_to("main", "progress", (n, kind, completed, stages));
         })?;
         *state.scope.try_lock().map_err(|_| busy())? = report.source.clone();
         *state.series.try_lock().map_err(|_| busy())? = vec![];
@@ -530,15 +530,41 @@ async fn apply(
         } else {
             let base = vault()?;
             match action.as_str() {
-                "delete" => change_at(
-                    &base,
-                    &roots,
-                    &mut current,
-                    &ids,
-                    "delete",
-                    &rules,
-                    source.as_ref(),
-                ),
+                "delete" => {
+                    let mut completed = 0usize;
+                    let mut groups = std::collections::BTreeMap::<String, usize>::new();
+                    let mut last = std::time::Instant::now();
+                    let total = ids.len();
+                    change_observed(
+                        &base,
+                        &roots,
+                        &mut current,
+                        &ids,
+                        "delete",
+                        &rules,
+                        FileBatch {
+                            source: source.as_ref(),
+                            observe: |item: &Item, removed: bool| {
+                                completed += 1;
+                                if removed {
+                                    *groups.entry(item.kind.clone()).or_default() += 1;
+                                }
+                                // Throttle snapshot updates. No paths or file IDs enter these events.
+                                if completed == 1
+                                    || completed == total
+                                    || last.elapsed() >= std::time::Duration::from_millis(55)
+                                {
+                                    let _ = app.emit_to(
+                                        "main",
+                                        "apply-progress",
+                                        (completed, total, &item.kind, &groups),
+                                    );
+                                    last = std::time::Instant::now();
+                                }
+                            },
+                        },
+                    )
+                }
                 "restore" | "purge" => {
                     change_with(&base, &roots, &mut contents(&base), &ids, &action, &rules)
                 }
@@ -1102,6 +1128,73 @@ fn browser_link(state: tauri::State<Store>, operation: String) -> Result<browser
         .map_err(|_| busy())?
         .configure(&operation)
 }
+// Tauri's configured dimensions are the canonical logical sizes. If the
+// desktop cannot contain the minimum, scale the entire main webview rather
+// than hiding the bottom of the navigation rail. Leave the tray alone.
+fn fit_main(
+    window: &tauri::WebviewWindow,
+    last: &mut Option<window_size::Frame>,
+) -> tauri::Result<()> {
+    let Some(display) = window.current_monitor()? else {
+        return Ok(());
+    };
+    let Some(config) = window
+        .config()
+        .app
+        .windows
+        .iter()
+        .find(|c| c.label == window.label())
+    else {
+        return Ok(());
+    };
+    let (Some(width), Some(height)) = (config.min_width, config.min_height) else {
+        return Ok(());
+    };
+    let area = display.work_area();
+    let work = (area.size.width, area.size.height);
+    let Some(frame) = window_size::fit(
+        (width, height),
+        (config.width, config.height),
+        work,
+        display.scale_factor(),
+    ) else {
+        return Ok(());
+    };
+    if *last == Some(frame) {
+        return Ok(());
+    }
+    let first = last.is_none();
+    if last.map_or(1.0, |f| f.zoom) != frame.zoom {
+        window.set_zoom(frame.zoom)?;
+    }
+    if frame.zoom < 1.0 || last.is_some_and(|f| f.zoom < 1.0) {
+        window.set_min_size(Some(tauri::PhysicalSize::new(
+            frame.minimum.0,
+            frame.minimum.1,
+        )))?;
+    }
+    let current = window.inner_size()?;
+    let size = if first {
+        frame.preferred
+    } else {
+        (
+            current.width.clamp(frame.minimum.0, work.0),
+            current.height.clamp(frame.minimum.1, work.1),
+        )
+    };
+    if size != (current.width, current.height) && !window.is_maximized()? {
+        window.set_size(tauri::PhysicalSize::new(size.0, size.1))?;
+        if first {
+            window.set_position(tauri::PhysicalPosition::new(
+                area.position.x + ((work.0 - size.0) / 2) as i32,
+                area.position.y + ((work.1 - size.1) / 2) as i32,
+            ))?;
+        }
+    }
+    *last = Some(frame);
+    Ok(())
+}
+
 fn main() {
     if browser::native_request() {
         return;
@@ -1153,7 +1246,20 @@ fn main() {
                 let _ = bridge.start();
             }
             let window = app.get_webview_window("main").ok_or("Нет главного окна")?;
-            window.set_min_size(Some(tauri::LogicalSize::new(960.0, 640.0)))?;
+            let mut initial = None;
+            let _ = fit_main(&window, &mut initial);
+            let last = Mutex::new(initial);
+            let main = window.clone();
+            window.on_window_event(move |event| {
+                if matches!(
+                    event,
+                    tauri::WindowEvent::Moved(_) | tauri::WindowEvent::ScaleFactorChanged { .. }
+                ) {
+                    if let Ok(mut previous) = last.try_lock() {
+                        let _ = fit_main(&main, &mut previous);
+                    }
+                }
+            });
             if login && tray::login_icon(app.handle()).is_err() {
                 window.show()?
             }

@@ -1,5 +1,5 @@
 // Dev-server fixtures. This module is excluded from the desktop build.
-import { category, type Item } from "./api";
+import { category, groupFor, type Item } from "./api";
 let demoRemovalApproval: string[] = [];
 const mb = 1024 ** 2;
 const apps = [
@@ -2410,6 +2410,20 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
   if (cmd === "stored") return files.filter((i) => i.staged);
   if (cmd === "analyze") {
     stopped = false;
+    const excluded = (data.disabled ?? []) as string[];
+    const steps = [
+      "temp",
+      "chrome",
+      "speed",
+      data.checkUpdates ? "apps" : "downloads",
+      "hash",
+    ].filter(
+      (kind) =>
+        !excluded.includes(kind) &&
+        !excluded.includes(
+          kind === "speed" || kind === "apps" ? kind : groupFor(kind),
+        ),
+    );
     for (let j = 0; j < 20; j++) {
       await new Promise((r) => setTimeout(r, 200));
       if (stopped) throw "Проверка остановлена";
@@ -2417,11 +2431,23 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         new CustomEvent("sample", {
           detail: [
             (j + 1) * 1238,
-            data.scope === "cloud"
-              ? "cloud"
-              : ["temp", "chrome", "downloads", "pictures", "hash"][
-                  Math.floor(j / 4)
-                ],
+            data.scope === "smart"
+              ? (steps[Math.floor((j * steps.length) / 20)] ?? "")
+              : data.scope === "files"
+                ? ["downloads", "documents", "desktop", "pictures", "hash"][
+                    Math.floor(j / 4)
+                  ]
+                : data.scope === "privacy"
+                  ? j < 10
+                    ? "chrome"
+                    : "edge"
+                  : data.scope === "cloud"
+                    ? "cloud"
+                    : j < 10
+                      ? "temp"
+                      : "graphics",
+            j + 1,
+            21,
           ],
         }),
       );
@@ -2609,6 +2635,30 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
   }
   if (cmd === "apply") {
     const success = data.ids as string[];
+    if (data.action === "delete") {
+      const batch = files.filter((i) => success.includes(i.id));
+      const groups: Record<string, number> = {};
+      const duration = batch.every((i) => category(i) !== "files") ? 1150 : 120;
+      const chunk = Math.max(1, Math.ceil(batch.length / 15));
+      for (let i = 0; i < batch.length; i += chunk) {
+        const part = batch.slice(i, i + chunk);
+        await new Promise((resolve) =>
+          setTimeout(resolve, duration / Math.ceil(batch.length / chunk)),
+        );
+        for (const item of part)
+          groups[item.kind] = (groups[item.kind] ?? 0) + 1;
+        window.dispatchEvent(
+          new CustomEvent("apply-progress", {
+            detail: [
+              i + part.length,
+              success.length,
+              part.at(-1)!.kind,
+              { ...groups },
+            ],
+          }),
+        );
+      }
+    }
     const before = sys.free;
     const after =
       before +

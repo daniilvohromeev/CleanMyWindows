@@ -1,0 +1,1359 @@
+/* The rail is stationary. Only the individual controls change shape.
+   12 × 50px buttons, 11 × 10px gaps, and space for the title and drive. */
+.shell {
+  --railHead: 67px;
+  --railFoot: 20px;
+  --itemGap: 10px;
+  --itemHeight: 50px;
+  --meterSpace: 79px;
+  --settle: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --open: cubic-bezier(0.18, 0.78, 0.2, 1);
+  --markBase: #376599;
+  --markGlow: #def7ff;
+  --markFill: #edfbff;
+  --markGood: #106449;
+  --markCheck: #c9ffe3;
+  --navLip: #d3ecff5e;
+  --navLine: #c3e2ff24;
+  --navShade: #04152b29;
+  transition: grid-template-columns 0.46s var(--settle);
+}
+:root[data-theme="light"] .shell {
+  --markBase: #e6f4ff;
+  --markGlow: #1188e6;
+  --markFill: #075fbb;
+  --markGood: #087653;
+  --markCheck: white;
+  --navLip: #ffffffee;
+  --navLine: #ffffff61;
+  --navShade: #19509615;
+}
+.shell aside {
+  overflow: clip;
+  min-height: 0;
+}
+.shell aside .brand {
+  overflow: clip;
+  height: var(--railHead);
+  padding-left: 14px;
+}
+.shell aside nav {
+  flex: 1 0 auto;
+  gap: var(--itemGap);
+}
+.mainSections,
+.shell aside .lower {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--itemGap);
+}
+.shell aside .lower {
+  margin-top: auto;
+}
+.shell .disk {
+  overflow: clip;
+  height: var(--meterSpace);
+  flex: none;
+  min-height: 0;
+  justify-content: center;
+  transition:
+    height 0.46s var(--settle),
+    padding 0.46s var(--settle),
+    opacity 0.16s ease;
+}
+.shell .disk .bar {
+  flex-shrink: 0;
+}
+.compact .disk {
+  height: 0;
+  opacity: 0;
+  pointer-events: none;
+  visibility: hidden;
+  padding-block: 0;
+  border: 0;
+}
+.shell .nav {
+  flex: none;
+  height: var(--itemHeight);
+  min-height: 0;
+  padding: 0 14px;
+  gap: 12px;
+  border-radius: 17px;
+  color: var(--nav);
+  overflow: visible;
+  transition:
+    background-color 0.18s ease,
+    box-shadow 0.22s ease,
+    color 0.2s ease,
+    transform 0.15s var(--settle);
+}
+@supports (corner-shape: superellipse(1.6)) {
+  .shell .nav {
+    border-radius: min(24px, calc(var(--itemHeight) * 0.48));
+    corner-shape: superellipse(1.6);
+  }
+}
+:root[data-theme] .shell .nav.chosen {
+  color: var(--text);
+  background: var(--selected);
+  box-shadow:
+    inset 0 1px 1px var(--navLip),
+    inset 0 0 0 1px var(--navLine),
+    0 3px 8px var(--navShade);
+}
+:root[data-theme="light"] .shell .nav.chosen {
+  color: #054e9e;
+}
+.shell .nav:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.shell .nav:enabled:active {
+  transform: scale(0.977);
+}
+.shell .nav:focus-visible {
+  outline-offset: 2px;
+}
+.shell .badge {
+  flex: none;
+}
+.shell .navname {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition:
+    opacity 0.2s 0.14s,
+    transform 0.32s var(--settle);
+}
+.compact .brand span,
+.compact .navname {
+  opacity: 0;
+  pointer-events: none;
+  transition-delay: 0s;
+}
+.compact .navname {
+  transform: translateX(-7px);
+}
+.shell .nav .operationLabel {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.jobMark {
+  overflow: clip;
+  width: 20px;
+  height: 20px;
+  pointer-events: none;
+  position: absolute;
+  z-index: 2;
+  right: 12px;
+  top: calc(50% - 10px);
+  display: grid;
+  place-items: center;
+  background:
+    linear-gradient(145deg, #ffffff22, transparent 83%), var(--markBase);
+  border-radius: 50%;
+  color: var(--markFill);
+  box-shadow:
+    inset 0 1px 1px var(--navLip),
+    inset 0 0 0 1px var(--navLine),
+    0 2px 4px var(--navShade);
+  animation: markEnter 0.25s var(--settle);
+  transition:
+    top 0.32s var(--settle),
+    right 0.32s var(--settle),
+    background-color 0.24s;
+}
+.wide .nav[data-status] .navname {
+  margin-right: 24px;
+}
+.compact .nav .jobMark {
+  right: 0;
+  top: -5px;
+}
+.jobMark svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+.jobMark .jobKnown {
+  transform: rotate(-90deg);
+}
+.jobMark .jobKnown circle {
+  transition: stroke-dasharray 0.24s var(--settle);
+}
+.jobMark .jobUnknown {
+  animation: jobSpin 1s linear infinite;
+}
+.jobMark[data-phase="ready"]::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: radial-gradient(
+    closest-side,
+    var(--markGlow) 32%,
+    color-mix(in srgb, var(--markGlow), transparent 14%) 58%,
+    transparent 100%
+  );
+  animation: markEnter 0.32s var(--settle);
+}
+.jobMark[data-phase="done"] {
+  background-color: var(--markGood);
+  color: var(--markCheck);
+}
+.jobMark[data-phase="done"] path {
+  stroke-dasharray: 1;
+  animation: jobCheck 0.32s var(--settle);
+}
+@keyframes markEnter {
+  from {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+}
+@keyframes jobSpin {
+  from {
+    transform: rotate(-90deg);
+  }
+  to {
+    transform: rotate(270deg);
+  }
+}
+@keyframes jobCheck {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@media (forced-colors: active) {
+  .jobMark {
+    background: Canvas;
+    color: CanvasText;
+    border: 1px solid CanvasText;
+  }
+  .jobMark[data-phase="ready"]::before {
+    background: CanvasText;
+  }
+}
+/* For an embedded demo or a desktop shorter than the minimum work area.
+   The normal window stops at 880px. Neither variant scrolls the controls. */
+@media (max-height: 879px) {
+  .shell {
+    --railHead: clamp(35px, calc(10vh - 21px), 67px);
+    --railFoot: clamp(10px, calc(5vh - 23px), 20px);
+    --meterSpace: clamp(65px, calc(6vh + 26px), 79px);
+    --itemGap: clamp(5px, calc(2vh - 7.6px), 10px);
+    --itemHeight: min(
+      50px,
+      calc(
+        (
+            100dvh - var(--railHead) - var(--railFoot) - var(--meterSpace) -
+              11 * var(--itemGap) - 2px
+          ) /
+          12
+      )
+    );
+  }
+  .shell .disk {
+    gap: 4px;
+    padding-top: 8px;
+  }
+  .compact .disk {
+    padding: 0;
+  }
+  .compact .nav .jobMark {
+    top: calc(var(--itemHeight) * -0.1);
+  }
+}
+@media (max-width: 1070px) {
+  .shell .nav {
+    gap: 9px;
+    font-size: 13px;
+  }
+}
+
+/* Module-to-detail motion is anchored at the selected card, not the
+   middle of the window. Keep window controls out of the moving layer. */
+html[data-drill] main > .top {
+  view-transition-name: cmw-title;
+}
+html[data-drill]::view-transition-group(cmw-title) {
+  animation: none;
+  z-index: 5;
+}
+html[data-drill]::view-transition-old(cmw-title) {
+  display: none;
+}
+html[data-drill]::view-transition-new(cmw-title) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+html[data-drill] {
+  --journey: 0.56s;
+  --flight: cubic-bezier(0.32, 0.08, 0.19, 1);
+  --tileRadius: 18px;
+}
+html[data-drill="return"] {
+  --journey: 0.51s;
+  --flight: cubic-bezier(0.35, 0.07, 0.2, 1);
+}
+html[data-orb-origin] {
+  --tileRadius: 50%;
+}
+html[data-drill] .complete {
+  view-transition-name: cmw-overview;
+}
+html[data-drill] .complete [data-paired],
+html[data-drill] main > .panel {
+  view-transition-name: cmw-pane;
+}
+html[data-drill]:not([data-orb-origin])
+  :is(.complete .module[data-paired], main > .panel > header)
+  > .gem {
+  view-transition-name: cmw-art;
+}
+main > section[data-revealed],
+main
+  > section[data-revealed]
+  :is(
+    .scroll,
+    .module,
+    .reading,
+    .inspect,
+    .summary,
+    .board,
+    .orbWrap,
+    .supplements,
+    .planActions,
+    .care > h2,
+    .care > small
+  ) {
+  animation: none !important;
+}
+html[data-drill]::view-transition {
+  pointer-events: none;
+}
+html[data-drill]::view-transition-group(root),
+html[data-drill]::view-transition-new(root),
+html[data-drill]::view-transition-old(root) {
+  animation: none;
+}
+html[data-drill]::view-transition-old(root) {
+  display: none;
+}
+/* The browser interpolates the actual bounds of the two tagged elements.
+   The old list fades during the fold, before its text becomes miniature. */
+html[data-drill]::view-transition-group(cmw-overview) {
+  z-index: 1;
+  animation: none;
+}
+html[data-drill]::view-transition-old(cmw-overview) {
+  animation: overviewAway 0.42s ease-in both;
+}
+html[data-drill]::view-transition-new(cmw-overview) {
+  animation: overviewAway 0.405s 0.07s ease-in reverse both;
+}
+html[data-drill]::view-transition-group(cmw-pane),
+html[data-drill]::view-transition-group(cmw-art) {
+  z-index: 2;
+  animation-duration: var(--journey);
+  animation-timing-function: var(--flight);
+}
+html[data-drill]::view-transition-group(cmw-art) {
+  z-index: 3;
+}
+html[data-drill]::view-transition-old(cmw-art),
+html[data-drill]::view-transition-new(cmw-art) {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  animation-duration: var(--journey);
+}
+html[data-drill]::view-transition-image-pair(cmw-pane) {
+  isolation: isolate;
+  overflow: clip;
+  background:
+    radial-gradient(ellipse at 74% 26%, var(--transfer-light), transparent 82%),
+    var(--results);
+  background-position: right top;
+  background-size:
+    100% 100%,
+    100vw 100dvh,
+    100vw 100dvh,
+    100vw 100dvh;
+  animation: unfoldSurface var(--journey) var(--flight) both;
+}
+html[data-drill="return"]::view-transition-image-pair(cmw-pane) {
+  animation-direction: reverse;
+  animation-timing-function: cubic-bezier(0.8, 0, 0.65, 0.93);
+}
+html[data-drill]::view-transition-new(cmw-pane),
+html[data-drill]::view-transition-old(cmw-pane) {
+  height: 100%;
+  width: 100%;
+  object-fit: contain;
+  mix-blend-mode: normal;
+}
+html[data-drill="expand"]::view-transition-old(cmw-pane) {
+  animation: tileFace 0.145s ease-out both;
+}
+html[data-drill="expand"]::view-transition-new(cmw-pane) {
+  animation: detailText 0.31s 0.145s ease-out both;
+}
+html[data-drill="return"]::view-transition-old(cmw-pane) {
+  animation: detailText 0.235s ease-out reverse both;
+}
+html[data-drill="return"]::view-transition-new(cmw-pane) {
+  animation: tileFace 0.235s 0.235s ease-in reverse both;
+}
+@property --transfer-light {
+  syntax: "<color>";
+  initial-value: transparent;
+  inherits: false;
+}
+@keyframes unfoldSurface {
+  0% {
+    border-radius: var(--tileRadius);
+  }
+  15%,
+  60% {
+    border-radius: 26px;
+    --transfer-light: color-mix(in srgb, var(--flight-color) 24%, transparent);
+    box-shadow: 0 12px 40px #04163330;
+  }
+  100% {
+    border-radius: 0;
+  }
+}
+@keyframes tileFace {
+  from {
+    opacity: 1;
+    filter: blur(0);
+  }
+  to {
+    opacity: 0;
+    filter: blur(3px);
+  }
+}
+@keyframes detailText {
+  from {
+    opacity: 0;
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+@keyframes overviewAway {
+  from {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.977);
+    filter: blur(3px);
+  }
+}
+
+/* The foreground stays sharp once it lands. Menus and dialogs use shorter
+   distances and settle faster than changing the whole workspace. */
+@property --tone {
+  syntax: "<color>";
+  initial-value: #279ceb;
+  inherits: true;
+}
+.shell {
+  transition:
+    grid-template-columns 0.46s var(--settle),
+    --tone 0.5s ease;
+}
+.shell::before,
+.shell::after {
+  transition: opacity 0.42s ease;
+}
+.shell::after {
+  opacity: 0.17;
+  background: radial-gradient(
+    ellipse 52% 62% at 38% 44%,
+    var(--tone),
+    transparent 82%
+  );
+}
+.shell.compact::after {
+  opacity: 0.105;
+}
+.stage:has(.care) {
+  animation: none;
+}
+.stage,
+.panel {
+  animation: workspaceIn 0.34s cubic-bezier(0.16, 0.76, 0.3, 1);
+}
+.welcome .art {
+  animation: artIn 0.6s var(--open);
+}
+.welcome .copy > :is(h1, p) {
+  animation: copyIn 0.44s 0.035s both var(--open);
+}
+.welcome .copy li {
+  animation-name: copyIn;
+  animation-duration: 0.42s;
+  animation-timing-function: var(--open);
+}
+.welcome .copy li:first-child {
+  animation-delay: 0.09s;
+}
+.welcome .copy li:nth-child(2) {
+  animation-delay: 0.142s;
+}
+.welcome .copy li:nth-child(3) {
+  animation-delay: 0.194s;
+}
+.welcome .orbWrap {
+  animation: buttonIn 0.44s var(--settle) both;
+}
+.welcome.running .orbWrap {
+  animation: none;
+}
+.welcome .below {
+  animation: copyIn 0.35s 0.12s both var(--settle);
+}
+@keyframes workspaceIn {
+  from {
+    opacity: 0.42;
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    filter: blur(0);
+  }
+}
+@keyframes copyIn {
+  from {
+    opacity: 0;
+    transform: translateY(9px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+    filter: blur(0);
+  }
+}
+@keyframes artIn {
+  0% {
+    opacity: 0.2;
+    transform: perspective(920px) translate3d(-9px, 12px, -56px) rotateY(-12deg);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(920px) translate3d(0, 0, 0) rotateY(0deg);
+  }
+}
+@keyframes buttonIn {
+  from {
+    transform: translateY(11px) scale(0.93);
+    opacity: 0.45;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes scanTurn {
+  0%,
+  100% {
+    transform: perspective(1040px) rotateX(7deg) rotateY(-19deg)
+      translateY(-2px);
+  }
+  50% {
+    transform: perspective(1040px) rotateX(-4deg) rotateY(19deg) translateY(3px);
+  }
+}
+@keyframes gemDrift {
+  0%,
+  100% {
+    transform: perspective(1120px) rotateX(4deg) rotateY(-10deg);
+  }
+  50% {
+    transform: perspective(1120px) rotateX(-3deg) rotateY(9deg) translateY(-4px);
+  }
+}
+.welcome:not(.running) .art .gem {
+  animation: gemDrift 6.4s ease-in-out infinite;
+}
+.welcome .art .gemFace,
+.workStage .gemFace {
+  transform-origin: center;
+  animation: none;
+}
+.welcome.running .feature {
+  grid-template-areas: "image" "status";
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: minmax(160px, 1fr) max-content;
+  height: 100%;
+  gap: clamp(20px, 3.8vh, 44px);
+  padding-block: clamp(16px, 5vh, 80px) clamp(26px, 6.7vh, 98px);
+  text-align: center;
+}
+.welcome.running .art {
+  grid-area: image;
+  animation: scanCenter 0.52s var(--open);
+}
+.welcome.running .art .gem {
+  height: 100%;
+  max-height: min(43vh, 428px);
+  width: min(82%, 490px);
+  animation: scanTurn 2.8s ease-in-out infinite;
+}
+.welcome.running .copy {
+  grid-area: status;
+  justify-self: center;
+  text-align: center;
+  width: 100%;
+  max-width: min(94%, 620px);
+}
+.welcome.running .copy > h1,
+.welcome.running .copy > p {
+  display: none;
+}
+.welcome.running .localScan {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  animation: copyIn 0.44s var(--open);
+}
+.welcome.running .localScan b {
+  font-weight: 430;
+  font-size: clamp(25px, 3.1vw, 42px);
+  line-height: 1.16;
+  overflow-wrap: anywhere;
+  letter-spacing: -0.03em;
+}
+.welcome.running .localScan small {
+  font-size: clamp(14px, 1.3vw, 18px);
+}
+.welcome.running .localScan .sweep {
+  width: min(300px, 100%);
+  height: 3px;
+  margin: 4px auto 0;
+}
+@keyframes scanCenter {
+  from {
+    transform: translate(-20%, 10%) scale(0.89);
+  }
+  to {
+    transform: translate(0, 0) scale(1);
+  }
+}
+@media (max-aspect-ratio: 6/5) {
+  @keyframes scanCenter {
+    from {
+      transform: translateY(8%) scale(0.94);
+    }
+    to {
+      transform: none;
+    }
+  }
+}
+.scanReturn {
+  gap: 16px;
+}
+.care .module {
+  animation: tileIn 0.44s calc(var(--entryDelay, 0ms) + var(--i) * 40ms) both
+    var(--open);
+}
+.care.complete > h2,
+.care.complete > small,
+.care.complete .inspect,
+.care.complete .planActions,
+.care.complete .supplements {
+  animation: resolveReading 0.36s var(--open) both;
+}
+.care .reading {
+  animation: resolveReading 0.32s var(--open) both;
+}
+.care .module.working .gem,
+.care .module.reading .gem {
+  animation: scanTurn 2.4s ease-in-out infinite;
+}
+.care .module.working .gemFace,
+.care .module.reading .gemFace {
+  animation: none;
+}
+@keyframes tileIn {
+  from {
+    opacity: 0;
+    transform: translateY(22px) scale(0.977);
+    filter: blur(4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes resolveReading {
+  from {
+    opacity: 0.1;
+    transform: translateY(6px);
+    filter: blur(3px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+}
+.panel .scroll {
+  animation: contentIn 0.28s var(--settle);
+}
+@keyframes contentIn {
+  from {
+    opacity: 0.54;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+dialog[open] {
+  animation: sheetIn 0.285s cubic-bezier(0.16, 0.85, 0.23, 1);
+}
+dialog[open]::backdrop {
+  animation: veilIn 0.23s ease-out;
+}
+@keyframes sheetIn {
+  from {
+    opacity: 0.2;
+    transform: scale(0.965) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes veilIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.shell .toast {
+  animation: buttonIn 0.24s var(--settle);
+}
+
+/* The task surface grows around the active illustration. Its content is
+   replaced in place when the worker publishes the final receipt. */
+dialog.sheet[open]:has(.workStage) {
+  width: min(900px, calc(100vw - 172px));
+  min-height: min(480px, 68vh);
+  margin-left: auto;
+  margin-right: auto;
+  translate: 38px 0;
+  padding: clamp(22px, 3vw, 40px);
+  border: 1px solid var(--navLine);
+  border-radius: 32px;
+  background:
+    radial-gradient(ellipse at 18% 42%, #00afc83a, transparent 58%),
+    linear-gradient(147deg, #ffffff14, transparent 62%), var(--dialog);
+  box-shadow:
+    inset 0 1px var(--navLip),
+    0 25px 82px #00132a26;
+  animation: taskEnter 0.38s cubic-bezier(0.15, 0.83, 0.25, 1);
+}
+body:has(dialog[open] .workStage) main > section {
+  opacity: 0.15;
+  filter: blur(4px);
+}
+@keyframes taskEnter {
+  from {
+    transform: translateX(-38px) scale(0.86);
+    filter: blur(3px);
+    opacity: 0.48;
+  }
+  to {
+    transform: none;
+    filter: none;
+    opacity: 1;
+  }
+}
+@keyframes taskLeave {
+  to {
+    opacity: 0;
+    transform: translateY(12px) scale(0.965);
+    filter: blur(3px);
+  }
+}
+dialog.sheet:has(.workStage)[data-leaving] {
+  animation: taskLeave 0.2s ease-in both;
+  pointer-events: none;
+}
+dialog.sheet:has(.workStage)[data-leaving]::backdrop {
+  animation: veilIn 0.2s ease-out reverse both;
+}
+body:has(dialog[open][data-leaving] .workStage) main > section {
+  transition:
+    opacity 0.2s ease-in,
+    filter 0.2s ease-in;
+  opacity: 1;
+  filter: none;
+}
+dialog.sheet:has(.workStage)::backdrop {
+  background: linear-gradient(to right, transparent 76px, #061d3a7d 76px);
+  backdrop-filter: none;
+}
+dialog.sheet:has(.workStage) .sheetContent {
+  flex: 1;
+  display: grid;
+  align-content: center;
+  overflow: visible;
+}
+dialog.sheet:has(.workStage) .buttons {
+  justify-content: flex-end;
+  align-items: center;
+}
+dialog.sheet:has(.workStage) .buttons .link {
+  margin: 0 auto 0 0;
+}
+.workStage {
+  display: grid;
+  min-height: min(316px, 44vh);
+  align-items: center;
+  gap: clamp(20px, 4vw, 48px);
+  grid-template-columns: minmax(0, 0.86fr) minmax(0, 1.22fr);
+  --heading-size: clamp(22px, 2.4vw, 32px);
+}
+.workStage .workArt {
+  display: grid;
+  place-items: center;
+  transition: transform 0.61s var(--open);
+  transform: scale(0.8);
+  min-width: 0;
+}
+.workArt .gem {
+  max-height: min(340px, 42vh);
+  width: 100%;
+  overflow: visible;
+}
+.workRunning .gem {
+  animation: scanTurn 2.8s ease-in-out infinite;
+}
+.workRunning .reflection {
+  animation: shine 3s ease-in-out infinite;
+}
+.workDone .workArt {
+  transform: scale(1.02);
+}
+.workContent {
+  min-width: 0;
+}
+.workContent h2 {
+  font-size: var(--heading-size);
+  letter-spacing: -0.025em;
+  font-weight: 550;
+  line-height: 1.16;
+  margin-bottom: 22px;
+  text-wrap: balance;
+}
+.workDone .workContent {
+  animation: resolveReading 0.44s var(--settle) both;
+}
+.workReceipt,
+.workLine {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 15px;
+  min-width: 0;
+}
+.workReceipt {
+  max-width: 36ch;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.workReceipt .text {
+  display: grid;
+  gap: 4px;
+}
+.workReceipt svg {
+  align-self: start;
+  margin-top: 3px;
+}
+.workReceipt b {
+  font-weight: 550;
+  font-size: 24px;
+  color: var(--text);
+}
+.workLine {
+  padding-block: 12px;
+  min-height: 54px;
+}
+.workLine b,
+.workReceipt span {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+.workLine .readout {
+  margin-left: auto;
+  color: var(--muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.workLine .jobMark {
+  position: relative;
+  inset: auto;
+  flex: none;
+}
+.workLine:not(:has(.jobMark)) {
+  padding-inline-end: 34px;
+}
+.workContent > small {
+  display: block;
+  margin-top: 16px;
+}
+:root[data-paused] *,
+:root[data-paused] *:before,
+:root[data-paused] *:after {
+  animation-play-state: paused !important;
+}
+:root:has(.shell.still) dialog::backdrop {
+  animation: none !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .shell,
+  .shell::before,
+  .shell::after,
+  .shell *,
+  .shell *::before,
+  .shell *::after,
+  dialog[open]::backdrop {
+    transition: none !important;
+    animation: none !important;
+  }
+}
+
+/* The six shared tracks keep the same five panels in document order.
+   A panel spanning a zero-width track still has its other tracks and gap. */
+.care .board {
+  --columns: minmax(0, var(--a, 1fr)) minmax(0, var(--b, 1fr))
+    minmax(0, var(--c, 1fr)) minmax(0, var(--d, 1fr)) minmax(0, var(--e, 1fr))
+    minmax(0, var(--f, 1fr));
+  --rows: minmax(0, var(--topRow, 1fr)) minmax(0, var(--bottomRow, 1fr));
+  transition:
+    grid-template-columns 0.53s var(--settle),
+    grid-template-rows 0.53s var(--settle);
+}
+.board:is(
+  [data-active="clean"],
+  [data-active="privacy"],
+  [data-active="speed"]
+) {
+  --topRow: 2.32fr;
+}
+.board:is([data-active="apps"], [data-active="files"]) {
+  --bottomRow: 2.32fr;
+}
+.board[data-active="clean"] {
+  --a: 1.74fr;
+  --b: 1.74fr;
+  --c: 0fr;
+  --d: 1.26fr;
+  --e: 0.63fr;
+  --f: 0.63fr;
+}
+.board[data-active="privacy"] {
+  --a: 0.63fr;
+  --b: 0.63fr;
+  --c: 1.74fr;
+  --d: 1.74fr;
+  --e: 0.63fr;
+  --f: 0.63fr;
+}
+.board[data-active="speed"] {
+  --a: 0.63fr;
+  --b: 0.63fr;
+  --c: 1.26fr;
+  --d: 0fr;
+  --e: 1.74fr;
+  --f: 1.74fr;
+}
+.board[data-active="apps"] {
+  --c: 2fr;
+  --d: 0fr;
+}
+.board[data-active="files"] {
+  --c: 0fr;
+  --d: 2fr;
+}
+.care .module {
+  container: scan-panel/size;
+  min-width: 0;
+  min-height: 0;
+}
+/* Reserve real lines for text even while both dimensions change.
+   The illustration can only use the space left between those lines. */
+.checking .module {
+  display: grid;
+  grid-template-areas: "label" "picture" "state";
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  place-items: center;
+  text-align: center;
+  gap: clamp(5px, 0.9vh, 12px);
+  cursor: default;
+}
+.checking .moduleOpen {
+  cursor: default;
+}
+.checking .module .moduleTitle {
+  grid-area: label;
+  text-wrap: balance;
+}
+.checking .module .reading {
+  grid-area: state;
+  margin: 0;
+  gap: 3px;
+  line-height: 1.32;
+}
+.checking .module .gem {
+  position: relative;
+  inset: auto;
+  grid-area: picture;
+  width: auto;
+  aspect-ratio: 200 / 205;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  max-width: min(66cqw, 162px);
+  max-height: min(46cqh, 162px);
+  transition:
+    opacity 0.32s var(--settle),
+    max-height 0.32s var(--settle),
+    max-width 0.32s var(--settle);
+}
+.checking .module.working .gem {
+  max-width: min(85cqw, 72cqh, 280px);
+  max-height: min(72cqh, 280px);
+}
+.checking .module.working .gemFace,
+.checking .module.waiting .gemFace {
+  transform: rotate(0);
+}
+.checking .module.working::before {
+  opacity: 0.75;
+  background: radial-gradient(
+    ellipse 66% 110% at 50% 63%,
+    var(--tint),
+    transparent 91%
+  );
+}
+.checking .module.working .moduleTitle {
+  font-size: clamp(15px, min(4.6cqw, 9cqh), 25px);
+  letter-spacing: -0.02em;
+  animation: scanLabel 0.32s var(--settle);
+}
+@keyframes scanLabel {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+.checking .module:is(.working, .reading) .reading strong {
+  max-width: 100%;
+  font-size: clamp(13px, 3.8cqw, 17px);
+  font-weight: 450;
+  color: var(--cardText);
+  letter-spacing: 0;
+}
+.checking .reading span:empty,
+.checking .reading strong:empty,
+.checking .module.reading .reading span {
+  display: none;
+}
+.checking .module.checked .reading {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text);
+}
+.checking .module.checked .reading strong {
+  display: flex;
+}
+/* All scan states share the same centre line until results become interactive. */
+.checking .module:is(.ready, .checked) .gem {
+  max-width: min(54cqw, 38cqh, 130px);
+  max-height: min(38cqh, 130px);
+}
+@container scan-panel (height < 180px) {
+  .checking .module.ready .reading {
+    display: flex;
+    align-items: baseline;
+    gap: 7px;
+  }
+}
+@container scan-panel (width < 256px) {
+  .checking .module .moduleTitle {
+    font-size: 13px;
+  }
+}
+@container scan-panel (height < 146px) {
+  .checking .module .reading strong {
+    font-size: 18px;
+  }
+  .checking .module .reading span {
+    font-size: 12px;
+  }
+}
+@container scan-panel (height < 96px) {
+  .checking .module.waiting .reading {
+    opacity: 0;
+    max-height: 0;
+    overflow: clip;
+  }
+}
+@media (max-height: 700px) {
+  .checking .module {
+    padding: 10px;
+    gap: 8px;
+  }
+}
+.orb:has(.scanRing)::after {
+  content: none;
+}
+.orb .scanRing {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  pointer-events: none;
+}
+.scanRing circle {
+  transition: stroke-dasharray 0.26s var(--settle);
+}
+
+.panel[data-scan-arrival] {
+  animation: none;
+}
+.panel[data-scan-arrival] > header > .gem {
+  position: relative;
+  z-index: 2;
+  transform-origin: center;
+}
+.panel[data-scan-arrival] > header > :not(.gem),
+.panel[data-scan-arrival] > :not(header) {
+  animation: scanListIn 0.31s 0.2s both var(--open);
+}
+@keyframes scanListIn {
+  from {
+    opacity: 0;
+    translate: 0 6px;
+  }
+  to {
+    opacity: 1;
+    translate: 0 0;
+  }
+}
+
+/* The outgoing home retains its original width while the rail folds.
+   The first row resolves under the monitor as its reflection recedes. */
+.stage > .welcome.leaving {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: calc(100vw - clamp(222px, 21vw, 275px));
+  z-index: 1;
+  pointer-events: none;
+}
+.welcome.leaving .art {
+  animation: monitorAway 0.345s cubic-bezier(0.36, 0.04, 0.45, 1) both;
+}
+.welcome.leaving .copy {
+  animation: homeTextAway 0.255s ease-in both;
+}
+.welcome.leaving .below {
+  animation: homeTextAway 0.17s ease-out both;
+}
+@keyframes homeTextAway {
+  from {
+    opacity: 1;
+    transform: none;
+    filter: none;
+  }
+  to {
+    opacity: 0;
+    transform: translateY(-9px);
+    filter: blur(3px);
+  }
+}
+@keyframes monitorAway {
+  0% {
+    transform: none;
+    opacity: 1;
+  }
+  24% {
+    opacity: 0.93;
+  }
+  100% {
+    transform: translate(-5%, -3%) scale(0.78);
+    opacity: 0;
+    filter: blur(4px);
+  }
+}
+.welcome.leaving + .checking {
+  --entryDelay: 135ms;
+}
+.welcome.leaving + .checking > :is(h2, small) {
+  animation: copyIn 0.35s 0.16s var(--open) both;
+}
+.welcome.leaving + .checking > .orbWrap {
+  animation: startControl 0.46s var(--settle) both;
+  z-index: 2;
+}
+@keyframes startControl {
+  from {
+    transform: translateY(-1.8vh) scale(1.115);
+  }
+  to {
+    transform: none;
+  }
+}
+
+.welcome.leaving + .checking .module .gemFace {
+  animation: replaceMonitor 0.31s calc(0.32s + var(--i) * 32ms) backwards
+    var(--settle);
+}
+@keyframes replaceMonitor {
+  from {
+    opacity: 0;
+    scale: 0.84;
+  }
+  to {
+    opacity: 1;
+    scale: 1;
+  }
+}
+
+/* The header text clears the path of the shared illustration. */
+html[data-drill]:not([data-orb-origin]) main > .panel > header {
+  view-transition-name: cmw-heading;
+}
+html[data-drill]::view-transition-group(cmw-heading) {
+  z-index: 3;
+  animation: none;
+}
+html[data-drill]::view-transition-group(cmw-art) {
+  z-index: 4;
+}
+html[data-drill]::view-transition-old(cmw-heading) {
+  animation: tileFace 0.085s ease-out both;
+}
+html[data-drill]::view-transition-new(cmw-heading) {
+  animation: detailText 0.165s 0.39s ease-out both;
+}
+html[data-drill][data-orb-origin]::view-transition-image-pair(cmw-pane) {
+  animation-name: unfoldControl;
+}
+@keyframes unfoldControl {
+  0%,
+  24% {
+    border-radius: 50%;
+    --transfer-light: #167ddeab;
+  }
+  54% {
+    border-radius: 17%;
+    --transfer-light: #167dde5c;
+  }
+  80% {
+    border-radius: 26px;
+    --transfer-light: #167dde1a;
+  }
+  100% {
+    border-radius: 0;
+  }
+}
+.care.complete[data-resolving] .module .gem {
+  animation: dockDrawing 0.49s cubic-bezier(0.27, 0.75, 0.19, 1) both;
+}
+.care.complete[data-resolving] .module :is(.reading, .inspect) {
+  animation: showTotals 0.26s 0.155s ease-out both;
+}
+.care.complete[data-resolving] .module .reading {
+  transform-origin: left bottom;
+  animation-name: readTotal;
+}
+@keyframes readTotal {
+  0% {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+  24% {
+    opacity: 0.08;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}
+.care.complete[data-resolving] .moduleTitle {
+  position: relative;
+  animation: alignTitle 0.35s var(--settle) both;
+}
+.care.complete[data-resolving] .planCheck {
+  animation: showTotals 0.24s 0.13s ease-out both;
+}
+@keyframes dockDrawing {
+  from {
+    width: var(--last-side);
+    max-width: var(--last-side);
+    max-height: var(--last-side);
+    right: 50%;
+    top: 50%;
+    translate: 50% -50%;
+  }
+  60% {
+    right: calc(var(--pad) + 6%);
+    top: 42%;
+    translate: 5% -42%;
+  }
+  to {
+    translate: 0 0;
+  }
+}
+@keyframes alignTitle {
+  from {
+    left: 50%;
+    translate: -50% 0;
+    opacity: 0.38;
+  }
+  to {
+    left: 0;
+    translate: 0 0;
+    opacity: 1;
+  }
+}
+@keyframes showTotals {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}

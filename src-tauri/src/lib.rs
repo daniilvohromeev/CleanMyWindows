@@ -14,6 +14,7 @@ pub mod screens;
 pub mod software;
 pub mod upkeep;
 pub mod volumes;
+pub mod window_size;
 pub mod windows_update;
 pub mod winget;
 use serde::{Deserialize, Serialize};
@@ -253,6 +254,21 @@ pub fn scan_batch(
     limit: usize,
     mut event: impl FnMut(usize, &str),
 ) -> Result<Report, String> {
+    scan_observed(roots, days, stop, rules, limit, |count, kind, _, _| {
+        event(count, kind)
+    })
+}
+
+// A unit is an enumerated root or the final comparison pass, not an
+// estimate of elapsed time. The file counter remains a separate metric.
+pub(crate) fn scan_observed(
+    roots: &[Root],
+    days: u32,
+    stop: &AtomicBool,
+    rules: &Rules,
+    limit: usize,
+    mut event: impl FnMut(usize, &str, usize, usize),
+) -> Result<Report, String> {
     let run = now();
     let mut out = Report {
         limit,
@@ -283,7 +299,8 @@ pub fn scan_batch(
     let mut sizes = HashMap::<u64, Vec<usize>>::new();
     let mut seen = HashSet::new();
     let policy = disk::Policy::new();
-    for Root(k, base) in roots {
+    let stages = roots.len() + usize::from(roots.iter().any(|r| personal(&r.0)));
+    for (index, Root(k, base)) in roots.iter().enumerate() {
         let rules = rules.for_scope(protection::module(k));
         let anchor = volumes::anchor(base);
         let mut row = Coverage {
@@ -318,7 +335,7 @@ pub fn scan_batch(
         if personal(k) {
             out.folders.insert(k.clone(), base.clone());
         }
-        event(out.checked, k);
+        event(out.checked, k, index, stages);
         let mut walk = WalkDir::new(base)
             .follow_links(false)
             .follow_root_links(false)
@@ -369,7 +386,7 @@ pub fn scan_batch(
             row.checked += 1;
             out.checked += 1;
             if out.checked.is_multiple_of(250) {
-                event(out.checked, k)
+                event(out.checked, k, index, stages)
             }
             let Some(modified) = stamp(&m) else {
                 row.skipped += 1;
@@ -437,7 +454,7 @@ pub fn scan_batch(
                 return Err("Проверка остановлена".into());
             }
             if group == 0 || i % 20 == 0 {
-                event(out.checked, "hash")
+                event(out.checked, "hash", roots.len(), stages)
             }
             let item = &out.files[i];
             let checked = fs::File::open(&item.path)
@@ -596,6 +613,39 @@ pub fn change_at(
     rules: &Rules,
     source: Option<&volumes::Source>,
 ) -> Outcome {
+    change_observed(
+        base,
+        roots,
+        files,
+        ids,
+        action,
+        rules,
+        FileBatch {
+            source,
+            observe: |_: &Item, _: bool| {},
+        },
+    )
+}
+
+/// Optional per-item feedback for the window. Keep all verification,
+/// deletion order and failure handling identical to the CLI.
+pub struct FileBatch<'a, F> {
+    pub source: Option<&'a volumes::Source>,
+    pub observe: F,
+}
+pub fn change_observed<F: FnMut(&Item, bool)>(
+    base: &Path,
+    roots: &[Root],
+    files: &mut Vec<Item>,
+    ids: &HashSet<String>,
+    action: &str,
+    rules: &Rules,
+    batch: FileBatch<'_, F>,
+) -> Outcome {
+    let FileBatch {
+        source,
+        mut observe,
+    } = batch;
     let mut out = Outcome::default();
     let running = cleanup::running();
     let policy = disk::Policy::new();
@@ -678,6 +728,7 @@ pub fn change_at(
                 }),
             }
         };
+        observe(i, err.is_none());
         if let Some(code) = err {
             out.errors.insert(i.id.clone(), code);
             true
@@ -820,12 +871,65 @@ mod tests {
         assert_eq!(fs::read(outside).unwrap(), b"file");
     }
     #[test]
+    fn progress_distinguishes_completed_work_from_a_verified_deletion() {
+        let (_d, roots, vault) = setup();
+        for (name, data) in [("keep", "a"), ("remove", "bb"), ("changed", "ccc")] {
+            fs::write(roots[0].1.join(name), data).unwrap();
+        }
+        let mut stages = Vec::new();
+        let mut files = scan_observed(
+            &roots,
+            7,
+            &AtomicBool::new(false),
+            &Rules::default(),
+            100,
+            |n, kind, i, total| {
+                stages.push((n, kind.to_owned(), i, total));
+            },
+        )
+        .unwrap()
+        .files;
+        assert_eq!(stages[0], (0, "downloads".into(), 0, 2));
+        assert_eq!(files.len(), 3);
+        fs::write(roots[0].1.join("changed"), "different").unwrap();
+        let ids = files
+            .iter()
+            .filter(|i| !i.path.ends_with("keep"))
+            .map(|i| i.id.clone())
+            .collect();
+        let mut log = Vec::new();
+        let result = change_observed(
+            &vault,
+            &roots,
+            &mut files,
+            &ids,
+            "delete",
+            &Rules::default(),
+            FileBatch {
+                source: None,
+                observe: |item: &Item, ok| log.push((item.id.clone(), ok)),
+            },
+        );
+        assert_eq!(log.len(), 2);
+        assert!(log
+            .iter()
+            .all(|(id, done)| ids.contains(id) && *done == result.success.contains(id)));
+        assert_eq!(result.failed, 1);
+        assert_eq!(result.success.len(), 1);
+        assert!(roots[0].1.join("keep").is_file());
+        assert!(roots[0].1.join("changed").is_file());
+        assert!(!roots[0].1.join("remove").exists());
+    }
+    #[test]
     fn minimum_size_is_resizable() {
         let cfg: serde_json::Value =
             serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
         let window = &cfg["app"]["windows"][0];
         assert_eq!(window["minWidth"], 960);
-        assert_eq!(window["minHeight"], 640);
+        assert_eq!(window["minHeight"], 880);
+        assert_eq!(window["width"], 1200);
+        assert_eq!(window["height"], 900);
+        assert!(window["height"].as_u64().unwrap() >= window["minHeight"].as_u64().unwrap());
         assert_eq!(window["resizable"], true);
     }
     fn legacy_entry(r: &[Root], v: &Path) {

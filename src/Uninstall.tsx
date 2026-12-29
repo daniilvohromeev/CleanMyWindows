@@ -1,5 +1,6 @@
 import { fileGlyph } from "./fileGlyph";
 import { FolderGlyph } from "./StorageArt";
+import { commandResult, jobs } from "./jobs";
 import { tr } from "./i18n";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -165,6 +166,9 @@ export function Uninstall({
     if (!plan?.method || working || started.current) return;
     started.current = true;
     const verify = phase === "pending";
+    // A native uninstall can take several verification attempts. Keep a
+    // single progress indicator until the final response or the timeout.
+    const job = jobs.begin(["apps"]);
     setChecking(verify);
     setPhase("working");
     setMessage("");
@@ -185,6 +189,7 @@ export function Uninstall({
         await new Promise((resolve) => window.setTimeout(resolve, 1500));
         response = await submit(true);
       }
+      job.finish(commandResult("uninstall", response));
       setResult(response);
       if (response.pending) {
         setPhase("pending");
@@ -197,6 +202,7 @@ export function Uninstall({
       setMessage(String(e));
       setPhase("error");
     } finally {
+      job.finish("clear");
       started.current = false;
     }
   }

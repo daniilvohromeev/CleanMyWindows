@@ -1,3 +1,4 @@
+import { commandResult, commandSection, jobs } from "./jobs";
 import rules from "./rules.json";
 import { tr, locale } from "./i18n";
 import { invoke, isTauri } from "@tauri-apps/api/core";
@@ -87,15 +88,19 @@ export const call = async <T>(
   data: Record<string, unknown> = {},
 ): Promise<T> => {
   const started = performance.now();
+  const section = commandSection(cmd, data);
+  const job = section ? jobs.begin([section]) : undefined;
   let ok = false;
   try {
     const value =
       import.meta.env.DEV && preview
         ? ((await (await import("./preview")).mock(cmd, data)) as T)
         : await invoke<T>(cmd, data);
+    job?.finish(commandResult(cmd, value));
     ok = true;
     return value;
   } catch (e) {
+    job?.finish("clear");
     throw tr(String(e));
   } finally {
     window.dispatchEvent(

@@ -88,7 +88,16 @@ impl Request<'_> {
         self,
         stop: &std::sync::atomic::AtomicBool,
         rules: &crate::Rules,
-        event: impl FnMut(usize, &str),
+        mut event: impl FnMut(usize, &str),
+    ) -> Result<(Vec<Root>, crate::Report), String> {
+        self.run_reporting(stop, rules, |count, kind, _, _| event(count, kind))
+    }
+
+    pub fn run_reporting(
+        self,
+        stop: &std::sync::atomic::AtomicBool,
+        rules: &crate::Rules,
+        mut event: impl FnMut(usize, &str, usize, usize),
     ) -> Result<(Vec<Root>, crate::Report), String> {
         let Self {
             scope,
@@ -111,20 +120,38 @@ impl Request<'_> {
         } else {
             sources(scope, quick, &blocked, rules)
         };
-        let mut report = crate::scan_batch(&sources.roots, days, stop, rules, limit, event)?;
-        if scope == "smart" && !blocked.contains("clean") {
-            if !blocked.contains("bins") {
-                let bins = crate::resources::bins();
-                if !bins.is_empty() {
-                    report.recycle = Some(bins.iter().map(|b| b.bytes.max(0) as u64).sum());
-                }
+        let extras = scope == "smart" && !blocked.contains("clean");
+        let check_bins = extras && !blocked.contains("bins");
+        let check_mail = extras && !blocked.contains("mail");
+        let total_extra = usize::from(check_bins) + usize::from(check_mail);
+        let mut report = crate::scan_observed(
+            &sources.roots,
+            days,
+            stop,
+            rules,
+            limit,
+            |n, kind, i, total| event(n, kind, i, total + total_extra),
+        )?;
+        let completed =
+            sources.roots.len() + usize::from(sources.roots.iter().any(|r| crate::personal(&r.0)));
+        let total = completed + total_extra;
+        if check_bins {
+            event(report.checked, "bins", completed, total);
+            let bins = crate::resources::bins();
+            if !bins.is_empty() {
+                report.recycle = Some(bins.iter().map(|b| b.bytes.max(0) as u64).sum());
             }
-            if !blocked.contains("mail") {
-                let mail = crate::library::Inventory::scan("mail", &rules.for_scope("mail"), stop)?;
-                report.partial_mail =
-                    mail.skipped != 0 || mail.limited || !mail.unavailable.is_empty();
-                report.attachments = Some(mail.rows.iter().map(|r| r.bytes).sum());
-            }
+        }
+        if check_mail {
+            event(
+                report.checked,
+                "mail",
+                completed + usize::from(check_bins),
+                total,
+            );
+            let mail = crate::library::Inventory::scan("mail", &rules.for_scope("mail"), stop)?;
+            report.partial_mail = mail.skipped != 0 || mail.limited || !mail.unavailable.is_empty();
+            report.attachments = Some(mail.rows.iter().map(|r| r.bytes).sum());
         }
         report.disabled = blocked.into_iter().collect();
         report.quick = quick;

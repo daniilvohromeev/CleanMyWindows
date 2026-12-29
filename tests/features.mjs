@@ -1430,6 +1430,8 @@ async function care({ page, nav, click, sheet, snap, choice }) {
   await sheet.getByText("Итоги плана").waitFor();
   await click("Готово");
   await page.locator(".module").nth(3).click();
+  // View Transitions swap the DOM after capturing the original panel.
+  await page.locator(".versionPair").first().waitFor();
   assert.equal(await page.locator(".versionPair").count(), 1);
   await click("Обновить Example Viewer");
   await snap("package-confirm");
@@ -2812,8 +2814,8 @@ try {
         ? "en"
         : "ru";
     await Promise.all([
-      run(960, 640, "light", s, lang),
-      run(1160, 760, "dark", s, lang),
+      run(960, 880, "light", s, lang),
+      run(1200, 900, "dark", s, lang),
     ]);
   }
 } finally {

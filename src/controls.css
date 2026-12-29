@@ -519,24 +519,6 @@ body::-webkit-scrollbar {
 .stage .board {
   min-height: 0;
 }
-nav {
-  gap: clamp(2px, 0.58vh, 8px);
-}
-nav .nav {
-  height: clamp(36px, 5.75vh, 56px);
-  flex-shrink: 0;
-}
-.lower .nav {
-  height: clamp(33px, 4.9vh, 48px);
-}
-.lower {
-  gap: 1px;
-}
-.lower .nav,
-.brand,
-.disk {
-  flex-shrink: 0;
-}
 .activity > div {
   display: grid;
   gap: 4px;
@@ -600,40 +582,6 @@ nav .nav {
   50% {
     transform: translateX(406px);
   }
-}
-@media (max-height: 700px) {
-  nav .nav {
-    height: 36px;
-  }
-  nav {
-    gap: 3px;
-  }
-  .disk {
-    margin-top: 8px;
-    gap: 5px;
-    padding-top: 10px;
-  }
-  .lower .nav {
-    min-height: 32px;
-    height: 32px;
-  }
-}
-@media (max-width: 1020px) {
-  .compact aside {
-    padding-inline: 10px;
-  }
-  .compact nav .nav,
-  .compact .lower .nav {
-    padding-inline: 11px;
-  }
-}
-
-.compact .navname {
-  display: none;
-}
-.compact .nav {
-  justify-content: center;
-  padding-inline: 0;
 }
 .line.file input,
 .trace input {

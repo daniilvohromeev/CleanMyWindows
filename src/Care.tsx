@@ -6,7 +6,6 @@ import {
   CircleHelp,
   ChevronRight,
   AlertTriangle,
-  LoaderCircle,
   RefreshCw,
 } from "./Glyphs";
 import {
@@ -25,6 +24,13 @@ import { outcomeReason, Sheet } from "./Safety";
 import { candidates, type PlanDraft } from "./plan";
 import { RuleInfo, ScanLimit } from "./ScanOptions";
 import "./care.css";
+import {
+  dismissReceipt,
+  runBatch,
+  WorkStage,
+  type BatchView,
+} from "./WorkStage";
+import { jobs as activityJobs } from "./jobs";
 
 export const scopeLabel = (i: Item) =>
   [kinds[i.kind] || i.kind, i.profile].filter(Boolean).join(" ");
@@ -171,6 +177,7 @@ export function CarePlan({
     "edit",
   );
   const [progress, setProgress] = useState("");
+  const [batch, track] = useState<BatchView>();
   const [failures, showFailures] = useState<Failure[]>([]);
   const [status, setStatus] = useState("");
   const [max, more] = useState(60);
@@ -227,21 +234,25 @@ export function CarePlan({
     if (!count || phase !== "review") return;
     lock(true);
     setPhase("run");
+    const task = activityJobs.begin(["smart"]);
+    track({ items: selected });
+    setProgress("");
     const started = performance.now();
     const errors: Failure[] = [];
     let files: Outcome | undefined;
     let tasks = 0;
     const steps: Detail[] = [];
     const completed = new Set<string>();
-    const step = (kind: string, status: string) =>
+    const step = (kind: string, status: string) => {
       steps.push({ kind, status, bytes: 0 });
+      task.progress(selected.length + steps.length, count);
+    };
     try {
       if (selected.length) {
-        setProgress(tr("Очистка"));
         try {
-          files = await call<Outcome>("apply", {
-            action: "delete",
-            ids: selected.map((i) => i.id),
+          files = await runBatch(selected, "delete", (sample) => {
+            task.progress(sample[0], count);
+            track({ items: selected, sample });
           });
           const success = new Set(files.success);
           for (const i of selected)
@@ -305,12 +316,15 @@ export function CarePlan({
         tr(" Пропущено ") +
         errors.length;
       setStatus(detail);
+      track({ items: selected, files: success.size, removed: bytes, tasks });
+      task.finish(errors.length ? "ready" : "done");
       showFailures(errors);
       if (!errors.length) draft.reset();
       if (completed.size)
         toggle(new Set([...disable].filter((id) => !completed.has(id))));
       done(files, selected, detail, steps, performance.now() - started);
     } finally {
+      task.finish("clear");
       lock(false);
       setPhase("result");
     }
@@ -356,12 +370,15 @@ export function CarePlan({
       </button>
     ) : null;
   }
+  const presentingWork =
+    phase === "run" || (phase === "result" && !failures.length);
   return (
     <Sheet
       title={title}
       wide
+      heading={!presentingWork}
       busy={phase === "run"}
-      close={close}
+      close={phase === "result" ? () => dismissReceipt(close) : close}
       actions={
         phase === "run" ? (
           <small>{tr("Дождитесь завершения")}</small>
@@ -388,12 +405,17 @@ export function CarePlan({
         )
       }
     >
-      {phase === "run" ? (
-        <div className="planProgress">
-          <LoaderCircle className="spin" />
-          <b>{progress}</b>
-          <p>{tr("Оставьте приложение открытым до завершения.")}</p>
-        </div>
+      {presentingWork ? (
+        <WorkStage
+          items={batch?.items ?? []}
+          sample={batch?.sample}
+          removed={batch?.removed}
+          files={batch?.files}
+          finished={phase === "result"}
+          tasks={batch?.tasks}
+          title={title}
+          task={progress}
+        />
       ) : phase === "result" ? (
         <>
           <p className="planTotal">

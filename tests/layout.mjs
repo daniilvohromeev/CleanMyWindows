@@ -19,6 +19,11 @@ const errors = [];
 const shots = process.env.CMW_LAYOUT_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
 const cases = [
+  ["ru", "light", 960, 880, 1],
+  ["en", "dark", 960, 880, 1.25],
+  ["ru", "dark", 1200, 900, 1.5],
+  ["en", "light", 1200, 900, 2],
+  // Also cover the independent embedded viewer at earlier canvas sizes.
   ["ru", "light", 960, 640, 1],
   ["en", "dark", 960, 640, 1.25],
   ["ru", "dark", 1024, 768, 1.5],
@@ -196,7 +201,7 @@ async function audit([
     if (violations.length) errors.push([key, name, violations.slice(0, 8)]);
     if (
       shots &&
-      ((keep && width === 960 && height === 640) || violations.length)
+      ((keep && width === 960 && height === 880) || violations.length)
     )
       await page.screenshot({ path: shots + "/" + key + "-" + name + ".png" });
     count++;

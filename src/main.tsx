@@ -191,7 +191,7 @@ import {
   type RemovalResult,
   type Outcome,
 } from "./api";
-import { MonitorArt, Gem, paint, RailIcon } from "./Scene";
+import { MonitorArt, Gem, paint } from "./Scene";
 import { useTheme, themes } from "./theme";
 import { Select, ScrollBox } from "./Controls";
 import {
@@ -217,6 +217,11 @@ import {
 } from "./Workspace";
 import { GlyphLibrary, Mail, Volume2 } from "./Glyphs";
 import "./materials.css";
+import "./motion.css";
+import { useMotion, origin, revealResult, useScanArrival } from "./motion";
+import { NavigationItem } from "./Navigation";
+import { jobs } from "./jobs";
+import { CleanupStage, runBatch, type BatchView } from "./WorkStage";
 
 const iconTint = (color: string) =>
   ({ "--icon": color }) as React.CSSProperties;
@@ -240,18 +245,14 @@ function read<T>(key: string, init: T): T {
 function save(key: string, value: unknown) {
   localStorage.setItem(key, JSON.stringify(value));
 }
-function Icon({ name }: { name: string }) {
-  const I = Settings;
-  return (
-    <span className={"badge badge-" + name}>
-      {name === "settings" ? <I size={20} /> : <RailIcon name={name} />}
-    </span>
-  );
-}
 function Count({ value, motion }: { value: string; motion: boolean }) {
   const ref = useRef<HTMLSpanElement>(null);
   useEffect(() => {
-    if (!motion || !ref.current || !/^\d+$/.test(value)) return;
+    if (!ref.current) return;
+    if (!motion || !/^\d+$/.test(value)) {
+      ref.current.textContent = value;
+      return;
+    }
     const element = ref.current,
       begin = performance.now();
     let frame = 0;
@@ -285,6 +286,8 @@ function labels() {
   };
   const names: Record<string, string> = {
     ...kinds,
+    mail: tr("Вложения почты"),
+    bins: tr("Корзина Windows"),
     all: tr("Все файлы"),
     aiFiles: tr("Кэш ИИ"),
     journals: tr("Журналы и сбои"),
@@ -466,11 +469,25 @@ function App() {
     [rawReport, setReport] = useState<Report>(),
     [scope, setScope] = useState(""),
     [home, setHome] = useState(true);
+  useEffect(() => {
+    if (!rawReport) jobs.clearReviews();
+  }, [rawReport]);
   const visiblePage = preferences ? "settings" : page;
   const [sys, setSys] = useState<Info>(),
     [refresh, setRefresh] = useState(false),
-    [scanning, setScanning] = useState(false),
+    [scanOwner, ownScan] = useState<string>(),
     [busy, setBusy] = useState(false);
+  const scanning = !!scanOwner && scanOwner === page;
+  const scanLock = useRef(false);
+  const activeJob = useRef<ReturnType<typeof jobs.begin> | undefined>(
+    undefined,
+  );
+  const [fraction, scanFraction] = useState<number>();
+  const currentPage = useRef(page);
+  const pendingSummary = useRef(false);
+  React.useLayoutEffect(() => {
+    currentPage.current = page;
+  }, [page]);
   const [overview, setOverview] = useState(false);
   const [progress, setProgress] = useState<[number, string]>([0, "temp"]),
     [vault, setVault] = useState<Item[]>([]);
@@ -483,9 +500,27 @@ function App() {
     [dialog, confirm] = useState(""),
     [toast, setToast] = useState("");
   const [days, setDays] = useState(() => read("days", 7)),
-    [motion, setMotion] = useState(() =>
-      read("motion", !matchMedia("(prefers-reduced-motion: reduce)").matches),
-    );
+    [motionEnabled, setMotion] = useState(() => read("motion", true));
+  const motion = useMotion(motionEnabled);
+  const rememberScanArt = useScanArrival(page, scanning, motion);
+  // Keep the original monitor and text alive briefly while the first
+  // panels take their place. There is only one actionable scan button.
+  const [leavingHome, leaveHome] = useState(false);
+  useEffect(() => {
+    if (!leavingHome) return;
+    if (!motion || !scanning || page !== "smart") {
+      leaveHome(false);
+      return;
+    }
+    const timer = window.setTimeout(() => leaveHome(false), 825);
+    return () => window.clearTimeout(timer);
+  }, [leavingHome, scanning, page, motion]);
+  const expanded = useRef<ReturnType<typeof origin> | undefined>(undefined);
+  function openResult(key: string, change: () => void) {
+    const from = origin(key);
+    expanded.current = from;
+    revealResult(from, false, motion, change);
+  }
   const usage = useObservations(sys?.apps);
   const activity = useActivity();
   const measurements = useMeasurements();
@@ -575,7 +610,7 @@ function App() {
   function route(target: string) {
     previewWidget(false);
     if (
-      scanning ||
+      scanOwner ||
       busy ||
       document.querySelector("dialog[open]:not(.widgetPreview)")
     ) {
@@ -659,6 +694,7 @@ function App() {
     }
   }, []);
   const [onlySelected, viewSelected] = useState(false);
+  const [cleaning, showCleaning] = useState<BatchView>();
   const [outcome, setOutcome] = useState<{
     outcome: Outcome;
     entries: Item[];
@@ -710,14 +746,20 @@ function App() {
   useEffect(() => {
     info();
     loadVault();
+    type Sample = [number, string, number?, number?];
+    const receive = ([checked, kind, part, total]: Sample) => {
+      setProgress([checked, kind]);
+      if (activeJob.current && total && part != null && part > 0) {
+        activeJob.current.progress(part, total);
+        scanFraction((prev) => Math.max(prev ?? 0, Math.min(part / total, 1)));
+      }
+    };
     if (preview) {
-      const sample = (e: Event) => setProgress((e as CustomEvent).detail);
+      const sample = (e: Event) => receive((e as CustomEvent<Sample>).detail);
       window.addEventListener("sample", sample);
       return () => window.removeEventListener("sample", sample);
     }
-    const un = listen<[number, string]>("progress", (e) =>
-      setProgress(e.payload),
-    );
+    const un = listen<Sample>("progress", (e) => receive(e.payload));
     return () => {
       un.then((fn) => fn());
     };
@@ -752,7 +794,7 @@ function App() {
     setupView("checked");
   }
   function go(k: string) {
-    if (scanning || busy) return;
+    if (busy) return;
     setToast("");
     if (k === "settings") {
       if (!preferences)
@@ -791,8 +833,11 @@ function App() {
     resumeCatalog(undefined);
     setMapView(false);
     setMode("overview");
-    setHome(k === "smart");
-    setOverview(false);
+    const resume =
+      k === "smart" && pendingSummary.current && scope === "smart" && !!report;
+    if (resume) pendingSummary.current = false;
+    setHome(k === "smart" && !resume);
+    setOverview(resume);
     if (k === "vault") {
       select(new Set());
       loadVault();
@@ -806,6 +851,10 @@ function App() {
     replace = false,
     cloudId?: string,
   ) {
+    if (scanLock.current || busy) {
+      notify(tr("Дождитесь завершения операции"));
+      return;
+    }
     if (
       !replace &&
       report &&
@@ -827,7 +876,21 @@ function App() {
           : (blocked[profileKey] ?? [])
         : [];
     const start = performance.now();
-    setScanning(true);
+    scanLock.current = true;
+    leaveHome(
+      !!(
+        motion &&
+        page === "smart" &&
+        !previous &&
+        document.querySelector(".welcome .computer") &&
+        !document.hidden
+      ),
+    );
+    ownScan(page);
+    expanded.current = undefined;
+    const task = jobs.begin([page]);
+    activeJob.current = task;
+    scanFraction(undefined);
     setProgress([0, ""]);
     setToast("");
     if (page === "smart") {
@@ -839,6 +902,7 @@ function App() {
       const result = await call<Report>("analyze", {
         days: age,
         scope: module,
+        ...(preview ? { checkUpdates } : {}),
         quick: module === "smart" && (previous ? report?.quick : quick),
         disabled,
         previous,
@@ -849,8 +913,12 @@ function App() {
               ? (cloudId ?? report?.sync?.id)
               : null,
       });
-      reset();
-      if (page === "cloud" && result.sync && !result.sync.release)
+      const foreground = currentPage.current === page;
+      if (foreground) {
+        rememberScanArt();
+        reset();
+      }
+      if (foreground && page === "cloud" && result.sync && !result.sync.release)
         setCloudFilter("all");
       draft.reset();
       chooseCopy({});
@@ -866,19 +934,30 @@ function App() {
             ),
           ),
         );
-      if (page === "files" && fileShortcut) {
+      if (foreground && page === "files" && fileShortcut) {
         setFilter(fileShortcut);
         shortcut("");
       }
-      setOverview(page === "smart");
+      pendingSummary.current = module === "smart" && !foreground;
+      if (foreground) setOverview(page === "smart");
       totalLost(undefined);
       setSeries(undefined);
       setReport({ ...result, days: age });
       markScan(Date.now());
       signal();
-      setMapView(showMap);
+      if (foreground) setMapView(showMap);
       setScope(module);
-      setHome(false);
+      if (foreground) setHome(false);
+      jobs.clearReviews();
+      if (module === "smart") {
+        // A combined review belongs to Smart Scan. Separate operations
+        // get their own checkmarks only after they actually run.
+        jobs.set(
+          modules.filter((k) => !inactive(disabled, k, !!result.quick)),
+          "clear",
+        );
+      }
+      task.finish("ready");
       record(
         names[module],
         result.checked.toLocaleString(locale()) + tr(" файлов проверено"),
@@ -898,10 +977,14 @@ function App() {
         },
       );
     } catch (e) {
+      task.finish("clear");
       if (!String(e).includes(tr("Проверка остановлена"))) signal(true);
       notify(e);
     } finally {
-      setScanning(false);
+      scanLock.current = false;
+      activeJob.current = undefined;
+      scanFraction(undefined);
+      ownScan(undefined);
     }
   }
   const showFolder = (id: string) =>
@@ -918,7 +1001,7 @@ function App() {
   useEffect(() => {
     if (!scanRequest || page !== "smart" || preferences) return;
     requestScan(false);
-    if (!scanning && !busy) void scan();
+    if (!scanOwner && !busy) void scan();
   }, [scanRequest, page, preferences]);
   const health = assess({
     sample: readings.sample,
@@ -975,6 +1058,7 @@ function App() {
   const known =
     inVault ||
     (!!report &&
+      !scanOwner &&
       !(page === "files" && fileShortcut) &&
       ((scope === "smart" && !isCloud) || scope === page));
   const cloudNames: Record<string, string> = {
@@ -1223,15 +1307,38 @@ function App() {
     const action = dialog;
     const start = performance.now();
     const chosen = new Set(picked.map((i) => i.id));
-    if (!chosen.size || busy) return;
+    if (!chosen.size || busy || scanOwner) return;
     confirm("");
     setBusy(true);
+    const feedback =
+      action === "delete" &&
+      (page === "clean" || page === "privacy" || page === "smart") &&
+      picked.every((i) => category(i) !== "files");
+    if (feedback) showCleaning({ items: picked });
     try {
-      const result = await call<Outcome>("apply", {
-        ids: [...chosen],
+      const result = await runBatch(
+        picked,
         action,
-      });
+        feedback
+          ? (sample) => showCleaning({ items: picked, sample })
+          : undefined,
+      );
       const done = new Set(result.success);
+      if (feedback)
+        showCleaning(
+          result.failed || done.size !== picked.length
+            ? undefined
+            : {
+                items: picked,
+                files: done.size,
+                removed: sum(picked.filter((i) => done.has(i.id))),
+              },
+        );
+      if (action === "delete" && page === "smart")
+        jobs.set(
+          ["smart"],
+          result.failed || done.size !== picked.length ? "ready" : "done",
+        );
       if (done.size) setDisk(undefined);
       const detail =
         done.size +
@@ -1272,7 +1379,7 @@ function App() {
       );
       if (action === "release")
         notify(cloudDetail(receipts.track(id, picked, result)));
-      else
+      else if (!feedback || result.failed)
         notify(
           (action === "restore"
             ? tr("Восстановлено ")
@@ -1335,33 +1442,32 @@ function App() {
       if (inVault) await loadVault();
       info();
     } catch (e) {
+      showCleaning(undefined);
       notify(e);
     } finally {
       setBusy(false);
     }
   }
   const desk = preview ? null : getCurrentWindow();
-  const nav = (k: string) => {
-    const [label] = pages[k];
-    return (
-      <button
-        key={k}
-        aria-label={label}
-        title={label}
-        className={"nav " + (visiblePage === k ? "chosen" : "")}
-        aria-current={visiblePage === k ? "page" : undefined}
-        disabled={scanning || busy}
-        onClick={() => {
-          if (k !== "settings") returnToAdvice(false);
-          if (k === "assistant") showAdvice("tips");
+  const nav = (k: string) => (
+    <NavigationItem
+      key={k}
+      name={k}
+      label={pages[k][0]}
+      selected={visiblePage === k}
+      disabled={busy}
+      open={() => {
+        if (k !== "settings") returnToAdvice(false);
+        if (k === "assistant") showAdvice("tips");
+        if (board && !scanning && !preferences && modules.includes(k))
+          openResult(k, () => go(k));
+        else {
+          if (k !== "settings") expanded.current = undefined;
           go(k);
-        }}
-      >
-        <Icon name={k} />
-        <span className="navname">{label}</span>
-      </button>
-    );
-  };
+        }
+      }}
+    />
+  );
   const search = (ph: string) => (
     <label className="search">
       <Search size={16} />
@@ -1495,6 +1601,21 @@ function App() {
           aria-label={label}
           onClick={callback}
         >
+          {kind === "stop" && fraction !== undefined && (
+            <svg className="scanRing" viewBox="0 0 100 100" aria-hidden="true">
+              <circle
+                cx="50"
+                cy="50"
+                r="48"
+                stroke="currentColor"
+                strokeWidth="3"
+                strokeLinecap="round"
+                fill="none"
+                pathLength="1"
+                strokeDasharray={fraction + " 1"}
+              />
+            </svg>
+          )}
           <span>{label}</span>
         </button>
       </div>
@@ -1503,15 +1624,21 @@ function App() {
   const scanCloud = (a: CloudAccount) =>
     void scan(false, null, undefined, false, a.id);
   useEffect(() => {
-    if (page !== "cloud" || !sourceToRead) return;
+    if (page !== "cloud" || !sourceToRead || scanOwner) return;
     readCloud(undefined);
     if (scope === "cloud" && report?.sync?.id === sourceToRead.id) return;
     scanCloud(sourceToRead);
-  }, [page, sourceToRead]);
-  function intro() {
+  }, [page, sourceToRead, scanOwner]);
+  function intro(leaving = false) {
     const [description, features] = details[page];
     return (
-      <div className={"welcome " + (scanning ? "running" : "")}>
+      <div
+        className={
+          "welcome " + (leaving ? "leaving" : scanning ? "running" : "")
+        }
+        inert={leaving}
+        aria-hidden={leaving || undefined}
+      >
         <div className="feature">
           <div className="art">
             {page === "smart" ? (
@@ -1529,7 +1656,7 @@ function App() {
                   ? names[fileShortcut]
                   : description}
             </p>
-            {scanning ? (
+            {scanning && !leaving ? (
               <div className="localScan" role="status">
                 <b>{names[progress[1]] || tr("Подготовка")}</b>
                 <small>
@@ -1550,11 +1677,15 @@ function App() {
             )}
           </div>
         </div>
-        {scanning
-          ? orb("stop", tr("Стоп"), () => call("stop").catch(notify))
-          : orb("start", tr("Сканировать"), () => scan())}
+        {leaving
+          ? null
+          : scanning
+            ? orb("stop", tr("Стоп"), () => call("stop").catch(notify))
+            : scanOwner
+              ? orb("review", tr("К проверке"), () => go(scanOwner))
+              : orb("start", tr("Сканировать"), () => scan())}
         <div className="below">
-          {!scanning &&
+          {(!scanOwner || leaving) &&
             (page === "smart" ? (
               <div className="fileActions">
                 <button
@@ -1622,7 +1753,22 @@ function App() {
     );
   }
   function dashboard() {
-    const phase = groupFor(progress[1]);
+    const source = progress[1];
+    const currentKind =
+      !source && refresh && !preview
+        ? "speed"
+        : !source && packages.checking && !preview
+          ? "apps"
+          : source === "speed" || source === "apps"
+            ? source
+            : groupFor(source);
+    const captions: Record<string, string> = {
+      clean: tr("Ищем лишние файлы"),
+      privacy: tr("Проверяем браузеры"),
+      speed: tr("Проверяем автозагрузку"),
+      apps: tr("Ищем обновления"),
+      files: source === "hash" ? tr("Сравниваем файлы") : tr("Проверяем папки"),
+    };
     const checked = scanning ? progress[0] : report?.checked || 0;
     const sections = modules;
     const duplicateCount =
@@ -1683,22 +1829,30 @@ function App() {
           label,
         ];
     }
-    const state = (k: string) =>
-      off(k)
-        ? "ready"
-        : (k === "speed" && refresh) || (k === "apps" && packages.checking)
-          ? "reading"
-          : !scanning
-            ? "ready"
-            : k === "speed" || k === "apps"
-              ? refresh
-                ? "reading"
-                : "ready"
-              : k === phase
-                ? "working"
-                : sections.indexOf(k) < sections.indexOf(phase)
-                  ? "checked"
-                  : "waiting";
+    const reading = (k: string) =>
+      (k === "speed" && refresh) || (k === "apps" && packages.checking);
+    const phase = scanning
+      ? !off(currentKind)
+        ? currentKind
+        : sections.find((s) => !off(s))
+      : undefined;
+    const state = (k: string) => {
+      if (off(k)) return "ready";
+      if (k === phase) return "working";
+      // Windows can check startup and packages in parallel. The offline
+      // walkthrough has serial stages, even if its fixture is already loaded.
+      if (reading(k) && (!preview || !scanning)) return "reading";
+      if (!scanning) return "ready";
+      if (k === "apps" && !checkUpdates) return "ready";
+      if (!preview && (k === "apps" || k === "speed")) return "ready";
+      if (!source || source === "mail" || source === "bins")
+        return !source ? "waiting" : "checked";
+      return sections.indexOf(k) < sections.indexOf(phase ?? "")
+        ? k === "speed" || k === "apps"
+          ? "ready"
+          : "checked"
+        : "waiting";
+    };
     return (
       <div className={"care " + (scanning ? "checking" : "complete")}>
         <h2 aria-live="polite">
@@ -1720,11 +1874,7 @@ function App() {
               : undefined
           }
         >
-          {scanning
-            ? (names[progress[1]] || tr("Подготовка")) + " "
-            : report?.quick
-              ? tr("Быстрая проверка") + " "
-              : ""}
+          {!scanning && report?.quick ? tr("Быстрая проверка") + " " : ""}
           {tr("Проверено файлов ")}
           <b className="quantity">{checked.toLocaleString(locale())}</b>
           {!scanning && report?.limited ? tr(" Достигнут лимит") : ""}
@@ -1732,7 +1882,7 @@ function App() {
             ? tr(" Недоступно ") + report.skipped
             : ""}
         </small>
-        <div className="board">
+        <div className="board" data-active={phase}>
           {sections.map((k, i) => {
             const mode = state(k);
             return (
@@ -1740,6 +1890,7 @@ function App() {
                 role="group"
                 aria-label={names[k]}
                 key={k}
+                data-section={k}
                 className={"module " + mode}
                 style={
                   { "--tint": paint[k][1], "--i": i } as React.CSSProperties
@@ -1754,16 +1905,21 @@ function App() {
                       configure(true);
                       return;
                     }
-                    go(k);
-                    if (k === "files" && duplicateCount)
-                      setFilter("duplicates");
-                    if (k === "apps") setAppTab("packages");
-                    if (k === "speed" && sys?.broken?.length)
-                      setMode("startup");
+                    openResult(k, () => {
+                      go(k);
+                      if (k === "files" && duplicateCount)
+                        setFilter("duplicates");
+                      if (k === "apps") setAppTab("packages");
+                      if (k === "speed" && sys?.broken?.length)
+                        setMode("startup");
+                    });
                   }}
                 />
                 <Gem name={k} card />
-                <span className="moduleTitle">
+                <span
+                  className="moduleTitle"
+                  key={mode === "working" ? "working" : "label"}
+                >
                   {!scanning && (
                     <input
                       className="planCheck"
@@ -1786,21 +1942,19 @@ function App() {
                       }}
                     />
                   )}
-                  {names[k]}
+                  {mode === "working" ? captions[k] : names[k]}
                 </span>
-                <div className="reading" key={mode}>
+                <div className="reading" key={"state-" + mode}>
                   <strong>
                     {mode === "ready" ? (
                       <Count value={values[k][0]} motion={motion} />
-                    ) : mode === "waiting" ? (
-                      "…"
                     ) : mode === "checked" ? (
-                      <Check size={26} />
+                      <Check size={22} />
                     ) : mode === "reading" ? (
                       tr("Проверяем…")
-                    ) : (
-                      names[progress[1]] || tr("Подготовка")
-                    )}
+                    ) : mode === "working" ? (
+                      names[source] || tr("Подготовка")
+                    ) : null}
                   </strong>
                   <span>
                     {mode === "ready"
@@ -1809,7 +1963,9 @@ function App() {
                         ? tr("Проверено")
                         : mode === "waiting"
                           ? tr("Ожидает проверки")
-                          : tr("Идёт проверка")}
+                          : mode === "working"
+                            ? ""
+                            : tr("Идёт проверка")}
                   </span>
                 </div>
                 {!scanning && (
@@ -1859,16 +2015,20 @@ function App() {
               onClick={() => showPlan(true)}
             >
               {tr("План действий")}{" "}
-              <span className="quantity">{include.size}</span>
+              {include.size > 0 && (
+                <span className="quantity">{include.size}</span>
+              )}
             </button>
           </div>
         )}
         {scanning
           ? orb("stop", tr("Стоп"), () => call("stop").catch(notify))
-          : orb("review", tr("Смотреть"), () => {
-              reset();
-              setOverview(false);
-            })}
+          : orb("review", tr("Смотреть"), () =>
+              openResult("smart", () => {
+                reset();
+                setOverview(false);
+              }),
+            )}
       </div>
     );
   }
@@ -3018,7 +3178,8 @@ function App() {
     "downloads",
     "installers",
   ];
-  const fileReady = !!report && (scope === "files" || scope === "smart");
+  const fileReady =
+    !scanOwner && !!report && (scope === "files" || scope === "smart");
   function openTool(id: string, el: HTMLElement) {
     if (id === "screens") {
       cleanScreens(true);
@@ -3716,10 +3877,10 @@ function App() {
                     type="checkbox"
                     role="switch"
                     aria-label={tr("Анимации")}
-                    checked={motion}
+                    checked={motionEnabled}
                     onChange={() => {
-                      save("motion", !motion);
-                      setMotion(!motion);
+                      save("motion", !motionEnabled);
+                      setMotion(!motionEnabled);
                     }}
                   />,
                   colors[1],
@@ -3872,7 +4033,10 @@ function App() {
                   </button>,
                 )}
                 <UsageSettings usage={usage} />
-                <ProfileReset blocked={scanning || busy} vault={vault.length} />
+                <ProfileReset
+                  blocked={!!scanOwner || busy}
+                  vault={vault.length}
+                />
               </>
             ),
             support: (
@@ -3913,6 +4077,13 @@ function App() {
       </>
     );
   }
+  const queuedView =
+    !!scanOwner &&
+    !scanning &&
+    (page === "space" ||
+      page === "vault" ||
+      filter === "lost" ||
+      (page === "tools" && !!diagnostic));
   const board = page === "smart" && (scanning || (!home && overview && known));
   const hero =
     board ||
@@ -3924,7 +4095,8 @@ function App() {
         !(page === "privacy" && privacyTab !== "cache") &&
         filter !== "lost" &&
         !!details[page]);
-  const hasSummary = !scanning && scope === "smart" && !!report;
+  const departing = leavingHome && motion && board && scanning;
+  const hasSummary = !scanOwner && scope === "smart" && !!report;
   const stamp =
     preferences || scanning || online
       ? undefined
@@ -3953,7 +4125,7 @@ function App() {
     trigger?.scrollIntoView({ block: "nearest" });
   }, [toolSource, preferences, page, diagnostic, online]);
   const back = () => {
-    if (busy || scanning) return;
+    if (busy || (scanning && !preferences)) return;
     if (
       toolSource &&
       (!preferences ||
@@ -4013,10 +4185,16 @@ function App() {
       return;
     }
     if (hasSummary && !board) {
-      reset();
-      setPage("smart");
-      setHome(false);
-      setOverview(true);
+      const restore = () => {
+        reset();
+        setPage("smart");
+        setHome(false);
+        setOverview(true);
+      };
+      const from = expanded.current;
+      expanded.current = undefined;
+      if (from?.key === page) revealResult(from, true, motion, restore);
+      else restore();
     } else go("smart");
   };
   useEffect(() => {
@@ -4094,7 +4272,9 @@ function App() {
           <div
             className={
               "shell " +
-              (!preferences && hero && !board ? "wide " : "compact ") +
+              (!preferences && hero && !board && !scanning
+                ? "wide "
+                : "compact ") +
               (!motion ? "still" : "")
             }
             data-page={visiblePage}
@@ -4108,14 +4288,20 @@ function App() {
               <div className="brand" data-tauri-drag-region>
                 <span>CleanMyWindows</span>
               </div>
-              <nav>{Object.keys(pages).slice(0, 9).map(nav)}</nav>
-              <div className="lower">
-                {nav("assistant")}
-                {nav("history")}
-                {nav("settings")}
-              </div>
+              <nav aria-label={tr("Разделы")}>
+                <div className="mainSections">
+                  {Object.keys(pages).slice(0, 8).map(nav)}
+                </div>
+                <div className="lower">
+                  {nav("tools")}
+                  {nav("assistant")}
+                  {nav("history")}
+                  {nav("settings")}
+                </div>
+              </nav>
               <button
                 className="disk"
+                tabIndex={!preferences && hero && !board && !scanning ? 0 : -1}
                 disabled={scanning || busy}
                 onClick={() => go("space")}
               >
@@ -4233,15 +4419,21 @@ function App() {
                 </div>
                 <React.Activity mode={preferences ? "hidden" : "visible"}>
                   <section
-                    key={page + (board ? "board" : hero ? "hero" : "panel")}
+                    key={page + (hero ? "hero" : "panel")}
                     className={hero ? "stage" : "panel"}
                   >
-                    {hero ? (
-                      board ? (
-                        dashboard()
-                      ) : (
-                        intro()
-                      )
+                    {queuedView ? (
+                      <div className="empty scanReturn">
+                        <span>{tr("Идёт проверка")}</span>
+                        <button className="soft" onClick={() => go(scanOwner!)}>
+                          {tr("К проверке")} <ChevronRight size={16} />
+                        </button>
+                      </div>
+                    ) : hero ? (
+                      <>
+                        {(!board || departing) && intro(departing)}
+                        {board && dashboard()}
+                      </>
                     ) : online ? (
                       <React.Suspense
                         fallback={
@@ -4333,6 +4525,16 @@ function App() {
             )}
             {menu.menu}
             {quickLook.modal}
+            {cleaning && (
+              <CleanupStage
+                batch={cleaning}
+                close={() => showCleaning(undefined)}
+                history={() => {
+                  showCleaning(undefined);
+                  go("history");
+                }}
+              />
+            )}
             {widget && (
               <WidgetPreview
                 dismiss={() => previewWidget(false)}
@@ -4370,6 +4572,18 @@ function App() {
                       ),
                     });
                     setDisk(undefined);
+                    addTask(
+                      (prev) =>
+                        new Set(
+                          [...prev].filter((k) => {
+                            if (k === "clean" || k === "privacy")
+                              return candidates(files, k).length > 0;
+                            if (k === "files")
+                              return [...groups.values()].some((n) => n > 1);
+                            return true;
+                          }),
+                        ),
+                    );
                     select(
                       (prev) =>
                         new Set([...prev].filter((id) => !done.has(id))),

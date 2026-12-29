@@ -40,7 +40,7 @@ async function openWindow(widget) {
     colorScheme: "dark",
     viewport: widget
       ? { width: 386, height: 530 }
-      : { width: 960, height: 640 },
+      : { width: 960, height: 880 },
   });
   page.setDefaultTimeout(5500);
   page.on("pageerror", (err) => errors.push(err.message));
@@ -88,7 +88,7 @@ async function main() {
   await label.getByText("Invalid update package.").waitFor();
   await page.evaluate(() => (window.check = "available"));
   await label.getByRole("button", { name: "Check", exact: true }).click();
-  await label.getByText("Available version 1.2.1").waitFor();
+  await label.getByText("Available version 1.3.1").waitFor();
   assert.deepEqual(
     await page.evaluate(() =>
       window.commands
