@@ -28,6 +28,8 @@ npm run test:profile
 npm run test:usage
 npm run test:mail
 npm run test:browser
+npm run test:jobs
+npm run test:motion
 npm run test:ui
 npm run test:features
 npm run test:layout
@@ -42,7 +44,7 @@ npm run test:cli
 
 The desktop test runs a production build against Tauri mock responses. The PowerShell checks use local fixtures. Native validation still requires Windows with WebView2. See [the Windows checklist](docs/WINDOWS-QA.md).
 
-For UI work, check both themes, Russian and English, keyboard access and the 960 × 640 minimum window. Keep user filenames and app names unchanged when translating.
+For UI work, check both themes, Russian and English, keyboard access and the 960 × 880 minimum canvas. Check ordinary motion and reduced motion. The navigation buttons must stay visible without scrolling. Keep user filenames and app names unchanged when translating.
 
 For a new cleanup rule, add examples to [the Rust tests](src-tauri/src/remnants/tests.rs). Include a matching file, an installed or active app, protected user content, and a file that changes before deletion. Keep path validation on the Rust side. Never include a real user profile or signing key in a pull request.
 

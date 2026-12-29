@@ -18,7 +18,7 @@ typography:
 rounded:
   inspect: "8px"
   control: "10px"
-  navigation: "13px"
+  navigation: "24px"
   module: "18px"
   dialog: "22px"
   scan: "50%"
@@ -73,9 +73,9 @@ Segoe UI Variable falls back to Segoe UI on Windows. The lightweight introductio
 
 ## Layout
 
-The minimum window is 960 × 640 logical pixels. The expanded rail (205–275px) includes labels and a disk meter. The compact rail (76px) leaves room for three results above two wider results. File lists scroll independently of their headers and selection footers.
+The default main window is 1200 × 900. Keep at least 960 × 880 CSS pixels in view. Scale the entire main webview only when the display work area cannot contain that minimum. The expanded rail (222–275px) includes labels and a disk meter. The compact rail (76px) leaves room for three results above two wider results. File lists scroll independently of their headers and selection footers.
 
-At widths up to 1020px, the compact rail shrinks to 66px. At heights up to 700px, reduce navigation gaps and icon sizes. At aspect ratios of 6:5 or narrower with at least 800px of height, stack the bounded illustration above centered text. Reserve an independent track for the action button.
+Use a 50px button height and 10px gaps within each navigation group. Compact buttons are 52px wide. The gap between groups absorbs spare height. Keep the rail fixed and all twelve actions visible. The embedded viewer also supports smaller hosts. At aspect ratios of 6:5 or narrower with at least 800px of height, stack the bounded illustration above centered text. Reserve an independent track for the action button.
 
 ## Elevation & Depth
 
@@ -88,8 +88,8 @@ The circular control keeps the same silhouette for scanning, stopping and review
 ## Components
 
 - **Buttons** scale the circular control to 108% on hover and 92% on press. Keep secondary actions translucent and draw a visible focus outline (2px).
-- **Navigation** highlights the selected tool with translucent glass. Labels stay available to assistive technology in the compact rail.
-- **Scanning** moves the wiper and reflection together. Each result enters 65ms after its neighbor. Active checks show a moving highlight, and completed checks expose an overview action.
+- **Navigation** highlights the selected tool with translucent glass. Use 24px continuous corners with a 17px rounded fallback. Labels and task status stay available to assistive technology in the compact rail. Anchor activity to the upper-right of the control and leave its icon centred. A sector means work in progress, a point means review available and a check means success.
+- **Scanning** moves the wiper and reflection together. The monitor recedes as the first panel appears. Keep a single active circular control. Five panels enter 40ms apart. Shared tracks expand the active panel over 530ms. Reserve separate lines above and below each illustration. A selected result opens from its own bounds in 560ms and folds back in 510ms. Pair its illustration with the header and fade the list before the tile’s text comes back. Keep the window controls and rail separate from the moving content. Restore focus after keyboard navigation. Reduce motion immediately when either preference requests it, including on dialogs and during transitions.
 - **Search and filters** share rounded corners. Tint the active filter and retain the search icon.
 - **File selection** pairs a white checkmark on blue with a tinted row.
 

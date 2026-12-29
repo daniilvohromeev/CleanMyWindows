@@ -230,7 +230,7 @@
       "refersTo": "navigation",
       "description": "Selected module",
       "html": "<button class=\"ds-navigation\"><svg width=\"23\" height=\"24\" viewBox=\"0 0 30 28\" fill=\"#49c9ff\"><path d=\"M5 5Q5.5 3 8 3H23Q25 3 25.5 5L29 18Q29 20 26 20H4Q1 20 1.5 18Z M11 21H19L20 24H23V25H7V24H10Z\"/><path d=\"M14 4L23 10M20 6L25 16\" stroke=\"#1452ae\" stroke-width=\"1.8\"/></svg>Умная проверка</button>",
-      "css": ".ds-navigation{display:inline-flex;align-items:center;gap:8px;font:14px \"Segoe UI\",sans-serif;border:0;cursor:pointer;color:#f8fbff;padding:10px 15px;border-radius:10px;transition:filter .2s,transform .2s;color:white;background:linear-gradient(108deg,#93daff34,#5895ff30);padding:0 14px;height:clamp(39px,6.45vh,60px);border-radius:13px;font-size:clamp(13px,1.22vw,16px);box-shadow:inset 1px 0 1px #e4f6ff4d;font-weight:500}.ds-navigation:hover{filter:brightness(1.13);}.ds-navigation:focus-within{outline:2px solid #21a7ff;outline-offset:2px}.ds-navigation:active{transform:scale(.975)}"
+      "css": ".ds-navigation{display:inline-flex;align-items:center;gap:12px;padding:0 14px;height:50px;border:0;cursor:pointer;color:#f8fbff;font:500 clamp(13px,1.22vw,16px) \"Segoe UI\",sans-serif;border-radius:17px;background:linear-gradient(112deg,#93daff34,#5895ff30);box-shadow:inset 0 1px 1px #d3ecff5e,inset 0 0 0 1px #c3e2ff24,0 3px 8px #04152b29;transition:filter .2s,transform .15s}@supports (corner-shape:superellipse(1.6)){.ds-navigation{border-radius:24px;corner-shape:superellipse(1.6)}}.ds-navigation:hover{filter:brightness(1.13);}.ds-navigation:focus-within{outline:2px solid #21a7ff;outline-offset:2px}.ds-navigation:active{transform:scale(.975)}"
     },
     {
       "name": "Search",

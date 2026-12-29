@@ -1,6 +1,6 @@
 # Native Windows verification
 
-The 1.2.0 Preview Windows binaries were cross-compiled. Windows-targeted Rust tests, an installer round trip in CrossOver, Playwright and mocked Tauri calls are recorded in [the audit](AUDIT.md). The checks below need real Windows sessions. They are open until evidence is recorded.
+The 1.3.0 Preview Windows binaries were cross-compiled. Windows-targeted Rust tests, an installer round trip in CrossOver, Playwright and mocked Tauri calls are recorded in [the audit](AUDIT.md). The checks below need real Windows sessions. They are open until evidence is recorded.
 
 Use a disposable local account in a resettable VM or on a test PC. Keep cloud files, registry entries and sample programs isolated from personal data. Record Windows build, WebView2 version, app version, language, display scaling and pass or fail for each step. Share only redacted screenshots and logs.
 
@@ -13,13 +13,13 @@ Use a disposable local account in a resettable VM or on a test PC. Keep cloud fi
 
 1. Compare all three EXE downloads with the release's SHA-256 file. Launch the portable build from a folder with spaces and non-ASCII characters. Check that the selected language and theme survive a restart.
 2. Install for the current user. Check the Start menu shortcut, both executable files, the registered version and the uninstaller. Check the WebView2 prompt on a clean test image without the runtime. Declining to open the download page should leave runtime installation under user control.
-3. In a separate fresh profile install 1.1.1, select Preview and check for updates. Confirm the upgrade to 1.2.0. Check that the new process starts, the version changes in Settings and saved exclusions remain active.
+3. In a separate fresh profile install 1.2.0, select Preview and check for updates. Confirm the upgrade to 1.3.0. Check that the new process starts, the version changes in Settings and saved exclusions remain active.
 4. Test offline startup, cancellation, manual updates and opt-in updates on startup. Launching the portable copy should never silently overwrite its own file.
 5. Exit via the tray. Uninstall and verify that the application shortcut, executable and registration disappear. An unrelated marker file in the install directory should remain.
 
 ## Window, tray and accessibility
 
-1. Try to shrink the main window below 960 × 640. Check the minimum window and a tall window in both languages and both themes. Repeat at 100%, 125%, 150% and 200% when the display supports it.
+1. Try to shrink the main window below 960 × 880. Check the minimum window and a tall window in both languages and both themes. Repeat at 100%, 125%, 150% and 200% when the display supports it.
 2. Navigate with Tab, Space, Enter, Shift+F10, arrows and Escape. Check menu dismissal, modal focus, status text, screen reader labels and reduced motion. Check the selected duplicate shield against the other buttons on its row.
 3. Enable the tray, click its icon and move the taskbar between displays. Check that the widget stays inside the work area. With close to tray enabled, start the app again. It should restore the same window and retain the selection.
 4. Review CPU, busiest GPU engine, memory and disk data with the corresponding Windows tools. Missing sensors should be shown as unavailable. Test notifications with a threshold appropriate to the test device. Restore the original preference after the check.
@@ -33,6 +33,13 @@ Use a disposable local account in a resettable VM or on a test PC. Keep cloud fi
 5. Test a fixture program with a private install folder and a registry key. Check the default selection of verified program data. Confirm that saves, documents and changed objects are protected. Cancel its uninstaller, then repeat with a completed uninstall. Unrelated paths and changed registry entries should survive.
 6. Use only a test OneDrive account with a verified remote copy. Compare online-only, unsynced, pinned and synced local states. Check that releasing a synced copy preserves the remote object.
 7. Test a disposable startup shortcut, an ordinary app window and read-only services and an eligible test task. Check that WinGet updates require explicit version review. Use a disposable local model for any Ollama removal test.
+
+## Navigation and motion in 1.3.0 Preview
+
+1. Confirm all 12 buttons fit at the minimum size without a scrollbar. Verify a 60 CSS pixel pitch within each group. Resize vertically and switch between displays at different DPI settings. Try a 1366 × 768 desktop and a 1080p screen at 125% with the taskbar visible. The main view should fit the work area. The tray widget keeps its own dimensions.
+2. Start a scan. Visit another section until the scan finishes. Check that the selected section stays open and the scanning icon now offers results. Return to the scan and press Enter on a result. Return using the keyboard and verify focus lands on the originating panel.
+3. On disposable fixtures, test a successful cleanup, an interrupted scan and an item changed after selection. The progress indicator should become a check only after verified completion. Check the visible receipt and remaining selection.
+4. Toggle reduced motion in the system and in the app separately. Check a running scan, transitions in both directions, and completion feedback. Confirm with Narrator that each status belongs to the correct navigation button.
 
 ## Release-specific checks for 1.2.0 Preview
 
@@ -79,4 +86,4 @@ cargo test --locked --manifest-path src-tauri/Cargo.toml --release --test window
 
 1. Try left and right clicks with the icon both pinned and in the overflow area. Left-click once, wait for the first readings and verify the popup remains open. Check its position on each screen. Open a detail, press Escape twice and reopen it.
 2. With the widget open, right-click the icon. Only one native menu should remain. Choose **Show widget**, dismiss the widget by clicking elsewhere and try **Settings → Monitor and notifications → Show widget**. Opening the main app should dismiss the popup. Disabling the monitor should remove the icon.
-3. At 960 × 640, open Settings and search for **About** and **Feedback** separately. The About description should appear only for the first search. Verify the About heading, body, version and no-match result use the same inset as other settings. Repeat in Russian and with a larger window.
+3. At 960 × 880, open Settings and search for **About** and **Feedback** separately. The About description should appear only for the first search. Verify the About heading, body, version and no-match result use the same inset as other settings. Repeat in Russian and with a larger window.

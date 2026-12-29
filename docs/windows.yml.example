@@ -22,6 +22,7 @@ jobs:
       - run: npm ci
       - run: npm run build
       - run: npm run test:internal
+      - run: npm run test:jobs
       - name: Check Windows providers with isolated fixtures
         shell: pwsh
         run: |

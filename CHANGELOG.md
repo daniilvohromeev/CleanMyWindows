@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.3.0)
+
+- Follow a scan from any section. The active panel expands, the sidebar shows progress and successful actions receive a checkmark.
+- Open a result and return to the same panel with keyboard focus intact. The section icon travels with the panel. Reduced motion keeps all progress and task states visible.
+- Keep all 12 navigation buttons visible without scrolling. The default window is 1200 × 900. On smaller desktops the app scales its 960 × 880 minimum layout to the available work area.
+- Review confirmed cleanup totals and clear completed selections. Try the downloadable offline HTML demo on sample data or watch the 24-second video in both themes.
+
 ## [1.2.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.2.0)
 
 - Uninstall supported desktop apps and Microsoft Store packages inside CleanMyWindows. Review program files, settings, registry entries and shortcuts before confirming. Personal files and game saves require a separate choice for desktop apps.
