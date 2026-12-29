@@ -16,6 +16,7 @@ function names(): Record<Code, string> {
     plan: tr("План действий"),
     remnants: tr("Потеряшки"),
     build: tr("Кэш проекта"),
+    thumbnails: tr("Миниатюры Windows"),
     models: tr("Локальные модели"),
     disk: tr("Удаление с диска"),
     external: tr("Очистка внешнего диска"),

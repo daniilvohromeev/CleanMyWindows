@@ -116,6 +116,19 @@ try {
   }
   $care = & (Join-Path $Root 'upkeep.ps1') | ConvertFrom-Json
   Assert-CleanMyWindowsFixture ($care.search -eq 'Disabled' -and $care.tasks[0].last -gt 0 -and $null -eq $care.tasks[1].last -and $care.tasks[2].state -eq 'unknown') 'disabled indexer, maintenance schedule and unavailable procedure'
+  & {
+    $source=Get-Content -Raw (Join-Path $Root 'upkeep-run.ps1')
+    . ([scriptblock]::Create($source.Substring(0,$source.IndexOf('$id=([Console]'))))
+    $job=[pscustomobject]@{TaskName='ScheduledDefrag'; TaskPath='\Microsoft\Windows\Defrag\'; State='Ready'; Settings=@{Enabled=$true; AllowDemandStart=$true}}
+    $started=New-Object 'System.Collections.Generic.List[string]'
+    function Get-ScheduledTask {param($TaskPath,$TaskName) return $job}
+    function Start-ScheduledTask {param($InputObject) $started.Add($InputObject.TaskName)}
+    Assert-CleanMyWindowsFixture ((Start-CareTask 'drives') -eq 'queued' -and $started.Count -eq 1) 'only the known, ready disk task can run'
+    $job.State='Running'
+    Assert-CleanMyWindowsFixture ((Start-CareTask 'drives') -eq 'unavailable' -and (Start-CareTask 'cleanup') -eq 'unknown' -and $started.Count -eq 1) 'no duplicate starts or legacy disk cleanup'
+    $job.State='Ready'
+    Assert-CleanMyWindowsFixture ((Start-CareTask 'components') -eq 'unavailable' -and $started.Count -eq 1) 'task path and name rechecked'
+  }
   $hardware = & (Join-Path $Root 'hardware.ps1') | ConvertFrom-Json
   Assert-CleanMyWindowsFixture ($hardware.disks.Count -eq 1 -and $hardware.disks[0].wear -eq 0 -and $hardware.gpus[0] -eq 'Test GPU') 'drive wear of zero and graphics adapter'
   Assert-CleanMyWindowsFixture ($hardware.batteryHealth -eq 75 -and $hardware.temperatures.Count -eq 1 -and $hardware.temperatures[0].value -eq 47.6) 'battery and sensor validity'

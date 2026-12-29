@@ -2,7 +2,7 @@ import { HelpLink } from "./Help";
 import { useEffect, useRef, useState } from "react";
 import { call, date } from "./api";
 import { tr, locale } from "./i18n";
-import { ArrowUpRight, RefreshCw, Search } from "./Glyphs";
+import { RefreshCw, Search } from "./Glyphs";
 import { ScrollBox, Select } from "./Controls";
 import { BrowserLink } from "./BrowserLink";
 import { Sheet } from "./Safety";
@@ -47,12 +47,16 @@ type Entry = {
   kind: string;
 };
 type Network = {
+  id: string;
+  removable: boolean;
   name: string;
   adapter: string;
   connected: boolean | null;
   managed: boolean;
 };
 type Permission = {
+  id: string;
+  action?: "revoke" | "restore" | null;
   app: string;
   group: string;
   status: string;
@@ -110,21 +114,23 @@ async function differences(rows: Permission[], reset = false) {
 }
 export function PrivacyPanel({
   tab,
-  launch,
+  initial,
   record,
   notify,
 }: {
   tab: PrivacyTab;
-  launch: (page: string) => void;
+  initial: string;
   record: (title: string, detail: string) => void;
   notify: (msg: unknown) => void;
 }) {
   const [wifi, networks] = useState<WiFi>(),
     [list, show] = useState<Entry[]>([]),
     [permissionsData, load] = useState<Access>();
-  const [filter, pick] = useState(tab === "access" ? "camera" : "all");
+  const [filter, pick] = useState(tab === "access" ? initial : "all");
   const [query, search] = useState("");
   const [pending, ask] = useState<Entry>();
+  const [choice, review] = useState<Network | Permission>();
+  const [failure, fail] = useState("");
   const [working, lock] = useState(true),
     [error, warn] = useState("");
   const [watch, toggle] = useState(
@@ -134,7 +140,7 @@ export function PrivacyPanel({
     [seen, time] = useState<number>();
   const [limit, more] = useState(80);
   const seq = useRef(0);
-  async function read(observe = watch, reset = false) {
+  async function read(observe = watch, reset = false, fresh?: Access) {
     const ticket = ++seq.current;
     lock(true);
     warn("");
@@ -142,7 +148,7 @@ export function PrivacyPanel({
       if (tab === "recent") show(await call<Entry[]>("recent_list"));
       if (tab === "networks") networks(await call<WiFi>("wifi_profiles"));
       if (tab === "access") {
-        const data = await call<Access>("permissions_list");
+        const data = fresh ?? (await call<Access>("permissions_list"));
         if (ticket !== seq.current) return;
         load(data);
         time(Date.now());
@@ -160,24 +166,52 @@ export function PrivacyPanel({
       if (ticket === seq.current) lock(false);
     }
   }
-  const opened = useRef(false);
   useEffect(() => {
     void read();
-    const back = () => {
-      if (opened.current) {
-        opened.current = false;
-        void read();
-      }
-    };
-    window.addEventListener("focus", back);
     return () => {
       ++seq.current;
-      window.removeEventListener("focus", back);
     };
   }, [tab, watch]);
-  function manage(page: string) {
-    opened.current = true;
-    launch(page);
+  function confirm(row: Network | Permission) {
+    fail("");
+    review(row);
+  }
+  const actionName = (item: Network | Permission) =>
+    "adapter" in item
+      ? tr("Забыть сеть")
+      : item.action === "restore"
+        ? tr("Вернуть доступ")
+        : tr("Отозвать доступ");
+  async function apply() {
+    if (!choice || working) return;
+    lock(true);
+    fail("");
+    try {
+      if ("adapter" in choice) {
+        const data = await call<WiFi>("wifi_forget", { id: choice.id });
+        networks(data);
+        const detail = tr("Профиль Wi-Fi удалён");
+        record("Wi-Fi", detail);
+        notify(detail);
+      } else {
+        const next = await call<Access>("permission_change", {
+          id: choice.id,
+          action: choice.action,
+        });
+        await read(watch, false, next);
+        const detail =
+          choice.action === "revoke"
+            ? tr("Доступ отозван")
+            : tr("Доступ восстановлен");
+        record(permissions()[choice.group], detail);
+        notify(detail);
+      }
+      review(undefined);
+    } catch (e) {
+      fail(String(e));
+    } finally {
+      lock(false);
+    }
   }
   if (tab === "sites") return <BrowserLink />;
   const contains = (s: string) =>
@@ -256,15 +290,6 @@ export function PrivacyPanel({
         >
           <RefreshCw size={17} className={working ? "spin" : ""} />
         </button>
-        {tab !== "recent" && (
-          <button
-            className="soft"
-            onClick={() => manage(tab === "access" ? filter : "wifi")}
-          >
-            {tr("Управлять в Windows")}
-            <ArrowUpRight size={16} />
-          </button>
-        )}
       </div>
       {tab === "recent" && (
         <small className="assetHint">
@@ -275,16 +300,14 @@ export function PrivacyPanel({
       )}
       {tab === "networks" && (
         <small className="assetHint">
-          {tr(
-            "Показаны сохранённые профили Wi-Fi. Пароли не запрашиваются. Забыть сеть можно в Windows.",
-          )}
+          {tr("Можно забыть отключённые сети. Пароли не запрашиваем.")}
         </small>
       )}
       {tab === "access" && (
         <>
           <small className="assetHint">
             {tr(
-              "Здесь видны локальные настройки доступа. Общие правила Windows могут изменить результат. Для некоторых обычных приложений состояние неизвестно.",
+              "Здесь можно отозвать личное разрешение приложения. Для классических программ действует общая настройка.",
             )}
           </small>
           <div className="permissionChoice">
@@ -340,13 +363,15 @@ export function PrivacyPanel({
           <div className="empty">{tr("Нет данных")}</div>
         ) : tab === "networks" ? (
           <>
-            {profiles.slice(0, limit).map((w, i) => (
-              <div key={i} className="line">
+            {profiles.slice(0, limit).map((w) => (
+              <div key={w.id} className="line privacyEntry">
                 <span className="text">
                   <b>{w.name}</b>
-                  <small>{w.adapter}</small>
+                  <small className="factLine">
+                    <span>{w.adapter}</span>
+                    {w.managed && <span>{tr("Политика организации")}</span>}
+                  </small>
                 </span>
-                {w.managed && <small>{tr("Политика организации")}</small>}
                 <b>
                   {w.connected == null
                     ? tr("Нет данных")
@@ -354,6 +379,15 @@ export function PrivacyPanel({
                       ? tr("Подключено")
                       : tr("Сохранено")}
                 </b>
+                {w.removable && (
+                  <button
+                    className="soft"
+                    aria-label={actionName(w) + " " + w.name}
+                    onClick={() => confirm(w)}
+                  >
+                    {actionName(w)}
+                  </button>
+                )}
               </div>
             ))}
             {!profiles.length && (
@@ -387,7 +421,7 @@ export function PrivacyPanel({
         ) : (
           <>
             {rows.slice(0, limit).map((r, i) => (
-              <div className="line permissionRow" key={i}>
+              <div className="line permissionRow privacyEntry" key={i}>
                 <span className="text">
                   <b title={r.app}>
                     {r.desktop ? r.app.split("\\").at(-1) : r.app}
@@ -400,6 +434,15 @@ export function PrivacyPanel({
                   )}
                 </span>
                 <b>{states[r.status] ?? tr("Нет данных")}</b>
+                {r.action && (
+                  <button
+                    className="soft"
+                    aria-label={actionName(r) + " " + r.app}
+                    onClick={() => confirm(r)}
+                  >
+                    {actionName(r)}
+                  </button>
+                )}
               </div>
             ))}
             {!rows.length && (
@@ -418,6 +461,65 @@ export function PrivacyPanel({
           </button>
         )}
       </ScrollBox>
+      {choice && (
+        <Sheet
+          title={actionName(choice) + "?"}
+          close={() => review(undefined)}
+          busy={working}
+          actions={
+            <>
+              <button
+                className="soft"
+                disabled={working}
+                onClick={() => review(undefined)}
+              >
+                {failure ? tr("Закрыть") : tr("Отмена")}
+              </button>
+              {!failure && (
+                <button
+                  className="soft accent"
+                  disabled={working}
+                  onClick={apply}
+                >
+                  {actionName(choice)}
+                </button>
+              )}
+            </>
+          }
+        >
+          <div className="line">
+            <span className="text">
+              <b>{"adapter" in choice ? choice.name : choice.app}</b>
+              <small>
+                {"adapter" in choice ? choice.adapter : menu[choice.group]}
+              </small>
+            </span>
+          </div>
+          <p>
+            {"adapter" in choice
+              ? tr("При повторном подключении может понадобиться пароль.")
+              : choice.action === "revoke"
+                ? tr(
+                    "Изменим разрешение для этой учётной записи. Вернуть доступ здесь можно до выхода из CleanMyWindows.",
+                  )
+                : tr(
+                    "Вернём приложению прежнее разрешение для этой учётной записи.",
+                  )}
+          </p>
+          {!("adapter" in choice) && (
+            <small>
+              {tr(
+                "Чтобы изменение вступило в силу, может понадобиться перезапуск программы.",
+              )}
+            </small>
+          )}
+          {failure && (
+            <p role="alert" className="warn">
+              {failure}
+            </p>
+          )}
+        </Sheet>
+      )}
       {pending && (
         <Sheet
           title={tr("Убрать ярлык из недавних?")}

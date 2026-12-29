@@ -5,7 +5,7 @@ pub mod vendor;
 use crate::{
     catalog::{self, Application},
     now, ordinary,
-    protection::{local_path, Rules},
+    protection::Rules,
     removal::{self, Product},
     valid,
 };
@@ -51,7 +51,7 @@ pub fn current_use() -> Result<Vec<String>, String> {
         .collect())
 }
 
-pub fn open(id: &str, version: &str, launch: bool) -> Result<(), String> {
+pub fn folder(id: &str, version: &str) -> Result<PathBuf, String> {
     let apps = removal::inventory()?;
     let app = apps
         .iter()
@@ -61,30 +61,36 @@ pub fn open(id: &str, version: &str, launch: bool) -> Result<(), String> {
     if dir.parent().is_none() || !valid(&dir) || !dir.is_dir() {
         return Err(UNAVAILABLE.into());
     }
-    if launch {
-        let exe = app.launch_target().ok_or(UNAVAILABLE)?;
-        if removal::shared(&dir, app, &apps) || !app.block.is_empty() {
-            return Err(UNAVAILABLE.into());
-        }
-        #[cfg(windows)]
+    Ok(dir)
+}
+pub fn launch(id: &str, version: &str) -> Result<(), String> {
+    let apps = removal::inventory()?;
+    let app = apps
+        .iter()
+        .find(|p| p.id == id && p.version == version)
+        .ok_or(CHANGED)?;
+    let dir = app.registered_folder();
+    if dir.parent().is_none()
+        || !valid(&dir)
+        || !dir.is_dir()
+        || removal::shared(&dir, app, &apps)
+        || !app.block.is_empty()
+    {
+        return Err(UNAVAILABLE.into());
+    }
+    let exe = app.launch_target().ok_or(UNAVAILABLE)?;
+    #[cfg(windows)]
+    {
         std::process::Command::new(exe)
             .spawn()
             .map_err(|_| UNAVAILABLE)?;
-        #[cfg(not(windows))]
-        let _ = exe;
-    } else {
-        #[cfg(windows)]
-        std::process::Command::new(
-            PathBuf::from(std::env::var_os("SystemRoot").ok_or(UNAVAILABLE)?).join("explorer.exe"),
-        )
-        .arg(dir)
-        .spawn()
-        .map_err(|_| UNAVAILABLE)?;
+        Ok(())
     }
-    #[cfg(windows)]
-    return Ok(());
     #[cfg(not(windows))]
-    Err(UNAVAILABLE.into())
+    {
+        let _ = exe;
+        Err(UNAVAILABLE.into())
+    }
 }
 
 fn resolve_package<'a>(
@@ -109,11 +115,19 @@ fn resolve_package<'a>(
     }
     Ok(app)
 }
-pub fn remove_package(id: &str, version: &str, rules: &Rules) -> Result<(), String> {
+pub(crate) fn package(id: &str, version: &str) -> Result<Application, String> {
     let apps = catalog::packages().ok_or(MISSING)?;
-    let app = resolve_package(&apps, id, version)?;
-    if rules.product(id, &app.name) || (local_path(&app.path) && rules.intersects(&app.path)) {
-        return Err(crate::protection::LOCKED.into());
+    resolve_package(&apps, id, version).cloned()
+}
+pub(crate) fn remove_package(
+    id: &str,
+    version: &str,
+    full_name: &str,
+    source: &Path,
+) -> Result<(), String> {
+    let app = package(id, version)?;
+    if app.full_name != full_name || app.path != source {
+        return Err(CHANGED.into());
     }
     #[cfg(windows)]
     {

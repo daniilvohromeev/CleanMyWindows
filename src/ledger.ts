@@ -12,6 +12,7 @@ export const operations = [
   "plan",
   "remnants",
   "build",
+  "thumbnails",
   "models",
   "disk",
   "external",

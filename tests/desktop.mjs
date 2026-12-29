@@ -88,7 +88,7 @@ async function main() {
   await label.getByText("Invalid update package.").waitFor();
   await page.evaluate(() => (window.check = "available"));
   await label.getByRole("button", { name: "Check", exact: true }).click();
-  await label.getByText("Available version 1.1.2").waitFor();
+  await label.getByText("Available version 1.2.1").waitFor();
   assert.deepEqual(
     await page.evaluate(() =>
       window.commands
@@ -242,7 +242,42 @@ async function surface() {
   console.log("Release UI display command scope and Esc PASS");
   await page.close();
 }
+async function inAppManagement() {
+  const page = await openWindow(false);
+  await page.locator(".nav:has(.badge-apps)").click();
+  const button = (name) =>
+    page.getByRole("button", { name, exact: true }).first();
+  const sheet = page.locator("dialog.uninstall[open]");
+  await button("Delete Classic Player").click();
+  await sheet.locator(".warn").waitFor();
+  assert.equal(await sheet.locator("button.danger").count(), 0);
+  await page.keyboard.press("Escape");
+  await button("Delete Sample Editor").click();
+  await sheet.locator(".trace").first().waitFor();
+  assert.equal(await sheet.locator(".personalTraces input:checked").count(), 0);
+  assert.ok(await sheet.locator(".trace input").last().isChecked());
+  assert.doesNotMatch(await sheet.innerText(), /[а-яё]/i);
+  await button("Uninstall app").click();
+  await sheet.getByText("App uninstalled", { exact: true }).waitFor();
+  await button("Done").click();
+  const sent = await page.evaluate(() =>
+    window.commands.filter((c) => c.name === "uninstall"),
+  );
+  assert.deepEqual(sent, [
+    {
+      name: "uninstall",
+      args: { token: "checked-owned", ids: ["0:0", "1"], verify: false },
+    },
+  ]);
+  assert.deepEqual(await page.evaluate(() => window.commandErrors), []);
+  assert.equal(page.context().pages().length, 1);
+  console.log(
+    "Release UI in-app uninstall, protected saves, no external fallback PASS",
+  );
+  await page.close();
+}
 try {
+  await inAppManagement();
   await surface();
   await small();
   await main();

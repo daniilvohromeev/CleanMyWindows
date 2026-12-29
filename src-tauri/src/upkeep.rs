@@ -100,8 +100,73 @@ impl Snapshot {
             .collect()
     }
 }
+
+pub fn start(id: &str) -> Result<&'static str, String> {
+    match id {
+        "index" => reindex(),
+        "components" | "drives" => {
+            let input = serde_json::to_vec(&serde_json::json!({"id":id}))
+                .map_err(|_| crate::native::FAILED)?;
+            let response =
+                crate::native::query_input(include_str!("upkeep-run.ps1"), 30, Some(input))?;
+            match response["state"].as_str() {
+                Some("queued") => Ok("queued"),
+                Some("denied") => Ok("denied"),
+                _ => Ok("unavailable"),
+            }
+        }
+        _ => Err("Неизвестная команда".into()),
+    }
+}
+#[cfg(windows)]
+fn reindex() -> Result<&'static str, String> {
+    use windows::{
+        core::w,
+        Win32::System::{
+            Com::{CoCreateInstance, CLSCTX_ALL},
+            Search::{
+                CSearchManager, CatalogPausedReason, CatalogStatus, ISearchManager,
+                CATALOG_STATUS_IDLE,
+            },
+        },
+    };
+    crate::native::apartment(|| unsafe {
+        let manager: ISearchManager = CoCreateInstance(&CSearchManager, None, CLSCTX_ALL)?;
+        let catalog = manager.GetCatalog(w!("SystemIndex"))?;
+        let mut status = CatalogStatus::default();
+        let mut reason = CatalogPausedReason::default();
+        catalog.GetCatalogStatus(&mut status, &mut reason)?;
+        if status != CATALOG_STATUS_IDLE {
+            return Ok("busy");
+        }
+        Ok(if catalog.Reindex().is_ok() {
+            "queued"
+        } else {
+            "denied"
+        })
+    })
+}
+#[cfg(not(windows))]
+fn reindex() -> Result<&'static str, String> {
+    Err("Требуется Windows".into())
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn maintenance_never_runs_caller_tasks_or_disk_cleanup() {
+        for name in [
+            "cleanup",
+            "SilentCleanup",
+            "StartComponentCleanup",
+            r"\Microsoft\Windows\Defrag\ScheduledDefrag",
+            "drives *",
+            "",
+        ] {
+            assert!(super::start(name).is_err());
+        }
+    }
+
     use super::*;
     use std::fs;
     #[test]

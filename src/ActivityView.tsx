@@ -1,3 +1,4 @@
+import { pickReport } from "./Locations";
 import { useEffect, useState } from "react";
 import { ShieldCheck, Download, ChevronRight, Activity } from "./Glyphs";
 import { duration, tr, historyTitle, historyDetail } from "./i18n";
@@ -38,6 +39,8 @@ function Export({ json, close }: { json: string; close: () => void }) {
   async function store() {
     working(true);
     try {
+      const choice = await pickReport();
+      if (!choice) return;
       if (preview) {
         const url = URL.createObjectURL(
           new Blob([json], { type: "application/json" }),
@@ -47,7 +50,10 @@ function Export({ json, close }: { json: string; close: () => void }) {
         a.download = "CleanMyWindows.json";
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 2000);
-      } else if (!(await call<boolean>("save_report", { json }))) return;
+      } else if (
+        !(await call<boolean>("save_report", { json, token: choice.token }))
+      )
+        return;
       done(true);
     } catch (e) {
       warn(String(e));
@@ -134,6 +140,7 @@ export function ActivityReport({
     updates: tr("Обновления WinGet"),
     removal: tr("Удаление программы"),
     build: tr("Кэш проекта"),
+    thumbnails: tr("Миниатюры Windows"),
     models: tr("Локальные модели"),
     startup: tr("Автозагрузка"),
     task: tr("Задачи"),

@@ -17,23 +17,8 @@ pub async fn app_observe() -> Result<Vec<String>, String> {
     work(software::current_use).await
 }
 #[tauri::command]
-pub async fn app_open(id: String, version: String, launch: bool) -> Result<(), String> {
-    work(move || software::open(&id, &version, launch)).await
-}
-#[tauri::command]
-pub async fn vendor_update(app: AppHandle, id: String, version: String) -> Result<(), String> {
-    work(move || {
-        let state = app.state::<Store>();
-        let offered = state
-            .packages
-            .try_lock()
-            .map_err(|_| busy())?
-            .packages
-            .clone();
-        let rules = state.exclusions()?.for_scope("updates");
-        software::vendor::open(&id, &version, &rules, &offered)
-    })
-    .await
+pub async fn app_launch(id: String, version: String) -> Result<(), String> {
+    work(move || software::launch(&id, &version)).await
 }
 #[tauri::command]
 pub async fn app_measure_start(app: AppHandle) -> Result<String, String> {
@@ -59,28 +44,62 @@ pub async fn app_measure(
     .await
 }
 #[tauri::command]
-pub async fn package_remove(app: AppHandle, id: String, version: String) -> Result<(), String> {
-    work(move || {
-        let state = app.state::<Store>();
-        let _exclusive = state.products.try_lock().map_err(|_| busy())?;
-        let protection = state.exclusions()?;
-        software::remove_package(&id, &version, &protection.for_scope("apps"))?;
-        if let Ok(mut disk) = state.disk.try_lock() {
-            *disk = None;
-        }
-        Ok(())
-    })
-    .await
-}
-#[tauri::command]
 pub async fn app_plugins() -> Result<Vec<software::Plugin>, String> {
     work(software::plugins).await
 }
 #[tauri::command]
-pub async fn update_status() -> Result<serde_json::Value, String> {
-    work(|| diagnostics::query(include_str!("update-status.ps1"), 35)).await
+pub async fn update_status(app: AppHandle) -> Result<super::windows_update::Catalog, String> {
+    work(move || {
+        let state = app.state::<Store>();
+        let mut current = state.system_updates.try_lock().map_err(|_| busy())?;
+        *current = Default::default();
+        *current = super::windows_update::Catalog::check()?;
+        Ok(current.clone())
+    })
+    .await
 }
-
+#[tauri::command]
+pub async fn update_apply(
+    app: AppHandle,
+    token: String,
+    id: String,
+    accept: bool,
+) -> Result<&'static str, String> {
+    work(move || {
+        let state = app.state::<Store>();
+        let _exclusive = state.servicing.try_lock().map_err(|_| busy())?;
+        let mut current = state.system_updates.try_lock().map_err(|_| busy())?;
+        let result = current.install(&token, &id, accept)?;
+        current.updates.retain(|p| p.id != id);
+        Ok(result)
+    })
+    .await
+}
+#[tauri::command]
+pub async fn store_status(app: AppHandle) -> Result<super::winget::List, String> {
+    work(move || {
+        let state = app.state::<Store>();
+        let mut current = state.store_updates.try_lock().map_err(|_| busy())?;
+        *current = Default::default();
+        let rules = state.exclusions()?.for_scope("updates");
+        *current = super::winget::store_updates(&rules)?;
+        Ok(current.clone())
+    })
+    .await
+}
+#[tauri::command]
+pub async fn store_apply(app: AppHandle, token: String, id: String) -> Result<String, String> {
+    work(move || {
+        let state = app.state::<Store>();
+        let _exclusive = state.products.try_lock().map_err(|_| busy())?;
+        let mut current = state.store_updates.try_lock().map_err(|_| busy())?;
+        let protection = state.exclusions()?;
+        let result = current.install_store(&token, &id, &protection.for_scope("updates"))?;
+        current.packages.retain(|r| r.id != id);
+        Ok(result)
+    })
+    .await
+}
 #[tauri::command]
 pub async fn package_details(
     app: AppHandle,

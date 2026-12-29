@@ -1,3 +1,4 @@
+import { showLocation, pickFolder } from "./Locations";
 import { HelpLink } from "./Help";
 import { useContext, useEffect, useState } from "react";
 import { ScrollBox, Select } from "./Controls";
@@ -43,7 +44,7 @@ export function assetNames(): Record<string, string> {
 }
 const hints = (): Record<string, string> => ({
   thumbnails: tr(
-    "Файлы миниатюр контролирует Проводник. Освободить их можно через временные файлы в параметрах хранилища Windows.",
+    "Миниатюры появятся снова при просмотре папок. Занятые файлы пропустим.",
   ),
   settings: tr(
     "Проверяем JSON и настройки редакторов с комментариями. Содержимое файлов не сохраняется.",
@@ -52,7 +53,7 @@ const hints = (): Record<string, string> => ({
     "Редакции из локальной истории редакторов. Восстановление доступно в редакторе. Эти копии не участвуют в поиске дубликатов.",
   ),
   backups: tr(
-    "Последняя завершённая копия определяется для каждого устройства отдельно. Откройте «Устройства Apple» и выберите «Управлять резервными копиями».",
+    "Для каждого устройства отмечена последняя полная копия. Резервные копии защищены от очистки.",
   ),
   mail: tr(
     "Вложения сгруппированы по временной папке Outlook. Она не доказывает принадлежность к ящику. Копии защищены от удаления, почтовые базы не открываются.",
@@ -78,7 +79,7 @@ function statuses(): Record<string, string> {
     valid: tr("Структура распознана"),
     damaged: tr("Синтаксическая ошибка JSON"),
     foreign: tr("Неизвестный формат"),
-    thumbnails: tr("Управляет Windows"),
+    thumbnails: tr("Кэш миниатюр"),
     build: tr("Промежуточный файл"),
     mail: tr("Только локальная копия"),
   };
@@ -148,7 +149,7 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
   }, [group]);
   async function browse() {
     try {
-      const s = await call<Source | null>("pick_folder");
+      const s = await pickFolder();
       if (s) {
         selectProject(s);
         await scan(s);
@@ -166,14 +167,16 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
   );
+  const canRemove = group === "thumbnails" || group === "build";
   const chosen = shown.filter((f) => !f.locked && selected.has(f.id));
   async function remove() {
-    if (!chosen.length || busy) return;
+    if (!canRemove || !chosen.length || busy) return;
     work(true);
     lock(true);
     const started = performance.now();
     try {
-      const result = await call<Outcome>("clean_build", {
+      const result = await call<Outcome>("clean_assets", {
+        kind: group,
         ids: chosen.map((f) => f.id),
       });
       const success = new Set(result.success);
@@ -182,13 +185,13 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
         size(bytes(chosen.filter((r) => success.has(r.id)))),
         tr("Пропущено ") + result.failed,
       ].join(", ");
-      done(assetNames().build, detail, result.volumes, {
-        code: "build",
+      done(assetNames()[group], detail, result.volumes, {
+        code: group,
         elapsed: performance.now() - started,
         bytes: bytes(chosen.filter((r) => success.has(r.id))),
         files: success.size,
         rows: chosen.map((f) => ({
-          kind: "build",
+          kind: group,
           bytes: f.bytes,
           status: success.has(f.id)
             ? "ok"
@@ -317,7 +320,7 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
                 </h3>
               )}
             <div className="line bulkRow">
-              {group === "build" && (
+              {canRemove && (
                 <input
                   type="checkbox"
                   aria-label={f.path}
@@ -336,11 +339,13 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
                   {group === "settings" ? f.owner : f.name || f.path}
                 </b>
                 <small>
-                  {group === "build" && f.locked
-                    ? tr("Завершите сборку и проверьте доступ")
-                    : group === "backups" && f.status === "latest"
-                      ? tr("Последняя успешная копия")
-                      : states[f.status]}
+                  {group === "thumbnails" && f.locked
+                    ? tr("Файл занят или защищён")
+                    : group === "build" && f.locked
+                      ? tr("Завершите сборку и проверьте доступ")
+                      : group === "backups" && f.status === "latest"
+                        ? tr("Последняя успешная копия")
+                        : states[f.status]}
                 </small>
                 {group !== "versions" && <small title={f.path}>{f.path}</small>}
               </span>
@@ -362,7 +367,7 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
                   title={tr("Открыть папку")}
                   aria-label={tr("Открыть папку") + " " + f.name}
                   onClick={() =>
-                    call("asset_folder", { id: f.id, kind: group }).catch(
+                    showLocation({ kind: "asset", id: f.id, group }).catch(
                       notify,
                     )
                   }
@@ -395,17 +400,7 @@ export function AssetReview({ tool, lock, done, notify }: ToolProps) {
           {assetNames()[group]} <span className="readout">{shown.length}</span>
         </b>
         {group !== "profiles" && <b>{size(bytes(shown))}</b>}
-        {group === "thumbnails" && (
-          <button
-            className="soft"
-            onClick={() =>
-              call("launch", { target: "temporary" }).catch(notify)
-            }
-          >
-            {tr("Параметры хранилища")}
-          </button>
-        )}
-        {group === "build" && (
+        {canRemove && (
           <button
             className="soft danger"
             disabled={!chosen.length || busy}
@@ -494,9 +489,11 @@ function ConfigDetail({ item, close }: { item: Asset; close: () => void }) {
             className="soft"
             disabled={!details}
             onClick={() =>
-              call("asset_folder", { kind: "settings", id: item.id }).catch(
-                (e) => warn(String(e)),
-              )
+              showLocation({
+                kind: "asset",
+                id: item.id,
+                group: "settings",
+              }).catch((e) => warn(String(e)))
             }
           >
             <FolderOpen size={16} />
@@ -535,7 +532,7 @@ function ConfigDetail({ item, close }: { item: Asset; close: () => void }) {
               {details.versions.length ? (
                 <p>
                   {tr(
-                    "Откройте settings.json и панель Timeline в редакторе. Сравните версии по датам и выберите нужную для восстановления.",
+                    "Здесь показаны версии settings.json из истории Timeline. Текущий файл не изменится.",
                   )}
                 </p>
               ) : (

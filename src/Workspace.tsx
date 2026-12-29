@@ -1,3 +1,4 @@
+import { pickFolder, showLocation } from "./Locations";
 import { HelpLink } from "./Help";
 import { HistoryPrefs, storeSnapshot } from "./Growth";
 import { SourcePicker, type Source } from "./Storage";
@@ -266,7 +267,9 @@ export function DiskView({
           call<DiskPage>("disk_page", { token: page.token, id, query, offset })
         }
         reveal={(row) =>
-          call("disk_show", { token: page.token, id: row.id }).catch(notify)
+          showLocation({ kind: "disk", token: page.token, id: row.id }).catch(
+            notify,
+          )
         }
         onDeleted={(result) => {
           result.root.checkedAt = page.checkedAt;
@@ -333,7 +336,7 @@ export function Remnants({
   const [diagnosis, describe] = useState<{ path: string; reason: string }>();
   async function why() {
     try {
-      const folder = await call<Source | null>("pick_folder");
+      const folder = await pickFolder();
       if (!folder || !data) return;
       const path = folder.root;
       const k = canonical(path) + "\\";

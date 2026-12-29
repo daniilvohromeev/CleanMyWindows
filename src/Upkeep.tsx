@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { call, date, size, type Info, type Report } from "./api";
 import type { Operation } from "./activity";
 import { tr, historyTitle } from "./i18n";
-import { RefreshCw, ArrowUpRight } from "./Glyphs";
+import { RefreshCw } from "./Glyphs";
 import { Sheet } from "./Safety";
 import { ScrollBox } from "./Controls";
 import { candidates } from "./plan";
@@ -52,19 +52,23 @@ export function Upkeep({
   sys,
   report,
   open,
-  launch,
+  lock,
+  done,
 }: {
   history: Operation[];
   sys?: Info;
   report?: Report;
   open: (key: string) => void;
-  launch: (target: string) => void;
+  lock: (busy: boolean) => void;
+  done: (name: string, message: string) => void;
 }) {
   const [status, set] = useState<Status>(),
     [storage, estimate] = useState<Savings>(),
     [pending, wait] = useState(false),
     [error, warn] = useState(""),
-    [indexing, explain] = useState(false),
+    [action, ask] = useState(""),
+    [running, setRunning] = useState(false),
+    [result, message] = useState(""),
     [deferred, later] = useState(readTimers),
     [delays, show] = useState(false);
   const ticket = useRef(0);
@@ -159,12 +163,53 @@ export function Upkeep({
   const postponed = plans.filter((item) => deferred[item.id] > Date.now());
   const today = plans.filter((item) => !postponed.includes(item));
   const labels: Record<string, string> = {
+    index: tr("Перестройка индекса"),
     drives: tr("Оптимизация дисков"),
     components: tr("Очистка компонентов Windows"),
     cleanup: tr("Очистка диска"),
     clean: tr("Временные файлы"),
     privacy: tr("Кэш браузеров"),
   };
+  const descriptions: Record<string, string> = {
+    drives: tr(
+      "Запустим оптимизацию дисков по текущим правилам Windows. Задача продолжит работу в фоне.",
+    ),
+    components: tr(
+      "Windows удалит устаревшие версии системных компонентов. Это может занять до часа.",
+    ),
+    index: tr(
+      "Поиск заново проверит файлы. На время проверки может вырасти нагрузка на диск и процессор.",
+    ),
+  };
+  async function run() {
+    if (!action || running) return;
+    setRunning(true);
+    lock(true);
+    try {
+      const state = await call<string>("upkeep_start", { id: action });
+      if (state === "queued") {
+        done(labels[action], tr("Запрос принят. Задача выполняется в фоне."));
+        ask("");
+        await check();
+      } else
+        message(
+          state === "busy"
+            ? tr("Поиск уже обновляет индекс. Повторите позже.")
+            : state === "denied"
+              ? tr("Недостаточно прав для запуска задачи.")
+              : tr("Задача сейчас недоступна. Обновите список."),
+        );
+    } catch (e) {
+      message(String(e));
+    } finally {
+      setRunning(false);
+      lock(false);
+    }
+  }
+  function review(id: string) {
+    message("");
+    ask(id);
+  }
   const search = status?.search ?? "unknown";
   const count = Object.values(storage?.groups ?? {}).reduce(
     (sum, g) => sum + Object.values(g).reduce((n, b) => n + b, 0),
@@ -309,17 +354,18 @@ export function Upkeep({
                   : tr("Нет сведений о запуске")}
               </small>
             </span>
-            {job.id !== "components" && job.state !== "unknown" && (
+            {job.id === "cleanup" ? (
+              <button className="soft" onClick={() => open("clean")}>
+                {tr("К очистке")}
+              </button>
+            ) : (
               <button
-                className="link"
-                onClick={() =>
-                  launch(job.id === "drives" ? "optimize" : "storage")
-                }
+                className="soft"
+                disabled={pending || running || job.state !== "Ready"}
+                onClick={() => review(job.id)}
+                aria-label={tr("Запустить") + " " + labels[job.id]}
               >
-                {job.id === "drives"
-                  ? tr("Открыть в Windows")
-                  : tr("Память Windows")}
-                <ArrowUpRight size={16} />
+                {tr("Запустить")}
               </button>
             )}
           </div>
@@ -334,8 +380,12 @@ export function Upkeep({
             </small>
           </span>
           {search === "Running" && (
-            <button className="soft" onClick={() => explain(true)}>
-              {tr("Как перестроить индекс")}
+            <button
+              className="soft"
+              onClick={() => review("index")}
+              disabled={pending || running}
+            >
+              {tr("Перестроить индекс")}
             </button>
           )}
         </div>
@@ -345,38 +395,32 @@ export function Upkeep({
           )}
         </p>
       </ScrollBox>
-      {indexing && (
+      {action && (
         <Sheet
-          title={tr("Перестройка индекса")}
-          close={() => explain(false)}
+          title={labels[action]}
+          close={() => ask("")}
+          busy={running}
           actions={
             <>
-              <button className="soft" onClick={() => explain(false)}>
+              <button
+                className="soft"
+                onClick={() => ask("")}
+                disabled={running}
+              >
                 {tr("Отмена")}
               </button>
-              <button
-                className="soft accent"
-                onClick={() => {
-                  explain(false);
-                  launch("indexing");
-                }}
-              >
-                {tr("Открыть параметры индексации")}
-                <ArrowUpRight size={16} />
+              <button className="soft accent" onClick={run} disabled={running}>
+                {running ? tr("Запускаем…") : tr("Запустить")}
               </button>
             </>
           }
         >
-          <p>
-            {tr(
-              "Откройте «Дополнительно» в параметрах индексации Windows. Выберите «Перестроить», только если поиск перестал находить нужные файлы.",
-            )}
-          </p>
-          <p>
-            {tr(
-              "Во время перестройки может возрасти нагрузка на диск и процессор. Результаты поиска временно будут неполными.",
-            )}
-          </p>
+          <p>{descriptions[action]}</p>
+          {result && (
+            <p role="alert" className="warn">
+              {result}
+            </p>
+          )}
         </Sheet>
       )}
     </>

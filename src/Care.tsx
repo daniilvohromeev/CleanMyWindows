@@ -257,7 +257,7 @@ export function CarePlan({
       if (dns && chosen.has("speed")) {
         setProgress(tr("Кэш DNS"));
         try {
-          await call("launch", { target: "dns" });
+          await call("flush_dns");
           tasks++;
           step("dns", "ok");
           flush(false);
@@ -392,7 +392,7 @@ export function CarePlan({
         <div className="planProgress">
           <LoaderCircle className="spin" />
           <b>{progress}</b>
-          <p>{tr("Если открылся установщик, проверьте его окно.")}</p>
+          <p>{tr("Оставьте приложение открытым до завершения.")}</p>
         </div>
       ) : phase === "result" ? (
         <>
@@ -597,7 +597,7 @@ export function CarePlan({
               {jobs.length > 0 && (
                 <p>
                   {tr(
-                    "WinGet откроет установщики по очереди. Сохраните работу перед продолжением.",
+                    "Программы обновятся по очереди. Сохраните работу перед продолжением.",
                   )}
                 </p>
               )}

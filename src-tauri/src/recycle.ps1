@@ -1,5 +1,5 @@
 # Enumerate the current user's shell namespace. Match the complete shell
-# identity again before using the canonical Delete verb on a selected item.
+# identity before returning a selected item to the native file operation.
 $ErrorActionPreference = 'Stop'
 [Console]::InputEncoding = [System.Text.UTF8Encoding]::new($false)
 [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
@@ -24,7 +24,6 @@ foreach ($candidate in $request.selected) {
 }
 $rows = [Collections.Generic.List[object]]::new()
 $skipped=0
-$attempted = [Collections.Generic.List[string]]::new()
 foreach ($item in @($bin.Items())) {
     try {
         $row = Read-DeletedItem $item
@@ -36,14 +35,7 @@ foreach ($item in @($bin.Items())) {
         }
         $old = $targets[$row.location]
         if (!$old -or $old.name -cne $row.name -or $old.source -cne $row.source -or $old.removed -ne $row.removed -or $old.bytes -ne $row.bytes -or $old.folder -ne $row.folder) {continue}
-        $item.InvokeVerb('delete')
-        $attempted.Add($row.location)
+        $rows.Add($row)
     } catch { $skipped++ }
 }
-if ($targets.Count) {
-    # Never infer success from dispatch alone. Re-read the shell namespace.
-    $remaining=@{}
-    foreach ($item in @($bin.Items())) {$remaining[[string]$item.Path]=$true}
-    $ok=@($attempted | Where-Object { !$remaining.ContainsKey($_) -and !(Test-Path -LiteralPath $_) })
-} else { $ok=@() }
-ConvertTo-Json -InputObject @{rows=$rows.ToArray();skipped=$skipped;success=$ok} -Depth 4 -Compress
+ConvertTo-Json -InputObject @{rows=$rows.ToArray();skipped=$skipped} -Depth 4 -Compress

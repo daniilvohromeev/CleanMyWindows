@@ -3,8 +3,7 @@
 .appInspect,
 .appPublisher,
 .appFooter,
-.appShield,
-.osInfo summary {
+.appShield {
   display: flex;
   align-items: center;
   gap: 12px;
@@ -50,12 +49,10 @@
   min-width: 0;
 }
 .appPublisher,
-.appFooter,
-.osInfo {
+.appFooter {
   justify-content: space-between;
 }
-.appPublisher,
-.osInfo {
+.appPublisher {
   padding: 10px var(--inset);
   background: var(--control);
 }
@@ -73,12 +70,32 @@
 .installSize {
   margin-block: 14px;
 }
-.osInfo summary {
-  cursor: pointer;
-  list-style: none;
+.line.componentUpdate .text b,
+.line.componentUpdate .text small {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
-.osInfo:not([open]) summary svg {
-  transform: rotate(-90deg);
+.updateFilter {
+  padding: 10px var(--inset);
+}
+.updateFilter .search {
+  margin-left: 0;
+  flex: 1;
+}
+.updateFilter input {
+  flex: 1;
+  min-width: 0;
+}
+.updateTerms {
+  max-height: 22vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.55;
+  padding: 12px var(--inset);
+  background: var(--control);
+  border-radius: var(--radius, 10px);
 }
 @media (max-width: 1030px) {
   .appFilters {

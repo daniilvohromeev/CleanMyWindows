@@ -49,14 +49,8 @@ pub async fn pc_ready() -> Result<Value, String> {
         let ps=std::env::var_os("SystemRoot").map(std::path::PathBuf::from).is_some_and(|dir|dir.join("System32/WindowsPowerShell/v1.0/powershell.exe").is_file());
         let manager=dirs::data_local_dir().is_some_and(|d|d.join("Microsoft/WindowsApps/winget.exe").try_exists().unwrap_or(false));
         let personal=[dirs::download_dir(),dirs::document_dir(),dirs::desktop_dir(),dirs::audio_dir(),dirs::picture_dir(),dirs::video_dir()].into_iter().flatten().filter(|p|cleanmywindows::protection::local_path(p)&&p.is_dir()).count();
-        json!({"powershell":ps,"winget":manager,"cleanmgr":shell::cleanup_tool().is_some(),"onedrive":cloud::accounts::list().iter().any(|a|a.provider=="OneDrive"&&a.available),"personal":personal,"notifications":shell::notifications()})
+        json!({"powershell":ps,"winget":manager,"onedrive":cloud::accounts::list().iter().any(|a|a.provider=="OneDrive"&&a.available),"personal":personal,"notifications":shell::notifications()})
     }).await.map_err(|e|e.to_string())
-}
-#[tauri::command]
-pub async fn system_cleanup() -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(shell::system_cleanup)
-        .await
-        .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 pub fn feedback_sound(failed: bool) {

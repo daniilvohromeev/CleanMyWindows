@@ -9,11 +9,14 @@ use std::{
     path::{Path, PathBuf},
 };
 use walkdir::WalkDir;
+mod quiet;
 mod receipt;
 pub(crate) fn file_identity(path: &Path) -> Option<(u64, u64)> {
     receipt::identity(path)
 }
 
+#[cfg(all(test, windows))]
+mod msi_test;
 #[cfg(windows)]
 mod platform;
 #[cfg(not(windows))]
@@ -31,14 +34,14 @@ mod platform {
         _: &mut Vec<Withheld>,
     ) {
     }
-    pub fn launch(_: &Product) -> Result<bool, String> {
-        Err("Требуется Windows".into())
-    }
     pub fn removed(_: &Product) -> Result<bool, String> {
         Ok(false)
     }
     pub fn state(_: &Binding) -> Option<&'static str> {
         None
+    }
+    pub fn orphaned_approval(_: &Binding) -> bool {
+        false
     }
     pub fn unlink(_: &Binding) -> bool {
         false
@@ -61,7 +64,13 @@ pub struct Product {
     #[serde(skip)]
     command: String,
     #[serde(skip)]
+    quiet: String,
+    #[serde(skip)]
+    bundle: PathBuf,
+    #[serde(skip)]
     msi: Option<String>,
+    #[serde(skip)]
+    package: Option<(String, PathBuf)>,
     #[serde(skip)]
     location: String,
     #[serde(skip)]
@@ -194,6 +203,8 @@ impl Withheld {
 }
 #[derive(Serialize)]
 pub struct Preview {
+    method: Option<&'static str>,
+    machine: bool,
     withheld: Vec<Withheld>,
     token: String,
     groups: Vec<Group>,
@@ -203,6 +214,7 @@ pub struct Preview {
 pub struct ResultInfo {
     lines: Vec<receipt::ResultLine>,
     pub pending: bool,
+    pub restart: bool,
     removed: usize,
     remaining: Vec<String>,
     skipped: usize,
@@ -214,6 +226,8 @@ pub struct Plan {
     traces: Vec<Trace>,
     skipped: usize,
     started: bool,
+    method: Option<quiet::Method>,
+    restart: bool,
     approved: HashSet<String>,
 }
 
@@ -232,6 +246,23 @@ fn safe_name(s: &str) -> bool {
             v.as_str(),
             "windows"
                 | "microsoft"
+                | "windows nt"
+                | "windowsapps"
+                | "windows kits"
+                | "windows defender"
+                | "windows security"
+                | "microsoft shared"
+                | "microsoft office"
+                | "office"
+                | "directx"
+                | "explorer"
+                | "registeredapplications"
+                | "app paths"
+                | "programdata"
+                | "steamapps"
+                | "saved games"
+                | "my games"
+                | "games"
                 | "google"
                 | "adobe"
                 | "apple"
@@ -314,6 +345,12 @@ fn names(app: &Product) -> Vec<String> {
             break;
         }
     }
+    if app.publisher == "Mozilla"
+        && (n.starts_with("Mozilla Firefox (x64 ") || n.starts_with("Mozilla Firefox (x86 "))
+        && n.ends_with(')')
+    {
+        n = "Mozilla Firefox";
+    }
     let mut names = vec![n.to_string()];
     if let Some(v) = publisher(app) {
         if let Some(t) = n.strip_prefix(&format!("{v} ")) {
@@ -345,6 +382,12 @@ pub(crate) fn roots_for(app: &Product) -> Vec<(String, PathBuf)> {
             "Меню «Пуск»",
             p.join("Microsoft/Windows/Start Menu/Programs"),
         ))
+    }
+    if let Some(home) = dirs::home_dir() {
+        bases.push(("Сохранения игр", home.join("Saved Games")));
+    }
+    if let Some(docs) = dirs::document_dir() {
+        bases.push(("Сохранения игр", docs.join("My Games")));
     }
     for env in ["ProgramFiles", "ProgramFiles(x86)", "ProgramData"] {
         if let Some(base) = std::env::var_os(env).map(PathBuf::from) {
@@ -442,10 +485,9 @@ pub(crate) fn shared(path: &Path, app: &Product, others: &[Product]) -> bool {
                 || names(other)
                     .iter()
                     .any(|s| names(app).iter().any(|v| eq(s, v)))
-                || path
-                    .file_name()
-                    .and_then(|v| v.to_str())
-                    .is_some_and(|s| eq(s, &other.publisher)))
+                || path.file_name().and_then(|v| v.to_str()).is_some_and(|s| {
+                    eq(s, &other.publisher) || publisher(other).is_some_and(|v| eq(s, v))
+                }))
     })
 }
 fn snapshot(kind: String, path: PathBuf, left: &mut usize, skipped: &mut usize) -> Option<Trace> {
@@ -504,6 +546,99 @@ fn snapshot(kind: String, path: PathBuf, left: &mut usize, skipped: &mut usize) 
         details: vec![],
     })
 }
+
+fn crash_name(name: &str, exe: &str) -> bool {
+    let name = name.to_lowercase();
+    let exe = exe.to_lowercase();
+    name.strip_prefix(&exe)
+        .and_then(|v| v.strip_prefix('.'))
+        .and_then(|v| v.strip_suffix(".dmp"))
+        .is_some_and(|id| {
+            !id.is_empty()
+                && id.bytes().all(|c| c.is_ascii_digit())
+                && id.parse::<u32>().is_ok_and(|pid| pid > 0)
+        })
+}
+/// Match only product-named, unique registered images and WER's exact
+/// image/PID filename. The shared CrashDumps directory is never a target.
+fn crashes(
+    app: &Product,
+    others: &[Product],
+    left: &mut usize,
+    skipped: &mut usize,
+) -> Option<Trace> {
+    let exe = app.start.file_name()?.to_str()?;
+    let stem = app.start.file_stem()?.to_str()?;
+    if !exe.to_ascii_lowercase().ends_with(".exe")
+        || stem.len() < 5
+        || !safe_name(stem)
+        || !names(app).iter().any(|n| eq(n, stem))
+        || !crate::protection::local_path(&app.start)
+        || others.iter().any(|p| {
+            p.id != app.id
+                && p.start
+                    .file_name()
+                    .is_some_and(|name| name.eq_ignore_ascii_case(exe))
+        })
+        || !roots_for(app).iter().any(|(kind, base)| {
+            matches!(kind.as_str(), "Локальные данные" | "Установка") && app.start.starts_with(base)
+        })
+        || (others.iter().any(|p| p.id == app.id) && (!valid(&app.start) || !app.start.is_file()))
+    {
+        return None;
+    }
+    let path = dirs::data_local_dir()?.join("CrashDumps");
+    if !valid(&path) {
+        return None;
+    }
+    let mut entries = vec![];
+    for item in std::fs::read_dir(&path).ok()?.flatten() {
+        if !item
+            .file_name()
+            .to_str()
+            .is_some_and(|name| crash_name(name, exe))
+        {
+            continue;
+        }
+        if *left == 0 {
+            *skipped += 1;
+            break;
+        }
+        let file = item.path();
+        let Some((meta, key, modified)) = item
+            .metadata()
+            .ok()
+            .and_then(|m| Some((m.clone(), file_identity(&file)?, stamp(&m)?)))
+        else {
+            *skipped += 1;
+            continue;
+        };
+        if !meta.is_file()
+            || !ordinary(&meta)
+            || !valid(&file)
+            || crate::volumes::allocated(&file) == Some(0)
+        {
+            *skipped += 1;
+            continue;
+        }
+        *left -= 1;
+        entries.push(Entry {
+            path: file,
+            modified,
+            identity: Some(key),
+            size: meta.len(),
+            dir: false,
+        });
+    }
+    entries.sort_by(|a, b| a.path.cmp(&b.path));
+    (!entries.is_empty()).then_some(Trace {
+        kind: "Дампы программы".into(),
+        path,
+        entries,
+        registry: None,
+        details: vec![],
+    })
+}
 fn discover(app: &Product, others: &[Product]) -> (Vec<Trace>, usize, Vec<Withheld>) {
     let mut withheld = Vec::new();
     let mut skipped = 0;
@@ -545,6 +680,9 @@ fn discover(app: &Product, others: &[Product]) -> (Vec<Trace>, usize, Vec<Withhe
         .iter()
         .any(|p| p.id != app.id && names(p).iter().any(|n| names(app).iter().any(|v| eq(v, n))))
     {
+        if let Some(trace) = crashes(app, others, &mut left, &mut skipped) {
+            traces.push(trace);
+        }
         let before = skipped;
         let known = withheld.len();
         platform::registry(app, others, &mut traces, &mut skipped, &mut withheld);
@@ -558,6 +696,69 @@ fn discover(app: &Product, others: &[Product]) -> (Vec<Trace>, usize, Vec<Withhe
     withheld.truncate(300);
     (traces, skipped, withheld)
 }
+fn family_folder(family: &str, local: &Path) -> Option<PathBuf> {
+    let (name, suffix) = family.rsplit_once('_')?;
+    if suffix.len() != 13
+        || !suffix.bytes().all(|b| b.is_ascii_alphanumeric())
+        || name.len() < 3
+        || name.len() > 50
+        || name.starts_with('.')
+        || name.ends_with('.')
+        || !name
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b".-".contains(&b))
+    {
+        return None;
+    }
+    Some(local.join("Packages").join(family))
+}
+fn package_files(root: &Path) -> (Vec<Trace>, usize) {
+    let mut skipped = 0;
+    let mut left = LIMIT;
+    let trace = if matches!(root.try_exists(), Ok(false)) {
+        None
+    } else {
+        snapshot(
+            "Данные пакета".into(),
+            root.to_owned(),
+            &mut left,
+            &mut skipped,
+        )
+    };
+    (trace.into_iter().collect(), skipped)
+}
+pub fn prepare_package(id: &str, version: &str) -> Result<Plan, String> {
+    let item = crate::software::package(id, version)?;
+    let dir = family_folder(id, &dirs::data_local_dir().ok_or("Профиль недоступен")?)
+        .ok_or("Пакет недоступен")?;
+    let (traces, skipped) = package_files(&dir);
+    let withheld = if skipped > 0 {
+        vec![Withheld::new("partial", dir.clone())]
+    } else {
+        vec![]
+    };
+    Ok(Plan {
+        token: now().to_string(),
+        app: Product {
+            id: id.to_owned(),
+            name: item.name,
+            publisher: item.publisher,
+            version: item.version,
+            install: item.path,
+            package: Some((item.full_name, dir)),
+            user: true,
+            ..Default::default()
+        },
+        method: None,
+        restart: false,
+        started: false,
+        traces,
+        approved: HashSet::new(),
+        skipped,
+        withheld,
+    })
+}
+
 pub fn prepare(id: &str) -> Result<Plan, String> {
     let apps = inventory()?;
     let app = apps
@@ -572,6 +773,8 @@ pub fn prepare(id: &str) -> Result<Plan, String> {
     Ok(Plan {
         withheld,
         token: now().to_string(),
+        method: quiet::resolve(&app),
+        restart: false,
         app,
         traces,
         skipped,
@@ -659,6 +862,11 @@ impl Plan {
     }
     pub fn check(&self, rules: &crate::protection::Rules) -> Result<(), String> {
         if rules.product(&self.app.id, &self.app.name)
+            || self
+                .app
+                .package
+                .as_ref()
+                .is_some_and(|(_, path)| rules.intersects(path))
             || (self.app.install.is_absolute() && rules.intersects(&self.app.install))
             || self
                 .traces
@@ -671,6 +879,13 @@ impl Plan {
     }
     pub fn preview(&self) -> Preview {
         Preview {
+            method: self
+                .app
+                .package
+                .as_ref()
+                .map(|_| "MSIX")
+                .or_else(|| self.method.as_ref().map(|m| m.name)),
+            machine: self.method.as_ref().is_some_and(|m| m.machine),
             withheld: self.withheld.clone(),
             token: self.token.clone(),
             skipped: self.skipped,
@@ -687,18 +902,45 @@ impl Plan {
             if self.started || !self.valid_selection(&ids) {
                 return Err("Обновите список связанных данных".into());
             }
+            if let Some((full, root)) = &self.app.package {
+                // Windows removes package data as a unit. A partial selection
+                // would promise preservation the package manager cannot offer.
+                if ids.len() != self.traces.len()
+                    || !(0..self.traces.len()).all(|i| ids.contains(&i.to_string()))
+                {
+                    return Err("Обновите список связанных данных".into());
+                }
+                crate::software::remove_package(
+                    &self.app.id,
+                    &self.app.version,
+                    full,
+                    &self.app.install,
+                )?;
+                self.started = true;
+                self.approved = ids;
+                let (current, skipped) = package_files(root);
+                let mut result = self.reconcile(&current, &[]);
+                let (left, missed) = package_files(root);
+                result.remaining = left.iter().map(|t| t.path.display().to_string()).collect();
+                result.skipped = self.skipped.max(skipped).max(missed);
+                return Ok(result);
+            }
             let before = inventory()?;
             if !before.contains(&self.app) {
                 return Err("Запись приложения изменилась. Обновите список.".into());
             }
+            let method = self.method.as_ref().ok_or(quiet::UNSUPPORTED)?;
             self.approved = ids;
-            let completed = platform::launch(&self.app)?;
+            self.restart = quiet::launch(&self.app, method)?;
             self.started = true;
-            if !completed {
-                return Ok(ResultInfo {
-                    pending: true,
-                    ..Default::default()
-                });
+            // A bootstrapper can exit before the child removes its registration.
+            if !self.restart {
+                for _ in 0..40 {
+                    if platform::removed(&self.app)? {
+                        break;
+                    }
+                    std::thread::sleep(std::time::Duration::from_millis(250));
+                }
             }
         } else if !self.started {
             return Err("Сначала запустите удаление программы".into());
@@ -706,6 +948,7 @@ impl Plan {
         if !platform::removed(&self.app)? {
             return Ok(ResultInfo {
                 pending: true,
+                restart: self.restart,
                 ..Default::default()
             });
         }
@@ -723,7 +966,8 @@ impl Plan {
         let mut result = self.reconcile(&fresh, current);
         let (left, missed, _) = discover(&self.app, current);
         result.remaining = left.iter().map(|t| t.path.display().to_string()).collect();
-        result.skipped = skipped.max(missed);
+        result.restart = self.restart;
+        result.skipped = self.skipped.max(skipped).max(missed);
         result
     }
 }
@@ -731,6 +975,39 @@ impl Plan {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn package_cleanup_never_targets_other_packages_or_a_shared_root() {
+        let local = Path::new("local");
+        let name = "Studio.Photo_abc1234567890";
+        assert_eq!(
+            family_folder(name, local).unwrap(),
+            local.join("Packages").join(name)
+        );
+        for id in [
+            "..",
+            ".._abc1234567890",
+            "bad/part_abc1234567890",
+            r"bad\path_abc1234567890",
+            "library",
+            "Studio.Photo_short",
+            "bad_abc123456789.",
+        ] {
+            assert!(family_folder(id, local).is_none());
+        }
+    }
+    #[test]
+    fn dump_matching_rejects_similar_names_arbitrary_files_and_zero_pids() {
+        assert!(crash_name("example.exe.200.dmp", "Example.exe"));
+        for other in [
+            "OtherExample.exe.200.dmp",
+            "Example.exe.dmp",
+            "Example.exe.0.dmp",
+            "Example.exe.foo.dmp",
+            "Example.exe.3.dmp.bak",
+        ] {
+            assert!(!crash_name(other, "Example.exe"));
+        }
+    }
     #[test]
     fn rejects_generic_names_and_path_components() {
         for s in [
@@ -748,6 +1025,29 @@ mod tests {
             assert!(!safe_name(s), "{s}")
         }
         assert!(safe_name("Visual Studio Code"));
+        for system in [
+            "Windows NT",
+            "WindowsApps",
+            "DirectX",
+            "OFFICE",
+            "RegisteredApplications",
+            "My Games",
+            "SteamApps",
+        ] {
+            assert!(!safe_name(system));
+        }
+        let app = Product {
+            id: "first".into(),
+            name: "Example".into(),
+            ..Default::default()
+        };
+        let sibling = Product {
+            id: "second".into(),
+            name: "Example Studio".into(),
+            publisher: "Example LLC".into(),
+            ..Default::default()
+        };
+        assert!(shared(Path::new("programs/Example"), &app, &[sibling]));
     }
     #[test]
     fn publisher_only_matches_its_own_subfolder() {
@@ -797,6 +1097,8 @@ mod tests {
             traces: vec![trace],
             skipped,
             approved: HashSet::from(["0".into()]),
+            method: None,
+            restart: false,
             started: true,
         };
         let result = p.reconcile(&[current], &[]);
@@ -831,6 +1133,8 @@ mod tests {
             traces: traces.clone(),
             skipped: 0,
             approved: HashSet::from(["0".into(), "2".into()]),
+            method: None,
+            restart: false,
             started: true,
         };
         assert_eq!(p.finish(traces[..2].to_vec(), &[], 0).removed, 1);
@@ -859,6 +1163,8 @@ mod tests {
             traces: vec![old],
             skipped,
             approved: HashSet::from([format!("0:{index}")]),
+            method: None,
+            restart: false,
             started: true,
         };
         assert!(p.valid_selection(&p.approved));
@@ -914,6 +1220,8 @@ mod tests {
             skipped,
             withheld,
             approved: HashSet::new(),
+            method: None,
+            restart: false,
             started: false,
             token: "test".into(),
         };
@@ -931,6 +1239,8 @@ mod tests {
             traces: vec![],
             skipped: 0,
             approved: HashSet::new(),
+            method: None,
+            restart: false,
             started: false,
         };
         assert!(p.execute(HashSet::new(), true).is_err());

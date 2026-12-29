@@ -2,26 +2,95 @@
 // XML document, a key, a browser session file or the text of a search.
 use serde::Serialize;
 
-#[derive(Default, Serialize)]
+#[derive(Default, Serialize, Clone)]
 pub struct Network {
+    pub id: String,
+    pub removable: bool,
     pub name: String,
     pub adapter: String,
     pub connected: Option<bool>,
     pub managed: bool,
 }
-#[derive(Default, Serialize)]
+#[derive(Default, Serialize, Clone)]
 pub struct Networks {
     pub profiles: Vec<Network>,
     pub denied: bool,
     pub unavailable: bool,
+    #[cfg(windows)]
+    #[serde(skip)]
+    adapters: Vec<[u8; 16]>,
 }
 #[cfg(not(windows))]
 pub fn networks() -> Result<Networks, String> {
     Err("Требуется Windows".into())
 }
 
+#[cfg(any(windows, test))]
+fn removable(connected: Option<bool>, flags: u32) -> bool {
+    // All-user and user profiles only. Reject group policy, unknown flags
+    // and all connections whose current state could not be established.
+    connected == Some(false) && matches!(flags, 0 | 2)
+}
+#[cfg(any(windows, test))]
+fn profile_id(adapter: &[u8; 16], name: &str, flags: u32) -> String {
+    use sha2::{Digest, Sha256};
+    let mut hash = Sha256::new();
+    hash.update(adapter);
+    hash.update(flags.to_le_bytes());
+    hash.update(name.as_bytes());
+    hash.finalize().iter().map(|b| format!("{b:02x}")).collect()
+}
 #[cfg(windows)]
 pub fn networks() -> Result<Networks, String> {
+    read_profiles(None).map(|p| p.0)
+}
+
+#[cfg(not(windows))]
+pub fn forget(_: &str) -> Result<Networks, String> {
+    Err("Требуется Windows".into())
+}
+
+#[cfg(windows)]
+pub fn forget(id: &str) -> Result<Networks, String> {
+    let (_, adapter) = read_profiles(Some(id))?;
+    let adapter = adapter.ok_or("Профиль изменился или сеть подключена. Обновите список.")?;
+    let result = networks()?;
+    if !result.adapters.contains(&adapter) || result.profiles.iter().any(|r| r.id == id) {
+        return Err("Не удалось подтвердить удаление профиля Wi-Fi".into());
+    }
+    Ok(result)
+}
+
+// Starting with Windows 11 24H2, reading the current connection may prompt
+// for precise location. Do not trigger that dialog just by opening a page.
+#[cfg(windows)]
+fn connection_status_available() -> bool {
+    use windows::{
+        core::HSTRING,
+        Security::Authorization::AppCapabilityAccess::{AppCapability, AppCapabilityAccessStatus},
+        Win32::System::WinRT::{RoInitialize, RoUninitialize, RO_INIT_MULTITHREADED},
+    };
+    if winreg::HKLM
+        .open_subkey(r"SOFTWARE\Microsoft\Windows NT\CurrentVersion")
+        .and_then(|k| k.get_value::<String, _>("CurrentBuildNumber"))
+        .ok()
+        .and_then(|s| s.parse::<u32>().ok())
+        .is_some_and(|build| build < 26100)
+    {
+        return true;
+    }
+    if unsafe { RoInitialize(RO_INIT_MULTITHREADED) }.is_err() {
+        return false;
+    }
+    let approved = AppCapability::Create(&HSTRING::from("wiFiControl"))
+        .and_then(|cap| cap.CheckAccess())
+        .is_ok_and(|s| s == AppCapabilityAccessStatus::Allowed);
+    unsafe { RoUninitialize() };
+    approved
+}
+#[cfg(windows)]
+fn read_profiles(remove: Option<&str>) -> Result<(Networks, Option<[u8; 16]>), String> {
+    let mut deleted = None;
     use std::{
         ptr::{null, null_mut},
         slice,
@@ -53,20 +122,26 @@ pub fn networks() -> Result<Networks, String> {
     unsafe {
         let error = WlanOpenHandle(2, null(), &mut version, &mut raw);
         if error != 0 || raw.is_null() {
-            return Ok(Networks {
-                denied: error == 5,
-                unavailable: true,
-                ..Default::default()
-            });
+            return Ok((
+                Networks {
+                    denied: error == 5,
+                    unavailable: true,
+                    ..Default::default()
+                },
+                None,
+            ));
         }
         let client = Client(raw);
         let error = WlanEnumInterfaces(client.0, null(), &mut list);
         if error != 0 || list.is_null() {
-            return Ok(Networks {
-                denied: error == 5,
-                unavailable: true,
-                ..Default::default()
-            });
+            return Ok((
+                Networks {
+                    denied: error == 5,
+                    unavailable: true,
+                    ..Default::default()
+                },
+                None,
+            ));
         }
         let list = Buffer(list);
         let interfaces = slice::from_raw_parts(
@@ -74,6 +149,7 @@ pub fn networks() -> Result<Networks, String> {
             (*list.0).dwNumberOfItems.min(128) as usize,
         );
         out.unavailable = interfaces.is_empty();
+        let mut approved = None;
         for iface in interfaces {
             let mut profiles = null_mut();
             let code = WlanGetProfileList(client.0, &iface.InterfaceGuid, null(), &mut profiles);
@@ -83,7 +159,12 @@ pub fn networks() -> Result<Networks, String> {
                 continue;
             }
             let profiles = Buffer(profiles);
-            let name = if iface.isState == wlan_interface_state_connected {
+            let name = if iface.isState == wlan_interface_state_connected
+                && !*approved.get_or_insert_with(connection_status_available)
+            {
+                out.denied = true;
+                None
+            } else if iface.isState == wlan_interface_state_connected {
                 let mut bytes = 0;
                 let mut data = null_mut();
                 let code = WlanQueryInterface(
@@ -100,16 +181,27 @@ pub fn networks() -> Result<Networks, String> {
                     && !data.0.is_null()
                     && bytes as usize >= std::mem::size_of::<WLAN_CONNECTION_ATTRIBUTES>()
                 {
-                    Some(string(
-                        &(*data.0.cast::<WLAN_CONNECTION_ATTRIBUTES>()).strProfileName,
-                    ))
+                    let active =
+                        string(&(*data.0.cast::<WLAN_CONNECTION_ATTRIBUTES>()).strProfileName);
+                    (!active.is_empty()).then_some(active)
                 } else {
                     out.denied |= code == 5;
                     None
                 }
-            } else {
+            } else if iface.isState == wlan_interface_state_disconnected {
                 Some(String::new())
+            } else {
+                None
             };
+            let guid = iface.InterfaceGuid;
+            let mut adapter = [0; 16];
+            adapter[..4].copy_from_slice(&guid.data1.to_le_bytes());
+            adapter[4..6].copy_from_slice(&guid.data2.to_le_bytes());
+            adapter[6..8].copy_from_slice(&guid.data3.to_le_bytes());
+            adapter[8..].copy_from_slice(&guid.data4);
+            if (*profiles.0).dwNumberOfItems <= 4096 {
+                out.adapters.push(adapter);
+            }
             let rows = slice::from_raw_parts(
                 std::ptr::addr_of!((*profiles.0).ProfileInfo).cast::<WLAN_PROFILE_INFO>(),
                 (*profiles.0).dwNumberOfItems.min(4096) as usize,
@@ -117,10 +209,32 @@ pub fn networks() -> Result<Networks, String> {
             for item in rows {
                 let label = string(&item.strProfileName);
                 if !label.is_empty() {
+                    let connected = name.as_ref().map(|n| n == &label);
+                    let id = profile_id(&adapter, &label, item.dwFlags);
+                    let allowed = removable(connected, item.dwFlags)
+                        && !label.contains('\u{FFFD}')
+                        && item.strProfileName.contains(&0)
+                        && out.adapters.contains(&adapter);
+                    if remove == Some(&id) && allowed && deleted.is_none() {
+                        let code = WlanDeleteProfile(
+                            client.0,
+                            &iface.InterfaceGuid,
+                            item.strProfileName.as_ptr(),
+                            null(),
+                        );
+                        if code != 0 {
+                            return Err(
+                                "Не удалось удалить профиль Wi-Fi. Проверьте права доступа.".into(),
+                            );
+                        }
+                        deleted = Some(adapter);
+                    }
                     out.profiles.push(Network {
-                        name: label.clone(),
+                        id,
+                        removable: allowed,
+                        name: label,
                         adapter: string(&iface.strInterfaceDescription),
-                        connected: name.as_ref().map(|n| n == &label),
+                        connected,
                         managed: item.dwFlags & WLAN_PROFILE_GROUP_POLICY != 0,
                     })
                 }
@@ -129,17 +243,22 @@ pub fn networks() -> Result<Networks, String> {
     }
     out.profiles
         .sort_by_key(|r| (r.connected != Some(true), r.name.to_lowercase()));
-    Ok(out)
+    Ok((out, deleted))
 }
 
 #[derive(Clone, Serialize)]
 pub struct Access {
+    pub id: String,
+    pub action: Option<&'static str>,
+    #[cfg(windows)]
+    #[serde(skip)]
+    revision: u64,
     pub group: String,
     pub app: String,
     pub status: &'static str,
     pub desktop: bool,
 }
-#[derive(Default, Serialize)]
+#[derive(Default, Serialize, Clone)]
 pub struct Permissions {
     pub rows: Vec<Access>,
     pub missing: Vec<String>,
@@ -153,64 +272,24 @@ fn permission(value: Option<&str>) -> &'static str {
         _ => "unknown",
     }
 }
-#[cfg(windows)]
-pub fn permissions() -> Result<Permissions, String> {
-    use winreg::{RegKey, HKCU};
-    let mut out = Permissions::default();
-    let store = HKCU
-        .open_subkey(
-            r"Software\Microsoft\Windows\CurrentVersion\CapabilityAccessManager\ConsentStore",
-        )
-        .map_err(|_| "Нет доступа к сведениям о разрешениях")?;
-    fn read(k: &RegKey, group: &str, desktop: bool, out: &mut Permissions) {
-        for app in k.enum_keys().flatten().take(5000) {
-            let Ok(entry) = k.open_subkey(&app) else {
-                out.missing.push(group.into());
-                continue;
-            };
-            if !desktop && app == "NonPackaged" {
-                read(&entry, group, true, out);
-                continue;
-            }
-            let value = entry.get_value::<String, _>("Value").ok();
-            out.rows.push(Access {
-                group: group.into(),
-                app: if desktop { app.replace('#', "\\") } else { app },
-                desktop,
-                status: permission(value.as_deref()),
-            })
-        }
-    }
-    for (group, key) in [
-        ("camera", "webcam"),
-        ("microphone", "microphone"),
-        ("location", "location"),
-        ("contacts", "contacts"),
-        ("calendar", "appointments"),
-        ("documents", "documentsLibrary"),
-        ("pictures", "picturesLibrary"),
-        ("videos", "videosLibrary"),
-        ("music", "musicLibrary"),
-        ("filesystem", "broadFileSystemAccess"),
-        ("account", "userAccountInformation"),
-        ("notifications", "userNotificationListener"),
-    ] {
-        match store.open_subkey(key) {
-            Ok(k) => read(&k, group, false, &mut out),
-            Err(_) => out.missing.push(group.into()),
-        }
-    }
-    out.missing.sort();
-    out.missing.dedup();
-    Ok(out)
-}
-#[cfg(not(windows))]
-pub fn permissions() -> Result<Permissions, String> {
-    Err("Требуется Windows".into())
-}
+mod access;
+pub use access::AccessReview;
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn profile_selection_binds_adapter_scope_name_and_connection() {
+        let id = profile_id(&[1; 16], "Office", 2);
+        assert_ne!(id, profile_id(&[2; 16], "Office", 2));
+        assert_ne!(id, profile_id(&[1; 16], "office", 2));
+        assert_ne!(id, profile_id(&[1; 16], "Office", 0));
+        assert!(removable(Some(false), 2));
+        assert!(removable(Some(false), 0));
+        assert!(!removable(Some(true), 0));
+        assert!(!removable(None, 2));
+        assert!(!removable(Some(false), 1));
+        assert!(!removable(Some(false), 9));
+    }
     #[test]
     fn unavailable_is_not_denied() {
         assert_eq!(permission(None), "unknown");

@@ -5,11 +5,11 @@ use serde::Serialize;
 
 const MISSING: &str = "WinGet недоступен. Проверьте установку App Installer.";
 const FAILED: &str =
-    "WinGet не смог проверить источник. Откройте WinGet для проверки настроек и условий источника.";
+    "WinGet не смог проверить источник. Доступ ограничен или требуется согласие с условиями издателя.";
 const UNREADABLE: &str = "Формат ответа WinGet не распознан. Установка недоступна.";
 const CHANGED: &str = "Обновление изменилось. Повторите поиск.";
 const INSTALL: &str =
-    "Установщик не завершил обновление. Проверьте запросы Windows и повторите поиск.";
+    "Не удалось обновить программу в фоновом режиме. Проверьте доступность версии.";
 
 #[derive(Clone, Serialize, Debug, PartialEq, Eq)]
 pub struct Package {
@@ -60,20 +60,48 @@ fn output_lines(input: &str) -> Vec<String> {
         .filter(|s| !s.is_empty())
         .collect()
 }
+#[derive(Copy, Clone, Debug, PartialEq, Eq)]
+enum Source {
+    Community,
+    Store,
+}
+impl Source {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Community => "winget",
+            Self::Store => "msstore",
+        }
+    }
+    fn valid(self, id: &str) -> bool {
+        safe(id)
+            && match self {
+                Self::Community => id.contains('.'),
+                Self::Store => {
+                    id.len() == 12
+                        && id
+                            .bytes()
+                            .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit())
+                }
+            }
+    }
+}
+#[cfg(test)]
 fn row(s: &str, upgrade: bool) -> Option<Package> {
+    source_row(s, upgrade, Source::Community)
+}
+fn source_row(s: &str, upgrade: bool, source: Source) -> Option<Package> {
     if s.contains(['\x1b', '\u{fffd}']) {
         return None;
     }
     let mut tokens = s.split_whitespace().collect::<Vec<_>>();
-    if tokens.last() == Some(&"winget") {
+    if tokens.last() == Some(&source.name()) {
         tokens.pop();
     }
     let available = if upgrade { tokens.pop()? } else { "" };
     let installed = tokens.pop()?;
     let id = tokens.pop()?;
     if tokens.is_empty()
-        || !safe(id)
-        || !id.contains('.')
+        || !source.valid(id)
         || !version(installed)
         || upgrade && (!version(available) || available == installed)
     {
@@ -88,10 +116,14 @@ fn row(s: &str, upgrade: bool) -> Option<Package> {
         name,
         installed: installed.into(),
         available: available.into(),
-        source: "winget".into(),
+        source: source.name().into(),
     })
 }
+#[cfg(test)]
 fn parse(input: &str, upgrade: bool) -> Result<List, String> {
+    parse_source(input, upgrade, Source::Community)
+}
+fn parse_source(input: &str, upgrade: bool, source: Source) -> Result<List, String> {
     let lines = output_lines(input);
     let at = lines
         .iter()
@@ -107,13 +139,13 @@ fn parse(input: &str, upgrade: bool) -> Result<List, String> {
         if header(line) {
             break;
         }
-        if let Some(item) = row(line, upgrade) {
+        if let Some(item) = source_row(line, upgrade, source) {
             let id = item.id.to_ascii_lowercase();
             if !keys.insert(id.clone()) {
                 duplicate.insert(id);
             }
             result.packages.push(item)
-        } else if line.contains('.') || line.contains('…') {
+        } else if line.contains('.') || line.contains('…') || line.ends_with(" msstore") {
             if result.manual.len() < 300 && !line.chars().any(|c| c.is_control()) {
                 let reason = if line.contains('…') || line.contains("...") {
                     "truncated"
@@ -150,8 +182,11 @@ fn parse(input: &str, upgrade: bool) -> Result<List, String> {
     }
     Ok(result)
 }
-fn query_args(id: Option<&str>, upgrade: bool) -> Vec<&str> {
-    let mut args = vec!["list", "--source", "winget", "--disable-interactivity"];
+fn query_args(id: Option<&str>, upgrade: bool, source: Source) -> Vec<&str> {
+    let mut args = vec!["list", "--source", source.name(), "--disable-interactivity"];
+    if source == Source::Store {
+        args.extend(["--authentication-mode", "silent"])
+    }
     if upgrade {
         args.push("--upgrade-available")
     }
@@ -160,19 +195,23 @@ fn query_args(id: Option<&str>, upgrade: bool) -> Vec<&str> {
     }
     args
 }
-fn install_args(p: &Package) -> Vec<&str> {
-    vec![
+fn install_args(p: &Package, source: Source) -> Vec<&str> {
+    let mut args = vec![
         "upgrade",
         "--source",
-        "winget",
+        source.name(),
         "--id",
         &p.id,
         "--exact",
         "--version",
         &p.available,
-        "--interactive",
+        "--silent",
         "--disable-interactivity",
-    ]
+    ];
+    if source == Source::Store {
+        args.extend(["--authentication-mode", "silent"])
+    }
+    args
 }
 
 #[cfg(windows)]
@@ -233,8 +272,8 @@ fn invoke(_args: &[&str], _installing: bool) -> Result<(u32, String), String> {
     Err(MISSING.into())
 }
 
-fn query(id: Option<&str>, upgrade: bool) -> Result<List, String> {
-    let (code, output) = invoke(&query_args(id, upgrade), false)?;
+fn query(id: Option<&str>, upgrade: bool, source: Source) -> Result<List, String> {
+    let (code, output) = invoke(&query_args(id, upgrade, source), false)?;
     if matches!(code, 0x8A150014 | 0x8A15002B) && upgrade {
         return Ok(List {
             token: crate::now().to_string(),
@@ -244,7 +283,7 @@ fn query(id: Option<&str>, upgrade: bool) -> Result<List, String> {
     if code != 0 {
         return Err(FAILED.into());
     }
-    parse(&output, upgrade)
+    parse_source(&output, upgrade, source)
 }
 fn protected(rules: &Rules, item: &Package) -> bool {
     rules.list().iter().any(|r| {
@@ -257,7 +296,13 @@ fn protected(rules: &Rules, item: &Package) -> bool {
     })
 }
 pub fn check(rules: &Rules) -> Result<List, String> {
-    let mut found = query(None, true)?;
+    check_source(rules, Source::Community)
+}
+pub fn store_updates(rules: &Rules) -> Result<List, String> {
+    check_source(rules, Source::Store)
+}
+fn check_source(rules: &Rules, source: Source) -> Result<List, String> {
+    let mut found = query(None, true, source)?;
     found.packages.retain(|item| {
         if protected(rules, item) || item.id.to_lowercase().contains("cleanmywindows") {
             found.skipped += 1;
@@ -337,20 +382,37 @@ impl List {
         Ok(describe(&result))
     }
     fn approved(&self, token: &str, id: &str) -> Result<&Package, String> {
-        if token != self.token {
+        self.approved_source(token, id, Source::Community)
+    }
+    fn approved_source(&self, token: &str, id: &str, source: Source) -> Result<&Package, String> {
+        if token.is_empty() || token != self.token {
             return Err(CHANGED.into());
         }
         self.packages
             .iter()
-            .find(|p| p.id == id && safe(id) && p.source == "winget" && version(&p.available))
+            .find(|p| {
+                p.id == id && source.valid(id) && p.source == source.name() && version(&p.available)
+            })
             .ok_or_else(|| CHANGED.into())
     }
     pub fn install(&self, token: &str, id: &str, rules: &Rules) -> Result<String, String> {
-        let p = self.approved(token, id)?;
+        self.apply(token, id, rules, Source::Community)
+    }
+    pub fn install_store(&self, token: &str, id: &str, rules: &Rules) -> Result<String, String> {
+        self.apply(token, id, rules, Source::Store)
+    }
+    fn apply(
+        &self,
+        token: &str,
+        id: &str,
+        rules: &Rules,
+        source: Source,
+    ) -> Result<String, String> {
+        let p = self.approved_source(token, id, source)?;
         if protected(rules, p) {
             return Err(crate::protection::LOCKED.into());
         }
-        let current = query(Some(id), true)?;
+        let current = query(Some(id), true, source)?;
         if current.packages.len() != 1
             || current.packages[0].id != p.id
             || current.packages[0].installed != p.installed
@@ -358,11 +420,11 @@ impl List {
         {
             return Err(CHANGED.into());
         }
-        let (code, _) = invoke(&install_args(p), true)?;
+        let (code, _) = invoke(&install_args(p, source), true)?;
         if code != 0 {
             return Err(INSTALL.into());
         }
-        let confirmed = query(Some(id), false).is_ok_and(|list| {
+        let confirmed = query(Some(id), false, source).is_ok_and(|list| {
             list.packages.len() == 1
                 && list.packages[0].id == p.id
                 && list.packages[0].installed == p.available
@@ -380,9 +442,11 @@ mod tests {
         assert_eq!(r.packages.len(), 2);
         let p = r.approved(&r.token, "Example.Editor").unwrap();
         assert_eq!(p.name, "Example Editor");
-        let args = install_args(p);
+        let args = install_args(p, Source::Community);
         for arg in [
             "--exact",
+            "--silent",
+            "--disable-interactivity",
             "--source",
             "winget",
             "--id",
@@ -395,7 +459,7 @@ mod tests {
         for arg in [
             "--all",
             "--force",
-            "--silent",
+            "--interactive",
             "--accept-source-agreements",
             "--accept-package-agreements",
         ] {
@@ -403,6 +467,28 @@ mod tests {
         }
         assert!(r.approved("stale", "Other.App").is_err());
         assert!(r.approved(&r.token, "NotIn.List").is_err());
+    }
+    #[test]
+    fn store_is_separate_exact_and_never_opens_sign_in() {
+        let list=parse_source("Title\n-------------------\nPhoto Viewer 9AAABBB777CC 1.0 1.2 msstore\nOther Ex.Editor 2.0 3.0 winget\nInvalid 9FOO 1.0 1.2 msstore",true,Source::Store).unwrap();
+        assert_eq!(list.packages.len(), 1);
+        let id = "9AAABBB777CC";
+        let p = list
+            .approved_source(&list.token, id, Source::Store)
+            .unwrap();
+        assert!(list.approved(&list.token, id).is_err());
+        assert!(list.approved_source("old", id, Source::Store).is_err());
+        let args = install_args(p, Source::Store);
+        for values in [&args, &query_args(Some(id), true, Source::Store)] {
+            assert!(values.windows(2).any(|p| p == ["--source", "msstore"]));
+            assert!(values
+                .windows(2)
+                .any(|p| p == ["--authentication-mode", "silent"]));
+            assert!(values.contains(&"--exact") && values.contains(&"--disable-interactivity"));
+            assert!(!values.contains(&"--accept-source-agreements"));
+        }
+        assert!(args.contains(&"--silent"));
+        assert!(!args.contains(&"--force"));
     }
     #[test]
     fn unverified_packages_are_read_only_and_metadata_has_no_commands() {

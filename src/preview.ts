@@ -1,5 +1,6 @@
 // Dev-server fixtures. This module is excluded from the desktop build.
 import { category, type Item } from "./api";
+let demoRemovalApproval: string[] = [];
 const mb = 1024 ** 2;
 const apps = [
   "Adobe Photoshop",
@@ -757,7 +758,10 @@ let demoRecent = [
   },
 ];
 let demoBrowser = false;
-let demoAccess = "denied";
+let demoAccess = "allowed";
+let savedNetwork = true;
+const installedUpdates = new Set<string>();
+const demoTasksStarted = new Set<string>();
 let demoTrash = ["Downloads", "Documents"].map((dir, i) => ({
   name: "Photo.zip",
   drive: "drive0",
@@ -940,7 +944,140 @@ function demoObjects(account: string) {
     }))
     .filter((f) => !trashedOnline.has(f.key));
 }
+
+type Place = {
+  name: string;
+  folder: boolean;
+  drive: boolean;
+  path: string;
+  time: number;
+  bytes: number;
+  focus: boolean;
+};
+let locationMode = "",
+  locationTrail: string[] = [],
+  locationRows: Place[] = [];
+let locationTicket = 0;
+let reviewedFile: { path: string; bytes: number } | undefined;
+function demoLocation(target: { kind: string; id?: unknown }) {
+  if (target.kind === "disk") {
+    let row = nodes[Number(target.id)];
+    const parts: string[] = [];
+    const top = row;
+    if (!row) return;
+    while (row !== demoRoot && !demoDrives.includes(row)) {
+      parts.unshift(row.name);
+      row = nodes[row.parent];
+    }
+    const path = [row.name.replace(/[\\/]$/, ""), ...parts].join("\\");
+    if (!top.folder) reviewedFile = { path, bytes: top.bytes };
+    return top.folder ? path : path.slice(0, path.lastIndexOf("\\"));
+  }
+  if (target.kind === "file") {
+    const f = files.find((v) => v.id === target.id);
+    if (f) {
+      reviewedFile = { path: f.path, bytes: f.size };
+      return f.path.slice(0, f.path.lastIndexOf("\\"));
+    }
+  }
+  if (target.kind === "asset")
+    return "C:\\Users\\Alex\\AppData\\Roaming\\Cursor\\User";
+  if (target.kind === "app")
+    return (
+      "C:\\Program Files\\" +
+      (apps.find((v) => v.id === target.id)?.name ?? "Editor")
+    );
+  if (target.kind === "extension")
+    return "C:\\Users\\Alex\\AppData\\Local\\CleanMyWindows\\BrowserCare\\extension";
+  if (target.kind === "cloud")
+    return demoCloud.find((v) => v.id === target.id)?.root;
+}
+function locationPage() {
+  const path = locationTrail.at(-1);
+  const target = locationMode === "cloudPicker" ? "G:\\Projects" : "D:\\Games";
+  function item(
+    name: string,
+    folder: boolean,
+    focus = false,
+    full?: string,
+  ): Place {
+    return {
+      name,
+      folder,
+      drive: name.endsWith("\\"),
+      path: full ?? path + "\\" + name,
+      time: path ? Date.now() - 40000000 : 0,
+      bytes: folder
+        ? 0
+        : name.endsWith(".json")
+          ? 2419
+          : name.endsWith(".pdf")
+            ? 3 * mb
+            : name.endsWith(".txt")
+              ? 6540
+              : 24 * mb,
+      focus,
+    };
+  }
+  locationRows = !path
+    ? [
+        item(target.split("\\").at(-1)!, true, false, target),
+        item("Downloads", true, false, "C:\\Users\\Alex\\Downloads"),
+        item("Documents", true, false, "C:\\Users\\Alex\\Documents"),
+        ...sources
+          .filter((s) => !s.folder)
+          .map((s) => item(s.drive, true, false, s.drive)),
+      ]
+    : locationMode === "clientPicker"
+      ? [item("Desktop Client.json", false)]
+      : locationMode.endsWith("Picker")
+        ? [item("Projects", true), item("Storage", true)]
+        : [
+            item(
+              locationMode === "asset" ? "settings.json" : "Notes.txt",
+              false,
+              true,
+            ),
+            item("Archive", true),
+            item("Images", true),
+            item("Backup.zip", false),
+            item("Report.pdf", false),
+          ];
+  if (reviewedFile && locationTrail.length === 1) {
+    const row = reviewedFile;
+    locationRows[0] = {
+      ...item(row.path.split("\\").at(-1)!, false, true, row.path),
+      bytes: row.bytes,
+    };
+    locationRows = locationRows.filter((f, i) => !i || f.path !== row.path);
+  }
+  return {
+    token: "location-" + ++locationTicket,
+    path,
+    back: locationTrail.length > (locationMode.endsWith("Picker") ? 0 : 1),
+    rows: locationRows,
+    selectable: !!path && !path.endsWith("\\"),
+    limited: false,
+    skipped: 0,
+  };
+}
 export async function mock(cmd: string, data: Record<string, unknown>) {
+  if (cmd === "location_open") {
+    const target = data.target as { kind: string; id?: unknown };
+    locationMode = target.kind;
+    reviewedFile = undefined;
+    locationTrail = locationMode.endsWith("Picker")
+      ? []
+      : [demoLocation(target) ?? "C:\\Users\\Alex\\Documents"];
+    return locationPage();
+  }
+  if (cmd === "location_step") {
+    if (data.id === undefined || data.id === null) locationTrail.pop();
+    else locationTrail.push(locationRows[Number(data.id)].path);
+    return locationPage();
+  }
+  if (cmd === "location_close") return;
+
   if (
     location.search.includes("delayed") &&
     [
@@ -1134,12 +1271,10 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     return {
       powershell: true,
       winget: !new URLSearchParams(location.search).has("missing"),
-      cleanmgr: true,
       personal: 6,
       onedrive: true,
       notifications: null,
     };
-  if (cmd === "system_cleanup") throw "Запрос прав отменён";
   if (cmd === "feedback_sound") return;
   if (cmd === "clear_profile") return { removed: 0, skipped: 0 };
   if (cmd === "monitor_login") {
@@ -1368,7 +1503,12 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       ],
       batteryHealth: 91,
     };
-  if (cmd === "launch_folder") return;
+  if (cmd === "upkeep_start") {
+    if (!["index", "drives"].includes(String(data.id))) return "unavailable";
+    if (demoTasksStarted.has(String(data.id))) return "busy";
+    demoTasksStarted.add(String(data.id));
+    return "queued";
+  }
   if (cmd === "upkeep_status")
     return {
       search: "Running",
@@ -1377,7 +1517,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
           id: "drives",
           name: "ScheduledDefrag",
           last: Date.now() - 40000000,
-          state: "Ready",
+          state: demoTasksStarted.has("drives") ? "Running" : "Ready",
           result: 0,
         },
         { id: "components", name: "StartComponentCleanup", state: "Disabled" },
@@ -1523,38 +1663,87 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     demoRecent = demoRecent.filter((r) => r.id !== data.id || r.locked);
     return;
   }
-  if (cmd === "wifi_profiles")
+  if (cmd === "wifi_forget" || cmd === "wifi_profiles") {
+    if (cmd === "wifi_forget") {
+      if (data.id !== "home" || !savedNetwork) throw "Обновите список";
+      savedNetwork = false;
+    }
     return {
       profiles: [
-        { name: "Studio", adapter: "Wi-Fi 6", connected: true, managed: false },
-        { name: "Home", adapter: "Wi-Fi 6", connected: false, managed: false },
+        {
+          id: "studio",
+          name: "Studio",
+          adapter: "Wi-Fi 6",
+          connected: true,
+          managed: false,
+          removable: false,
+        },
+        {
+          id: "work",
+          name: "Office",
+          adapter: "Wi-Fi 6",
+          connected: false,
+          managed: true,
+          removable: false,
+        },
+        ...(savedNetwork
+          ? [
+              {
+                id: "home",
+                name: "Home",
+                adapter: "Wi-Fi 6",
+                connected: false,
+                managed: false,
+                removable: true,
+              },
+            ]
+          : []),
       ],
       unavailable: false,
       denied: false,
     };
-  if (cmd === "permissions_list")
+  }
+  if (cmd === "permissions_list" || cmd === "permission_change") {
+    const current = () => (demoAccess === "allowed" ? "revoke" : "restore");
+    if (cmd === "permission_change") {
+      if (data.id !== "photo" || data.action !== current())
+        throw "Обновите список";
+      demoAccess = demoAccess === "allowed" ? "denied" : "allowed";
+    }
     return {
       rows: [
-        { group: "camera", app: "Camera", desktop: false, status: "allowed" },
         {
+          id: "camera",
+          group: "camera",
+          app: "Camera",
+          desktop: false,
+          status: "denied",
+        },
+        {
+          id: "photo",
           group: "camera",
           app: "Photo Studio",
           desktop: false,
           status: demoAccess,
+          action: current(),
         },
         {
+          id: "desktop",
           group: "camera",
           app: "C:\\Program Files\\Example\\Desktop.exe",
           desktop: true,
           status: "unknown",
         },
-        { group: "microphone", app: "Chat", desktop: false, status: "prompt" },
+        {
+          id: "chat",
+          group: "microphone",
+          app: "Chat",
+          desktop: false,
+          status: "prompt",
+        },
       ],
       missing: ["location"],
     };
-  if (cmd === "launch" && data.target === "camera") {
-    demoAccess = "allowed";
-    return;
   }
   if (cmd === "settings_diagnosis")
     return {
@@ -1567,7 +1756,6 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
           ? [{ time: Date.now() - 3 * 86400000, bytes: 4210 }]
           : [],
     };
-  if (cmd === "asset_folder") return;
   if (cmd === "asset_list") {
     const examples: Record<string, string[][]> = {
       settings: [
@@ -1606,7 +1794,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         path: "C:\\Users\\Alex\\AppData\\Local\\" + owner + "\\" + name,
         time: Date.now() - i * 86400000,
         bytes: data.kind === "settings" ? (i + 3) * 1298 : (i ? 24 : 21) * mb,
-        locked: status !== "build",
+        locked: status !== "build" && !(status === "thumbnails" && i === 0),
         count: 1,
       })),
       skipped: 0,
@@ -1614,7 +1802,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       unavailable: [],
     };
   }
-  if (cmd === "clean_build") return { success: data.ids, failed: 0 };
+  if (cmd === "clean_assets") return { success: data.ids, failed: 0 };
   if (cmd === "attachment_preview")
     return {
       text: "Demo document",
@@ -1636,8 +1824,8 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     return demoBins.find((b) => b.source === data.source);
   }
   if (cmd === "studio_list") return { models: demoStudio, skipped: 0 };
-  if (cmd === "studio_model") {
-    if (data.remove) demoStudio = demoStudio.filter((f) => f.id !== data.id);
+  if (cmd === "studio_remove") {
+    demoStudio = demoStudio.filter((f) => f.id !== data.id);
     return;
   }
   if (cmd === "advice_enable") return;
@@ -1705,7 +1893,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         large: [],
       },
     ];
-  if (cmd === "launch" && data.target === "dns") return;
+  if (cmd === "flush_dns") return;
   if (cmd === "exclusion_list") return previewRules;
   if (
     cmd === "exclusion_add" ||
@@ -1817,15 +2005,64 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         owners: [],
       },
     ];
-  if (cmd === "update_status")
+  if (cmd === "update_status") {
+    const updates = [
+      {
+        id: "test-update",
+        title: "Windows 11",
+        downloaded: false,
+        bytes: 480 * mb,
+        terms: "CleanMyWindows Preview",
+        revision: 1,
+        reason: "",
+      },
+      {
+        id: "prompt",
+        title: "Windows Feature Pack",
+        downloaded: false,
+        bytes: 22 * mb,
+        terms: "",
+        revision: 1,
+        reason: "interactive",
+      },
+    ].filter((r) => !installedUpdates.has(r.id));
     return {
-      available: 1,
-      updates: [{ title: "Windows 11", downloaded: false, bytes: 480 * mb }],
+      token: "system",
+      available: updates.length,
+      cached: false,
+      updates,
     };
+  }
+  if (cmd === "store_status") {
+    return {
+      token: "store",
+      skipped: 0,
+      packages: installedUpdates.has("photos")
+        ? []
+        : [
+            {
+              name: "Photos",
+              id: "photos",
+              installed: "2026.1",
+              available: "2026.2",
+              source: "msstore",
+            },
+          ],
+    };
+  }
+  if (cmd === "store_apply" || cmd === "update_apply") {
+    const store = cmd === "store_apply";
+    if (
+      data.token !== (store ? "store" : "system") ||
+      data.id !== (store ? "photos" : "test-update") ||
+      (!store && !data.accept)
+    )
+      throw "Обновление изменилось. Повторите поиск.";
+    installedUpdates.add(String(data.id));
+    return store ? "updated" : "restart";
+  }
   if (cmd === "app_observe") return apps.slice(0, 2).map((p) => p.id);
-  if (cmd === "vendor_update")
-    throw "Windows не подтвердила подпись издателя. Программа не запущена.";
-  if (cmd === "app_open")
+  if (cmd === "app_launch")
     throw "Системные действия доступны в приложении Windows";
   if (cmd === "app_catalog")
     return {
@@ -1845,11 +2082,6 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
           } as never,
         ]),
     };
-  if (cmd === "package_remove") {
-    demoLibrary.apps = demoLibrary.apps.filter((p) => p.native_id !== data.id);
-    return;
-  }
-
   if (cmd === "library_change") {
     if (data.add)
       demoLibrary.libraries = [{ id: sources[3].id, root: sources[3].root }];
@@ -1974,7 +2206,6 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       skipped: rows.filter((r) => r.blocked).length,
     };
   }
-  if (cmd === "disk_show") return;
   if (cmd === "disk_prepare_delete" || cmd === "review_disk_selection") {
     const ids = new Set(
       (data.ids as number[] | undefined) ?? [Number(data.id)],
@@ -2154,7 +2385,6 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     }
     return demoCloud;
   }
-  if (cmd === "cloud_folder") return;
   if (cmd === "cloud_preview")
     return [...localCopies.values()].find(
       (i) =>
@@ -2409,6 +2639,29 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       );
     return { success, failed: 0, volumes: [{ drive: "C:", before, after }] };
   }
+  if (cmd === "app_review" && data.packageVersion) {
+    const p = demoLibrary.apps.find(
+      (a) => a.native_id === data.id && a.state === "package",
+    );
+    if (!p || data.packageVersion !== "2.0")
+      throw "Запись приложения изменилась. Обновите список.";
+    return {
+      method: "MSIX",
+      token: "store-" + p.native_id,
+      skipped: 0,
+      groups: [
+        {
+          id: "0",
+          kind: "Данные пакета",
+          path: "C:\\Users\\Alex\\AppData\\Local\\Packages\\" + p.native_id,
+          size: 21 * mb,
+          count: 2,
+          details: ["LocalCache\\thumbnails.db", "Settings\\settings.dat"],
+          parts: [],
+        },
+      ],
+    };
+  }
   if (cmd === "app_review") {
     const app = apps.find((a) => a.id === data.id)!;
     const groups = [
@@ -2434,6 +2687,9 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         28 * mb,
         "Preferences",
         "Local Storage/settings.db",
+        ...(new URLSearchParams(location.search).has("personalTrace")
+          ? ["Projects/Dashboard.fig"]
+          : []),
       ],
       [
         "Путь к приложению",
@@ -2472,6 +2728,9 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     ];
     return {
       token: app.id,
+      method: new URLSearchParams(location.search).has("interactiveOnly")
+        ? null
+        : "NSIS",
       skipped: 2,
       withheld: [
         { path: "C:\\ProgramData\\Studio\\Shared", reason: "shared" },
@@ -2486,7 +2745,7 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
         kind,
         path: String(path).replaceAll("/", "\\"),
         size,
-        details,
+        details: details.map((value) => String(value).replaceAll("/", "\\")),
         parts:
           i < 3
             ? details.map((d, j) => ({
@@ -2496,7 +2755,9 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
                   i === 0
                     ? "install"
                     : i === 2
-                      ? "personal"
+                      ? String(d).startsWith("Projects/")
+                        ? "personal"
+                        : "profile"
                       : String(d).startsWith("Logs")
                         ? "logs"
                         : "cache",
@@ -2508,13 +2769,43 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
   }
   if (cmd === "uninstall") {
     await new Promise((resolve) => setTimeout(resolve, 480));
+    if (String(data.token).startsWith("store-")) {
+      const family = String(data.token).slice(6);
+      if (!(data.ids as string[]).includes("0"))
+        throw "Обновите список связанных данных";
+      demoLibrary.apps = demoLibrary.apps.filter((a) => a.native_id !== family);
+      return {
+        pending: false,
+        skipped: 0,
+        remaining: [],
+        removed: 0,
+        lines: [
+          {
+            id: "0",
+            path: "C:\\Users\\Alex\\AppData\\Local\\Packages\\" + family,
+            status: "native",
+            selected: true,
+            size: 21 * mb,
+          },
+        ],
+      };
+    }
+    const flags = new URLSearchParams(location.search);
+    if (flags.has("interactiveOnly"))
+      throw "Программа не поддерживает удаление без окон. Ничего не изменено.";
+    if (flags.has("cancelUninstall"))
+      throw "Удаление отменено. Связанные данные сохранены.";
+    if (flags.has("delayedRemoval") && !data.verify) {
+      demoRemovalApproval = data.ids as string[];
+      return { pending: true };
+    }
     const index = apps.findIndex((a) => a.id === data.token);
     if (index < 0) throw "Программа не найдена";
     const plan = (await mock("app_review", {
       id: data.token,
     })) as import("./api").AppReview;
     apps.splice(index, 1);
-    const selected = data.ids as string[];
+    const selected = data.verify ? demoRemovalApproval : (data.ids as string[]);
     const lines = plan.groups.flatMap((g, index) =>
       (g.parts?.length ? g.parts : [{ id: g.id, size: g.size }]).map((p, j) => {
         const pick = selected.includes(g.id) || selected.includes(p.id);

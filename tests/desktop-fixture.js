@@ -13,10 +13,27 @@ window.failTray = false;
 window.check = "offline";
 window.install = "update-download";
 window.counters = 0;
+const installed=()=>window.removedFixture?[]:[
+ {id:"owned",name:"Sample Editor",version:"3.1",size:4096,publisher:"Fixture",block:""},
+ {id:"legacy",name:"Classic Player",version:"2.0",size:8192,publisher:"Fixture",block:""}
+];
 mockIPC(
   async (name, args = {}) => {
     window.commands.push({ name, args });
     switch (name) {
+      case "registered_apps":return installed().map(p=>({...p,product:p.id,state:"registered",source:"Win32",path:"C:\\Apps\\"+p.name}));
+      case "app_catalog":return {apps:[],libraries:[],offline:[],issues:[],drives:[]};
+      case "app_measure_start":return "measures";
+      case "app_measure":return [];
+      case "app_review":return {token:"checked-"+args.id,method:args.id==="legacy"?null:"NSIS",skipped:0,groups:[
+          {id:"0",kind:"Локальные данные",path:"C:\\Users\\Alex\\AppData\\Local\\Editor",details:["Logs\\editor.log","Saves\\first.sav"],
+          parts:[{id:"0:0",purpose:"logs",size:150},{id:"0:1",purpose:"personal",size:100}],size:250,count:2},
+          {id:"1",kind:"Настройки в реестре",path:"HKCU\\Software\\Editor",details:["Window"],size:0,count:1,parts:[]}
+        ]};
+      case "uninstall":
+        if(args.token!=="checked-owned"||!args.ids.includes("1")||args.ids.includes("0:1")||args.ids.includes("0"))throw "Invalid uninstall request";
+        window.removedFixture=true;
+        return {removed:2,remaining:[],pending:false,skipped:0,lines:[{id:"1",status:"cleaned",path:"HKCU\\Software\\Editor",selected:true,size:0}]};
       case "display_ready": return 81500;
       case "display_end": return;
       case "display_count":return 2;
@@ -30,7 +47,7 @@ mockIPC(
         return [];
       case "system_info":
         return {
-          apps: [],
+          apps: installed(),
           processes: [],
           broken: [],
           startup: [],
@@ -47,7 +64,7 @@ mockIPC(
         if (window.check === "offline") throw "update-check";
         if (window.check === "invalid") throw "update-invalid";
         return {
-          version: "1.1.2",
+          version: "1.2.1",
           installed: window.check !== "portable",
           notes: "[ru] Улучшено сравнение.\n[en] Better comparisons.",
           published: Date.UTC(2026, 11, 28)
@@ -55,7 +72,7 @@ mockIPC(
       }
       case "install_update":
         throw window.install;
-      case "pc_ready":return {powershell:true,winget:true,personal:6,notifications:null,cleanmgr:true,onedrive:false};
+      case "pc_ready":return {powershell:true,winget:true,personal:6,notifications:null,onedrive:false};
       case "shell_request":return null;
       case "shell_menu":return {active:false,available:false,partial:false};
       case "monitor_login":

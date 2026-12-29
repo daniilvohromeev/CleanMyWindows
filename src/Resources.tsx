@@ -1,3 +1,4 @@
+import { showLocation } from "./Locations";
 import { HelpLink } from "./Help";
 import { FolderGlyph } from "./StorageArt";
 import { useEffect, useState } from "react";
@@ -32,7 +33,7 @@ export type ToolProps = {
     detail: string,
     volumes?: import("./api").VolumeChange[],
     stats?: {
-      code: "build" | "models" | "recycle";
+      code: "thumbnails" | "build" | "models" | "recycle";
       bytes?: number;
       files?: number;
       elapsed: number;
@@ -150,7 +151,7 @@ function Inventory({ tool, progress, lock, notify }: ToolProps) {
                   <button
                     className="link"
                     onClick={() =>
-                      call("show_resource", { index }).catch(notify)
+                      showLocation({ kind: "resource", index }).catch(notify)
                     }
                   >
                     <FolderGlyph open size={16} />

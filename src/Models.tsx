@@ -1,3 +1,4 @@
+import { showLocation } from "./Locations";
 import { HelpLink } from "./Help";
 import { useEffect, useState } from "react";
 import { call, size } from "./api";
@@ -151,7 +152,7 @@ export function Models({ lock, done, notify }: ToolProps) {
     work(true);
     lock(true);
     try {
-      if (studio) await call("studio_model", { id: current.id, remove: true });
+      if (studio) await call("studio_remove", { id: current.id });
       else {
         const fresh = await list();
         if (
@@ -382,9 +383,7 @@ export function Models({ lock, done, notify }: ToolProps) {
             <button
               className="link"
               onClick={() =>
-                call("studio_model", { id: info.id, remove: false }).catch(
-                  notify,
-                )
+                showLocation({ kind: "studio", id: info.id! }).catch(notify)
               }
             >
               <FolderOpen size={16} />

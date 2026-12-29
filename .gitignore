@@ -9,3 +9,4 @@ src-tauri/gen/
 *.key.pub
 *.sig
 *.pem
+tests/fixtures/CmwUninstallFixture.exe

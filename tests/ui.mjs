@@ -536,13 +536,10 @@ async function run(width, height, theme) {
     await page.locator(".details").first().click();
     await snap("expanded");
     await page.locator(".trace input").last().uncheck();
-    await click("Продолжить");
     await snap("accept");
-    await click("Назад");
     await click("Отмена");
     assert.equal(await button("Удалить Figma").count(), 1);
     await click("Удалить Figma");
-    await click("Продолжить");
     await click("Удалить программу");
     await page.getByText("Программа удалена", { exact: true }).waitFor();
     await snap("done");

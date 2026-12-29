@@ -64,16 +64,103 @@ pub struct Review {
     #[serde(default, skip_serializing)]
     pub success: Vec<PathBuf>,
 }
-pub fn shell_items(selected: &[Item]) -> Result<Review, String> {
+fn read_items(selected: &[Item]) -> Result<Review, String> {
     let input =
         serde_json::to_vec(&serde_json::json!({"selected":selected})).map_err(|_| CHANGED)?;
-    let result = crate::native::query_input(
-        include_str!("recycle.ps1"),
-        if selected.is_empty() { 25 } else { 300 },
-        Some(input),
-    )?;
+    let result = crate::native::query_input(include_str!("recycle.ps1"), 25, Some(input))?;
     serde_json::from_value(result).map_err(|_| "Не удалось прочитать содержимое корзины".into())
 }
+
+pub fn shell_items(selected: &[Item]) -> Result<Review, String> {
+    let checked = read_items(selected)?;
+    if selected.is_empty() {
+        return Ok(checked);
+    }
+    #[cfg(windows)]
+    {
+        let expected = selected
+            .iter()
+            .map(|r| (r.location.clone(), r.identity))
+            .collect::<HashMap<_, _>>();
+        let mut matched = HashMap::new();
+        for row in checked.rows {
+            if let Some(Some(identity)) = expected.get(&row.location) {
+                matched.insert(row.location, *identity);
+            }
+        }
+        let attempted = crate::native::apartment(move || delete_selected(matched))?;
+        let remaining = read_items(selected)?
+            .rows
+            .into_iter()
+            .map(|r| r.location)
+            .collect::<HashSet<_>>();
+        Ok(Review {
+            success: attempted
+                .into_iter()
+                .filter(|p| !remaining.contains(p) && matches!(p.try_exists(), Ok(false)))
+                .collect(),
+            ..Default::default()
+        })
+    }
+    #[cfg(not(windows))]
+    Err("Требуется Windows".into())
+}
+
+/// Queue only real Recycle Bin shell children. Deleting their physical $R
+/// files directly would leave behind the bin's restore metadata.
+#[cfg(windows)]
+fn delete_selected(
+    mut targets: HashMap<PathBuf, (u64, u64)>,
+) -> windows::core::Result<Vec<PathBuf>> {
+    use windows::Win32::{
+        System::Com::{CoCreateInstance, CoTaskMemFree, CLSCTX_INPROC_SERVER},
+        UI::Shell::{
+            BHID_EnumItems, FOLDERID_RecycleBinFolder, FileOperation, IEnumShellItems,
+            IFileOperation, IShellItem, SHGetKnownFolderItem, FOF_NO_CONNECTED_ELEMENTS, FOF_NO_UI,
+            KF_FLAG_DEFAULT, SIGDN_DESKTOPABSOLUTEPARSING, SIGDN_FILESYSPATH,
+        },
+    };
+    let mut queued = Vec::new();
+    if targets.is_empty() {
+        return Ok(queued);
+    }
+    unsafe {
+        let root: IShellItem =
+            SHGetKnownFolderItem(&FOLDERID_RecycleBinFolder, KF_FLAG_DEFAULT, None)?;
+        let children: IEnumShellItems = root.BindToHandler(None, &BHID_EnumItems)?;
+        let op: IFileOperation = CoCreateInstance(&FileOperation, None, CLSCTX_INPROC_SERVER)?;
+        op.SetOperationFlags(FOF_NO_UI | FOF_NO_CONNECTED_ELEMENTS)?;
+        while !targets.is_empty() {
+            let mut slot = [None];
+            children.Next(&mut slot, None)?;
+            let [Some(child)] = slot else { break };
+            let Some(path) = [SIGDN_FILESYSPATH, SIGDN_DESKTOPABSOLUTEPARSING]
+                .into_iter()
+                .find_map(|mode| {
+                    let ptr = child.GetDisplayName(mode).ok()?;
+                    let name = ptr.to_string().ok().map(PathBuf::from);
+                    CoTaskMemFree(Some(ptr.0.cast()));
+                    name.filter(|p| targets.contains_key(p))
+                })
+            else {
+                continue;
+            };
+            if crate::valid(&path)
+                && crate::removal::file_identity(&path) == targets.remove(&path)
+                && op.DeleteItem(&child, None).is_ok()
+            {
+                queued.push(path);
+            }
+        }
+        if !queued.is_empty() {
+            // A batch can partially succeed. Recheck each path and the
+            // namespace even when the operation reports a failure.
+            let _ = op.PerformOperations();
+        }
+    }
+    Ok(queued)
+}
+
 impl Review {
     pub fn bind(&mut self, volumes: &[volumes::Source], rules: &Rules) {
         let stamp = now();

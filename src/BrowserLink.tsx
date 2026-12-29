@@ -1,3 +1,4 @@
+import { showLocation } from "./Locations";
 import { useEffect, useState } from "react";
 import { call, date } from "./api";
 import { ScrollBox } from "./Controls";
@@ -104,7 +105,10 @@ export function BrowserLink() {
                       <b>{tr("Папка расширения")}</b>
                       <small className="selectable">{info.path}</small>
                     </span>
-                    <button className="soft" onClick={() => perform("folder")}>
+                    <button
+                      className="soft"
+                      onClick={() => showLocation({ kind: "extension" })}
+                    >
                       <FolderOpen size={16} />
                       {tr("Открыть папку")}
                     </button>

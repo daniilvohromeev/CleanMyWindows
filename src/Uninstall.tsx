@@ -1,3 +1,4 @@
+import { fileGlyph } from "./fileGlyph";
 import { FolderGlyph } from "./StorageArt";
 import { tr } from "./i18n";
 import { useEffect, useRef, useState } from "react";
@@ -25,15 +26,16 @@ import { Sheet } from "./Safety";
 import { Gem } from "./Scene";
 import { Select, ScrollBox } from "./Controls";
 
-type Phase =
-  "loading" | "review" | "confirm" | "working" | "pending" | "done" | "error";
+type Phase = "loading" | "review" | "working" | "pending" | "done" | "error";
 
 export function Uninstall({
   app,
+  family,
   close,
   complete,
 }: {
   app: Product;
+  family?: string;
   close: () => void;
   complete: (result: RemovalResult) => void;
 }) {
@@ -47,6 +49,8 @@ export function Uninstall({
   const [message, setMessage] = useState("");
   const [coverage, showCoverage] = useState(false);
   const working = phase === "working";
+  const [checking, setChecking] = useState(false);
+  const started = useRef(false);
   const [view, setView] = useState(tr("Все"));
   const section = (g: AppReview["groups"][number]) =>
     /^HK(CU|LM)/.test(g.path)
@@ -68,43 +72,82 @@ export function Uninstall({
   const full = (g: Trace) =>
     selected.has(g.id) ||
     (!!g.parts?.length && g.parts.every((p) => selected.has(p.id)));
-  const chosen =
-    plan?.groups.filter(some).map((g) =>
-      selected.has(g.id)
-        ? g
-        : {
-            ...g,
-            size: sum(g.parts!.filter((p) => selected.has(p.id))),
-            details: g.details.filter((_, i) => selected.has(g.parts![i].id)),
-          },
-    ) ?? [];
-  const all = visible.length > 0 && visible.every(full);
-  function setGroups(groups: Trace[], value: boolean) {
-    const s = new Set(selected);
-    for (const g of groups) {
-      for (const p of g.parts ?? []) s.delete(p.id);
-      if (value) s.add(g.id);
-      else s.delete(g.id);
+  // Count each independently selectable file or registry/link entry.
+  // A partial folder must never count as a fully selected group.
+  const units = (plan?.groups ?? []).flatMap((g) =>
+    (g.parts?.length
+      ? g.parts
+      : [{ id: g.id, purpose: "group", size: g.size }]
+    ).map((part) => ({ g, part })),
+  );
+  const selectedUnits = units.filter(({ g, part }) => has(g, part));
+  const optional = units.filter(({ part }) => part.purpose === "personal");
+  const optionalCount = optional.filter(({ g, part }) => has(g, part)).length;
+  const displayed = new Set(visible);
+  const ordinary = units.filter(
+    ({ g, part }) => displayed.has(g) && part.purpose !== "personal",
+  );
+  const marked = ordinary.filter(({ g, part }) => has(g, part)).length;
+  const all = ordinary.length > 0 && marked === ordinary.length;
+  function setUnits(list: typeof units, include: boolean) {
+    const changed = new Set(list.map(({ part }) => part.id));
+    const next = new Set<string>();
+    for (const g of plan?.groups ?? []) {
+      const parts = g.parts ?? [];
+      if (!parts.length) {
+        if (changed.has(g.id) ? include : selected.has(g.id)) next.add(g.id);
+        continue;
+      }
+      const accepted = parts.filter((p) =>
+        changed.has(p.id) ? include : has(g, p),
+      );
+      if (accepted.length === parts.length) next.add(g.id);
+      else for (const p of accepted) next.add(p.id);
     }
-    setSelected(s);
+    setSelected(next);
   }
-  function changeParts(g: Trace, parts: Part[], value: boolean) {
-    const s = new Set(selected);
-    if (s.delete(g.id)) for (const p of g.parts ?? []) s.add(p.id);
-    for (const p of parts)
-      if (value) s.add(p.id);
-      else s.delete(p.id);
-    setSelected(s);
-  }
+  useEffect(() => {
+    if (expanded === undefined) return;
+    const region = ref.current?.querySelector<HTMLElement>(".scroll");
+    const content = ref.current?.querySelector<HTMLElement>(".traceDetails");
+    if (!content || !region) return;
+    const item = content.closest(".trace")!.getBoundingClientRect();
+    const area = region.getBoundingClientRect();
+    if (item.bottom > area.bottom || item.top < area.top)
+      region.scrollTop += item.top - area.top;
+  }, [expanded, view]);
+  const attention =
+    result?.lines?.filter(
+      (l) =>
+        l.status === "new" ||
+        (l.selected && !["native", "cleaned"].includes(l.status)),
+    ).length ?? 0;
   useEffect(() => {
     const el = ref.current!;
     el.showModal();
     let disposed = false;
-    call<AppReview>("app_review", { id: app.id })
+    call<AppReview>("app_review", {
+      id: family ?? app.id,
+      packageVersion: family ? app.version : null,
+    })
       .then((p) => {
         if (disposed) return;
         setPlan(p);
-        setSelected(new Set());
+        // Select the reviewed program data in every section, including registry
+        // entries. Documents and saves need an explicit choice.
+        const initial = new Set<string>();
+        if (p.method)
+          for (const group of p.groups) {
+            const parts = group.parts ?? [];
+            if (
+              p.method !== "MSIX" &&
+              parts.some((part) => part.purpose === "personal")
+            ) {
+              for (const part of parts)
+                if (part.purpose !== "personal") initial.add(part.id);
+            } else initial.add(group.id);
+          }
+        setSelected(initial);
         setPhase("review");
       })
       .catch((e) => {
@@ -117,42 +160,48 @@ export function Uninstall({
       disposed = true;
       el.close();
     };
-  }, [app.id]);
+  }, [app.id, family]);
   async function remove() {
-    if (!plan || working) return;
+    if (!plan?.method || working || started.current) return;
+    started.current = true;
     const verify = phase === "pending";
+    setChecking(verify);
     setPhase("working");
     setMessage("");
     try {
-      const response = await call<RemovalResult>("uninstall", {
-        token: plan.token,
-        ids: [...selected],
-        verify,
-      });
+      const submit = (check: boolean) =>
+        call<RemovalResult>("uninstall", {
+          token: plan.token,
+          ids: check ? [] : [...selected],
+          verify: check,
+        });
+      let response = await submit(verify);
+      for (
+        let attempt = 0;
+        response.pending && !response.restart && attempt < (verify ? 1 : 6);
+        attempt++
+      ) {
+        setChecking(true);
+        await new Promise((resolve) => window.setTimeout(resolve, 1500));
+        response = await submit(true);
+      }
+      setResult(response);
       if (response.pending) {
         setPhase("pending");
-        if (verify)
-          setMessage(
-            tr(
-              "Запись программы ещё есть в Windows. Связанные данные сохранены.",
-            ),
-          );
         return;
       }
       setLimit(60);
-      setResult(response);
       setPhase("done");
       complete(response);
     } catch (e) {
       setMessage(String(e));
       setPhase("error");
+    } finally {
+      started.current = false;
     }
   }
   function dismiss() {
-    if (!working) {
-      if (phase === "confirm") setPhase("review");
-      else close();
-    }
+    if (!working) close();
   }
   return (
     <dialog
@@ -195,14 +244,14 @@ export function Uninstall({
       {phase === "review" && plan && (
         <>
           <h3>{tr("Связанные данные")}</h3>
-          {plan.groups.length > 0 && (
+          {new Set(plan.groups.map(section)).size > 1 && (
             <div className="tabs traceTabs">
               {[tr("Все"), tr("Файлы"), tr("Реестр"), tr("Связи")].map(
                 (label) => {
                   const count =
                     label === tr("Все")
-                      ? plan.groups.length
-                      : plan.groups.filter((g) => section(g) === label).length;
+                      ? units.length
+                      : units.filter(({ g }) => section(g) === label).length;
                   return (
                     count > 0 && (
                       <button
@@ -219,45 +268,97 @@ export function Uninstall({
               )}
             </div>
           )}
-          <p>
-            {tr(
-              "Для удаления только программы оставьте список пустым. Профиль, настройки и записи реестра можно отметить отдельно.",
-            )}
+          <p className={plan.method ? "" : "warn"} role="status">
+            {!plan.method
+              ? tr(
+                  "Программа не поддерживает удаление без окон. Ничего не изменено.",
+                )
+              : plan.method === "MSIX"
+                ? tr(
+                    "Пакет и его локальные данные удалятся вместе. Другие учётные записи сохранятся.",
+                  )
+                : selectedUnits.length
+                  ? tr(
+                      "Удалим программу и отмеченные данные без корзины. Снимите отметки с того, что хотите оставить.",
+                    )
+                  : tr(
+                      "Удалим только программу. Её собственные файлы могут быть удалены вместе с ней.",
+                    )}
+            {plan.machine &&
+              " " + tr("Могут потребоваться права администратора.")}
           </p>
           {plan.groups.length > 0 ? (
             <>
-              <label className="allTraces">
-                <input
-                  type="checkbox"
-                  checked={all}
-                  ref={(el) => {
-                    if (el) el.indeterminate = visible.some(some) && !all;
-                  }}
-                  onChange={() => setGroups(visible, !all)}
-                />
-                {tr("Все в разделе")}
-                <b>
-                  {tr("Выбрано ")}
-                  {chosen.length}
-                  {tr(" из ")}
-                  {plan.groups.length}{" "}
-                  <span className="readout">{size(sum(chosen))}</span>
-                </b>
-              </label>
+              {optional.length > 0 &&
+                (view === tr("Все") || view === tr("Файлы")) &&
+                plan.method &&
+                plan.method !== "MSIX" && (
+                  <label className="allTraces personalTraces">
+                    <input
+                      type="checkbox"
+                      checked={optionalCount === optional.length}
+                      ref={(el) => {
+                        if (el)
+                          el.indeterminate =
+                            optionalCount > 0 &&
+                            optionalCount < optional.length;
+                      }}
+                      onChange={(e) => setUnits(optional, e.target.checked)}
+                    />
+                    {tr("Удалить также личные файлы и сохранения")}
+                    <b className="readout">
+                      {size(sum(optional.map((v) => v.part)))}
+                    </b>
+                  </label>
+                )}
+              {plan.method !== "MSIX" && (
+                <label className="allTraces">
+                  <input
+                    type="checkbox"
+                    disabled={!plan.method || !ordinary.length}
+                    checked={all}
+                    ref={(el) => {
+                      if (el) el.indeterminate = marked > 0 && !all;
+                    }}
+                    onChange={() => setUnits(ordinary, !all)}
+                  />
+                  {optional.length &&
+                  (view === tr("Все") || view === tr("Файлы"))
+                    ? tr("Служебные данные")
+                    : tr("Все в разделе")}
+                  <b>
+                    {tr("Выбрано ")}
+                    {selectedUnits.length}
+                    {tr(" из ")}
+                    {units.length}{" "}
+                    <span className="readout">
+                      {size(sum(selectedUnits.map((u) => u.part)))}
+                    </span>
+                  </b>
+                </label>
+              )}
               <ScrollBox label={tr("Связанные данные")} key={view}>
                 {visible.map((g) => (
                   <div key={g.id} className="trace">
                     <div className="line">
                       <label>
-                        <input
-                          type="checkbox"
-                          aria-label={tr(g.kind) + " " + g.path}
-                          checked={full(g)}
-                          ref={(el) => {
-                            if (el) el.indeterminate = some(g) && !full(g);
-                          }}
-                          onChange={() => setGroups([g], !full(g))}
-                        />
+                        {plan.method !== "MSIX" && (
+                          <input
+                            type="checkbox"
+                            aria-label={tr(g.kind) + " " + g.path}
+                            disabled={!plan.method}
+                            checked={full(g)}
+                            ref={(el) => {
+                              if (el) el.indeterminate = some(g) && !full(g);
+                            }}
+                            onChange={() =>
+                              setUnits(
+                                units.filter((u) => u.g === g),
+                                !full(g),
+                              )
+                            }
+                          />
+                        )}
                         {section(g) === tr("Реестр") ? (
                           <Database size={20} />
                         ) : section(g) === tr("Связи") ? (
@@ -294,13 +395,18 @@ export function Uninstall({
                     </div>
                     {expanded === g.id && (
                       <div className="traceDetails">
-                        {g.parts?.length ? (
+                        {g.parts?.length &&
+                        plan.method &&
+                        plan.method !== "MSIX" ? (
                           <TraceChoices
                             group={g}
                             limit={limit}
                             has={(p) => has(g, p)}
                             change={(parts, value) =>
-                              changeParts(g, parts, value)
+                              setUnits(
+                                parts.map((part) => ({ g, part })),
+                                value,
+                              )
                             }
                           />
                         ) : (
@@ -347,68 +453,27 @@ export function Uninstall({
           )}
         </>
       )}
-      {phase === "confirm" && (
-        <>
-          <h3>
-            {tr("Удалить программу")}
-            {chosen.length ? tr(" и выбранные данные") : ""}?
-          </h3>
-          <p>
-            {tr(
-              "Запустится штатный деинсталлятор или откроются параметры Windows. Деинсталлятор может сам удалить часть данных. После проверки CleanMyWindows безвозвратно удалит выбранные остатки.",
-            )}
-          </p>
-          {chosen.length > 0 && (
-            <div className="review">
-              {chosen.map((g) => (
-                <div key={g.id} className="traceConfirm">
-                  <small>
-                    {tr(g.kind)} {g.path}
-                  </small>
-                  {g.parts?.length ? (
-                    <details open={!selected.has(g.id)}>
-                      <summary>
-                        <ChevronRight className="disclosure" size={15} />
-                        {tr("Файлы")}{" "}
-                        <span className="quantity">{g.details.length}</span>{" "}
-                        {size(g.size)}
-                      </summary>
-                      {g.details.slice(0, limit).map((v, i) => (
-                        <small key={i}>{v}</small>
-                      ))}
-                      {g.details.length > limit && (
-                        <button
-                          className="link"
-                          onClick={() => setLimit(limit + 60)}
-                        >
-                          {tr("Показать ещё")}
-                        </button>
-                      )}
-                    </details>
-                  ) : null}
-                </div>
-              ))}
-            </div>
-          )}
-        </>
-      )}
       {(working || phase === "loading") && (
         <div className="empty smallEmpty" role="status">
           <LoaderCircle className="spin" />
           {working
-            ? tr("Завершите удаление в Windows. Идёт проверка…")
+            ? checking
+              ? tr("Проверяем, завершилось ли удаление…")
+              : tr("Удаляем программу и проверяем остатки…")
             : tr("Ищем файлы, записи реестра и системные связи…")}
         </div>
       )}
       {phase === "pending" && (
         <>
-          <h3>{tr("Завершите удаление в Windows")}</h3>
+          <h3>{tr("Удаление ещё не подтверждено")}</h3>
           <p>
-            {tr("Удалите «")}
-            {app.name}
-            {tr(
-              "» в окне Windows и нажмите «Проверить удаление». До подтверждения от Windows файлы останутся на месте.",
-            )}
+            {result?.restart
+              ? tr(
+                  "Для завершения нужен перезапуск компьютера. Связанные данные сохранены.",
+                )
+              : tr(
+                  "Запись программы ещё есть. Повторная проверка не запускает удаление заново.",
+                )}
           </p>
         </>
       )}
@@ -420,8 +485,17 @@ export function Uninstall({
           </h3>
           <p>
             {tr("Дополнительно удалено объектов ")}
-            {result.removed}.
+            <b className="readout">{result.removed}</b>
           </p>
+          {attention > 0 && (
+            <p className="warn">
+              {tr("Осталось проверить ")}
+              <b className="readout">{attention}</b>
+            </p>
+          )}
+          {result.restart && (
+            <p>{tr("Чтобы завершить удаление, перезапустите компьютер.")}</p>
+          )}
           {result.skipped > 0 && (
             <p className="warn">
               {tr("Пропущено объектов ")}
@@ -452,19 +526,9 @@ export function Uninstall({
       {!working && (
         <div className="buttons">
           <button className="soft" onClick={dismiss}>
-            {phase === "confirm"
-              ? tr("Назад")
-              : ["done", "error"].includes(phase)
-                ? tr("Готово")
-                : tr("Отмена")}
+            {phase === "review" && plan?.method ? tr("Отмена") : tr("Готово")}
           </button>
-          {phase === "review" && (
-            <button className="soft accent" onClick={() => setPhase("confirm")}>
-              {tr("Продолжить")}
-              <ChevronRight size={16} />
-            </button>
-          )}
-          {phase === "confirm" && (
+          {phase === "review" && !!plan?.method && (
             <button className="soft danger" onClick={remove}>
               <Trash2 size={16} />
               {tr("Удалить программу")}
@@ -573,6 +637,7 @@ function TraceChoices({
     <>
       {parts.slice(0, limit).map((p, i) => {
         const text = group.details[i];
+        const File = fileGlyph(text);
         const parent = prefix(text);
         const folder = byFolder.get(parent);
         const include = !!folder && !shown.has(parent);
@@ -604,6 +669,7 @@ function TraceChoices({
                 checked={has(p)}
                 onChange={(e) => change([p], e.target.checked)}
               />
+              <File size={18} />
               <span className="text">
                 <b title={text}>{text.split(/[\\/]/).pop()}</b>
                 <small>{types[p.purpose]}</small>

@@ -1,3 +1,4 @@
+import { Locations, showLocation } from "./Locations";
 import { fileGlyph } from "./fileGlyph";
 import { version as appVersion } from "../package.json";
 import {
@@ -86,7 +87,12 @@ import {
   FileFilters,
   InspectButton,
 } from "./Media";
-import { SourcePicker, Libraries, type Source } from "./Storage";
+import {
+  SourcePicker,
+  StorageOverview,
+  Libraries,
+  type Source,
+} from "./Storage";
 import {
   Protections,
   Protect,
@@ -144,7 +150,6 @@ import {
   Trash2,
   ArrowLeft,
   Check,
-  ArrowUpRight,
   Copy,
   File,
   FileArchive,
@@ -397,6 +402,7 @@ function App() {
     autoCheck(enable);
   }
 
+  const [permissionGroup, choosePermission] = useState("camera");
   const [privacyTab, changePrivacy] = useState<PrivacyTab>("cache");
   const [profile, filterProfile] = useState("all");
   const [diagnostic, setDiagnostic] = useState<Diagnostic>();
@@ -408,6 +414,9 @@ function App() {
   }>();
   const [fileShortcut, shortcut] = useState("");
   const [systemError, infoError] = useState("");
+  const [updateSource, chooseUpdates] =
+    useState<import("./SystemUpdates").UpdateKind>();
+  const [storeQuery, matchStore] = useState("");
   const [appTab, setAppTab] = useState("installed");
   const [cloudOrigin, linkCloud] = useState("");
   const [sourceToRead, readCloud] = useState<CloudAccount>();
@@ -443,6 +452,7 @@ function App() {
   const [favs, setFavs] = useState<string[]>(() =>
     read("favorites", ["dns", "startup", "task"]),
   );
+  const [storageOverview, storageDetails] = useState<typeof toolSource>();
   const [darken, cleanScreens] = useState(false);
   const [support, help] = useState<"guide" | "feedback" | "failure">();
   const [preferences, showPreferences] = useState(false);
@@ -765,11 +775,14 @@ function App() {
     connect(false);
     if (k === "cloud" && report?.sync?.release === false) setCloudFilter("all");
     changePrivacy("cache");
+    choosePermission("camera");
     setInitialSource(undefined);
     setDiagnostic(undefined);
     binSource(undefined);
     shortcut("");
     setAppTab("installed");
+    chooseUpdates(undefined);
+    matchStore("");
     setOwner("");
     returnToDisk(false);
     linkCloud("");
@@ -891,13 +904,13 @@ function App() {
       setScanning(false);
     }
   }
-  async function launch(target: string, id?: string) {
+  const showFolder = (id: string) =>
+    showLocation({ kind: "file", id }).catch(notify);
+  async function clearDns() {
     try {
-      await call("launch", { target, id });
-      if (target === "dns") {
-        record(tr("Сеть"), tr("Кэш DNS очищен"));
-        notify(tr("Кэш DNS очищен"));
-      }
+      await call("flush_dns");
+      record(tr("Сеть"), tr("Кэш DNS очищен"));
+      notify(tr("Кэш DNS очищен"));
     } catch (e) {
       notify(e);
     }
@@ -1121,7 +1134,7 @@ function App() {
         () => mark([file], !picked),
         () => quickLook.open(file, group),
         () => quickLook.properties(file),
-        () => launch("show", file.id),
+        () => showFolder(file.id),
         () => guard.ask({ path: file.path, module: category(file) }),
         notify,
       ),
@@ -1934,7 +1947,7 @@ function App() {
           <button
             className="plain"
             title={tr("Открыть папку")}
-            onClick={() => launch("show", i.id)}
+            onClick={() => showFolder(i.id)}
           >
             <FolderGlyph size={18} />
           </button>
@@ -1993,7 +2006,7 @@ function App() {
               busy,
             }}
             notify={notify}
-            show={(id) => launch("show", id)}
+            show={showFolder}
             motion={motion}
             clear={() =>
               draft.decide(
@@ -2015,7 +2028,7 @@ function App() {
           <PrivacyPanel
             key={privacyTab}
             tab={privacyTab}
-            launch={launch}
+            initial={permissionGroup}
             record={record}
             notify={notify}
           />
@@ -2192,11 +2205,13 @@ function App() {
                 <button
                   className="link"
                   onClick={() =>
-                    call("cloud_folder", { id: report?.sync?.id }).catch(notify)
+                    showLocation({ kind: "cloud", id: report!.sync!.id }).catch(
+                      notify,
+                    )
                   }
                 >
                   {tr("Открыть папку")}
-                  <ArrowUpRight size={16} />
+                  <ChevronRight size={16} />
                 </button>
               )}
             </div>
@@ -2550,7 +2565,7 @@ function App() {
                   busy={busy}
                   blocked={protectedCopy}
                   mark={mark}
-                  reveal={(item) => launch("show", item.id)}
+                  reveal={(item) => showFolder(item.id)}
                 />
               ) : (
                 <>
@@ -2698,7 +2713,11 @@ function App() {
             history={log}
             sys={sys}
             report={report}
-            launch={launch}
+            lock={setBusy}
+            done={(title, detail) => {
+              record(title, detail);
+              notify(detail);
+            }}
             open={(key) => {
               if (key === "startup") manage("startup");
               else if (key === "bins") shortcutAction(key);
@@ -2790,12 +2809,14 @@ function App() {
           <div className="tabs appTabs">
             <button
               className={appTab === "installed" ? "on" : ""}
+              disabled={busy}
               onClick={() => setAppTab("installed")}
             >
               {tr("Установленные")}
             </button>
             <button
               className={appTab === "libraries" ? "on" : ""}
+              disabled={busy}
               onClick={() => setAppTab("libraries")}
             >
               {tr("Игры и библиотеки")}
@@ -2810,7 +2831,11 @@ function App() {
             <button
               disabled={busy}
               className={appTab === "components" ? "on" : ""}
-              onClick={() => setAppTab("components")}
+              onClick={() => {
+                chooseUpdates(undefined);
+                matchStore("");
+                setAppTab("components");
+              }}
             >
               {tr("Компоненты")}
             </button>
@@ -2846,7 +2871,31 @@ function App() {
         ) : page === "apps" && appTab === "libraries" ? (
           <Libraries apps={sys?.apps ?? []} review={setUninstall} />
         ) : page === "apps" && appTab === "components" ? (
-          <Components launch={launch} />
+          <Components
+            initial={updateSource}
+            filter={storeQuery}
+            lock={setBusy}
+            done={(source, detail, confirmed, elapsed) => {
+              record(
+                source,
+                detail,
+                0,
+                0,
+                [
+                  {
+                    kind: "updates",
+                    status: confirmed ? "ok" : "unconfirmed",
+                    bytes: 0,
+                  },
+                ],
+                undefined,
+                undefined,
+                undefined,
+                { code: "update", elapsed },
+              );
+              if (confirmed) void info();
+            }}
+          />
         ) : page === "apps" ? (
           <Applications
             apps={sys?.apps ?? []}
@@ -2855,9 +2904,15 @@ function App() {
             settings={() => go("settings")}
             initial={catalogView}
             upgrades={packages.list?.packages ?? []}
-            update={(id) => {
+            store={(name) => {
+              chooseUpdates("updates");
+              matchStore(name);
+              setAppTab("components");
+            }}
+            update={(id, check) => {
               focusPackage(id);
               setAppTab("packages");
+              if (check) void packages.scan();
             }}
             showLost={(owner, view) => {
               go("files");
@@ -2964,24 +3019,20 @@ function App() {
     "installers",
   ];
   const fileReady = !!report && (scope === "files" || scope === "smart");
-  const windowsTools = [
-    "camera",
-    "microphone",
-    "location",
-    "storage",
-    "updates",
-    "windows",
-  ];
   function openTool(id: string, el: HTMLElement) {
     if (id === "screens") {
       cleanScreens(true);
       return;
     }
-    if (windowsTools.includes(id) || id === "dns") {
+    if (id === "dns") {
       shortcutAction(id);
       return;
     }
     const source = { id, query, top: el.closest(".scroll")?.scrollTop ?? 0 };
+    if (id === "storage") {
+      storageDetails(source);
+      return;
+    }
     shortcutAction(id);
     returnToTool(source);
   }
@@ -3028,8 +3079,9 @@ function App() {
       clearProgress();
       return;
     }
-    if (id === "privacy") {
+    if (["camera", "microphone", "location", "privacy"].includes(id)) {
       go("privacy");
+      choosePermission(id === "privacy" ? "camera" : id);
       changePrivacy("access");
       return;
     }
@@ -3056,7 +3108,11 @@ function App() {
       manage(id as Mode);
       return;
     }
-    if (windowsTools.includes(id)) void launch(id);
+    if (id === "windows" || id === "updates") {
+      go("apps");
+      chooseUpdates(id);
+      setAppTab("components");
+    }
   }
   function toolbox() {
     if (diagnostic)
@@ -3100,7 +3156,6 @@ function App() {
       );
     function toolAction(id: string) {
       if (id === "dns") return tr("Очистить");
-      if (windowsTools.includes(id)) return tr("В Windows");
       if (
         (fileTools.includes(id) && !fileReady) ||
         (id === "space" && !disk) ||
@@ -3188,7 +3243,7 @@ function App() {
         "storage",
         HardDrive,
         tr("Память устройства"),
-        tr("Настройка контроля памяти Windows"),
+        tr("Свободное место на дисках и очистка"),
       ],
       ["updates", Boxes, "Microsoft Store", tr("Обновления приложений")],
       [
@@ -3314,7 +3369,7 @@ function App() {
         "privacy",
         LockKeyhole,
         tr("Конфиденциальность"),
-        tr("Разрешения и параметры Windows"),
+        tr("Доступ к устройствам и личным данным"),
       ],
       [
         "history",
@@ -3396,11 +3451,7 @@ function App() {
                         </span>
                         <span className="utilityVerb">
                           {action !== tr("Открыть") && action}
-                          {windowsTools.includes(id) ? (
-                            <ArrowUpRight size={16} />
-                          ) : (
-                            <ChevronRight size={16} />
-                          )}
+                          <ChevronRight size={16} />
                         </span>
                       </button>
                       <button
@@ -3828,7 +3879,7 @@ function App() {
               <>
                 <SystemTools
                   check={systemUi.checks}
-                  cleanup={systemUi.elevate}
+                  cleanup={() => go("clean")}
                 />{" "}
                 <button
                   className="line systemLink"
@@ -4400,6 +4451,21 @@ function App() {
                 }}
               />
             )}
+            {storageOverview && (
+              <StorageOverview
+                close={() => storageDetails(undefined)}
+                open={(id, source) => {
+                  storageDetails(undefined);
+                  shortcutAction(id);
+                  if (source) {
+                    setDisk(undefined);
+                    setInitialSource(source);
+                  }
+                  returnToTool(storageOverview);
+                }}
+              />
+            )}
+            <Locations />
             {darken && <ScreenStart close={() => cleanScreens(false)} />}
             {support && (
               <Help
@@ -4507,7 +4573,7 @@ function App() {
                       if (dialog === "history") {
                         activity.clear();
                         receipts.clear();
-                      } else launch("dns");
+                      } else void clearDns();
                       confirm("");
                     }}
                   >

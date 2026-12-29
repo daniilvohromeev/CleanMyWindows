@@ -1,3 +1,4 @@
+import { pickCloud } from "./Locations";
 import { useEffect, useState } from "react";
 import { call } from "./api";
 import { canonical, Sheet } from "./Safety";
@@ -93,7 +94,7 @@ export function CloudSources({
     wait(true);
     warn("");
     try {
-      const selected = await call<CloudAccount | null>("cloud_pick", { mode });
+      const selected = await pickCloud(mode);
       if (selected) choose(selected);
     } catch (e) {
       warn(String(e));
@@ -208,7 +209,7 @@ export function CloudSources({
             <>
               <p>
                 {tr(
-                  "Нужная папка может быть на виртуальном диске. Выберите её в Проводнике. В этом режиме доступны только список и карта до закрытия приложения.",
+                  "Выберите папку на этом компьютере или виртуальном диске. Список и карта будут доступны до выхода из приложения.",
                 )}
               </p>
               <div className="tools cloudManual">

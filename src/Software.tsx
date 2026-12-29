@@ -1,3 +1,5 @@
+import { showLocation } from "./Locations";
+import { UpdateSource, type UpdateProps } from "./SystemUpdates";
 import {
   useContext,
   useEffect,
@@ -13,14 +15,9 @@ import {
   FolderOpen,
   Play,
   ChevronRight,
-  ArrowUpRight,
   Clock3,
-  Layers,
-  Boxes,
   AudioLines,
   AlertCircle,
-  ChevronDown,
-  RefreshCw,
   History,
   CheckCircle2,
 } from "./Glyphs";
@@ -140,7 +137,8 @@ export type CatalogView = {
 type Props = {
   initial?: CatalogView;
   upgrades: import("./Packages").Upgrade[];
-  update: (id: string) => void;
+  update: (id: string, check?: boolean) => void;
+  store: (name: string) => void;
   apps: Product[];
   usage: Observations;
   revision: number;
@@ -152,6 +150,7 @@ export function Applications({
   initial,
   upgrades,
   update,
+  store,
   apps,
   usage,
   revision,
@@ -249,7 +248,10 @@ export function Applications({
     byVendor.set(key, group);
   }
   const checked = roster.rows.filter(
-    (a) => selected.has(a.id) && !blocked(a) && a.registered,
+    (a) =>
+      selected.has(a.id) &&
+      !blocked(a) &&
+      (a.registered || a.state === "package"),
   );
   const shown = new Set(displayed.map((a) => a.id));
   const hidden = checked.filter((a) => !shown.has(a.id)).length;
@@ -263,7 +265,7 @@ export function Applications({
         u.source === "winget" &&
         u.installed === focused.version,
     );
-  const allowVendor =
+  const canCheckUpdate =
     focused?.updateId &&
     !blocked(focused) &&
     !rules.some(
@@ -272,19 +274,6 @@ export function Applications({
         (r.product === focused.updateId ||
           (!r.scope && r.label.toLowerCase() === focused.name.toLowerCase())),
     );
-  async function checkPublisher(a: Installed) {
-    if (busy || !allowVendor || packageUpdate) return;
-    warn("");
-    lock(true);
-    try {
-      await call("vendor_update", { id: a.id, version: a.version });
-      inspect(undefined);
-    } catch (e) {
-      warn(String(e));
-    } finally {
-      lock(false);
-    }
-  }
   const choose = (a: Installed) => {
     const next = new Set(selected);
     if (next.has(a.id)) next.delete(a.id);
@@ -351,36 +340,14 @@ export function Applications({
     roster.refresh();
   }
   function remove(p: Installed) {
-    if (blocked(p)) return;
-    if (p.registered) {
-      run(p);
-      return;
-    }
-    if (p.state === "package") {
-      notify(p);
-      lock(false);
-    }
+    if (!blocked(p) && (p.registered || p.state === "package")) run(p);
   }
-  async function removeStore(p: Installed) {
-    if (busy || blocked(p) || p.state !== "package") return;
-    lock(true);
-    warn("");
-    try {
-      await call("package_remove", { id: p.native, version: p.version });
-      done(p, { pending: false, skipped: 0, remaining: [], removed: 0 });
-      inspect(undefined);
-    } catch (e) {
-      warn(String(e));
-    } finally {
-      lock(false);
-    }
-  }
-  const [storeCheck, askStore] = useState(false);
   async function access(p: Installed, launch: boolean) {
     if (busy) return;
     lock(true);
     try {
-      await call("app_open", { id: p.id, version: p.version, launch });
+      if (launch) await call("app_launch", { id: p.id, version: p.version });
+      else await showLocation({ kind: "app", id: p.id, version: p.version });
       warn("");
     } catch (e) {
       warn(String(e));
@@ -494,7 +461,7 @@ export function Applications({
                 <input
                   type="checkbox"
                   aria-label={tr("В очередь") + " " + a.name}
-                  disabled={!!state || !a.registered}
+                  disabled={!!state || (!a.registered && a.state !== "package")}
                   checked={selected.has(a.id) && !state}
                   onChange={() => choose(a)}
                 />
@@ -655,7 +622,6 @@ export function Applications({
           title={focused.name}
           close={() => {
             inspect(undefined);
-            askStore(false);
           }}
           busy={busy}
           wide
@@ -666,7 +632,6 @@ export function Applications({
                 disabled={busy}
                 onClick={() => {
                   inspect(undefined);
-                  askStore(false);
                 }}
               >
                 {tr("Закрыть")}
@@ -693,21 +658,14 @@ export function Applications({
               )}
               {!blocked(focused) && (
                 <button
-                  className={"soft " + (storeCheck ? "danger" : "accent")}
+                  className="soft accent"
                   disabled={busy}
                   onClick={() => {
-                    if (focused.registered) {
-                      inspect(undefined);
-                      remove(focused);
-                    } else if (storeCheck) void removeStore(focused);
-                    else askStore(true);
+                    inspect(undefined);
+                    remove(focused);
                   }}
                 >
-                  {focused.registered
-                    ? tr("Связанные данные")
-                    : storeCheck
-                      ? tr("Удалить программу")
-                      : tr("Удалить пакет")}
+                  {tr("Связанные данные")}
                 </button>
               )}
             </>
@@ -816,30 +774,34 @@ export function Applications({
                 <ChevronRight size={16} />
               </button>
             </div>
-          ) : allowVendor ? (
+          ) : canCheckUpdate && focused.updateId ? (
             <div className="line">
               <span className="text">
-                <b>{tr("Проверка у издателя")}</b>
-                <small>
-                  {tr(
-                    "Откроется встроенная проверка. Браузер может сразу загрузить обновление.",
-                  )}
-                </small>
+                <b>{tr("Обновления WinGet")}</b>
+                <small>{focused.updateId}</small>
               </span>
               <button
                 className="soft"
                 disabled={busy}
-                onClick={() => void checkPublisher(focused)}
+                onClick={() => update(focused.updateId!, true)}
               >
-                {tr("Открыть в браузере")}
-                <ArrowUpRight size={16} />
+                {tr("Проверить обновления")}
               </button>
             </div>
           ) : null}
           {focused.state === "package" && (
-            <p>
-              {tr("Статус обновления проверяется вручную в Microsoft Store.")}
-            </p>
+            <div className="line">
+              <span className="text">
+                <b>Microsoft Store</b>
+              </span>
+              <button
+                className="soft"
+                disabled={busy}
+                onClick={() => store(focused.name)}
+              >
+                {tr("Проверить обновления")}
+              </button>
+            </div>
           )}
           <button
             className="link"
@@ -849,13 +811,6 @@ export function Applications({
             {tr("Проверить остатки")}
             <ChevronRight size={16} />
           </button>
-          {storeCheck && (
-            <p className="warn">
-              {tr(
-                "Удалить пакет текущего пользователя вместе с локальными данными? Windows проверит возможность удаления. Другие профили не затрагиваются.",
-              )}
-            </p>
-          )}
           {error && <p className="warn">{error}</p>}
         </Sheet>
       )}
@@ -883,9 +838,7 @@ export function Applications({
           }
         >
           <p>
-            {tr(
-              "Для каждой программы откроется отдельное подтверждение. Следующий деинсталлятор запустится только по вашему выбору.",
-            )}
+            {tr("Перед удалением каждой программы можно проверить её данные.")}
           </p>
           <b>
             {tr("Измерено без повторов")} {measured.length}
@@ -927,6 +880,11 @@ export function Applications({
         <Uninstall
           key={running.id}
           app={running}
+          family={
+            !running.registered && running.state === "package"
+              ? running.native
+              : undefined
+          }
           close={() => {
             if (!results[running.id]) open(false);
             run(undefined);
@@ -945,95 +903,23 @@ type Plugin = {
   vendor: string;
   version: string;
 };
-type SystemStatus = {
-  available: number;
-  updates: { title: string; downloaded: boolean; bytes: number }[];
-};
-export function Components({ launch }: { launch: (k: string) => void }) {
+export function Components(props: UpdateProps) {
   const [plugins, fill] = useState<Plugin[]>();
-  const [status, set] = useState<SystemStatus>();
-  const [working, load] = useState(false);
   const [error, warn] = useState("");
   const [chosen, select] = useState<Plugin>();
   useEffect(() => {
     call<Plugin[]>("app_plugins").then(fill, (e) => warn(String(e)));
   }, []);
-  async function refresh() {
-    warn("");
-    load(true);
-    set(undefined);
-    try {
-      set(await call<SystemStatus>("update_status"));
-    } catch {
-      warn(
-        tr(
-          "Не удалось прочитать локальный каталог обновлений. Проверьте службу и политики Windows Update.",
-        ),
-      );
-    } finally {
-      load(false);
-    }
-  }
+  const order =
+    props.initial === "updates"
+      ? (["updates", "windows"] as const)
+      : (["windows", "updates"] as const);
   return (
     <ScrollBox label={tr("Компоненты")}>
-      <div className="line">
-        <Layers size={22} />
-        <div className="text">
-          <b>{tr("Центр обновления Windows")}</b>
-          <small>
-            {status
-              ? tr("В локальном каталоге") + " " + status.available
-              : tr("Сведения с этого компьютера, без загрузки и установки")}
-          </small>
-        </div>
-        <button className="soft" onClick={refresh} disabled={working}>
-          <RefreshCw size={16} className={working ? "spin" : ""} />
-          {tr("Проверить")}
-        </button>
-        <button className="soft" onClick={() => launch("windows")}>
-          {tr("Открыть")}
-        </button>
-      </div>
+      {order.map((kind) => (
+        <UpdateSource key={kind} kind={kind} {...props} />
+      ))}
       {error && <p className="warn">{error}</p>}
-      {status && (
-        <details className="osInfo">
-          <summary>
-            <ChevronDown size={16} />
-            {tr("Доступные обновления")}{" "}
-            <span className="quantity">{status.available}</span>
-          </summary>
-          {status.updates.map((u, i) => (
-            <div className="line" key={i}>
-              <span className="text">
-                <b>{u.title}</b>
-                <small>
-                  {u.downloaded
-                    ? tr("Уже загружено")
-                    : tr("Доступно для загрузки")}
-                </small>
-              </span>
-              <b>{size(u.bytes)}</b>
-            </div>
-          ))}
-          <small>
-            {tr(
-              "Показано до 100 обновлений по последним локальным сведениям Windows.",
-            )}
-          </small>
-        </details>
-      )}
-      <div className="line">
-        <Boxes size={22} />
-        <div className="text">
-          <b>Microsoft Store</b>
-          <small>
-            {tr("Статус обновления проверяется вручную в Microsoft Store.")}
-          </small>
-        </div>
-        <button className="soft" onClick={() => launch("updates")}>
-          {tr("Открыть")}
-        </button>
-      </div>
       <div className="line">
         <AudioLines size={22} />
         <div className="text">

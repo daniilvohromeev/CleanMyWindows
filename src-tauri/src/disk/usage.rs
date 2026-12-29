@@ -43,6 +43,10 @@ impl Tree {
         }
         Ok(result)
     }
+    pub fn revealed_file(&self, token: &str, id: usize) -> Option<PathBuf> {
+        self.directory(token, id).ok()?;
+        self.nodes[id].children.is_none().then(|| self.path_of(id))
+    }
     pub fn reveal(&self, token: &str, id: usize) -> Result<PathBuf, String> {
         let dir = self.directory(token, id)?;
         self.attached()?;

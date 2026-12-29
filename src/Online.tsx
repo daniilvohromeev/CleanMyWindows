@@ -1,3 +1,4 @@
+import { pickClient } from "./Locations";
 import { fileGlyph } from "./fileGlyph";
 import { HelpLink } from "./Help";
 import { useEffect, useRef, useState, type ReactNode } from "react";
@@ -127,10 +128,12 @@ function Connect({
     cancel(false);
     warn("");
     try {
+      const selection = file ? await pickClient() : null;
+      if (file && !selection) return;
       const p = await call<Profile>("online_connect", {
         provider,
         clientId: id.trim(),
-        import: file,
+        import: selection,
         job: key,
       });
       if (live.current) success(p);

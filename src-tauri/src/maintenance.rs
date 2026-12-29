@@ -10,6 +10,16 @@ pub async fn upkeep_status() -> Result<serde_json::Value, String> {
         .map_err(|e| e.to_string())?
 }
 #[tauri::command]
+pub async fn upkeep_start(app: AppHandle, id: String) -> Result<&'static str, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let state = app.state::<Store>();
+        let _guard = state.servicing.try_lock().map_err(|_| busy())?;
+        upkeep::start(&id)
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+#[tauri::command]
 pub async fn upkeep_space(
     app: AppHandle,
     ids: HashSet<String>,
@@ -85,33 +95,16 @@ pub async fn studio_list(app: AppHandle) -> Result<super::models::studio::Invent
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
-pub async fn studio_model(app: AppHandle, id: String, remove: bool) -> Result<(), String> {
+pub async fn studio_remove(app: AppHandle, id: String) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
         let guard = state.exclusions()?;
         let rules = guard.for_scope("resources");
         let mut list = state.studio.try_lock().map_err(|_| busy())?;
-        if remove {
-            super::models::studio::remove(&list.approved(&id, &rules)?, &rules)?;
-            list.models.retain(|m| m.id != id);
-            if let Ok(mut disk) = state.disk.try_lock() {
-                *disk = None;
-            }
-        } else {
-            let file = list
-                .models
-                .iter()
-                .find(|f| f.id == id && !rules.covers(&f.path))
-                .ok_or("Обновите список")?;
-            let dir = file
-                .path
-                .parent()
-                .filter(|p| p.is_dir())
-                .ok_or("Папка недоступна")?;
-            super::win("explorer.exe")
-                .arg(dir)
-                .spawn()
-                .map_err(|_| "Не удалось открыть папку")?;
+        super::models::studio::remove(&list.approved(&id, &rules)?, &rules)?;
+        list.models.retain(|m| m.id != id);
+        if let Ok(mut disk) = state.disk.try_lock() {
+            *disk = None;
         }
         Ok(())
     })
@@ -149,7 +142,11 @@ pub async fn asset_list(
     .await
     .map_err(|e| e.to_string())?
 }
-fn reviewed_asset(state: &Store, kind: &str, id: &str) -> Result<super::library::Asset, String> {
+pub(super) fn reviewed_asset(
+    state: &Store,
+    kind: &str,
+    id: &str,
+) -> Result<super::library::Asset, String> {
     if !matches!(kind, "settings" | "versions" | "backups") {
         return Err("Обновите список".into());
     }
@@ -161,21 +158,6 @@ fn reviewed_asset(state: &Store, kind: &str, id: &str) -> Result<super::library:
         .and_then(|inv| inv.rows.iter().find(|f| f.id == id))
         .cloned()
         .ok_or_else(|| "Обновите список".into())
-}
-#[tauri::command]
-pub async fn asset_folder(app: AppHandle, kind: String, id: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app.state::<Store>();
-        let asset = reviewed_asset(&state, &kind, &id)?;
-        let folder = asset.location(&state.exclusions()?.for_scope("resources"))?;
-        super::win("explorer.exe")
-            .arg(folder)
-            .spawn()
-            .map_err(|_| "Не удалось открыть папку")?;
-        Ok(())
-    })
-    .await
-    .map_err(|e| e.to_string())?
 }
 #[tauri::command]
 pub async fn settings_diagnosis(
@@ -211,7 +193,11 @@ pub async fn attachment_preview(
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
-pub async fn clean_build(app: AppHandle, ids: HashSet<String>) -> Result<Outcome, String> {
+pub async fn clean_assets(
+    app: AppHandle,
+    kind: String,
+    ids: HashSet<String>,
+) -> Result<Outcome, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
         let _lease = cleanmywindows::protection::Rules::edit_guard(
@@ -219,10 +205,13 @@ pub async fn clean_build(app: AppHandle, ids: HashSet<String>) -> Result<Outcome
         )?;
         let guard = state.exclusions()?;
         let mut list = state.assets.try_lock().map_err(|_| busy())?;
-        let out = list
-            .get_mut("build")
-            .ok_or("Обновите список")?
-            .remove(&ids, &guard.for_scope("resources"))?;
+        let inventory = list.get_mut(&kind).ok_or("Обновите список")?;
+        let rules = guard.for_scope("resources");
+        let out = match kind.as_str() {
+            "build" => inventory.remove(&ids, &rules)?,
+            "thumbnails" => inventory.clean_thumbnails(&ids, &rules)?,
+            _ => return Err("Обновите список".into()),
+        };
         if !out.success.is_empty() {
             if let Ok(mut disk) = state.disk.try_lock() {
                 *disk = None

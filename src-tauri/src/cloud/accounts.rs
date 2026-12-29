@@ -43,7 +43,7 @@ fn digest(value: &str) -> String {
         .map(|b| format!("{b:02x}"))
         .collect()
 }
-pub(super) fn allowed_root(p: &Path) -> bool {
+pub(crate) fn allowed_root(p: &Path) -> bool {
     if !local_path(p) || p.parent().is_none() {
         return false;
     }
@@ -286,7 +286,7 @@ pub fn resolve(id: Option<&str>, manual: &[Account]) -> Result<Account, String> 
         .find(|a| id.is_none_or(|key| a.id == key) && a.check())
         .ok_or_else(|| MISSING.into())
 }
-pub fn pick(mode: &str) -> Result<Option<Account>, String> {
+pub fn pick(mode: &str, path: PathBuf) -> Result<Account, String> {
     let (provider, kind) = match mode {
         "mirror" => ("Google Drive", "mirror"),
         "stream" => ("Google Drive", "stream"),
@@ -294,18 +294,12 @@ pub fn pick(mode: &str) -> Result<Option<Account>, String> {
         "dropbox" => ("Dropbox", "manual"),
         _ => return Err(MISSING.into()),
     };
-    #[cfg(windows)]
-    if let Some(path) = rfd::FileDialog::new().pick_folder() {
-        let item = Account::build(provider, path, kind, kind, true);
-        return if item.check() {
-            Ok(Some(item))
-        } else {
-            Err(MISSING.into())
-        };
+    let item = Account::build(provider, path, kind, kind, true);
+    if item.check() {
+        Ok(item)
+    } else {
+        Err(MISSING.into())
     }
-    #[cfg(not(windows))]
-    let _ = (provider, kind);
-    Ok(None)
 }
 #[cfg(test)]
 mod tests {
@@ -381,6 +375,6 @@ mod tests {
         assert_eq!(classify("OneDrive!S-1!Personal"), Some("OneDrive"));
         assert_eq!(classify("FalseOneDrive!fake"), None);
         assert_eq!(classify("GoogleDriveFS!one"), Some("Google Drive"));
-        assert!(pick("onedrive").is_err());
+        assert!(pick("onedrive", PathBuf::new()).is_err());
     }
 }

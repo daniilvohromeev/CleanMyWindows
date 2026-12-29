@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 mod applications;
+mod browse;
 mod connections;
 mod diagnostics;
 mod drives;
@@ -32,6 +33,7 @@ struct LeftoverScan {
 #[derive(Default)]
 struct Store {
     hardware: Mutex<()>,
+    servicing: Mutex<()>,
     review_request: Mutex<Option<Result<shell::Review, String>>>,
     integration: Mutex<()>,
     external: Mutex<removable::Review>,
@@ -39,6 +41,8 @@ struct Store {
     background: Mutex<background::Inventory>,
     startup: Mutex<()>,
     recent: Mutex<Vec<privacy::Recent>>,
+    wifi: Mutex<privacy::Networks>,
+    access: Mutex<privacy::AccessReview>,
     browser: Mutex<browser::Bridge>,
     measurements: Mutex<software::Measurements>,
     products: Mutex<()>,
@@ -58,6 +62,8 @@ struct Store {
     processes: Mutex<tasks::Monitor>,
     protections: Mutex<protection::Rules>,
     packages: Mutex<winget::List>,
+    store_updates: Mutex<winget::List>,
+    system_updates: Mutex<windows_update::Catalog>,
     models: Mutex<models::Plan>,
     advice: models::advice::Advice,
     studio: Mutex<models::studio::Inventory>,
@@ -66,6 +72,7 @@ struct Store {
     assets: Mutex<std::collections::HashMap<String, library::Inventory>>,
     areas: Mutex<Vec<resources::Area>>,
     folders: Mutex<Vec<volumes::Source>>,
+    location: Mutex<Option<locations::Session>>,
     scope: Mutex<Option<volumes::Source>>,
 }
 impl Store {
@@ -263,19 +270,6 @@ async fn inspect_resources(app: tauri::AppHandle) -> Result<Vec<resources::Area>
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
-fn show_resource(state: tauri::State<Store>, index: usize) -> Result<(), String> {
-    let cache = state.areas.try_lock().map_err(|_| busy())?;
-    let path = &cache.get(index).ok_or("Обновите список")?.path;
-    if !path.is_dir() {
-        return Err("Папка недоступна".into());
-    }
-    win("explorer.exe")
-        .arg(path)
-        .spawn()
-        .map_err(|_| "Не удалось открыть папку")?;
-    Ok(())
-}
-#[tauri::command]
 async fn package_list(app: tauri::AppHandle) -> Result<winget::List, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
@@ -337,9 +331,13 @@ async fn storage_sources() -> Result<Vec<volumes::Source>, String> {
         .map_err(|e| e.to_string())
 }
 #[tauri::command]
-async fn pick_folder(app: tauri::AppHandle) -> Result<Option<volumes::Source>, String> {
+async fn pick_folder(
+    app: tauri::AppHandle,
+    token: String,
+) -> Result<Option<volumes::Source>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let selected = volumes::select_dir()?;
+        let path = browse::selected(&app.state::<Store>(), &token, locations::Mode::Folder)?;
+        let selected = Some(volumes::Source::capture(&path)?);
         if let Some(s) = &selected {
             let state = app.state::<Store>();
             let mut list = state.folders.try_lock().map_err(|_| busy())?;
@@ -595,91 +593,36 @@ async fn system_info(app: tauri::AppHandle, observe: Option<bool>) -> Result<Val
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
-async fn launch(target: String, id: Option<String>, app: tauri::AppHandle) -> Result<(), String> {
+async fn flush_dns() -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let error = "Windows не смогла выполнить действие. Проверьте права доступа.";
-        let uri = match target.as_str() {
-            "apps" => "ms-settings:appsfeatures",
-            "updates" => "ms-windows-store://downloadsandupdates",
-            "windows" => "ms-settings:windowsupdate",
-            "storage" => "ms-settings:storagesense",
-            "indexing" => {
-                win("System32/control.exe")
-                    .args(["/name", "Microsoft.IndexingOptions"])
-                    .spawn()
-                    .map_err(|_| error)?;
-                return Ok(());
-            }
-            "optimize" => {
-                win("System32/dfrgui.exe").spawn().map_err(|_| error)?;
-                return Ok(());
-            }
-            "temporary" => "ms-settings:storagesense",
-            "privacy" => "ms-settings:privacy-general",
-            "camera" => "ms-settings:privacy-webcam",
-            "microphone" => "ms-settings:privacy-microphone",
-            "location" => "ms-settings:privacy-location",
-            "wifi" => "ms-settings:network-wifisettings",
-            "contacts" => "ms-settings:privacy-contacts",
-            "calendar" => "ms-settings:privacy-calendar",
-            "pictures" => "ms-settings:privacy-pictures",
-            "documents" => "ms-settings:privacy-documents",
-            "videos" => "ms-settings:privacy-videos",
-            "music" => "ms-settings:privacy-musiclibrary",
-            "filesystem" => "ms-settings:privacy-broadfilesystemaccess",
-            "account" => "ms-settings:privacy-accountinfo",
-            "notifications" => "ms-settings:privacy-notifications",
-            "onedrive" => {
-                let dir = ["OneDrive", "OneDriveConsumer", "OneDriveCommercial"]
-                    .into_iter()
-                    .filter_map(std::env::var_os)
-                    .map(PathBuf::from)
-                    .find(|p| p.is_absolute() && p.is_dir())
-                    .ok_or("Подключите OneDrive в Windows")?;
-                win("explorer.exe").arg(dir).spawn().map_err(|_| error)?;
-                return Ok(());
-            }
-
-            "dns" => {
-                return if win("System32/ipconfig.exe")
-                    .arg("/flushdns")
-                    .status()
-                    .map_err(|_| error)?
-                    .success()
-                {
-                    Ok(())
-                } else {
-                    Err(error.to_string())
-                }
-            }
-            "show" => {
-                let state = app.state::<Store>();
-                let files = state.files.try_lock().map_err(|_| busy())?;
-                let item = files
-                    .iter()
-                    .find(|i| Some(&i.id) == id.as_ref())
-                    .ok_or("Повторите проверку")?;
-                let dir = item.path.parent().ok_or(error)?;
-                if !dir.is_dir() {
-                    return Err("Папка больше не существует".into());
-                }
-                win("explorer.exe").arg(dir).spawn().map_err(|_| error)?;
-                return Ok(());
-            }
-            _ => return Err("Неизвестная команда".to_string()),
-        };
-        win("explorer.exe").arg(uri).spawn().map_err(|_| error)?;
-        Ok(())
+        if win("System32/ipconfig.exe")
+            .arg("/flushdns")
+            .status()
+            .map_err(|_| error)?
+            .success()
+        {
+            Ok(())
+        } else {
+            Err(error.to_owned())
+        }
     })
     .await
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
-async fn app_review(app: tauri::AppHandle, id: String) -> Result<removal::Preview, String> {
+async fn app_review(
+    app: tauri::AppHandle,
+    id: String,
+    package_version: Option<String>,
+) -> Result<removal::Preview, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
         let mut slot = state.review.try_lock().map_err(|_| busy())?;
-        let plan = removal::prepare(&id)?;
+        let plan = match package_version {
+            Some(version) => removal::prepare_package(&id, &version)?,
+            None => removal::prepare(&id)?,
+        };
         {
             let protection = state.exclusions()?;
             let rules = protection.for_scope("apps");
@@ -706,6 +649,8 @@ async fn uninstall(
             .as_mut()
             .filter(|p| p.token == token)
             .ok_or("Откройте список заново")?;
+        let _exclusive = state.products.try_lock().map_err(|_| busy())?;
+        let _lease = protection::Rules::edit_guard(&protection::Rules::config()?)?;
         let protection = state.exclusions()?;
         let rules = protection.for_scope("apps");
         plan.check(&rules)?;
@@ -797,10 +742,12 @@ async fn cloud_sources(app: tauri::AppHandle) -> Result<Vec<cloud::accounts::Acc
 #[tauri::command]
 async fn cloud_pick(
     app: tauri::AppHandle,
+    token: String,
     mode: String,
 ) -> Result<Option<cloud::accounts::Account>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let chosen = cloud::accounts::pick(&mode)?;
+        let path = browse::selected(&app.state::<Store>(), &token, locations::Mode::Cloud)?;
+        let chosen = Some(cloud::accounts::pick(&mode, path)?);
         if let Some(selected) = &chosen {
             let state = app.state::<Store>();
             let mut list = state.cloud_roots.try_lock().map_err(|_| busy())?;
@@ -808,25 +755,6 @@ async fn cloud_pick(
             list.push(selected.clone());
         }
         Ok(chosen)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-#[tauri::command]
-async fn cloud_folder(app: tauri::AppHandle, id: String) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let source = cloud::accounts::resolve(
-            Some(&id),
-            &app.state::<Store>()
-                .cloud_roots
-                .try_lock()
-                .map_err(|_| busy())?[..],
-        )?;
-        win("explorer.exe")
-            .arg(source.root)
-            .spawn()
-            .map_err(|_| "Не удалось открыть папку")?;
-        Ok(())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -994,23 +922,6 @@ async fn disk_level(
     })
     .await
     .map_err(|e| e.to_string())?
-}
-#[tauri::command]
-fn disk_show(state: tauri::State<Store>, token: String, id: usize) -> Result<(), String> {
-    let disk = state.disk.try_lock().map_err(|_| busy())?;
-    disk.as_ref().ok_or("Повторите анализ")?.attached()?;
-    let path = disk
-        .as_ref()
-        .ok_or("Повторите анализ")?
-        .reveal(&token, id)?;
-    if !path.is_dir() {
-        return Err("Папка недоступна".into());
-    }
-    win("explorer.exe")
-        .arg(path)
-        .spawn()
-        .map_err(|_| "Не удалось открыть папку")?;
-    Ok(())
 }
 #[tauri::command]
 async fn find_remnants(app: tauri::AppHandle, days: u8) -> Result<remnants::Found, String> {
@@ -1181,13 +1092,7 @@ fn support_link(topic: String, version: Option<String>) -> Result<(), String> {
         "project" => String::new(),
         _ => return Err(error.into()),
     };
-    win("explorer.exe")
-        .arg(format!(
-            "https://github.com/daniilvohromeev/CleanMyWindows/{path}"
-        ))
-        .spawn()
-        .map_err(|_| error)?;
-    Ok(())
+    online::project_link(&path).map_err(|_| error.to_owned())
 }
 #[tauri::command]
 fn browser_link(state: tauri::State<Store>, operation: String) -> Result<browser::Status, String> {
@@ -1282,21 +1187,22 @@ fn main() {
             diagnostics::peripherals_info,
             diagnostics::clear_readings,
             maintenance::upkeep_status,
+            maintenance::upkeep_start,
             maintenance::upkeep_space,
             diagnostics::background_items,
             diagnostics::background_change,
-            diagnostics::launch_folder,
             diagnostics::clear_observed,
             applications::registered_apps,
             applications::app_observe,
             applications::app_measure,
             applications::app_measure_start,
-            applications::app_open,
-            applications::vendor_update,
-            applications::package_remove,
+            applications::app_launch,
             applications::installer_info,
             applications::app_plugins,
             applications::update_status,
+            applications::update_apply,
+            applications::store_status,
+            applications::store_apply,
             analyze,
             connections::online_profiles,
             connections::online_connect,
@@ -1316,7 +1222,6 @@ fn main() {
             cloud_sources,
             cloud_pick,
             cloud_preview,
-            cloud_folder,
             cloud_receipts,
             system_locale,
             exclusion_list,
@@ -1327,7 +1232,6 @@ fn main() {
             system::shell_request,
             system::shell_menu,
             system::pc_ready,
-            system::system_cleanup,
             system::feedback_sound,
             system::clear_profile,
             updates::check_update,
@@ -1339,21 +1243,22 @@ fn main() {
             applications::package_details,
             applications::package_alerts,
             maintenance::studio_list,
-            maintenance::studio_model,
+            maintenance::studio_remove,
             advice_enable,
             advice_models,
             advice_explain,
             model_list,
             model_remove,
             maintenance::asset_list,
-            maintenance::asset_folder,
             maintenance::settings_diagnosis,
             maintenance::attachment_preview,
-            maintenance::clean_build,
+            maintenance::clean_assets,
             maintenance::local_profiles,
             browser_link,
             privacy_commands::wifi_profiles,
+            privacy_commands::wifi_forget,
             privacy_commands::permissions_list,
+            privacy_commands::permission_change,
             privacy_commands::recent_list,
             privacy_commands::remove_recent,
             maintenance::bin_items,
@@ -1361,13 +1266,11 @@ fn main() {
             bin_list,
             empty_bin,
             inspect_resources,
-            show_resource,
             upgrade_package,
             library_change,
             pick_folder,
             disk_search,
             disk_page,
-            disk_show,
             disk_usage,
             disk_level,
             disk_prepare_delete,
@@ -1387,7 +1290,10 @@ fn main() {
             system_info,
             app_review,
             uninstall,
-            launch
+            flush_dns,
+            browse::location_open,
+            browse::location_step,
+            browse::location_close
         ]))
         .run(context)
         .expect("Tauri");

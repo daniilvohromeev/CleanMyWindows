@@ -8,5 +8,10 @@
     "published": "2026-12-28T06:30:00Z",
     "ru": "Исправили открытие монитора из трея. Левый клик показывает виджет, правый открывает меню. В настройках выровняли блок «О программе» и сократили описание.",
     "en": "Left-click the tray icon to show the monitor. Right-click for its menu. The widget now tolerates brief focus changes on startup. Fixed spacing and shortened the About text in Settings."
+  },
+  "1.2.0": {
+    "published": "2026-12-29T17:15:00Z",
+    "ru": "Удаление программ, проверка обновлений и обслуживание теперь проходят в CleanMyWindows. Перед удалением видны файлы, ключи реестра и ярлыки. Добавили просмотр папок, управление профилями Wi-Fi и очистку миниатюр.",
+    "en": "Uninstall apps, review updates and run maintenance inside CleanMyWindows. Review files, registry entries and shortcuts before removal. Browse folders, forget Wi-Fi profiles and clear thumbnail caches."
   }
 }

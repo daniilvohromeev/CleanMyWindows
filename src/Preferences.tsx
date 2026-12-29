@@ -187,7 +187,6 @@ export function Preferences({
 type Ready = {
   powershell: boolean;
   winget: boolean;
-  cleanmgr: boolean;
   onedrive: boolean;
   notifications: boolean | null;
   personal: number;
@@ -211,7 +210,6 @@ export function useSystemUI(
     [busy, wait] = useState(false),
     [error, warn] = useState("");
   const [item, select] = useState<Review>();
-  const [admin, ask] = useState(false);
   const take = async () => {
     try {
       const next = await call<Review | null>("shell_request");
@@ -275,24 +273,8 @@ export function useSystemUI(
       </div>
     );
   }
-  async function cleanup() {
-    wait(true);
-    warn("");
-    try {
-      await call("system_cleanup");
-      ask(false);
-    } catch (e) {
-      warn(String(e));
-    } finally {
-      wait(false);
-    }
-  }
   return {
     checks: () => void check(),
-    elevate: () => {
-      ask(true);
-      warn("");
-    },
     modal: item ? (
       <Sheet
         title={tr("Из Проводника")}
@@ -397,42 +379,10 @@ export function useSystemUI(
               ready.notifications,
               tr("Помощник работает и без системных уведомлений"),
             )}
-            {field(
-              tr("Системная очистка"),
-              ready.cleanmgr,
-              tr("Открывается отдельно по запросу"),
-            )}
           </>
         )}
         {error && (
           <p role="alert" className="warn">
-            {error}
-          </p>
-        )}
-      </Sheet>
-    ) : admin ? (
-      <Sheet
-        title={tr("Открыть системную очистку?")}
-        close={() => ask(false)}
-        busy={busy}
-        actions={
-          <>
-            <button className="soft" disabled={busy} onClick={() => ask(false)}>
-              {tr("Отмена")}
-            </button>
-            <button className="soft accent" disabled={busy} onClick={cleanup}>
-              {tr("Открыть в Windows")}
-            </button>
-          </>
-        }
-      >
-        <p>
-          {tr(
-            "Windows запросит права только для cleanmgr.exe. Диск и файлы нужно будет выбрать в отдельном окне Windows. CleanMyWindows продолжит работу с обычными правами.",
-          )}
-        </p>
-        {error && (
-          <p className="warn" role="alert">
             {error}
           </p>
         )}
@@ -681,7 +631,7 @@ export function SystemTools({
         <Trash2 size={21} />
         <span className="text">
           <b>{tr("Системная очистка")}</b>
-          <small>{tr("Отдельное окно Windows с запросом прав")}</small>
+          <small>{tr("Проверить кэш, журналы и временные файлы")}</small>
         </span>
         <ChevronRight size={16} />
       </button>

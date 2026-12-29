@@ -27,7 +27,6 @@ import {
   ChevronRight,
   ChevronLeft,
   ArrowUp,
-  ExternalLink,
   Search,
   Copy,
   Ellipsis,
@@ -895,8 +894,8 @@ export function Lens({
             {!selection && (
               <button
                 className="plain"
-                aria-label={tr("Открыть в Проводнике")}
-                title={tr("Открыть в Проводнике")}
+                aria-label={tr("Содержимое папки")}
+                title={tr("Содержимое папки")}
                 onClick={() => reveal(current)}
               >
                 <FolderGlyph open size={17} />
@@ -1144,8 +1143,8 @@ export function Lens({
                   setMenu(undefined);
                 }}
               >
-                <ExternalLink size={17} />
-                {tr("В Проводнике")}
+                <FolderGlyph size={17} />
+                {tr("Показать в папке")}
               </button>
             )}
             {(!selection || menu.row.file) && (

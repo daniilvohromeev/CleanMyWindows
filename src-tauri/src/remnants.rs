@@ -429,7 +429,7 @@ enum Scope {
 }
 
 #[cfg(windows)]
-fn registered(name: &str) -> Option<bool> {
+pub(crate) fn registered(name: &str) -> Option<bool> {
     use windows_sys::Win32::{
         Foundation::{ERROR_INSUFFICIENT_BUFFER, ERROR_SUCCESS},
         Storage::Packaging::Appx::GetPackagesByPackageFamily,

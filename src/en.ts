@@ -147,7 +147,6 @@ export const en: Record<string, string> = {
   Очистить: "Clear",
   "Процессы по объёму памяти": "Processes by memory usage",
   "Все процессы": "All processes",
-  "Параметры Windows": "Windows Settings",
   "Обновления Windows": "Windows updates",
   "Поиск программ": "Search apps",
   "По имени": "By name",
@@ -178,12 +177,10 @@ export const en: Record<string, string> = {
   "Управление запуском программ": "Manage startup apps",
   "Просмотр процессов и нагрузки": "Review processes and resource usage",
   "Память устройства": "Storage",
-  "Настройка контроля памяти Windows": "Configure Windows Storage Sense",
   "Обновления приложений": "App updates",
   "Центр обновления Windows": "Windows Update",
   "Проверка обновлений системы": "Check for system updates",
   Конфиденциальность: "Privacy",
-  "Разрешения и параметры Windows": "Windows permissions and settings",
   "Поиск инструментов": "Search tools",
   "Инструменты не найдены": "No tools found",
   Избранное: "Favorites",
@@ -329,7 +326,6 @@ export const en: Record<string, string> = {
   "Вперёд по истории": "Go forward in history",
   Вперёд: "Forward",
   "На уровень выше": "Up one level",
-  "Открыть в Проводнике": "Open in File Explorer",
   "Карта размеров": "Size map",
   "Нет доступных файлов": "No available files",
   "Последняя копия": "Last copy",
@@ -338,7 +334,6 @@ export const en: Record<string, string> = {
     "Click a folder to open it or a file to select it for review.",
   "Нажмите на папку, чтобы увидеть её содержимое.":
     "Click a folder to see its contents.",
-  "В Проводнике": "Show in File Explorer",
   "Путь скопирован": "Path copied",
   "Не удалось скопировать путь": "Could not copy path",
   "Скопировать путь": "Copy path",
@@ -357,12 +352,8 @@ export const en: Record<string, string> = {
   "Служба Windows": "Windows service",
   Связи: "Links",
   Файлы: "Files",
-  "Запись программы ещё есть в Windows. Связанные данные сохранены.":
-    "Windows still lists this app. Related data has been kept.",
   "Закрыть окно": "Close window",
   "Связанные данные": "Related data",
-  "Отмеченные данные удалятся без корзины после деинсталляции. Проверьте профили, настройки и системные связи.":
-    "Selected data will bypass the Recycle Bin after uninstall. Review profiles, settings and system links.",
   "Все в разделе": "All in section",
   "Состав группы": "Group contents",
   "зап.": "entries",
@@ -373,16 +364,8 @@ export const en: Record<string, string> = {
     "Shared or unavailable items skipped",
   "Удалить программу": "Uninstall app",
   "и выбранные данные": "and selected data",
-  "Запустится штатный деинсталлятор или откроются параметры Windows. Деинсталлятор может сам удалить часть данных. После проверки CleanMyWindows безвозвратно удалит выбранные остатки.":
-    "The app’s uninstaller or Windows Settings will open. The uninstaller may remove some data. After verification, CleanMyWindows will permanently delete the selected leftovers.",
-  "Завершите удаление в Windows. Идёт проверка…":
-    "Finish uninstalling in Windows. Checking…",
   "Ищем файлы, записи реестра и системные связи…":
     "Looking for files, registry entries and system links…",
-  "Завершите удаление в Windows": "Finish uninstalling in Windows",
-  "Удалите «": "Uninstall “",
-  "» в окне Windows и нажмите «Проверить удаление». До подтверждения от Windows файлы останутся на месте.":
-    "” in Windows and select Verify removal. Files will stay in place until Windows confirms removal.",
   "Программа удалена": "App uninstalled",
   "Дополнительно удалено объектов": "Extra items removed",
   "Пропущено объектов": "Items skipped",
@@ -482,8 +465,6 @@ export const en: Record<string, string> = {
   "Не удалось проверить удаление. Связанные данные сохранены.":
     "Could not verify removal. Related data has been kept.",
   "Недоступен Windows": "Windows unavailable",
-  "Не удалось открыть список программ Windows":
-    "Could not open the Windows apps list",
   "Деинсталлятор не завершил удаление (код":
     "The uninstaller did not finish (code",
   "(по умолчанию)": "(default)",
@@ -562,7 +543,6 @@ export const en: Record<string, string> = {
     "The app will be installed in your Windows profile. The portable file will stay unchanged.",
   "В деморежиме файлы не загружаются.":
     "Demo mode does not download any files.",
-  "Дождитесь запуска установщика.": "Wait for the installer to start.",
 
   "Найдена связь с приложением, EXE, процессом или службой":
     "Linked to an app, EXE, process or service",
@@ -805,8 +785,6 @@ export const en: Record<string, string> = {
   "Очистить корзину этого диска?": "Empty this drive’s Recycle Bin?",
   "Ollama удалит выбранную модель. Локальные изменения могут быть потеряны. Для повторной загрузки может понадобиться интернет.":
     "Ollama will remove this model. Local changes may be lost. Downloading it again may require internet access.",
-  "Windows запросит подтверждение очистки всей корзины этого диска. Действие нельзя отменить.":
-    "Windows will ask you to confirm emptying this drive’s entire Recycle Bin. This action cannot be undone.",
   "Версия подтверждена": "Version verified",
   "Установщик завершён. Повторите проверку версии.":
     "Installer finished. Check the version again.",
@@ -818,8 +796,6 @@ export const en: Record<string, string> = {
     "Click Check to find app updates through Windows Package Manager.",
   "Обновить программу?": "Update application?",
   "Устанавливаем…": "Installing…",
-  "Сохраните работу. После проверки ID и версии откроется установщик. Windows может запросить разрешение или перезапуск.":
-    "Save your work. The installer will start after checking the ID and version. Windows may request permission or a restart.",
   "Проверим кэш, временные файлы и дубликаты в загрузках.":
     "Check caches, temporary data and duplicate downloads.",
   "Быстрая проверка": "Quick scan",
@@ -875,8 +851,6 @@ export const en: Record<string, string> = {
   "Выполнено задач": "Tasks completed",
   "Дождитесь завершения": "Wait for completion",
   "Выполнить план": "Run plan",
-  "Если открылся установщик, проверьте его окно.":
-    "If an installer opened, check its window.",
   "Других действий": "Other actions",
   "Составьте план. Вы можете раскрыть каждую категорию. Для личных файлов и обновлений нужны отдельные отметки.":
     "Customize the plan by expanding a category. Mark personal files and updates individually.",
@@ -885,22 +859,16 @@ export const en: Record<string, string> = {
   "Используйте только при проблемах с разрешением адресов.":
     "Use only for name resolution problems.",
   "Проверить через WinGet": "Check with WinGet",
-  "WinGet откроет установщики по очереди. Сохраните работу перед продолжением.":
-    "WinGet will start installers one at a time. Save your work before continuing.",
   "Не проверялось": "Not scanned",
   "Закройте программу и повторите проверку.": "Close the app and scan again.",
   "Отчёты Windows": "Windows reports",
   "Файл запуска не найден": "Startup file missing",
   "WinGet недоступен. Проверьте установку App Installer.":
     "WinGet is unavailable. Check your App Installer installation.",
-  "WinGet не смог проверить источник. Откройте WinGet для проверки настроек и условий источника.":
-    "Could not check the source. Open WinGet to review its settings and terms.",
   "Формат ответа WinGet не распознан. Установка недоступна.":
     "Could not read the WinGet response. Installation is disabled.",
   "Обновление изменилось. Повторите поиск.":
     "Update details changed. Check for updates again.",
-  "Установщик не завершил обновление. Проверьте запросы Windows и повторите поиск.":
-    "The installer did not complete the upgrade. Check Windows prompts and scan again.",
   "Локальный сервис Ollama недоступен. Запустите Ollama и обновите список.":
     "The local Ollama service is unavailable. Start it and refresh.",
   "Модель изменилась или используется. Обновите список.":
@@ -1220,16 +1188,10 @@ export const en: Record<string, string> = {
   "Последний замеченный запуск": "Last observed running",
   "Источник наблюдения — процессы Windows, опрошенные во время работы CleanMyWindows.":
     "Based on Windows processes sampled while CleanMyWindows was running.",
-  "Статус обновления проверяется вручную в Microsoft Store.":
-    "Check for available updates manually in Microsoft Store.",
   "Проверить остатки": "Check leftovers",
-  "Удалить пакет текущего пользователя вместе с локальными данными? Windows проверит возможность удаления. Другие профили не затрагиваются.":
-    "Remove this user’s package and local data? Windows will check removal eligibility. Other profiles are unaffected.",
   "Очередь удаления": "Uninstall queue",
   "Остановить очередь": "Stop queue",
   "Перейти к проверке": "Review next app",
-  "Для каждой программы откроется отдельное подтверждение. Следующий деинсталлятор запустится только по вашему выбору.":
-    "Review and confirm each app separately. You decide when to start the next uninstaller.",
   "Измерено без повторов": "Measured without duplicates",
   "Убрать из очереди": "Remove from queue",
   "Не удалось прочитать локальный каталог обновлений. Проверьте службу и политики Windows Update.":
@@ -1263,7 +1225,6 @@ export const en: Record<string, string> = {
   "Только версия": "Only version",
   "По версии": "By version",
   "Выбрать обновление": "Select update",
-  "Проверить вручную": "Review manually",
   "Выбрать видимые": "Select visible",
   "Обновить выбранные": "Update selected",
   "Для этих строк нет однозначной версии или поддерживаемого источника. Установку через WinGet мы не предлагаем.":
@@ -1281,8 +1242,6 @@ export const en: Record<string, string> = {
   "Остановка после текущей установки": "Stopping after this installation",
   "Остановить после текущей": "Stop after current",
   "Повторить оставшиеся": "Retry remaining",
-  "Сохраните работу. Проверим каждую версию перед запуском. Установщики будут открываться по одному.":
-    "Save your work. Each version is checked before starting its installer. Installers run one at a time.",
   "Уведомлять о версиях программ": "App update notifications",
   "Проверять WinGet раз в сутки, пока CleanMyWindows открыт. Установка только после подтверждения.":
     "Check WinGet daily while CleanMyWindows is open. Installation requires confirmation.",
@@ -1406,8 +1365,6 @@ export const en: Record<string, string> = {
   "Выбрать диск": "Select drive",
   "Очистить выбранные корзины?": "Empty selected Recycle Bins?",
   "Остановить после этого диска": "Stop after this drive",
-  "Windows запросит подтверждение для каждого диска. Все объекты в этих корзинах будут удалены безвозвратно.":
-    "Windows will request confirmation for each drive. All items in those Recycle Bins will be permanently deleted.",
   "Сверим исходный путь, имя, дату удаления и размер каждого объекта. Windows может запросить дополнительное подтверждение.":
     "Each original path, name, deletion date and size will be checked again. Windows may request additional confirmation.",
   "Поиск модели": "Find a model",
@@ -1444,14 +1401,10 @@ export const en: Record<string, string> = {
   "Вложения почты": "Mail attachments",
   "Кэш проекта": "Project cache",
   "Профили Windows": "Windows profiles",
-  "Файлы миниатюр контролирует Проводник. Освободить их можно через временные файлы в параметрах хранилища Windows.":
-    "File Explorer manages thumbnails. Use Temporary files in Windows Storage settings to remove them.",
   "Проверяем структуру файлов настроек. Синтаксис JSON с комментариями может не поддерживаться. Исправляйте ошибки в самом приложении.":
     "Checks settings file structure. JSON with comments can be unsupported. Repair preferences in the original app.",
   "Редакции из локальной истории редакторов. Восстановление доступно в редакторе. Эти копии не участвуют в поиске дубликатов.":
     "Revisions from local editor history. Restore them in your editor. These copies are excluded from duplicate cleanup.",
-  "Последняя завершённая копия определяется для каждого устройства отдельно. Откройте «Устройства Apple» и выберите «Управлять резервными копиями».":
-    "The last completed backup is identified for each device. In Apple Devices, choose Manage Backups.",
   "Временные вложения классического Outlook. Нельзя подтвердить повторную загрузку и отсутствие правок, поэтому локальные копии защищены. Почтовые базы не открываются.":
     "Temporary attachments from classic Outlook. Copies are protected because download availability and edit status cannot be verified. No mail database is opened.",
   "Выберите корневую папку проекта. Ищем результаты промежуточной сборки Cargo, кэш Node.js и байт-код Python. При следующей сборке они будут созданы заново.":
@@ -1469,7 +1422,6 @@ export const en: Record<string, string> = {
   "Структура распознана": "Recognized structure",
   "Синтаксическая ошибка JSON": "JSON syntax error",
   "Неизвестный формат": "Unknown format",
-  "Управляет Windows": "Managed by Windows",
   "Промежуточный файл": "Build artifact",
   "Только локальная копия": "Local copy only",
   "Что проверить": "What to inspect",
@@ -1480,7 +1432,6 @@ export const en: Record<string, string> = {
     "Thunderbird stores attachments in mailboxes. Separate copies could not be verified.",
   "Завершите сборку и проверьте доступ": "Finish the build and check access",
   "Последняя успешная копия": "Latest successful backup",
-  "Параметры хранилища": "Storage settings",
   "Кэш ИИ": "AI caches",
   "Журналы и сбои": "Logs and crashes",
   "Кэш программ": "App caches",
@@ -1513,13 +1464,8 @@ export const en: Record<string, string> = {
     "Shortcut removed. The original item was preserved.",
   "Категория доступа": "Permission type",
   "Сетевые пути": "Network locations",
-  "Управлять в Windows": "Manage in Windows",
   "Удаляется только ярлык из списка недавних. Быстрый доступ, файлы и сетевые подключения останутся. Если закрепление проверить не удалось, действие недоступно.":
     "Only the recent shortcut is removed. Quick Access, files and network connections remain. Items with an unverified pin state are protected.",
-  "Показаны сохранённые профили Wi-Fi. Пароли не запрашиваются. Забыть сеть можно в Windows.":
-    "Saved Wi-Fi profiles. No passwords are requested. Use Windows to forget a network.",
-  "Здесь видны локальные настройки доступа. Общие правила Windows могут изменить результат. Для некоторых обычных приложений состояние неизвестно.":
-    "Local permission settings are shown. Windows policies can override them. Some desktop apps have no recorded status.",
   "Сравнивать при следующих проверках": "Compare on subsequent checks",
   "Сохраняются только локальные отпечатки имён и состояния. Дата проверки не является датой выдачи права.":
     "Only local name fingerprints and states are stored. Check time does not indicate the grant date.",
@@ -1663,21 +1609,15 @@ export const en: Record<string, string> = {
   "По расписанию Windows": "Managed by Windows",
   "Последний запуск": "Last run",
   "Нет сведений о запуске": "No run time reported",
-  "Память Windows": "Windows storage",
   "Индекс поиска": "Search index",
   "Служба Windows Search отключена": "Windows Search is disabled",
-  "Как перестроить индекс": "How to rebuild",
   "Расписание задаёт Windows. Приложение не создаёт фоновых заданий.":
     "Windows sets the schedule. The app creates no background tasks.",
   "Перестройка индекса": "Rebuild the search index",
-  "Открыть параметры индексации": "Open Indexing Options",
-  "Откройте «Дополнительно» в параметрах индексации Windows. Выберите «Перестроить», только если поиск перестал находить нужные файлы.":
-    "In Windows Indexing Options choose Advanced. Select Rebuild only if search no longer finds the files you need.",
   "Во время перестройки может возрасти нагрузка на диск и процессор. Результаты поиска временно будут неполными.":
     "Rebuilding may increase disk and CPU usage. Search results will be incomplete for a while.",
   "Проверить файлы и программы": "Review files and apps",
   "Записи без файла запуска": "Entries missing a launch file",
-  "Открыть в Windows": "Open in Windows",
   "Проверьте папку синхронизации и узнайте, что занимает место на этом ПК.":
     "Review a synced folder to see what takes up space on this PC.",
   "Облачная папка недоступна. Проверьте клиент и выберите источник заново.":
@@ -1708,8 +1648,6 @@ export const en: Record<string, string> = {
   "Windows не сообщила о папках синхронизации.":
     "Windows reported no sync folders.",
   "Указать папку вручную": "Choose a folder manually",
-  "Нужная папка может быть на виртуальном диске. Выберите её в Проводнике. В этом режиме доступны только список и карта до закрытия приложения.":
-    "The folder may be on a virtual drive. Select it in File Explorer. Manual folders are read-only and available in the list and map for this session.",
   "Тип синхронизации": "Sync type",
   "Google Drive с потоковым доступом": "Google Drive streaming",
   "Копия Google Drive": "Google Drive mirror",
@@ -2252,8 +2190,6 @@ export const en: Record<string, string> = {
     "Unable to change the File Explorer command",
   "Запрос прав отменён": "Elevation was cancelled",
   "Не удалось очистить данные приложения": "Could not clear app data",
-  "Системная очистка недоступна на этом компьютере":
-    "Windows Disk Cleanup is unavailable on this computer",
   "Список исключений изменяется в другом окне":
     "Exclusions are being changed in another window",
   "Системные звуки": "System sounds",
@@ -2283,11 +2219,7 @@ export const en: Record<string, string> = {
     "Duplicates, downloads and large files",
   "Помощник работает и без системных уведомлений":
     "Assistant works without system notifications",
-  "Системная очистка": "Windows Disk Cleanup",
-  "Открывается отдельно по запросу": "Opens only on request",
-  "Открыть системную очистку?": "Open Windows Disk Cleanup?",
-  "Windows запросит права только для cleanmgr.exe. Диск и файлы нужно будет выбрать в отдельном окне Windows. CleanMyWindows продолжит работу с обычными правами.":
-    "Only cleanmgr.exe will request administrator privileges. Choose the drive and files separately in Windows. CleanMyWindows keeps its normal privileges.",
+  "Системная очистка": "System cleanup",
   "Команда в Проводнике": "File Explorer command",
   "Команда зарегистрирована частично. Выключите и включите её снова.":
     "Partially registered. Turn the command off and on again.",
@@ -2313,10 +2245,7 @@ export const en: Record<string, string> = {
     "Permanently remove the selected local app data",
   "Источники Windows и ограничения доступа":
     "Windows sources and access limits",
-  "Отдельное окно Windows с запросом прав":
-    "Separate Windows window with an elevation prompt",
   "Дерево файлов": "File tree",
-  "В Windows": "Open in Windows",
   "К проверке": "Review scan",
   "Сохранённые профили беспроводных сетей": "Saved wireless network profiles",
   "Вкладки, сайты и расширения Chrome и Edge":
@@ -2404,8 +2333,6 @@ export const en: Record<string, string> = {
     "Open a recommendation to review its source and reading time. You can turn off notifications in monitor settings.",
   "Ctrl+, открывает поиск настроек. В разделе помощи проверьте доступность компонентов Windows. Esc возвращает на предыдущий экран.":
     "Ctrl+, opens settings search. Check Windows components under Help. Escape takes you back to the previous screen.",
-  "Закрепите нужные инструменты. Стрелка наружу открывает окно Windows. Кнопка возврата восстанавливает поиск и позицию в списке.":
-    "Pin the tools you use. An outward arrow opens a Windows window. Go back to restore the search and your position in the list.",
   "Здесь доступны файлы, перемещённые прежними версиями. Для восстановления нужен свободный исходный путь. Новая очистка удаляет файлы навсегда.":
     "This view lists files moved by older versions. Restore requires a free original path. New cleanups delete files permanently.",
   "Выберите состав проверки и запустите сканирование. Откройте план действий, проверьте файлы и снимите ненужные отметки. Удаление начинается только после подтверждения.":
@@ -2462,10 +2389,6 @@ export const en: Record<string, string> = {
     "No eligible leftovers were found for this app",
   "Windows не подтвердила подпись издателя. Программа не запущена.":
     "Windows could not verify the publisher. The app was not started.",
-  "Проверка у издателя": "Check with the publisher",
-  "Откроется встроенная проверка. Браузер может сразу загрузить обновление.":
-    "The browser may download an update when its update page opens.",
-  "Открыть в браузере": "Open in browser",
   "Низкий заряд": "Low battery",
   "Больше нет в каталоге": "No longer listed",
   "Список установленных программ изменился. Проверьте остатки.":
@@ -2529,8 +2452,6 @@ export const en: Record<string, string> = {
     "Checks JSON and editor settings with comments. File contents are never stored.",
   Строка: "Line",
   Позиция: "Column",
-  "Откройте settings.json и панель Timeline в редакторе. Сравните версии по датам и выберите нужную для восстановления.":
-    "Open settings.json in your editor and use Timeline to compare revisions by date. Restore your choice in the editor. The current file is unchanged.",
   "Подходящих версий не найдено. Проверьте файл в редакторе. Автоматический сброс недоступен.":
     "No usable revisions found. Check the file in your editor. Automatic reset is unavailable.",
   "Проверьте параметры в самой программе. Без подтверждённой копии сброс недоступен.":
@@ -2543,4 +2464,179 @@ export const en: Record<string, string> = {
   "Локальные модели": "Local models",
   "Выбор скрыт фильтром": "Selection hidden by filters",
   "Дней активности": "Active days",
+  "Программа не поддерживает удаление без окон. Ничего не изменено.":
+    "This app does not support silent removal. Nothing changed.",
+  "Способ удаления изменился. Откройте список заново.":
+    "The uninstall method changed. Reopen the list.",
+  "Не удалось запустить удаление. Связанные данные сохранены.":
+    "Could not start removal. Related data was kept.",
+  "Для удаления нужны права администратора. Связанные данные сохранены.":
+    "Administrator approval is required. Related data was kept.",
+  "Удаление отменено. Связанные данные сохранены.":
+    "Removal cancelled. Related data was kept.",
+  "Другая установка ещё не завершена. Повторите позже.":
+    "Another installation is running. Try again later.",
+  "Нет ответа от программы. Связанные данные сохранены.":
+    "The app did not respond. Related data was kept.",
+  "Не удалось обновить программу в фоновом режиме. Проверьте доступность версии.":
+    "The background update failed. Check whether this version is available.",
+  "WinGet не смог проверить источник. Доступ ограничен или требуется согласие с условиями издателя.":
+    "WinGet could not check the source. Access may be restricted or agreements may be required.",
+  "Удалим программу и отмеченные данные без корзины. Снимите отметки с того, что хотите оставить.":
+    "The app and selected data will be removed permanently. Uncheck anything you want to keep.",
+  "Удалим только программу. Её собственные файлы могут быть удалены вместе с ней.":
+    "Only the app will be uninstalled. It may also remove its own files.",
+  "Могут потребоваться права администратора.":
+    "Administrator approval may be required.",
+  "Проверяем, завершилось ли удаление…": "Checking removal…",
+  "Удаляем программу и проверяем остатки…":
+    "Removing the app and checking for leftovers…",
+  "Удаление ещё не подтверждено": "Removal is not yet confirmed",
+  "Для завершения нужен перезапуск компьютера. Связанные данные сохранены.":
+    "Restart the computer to finish removal. Related data was kept.",
+  "Запись программы ещё есть. Повторная проверка не запускает удаление заново.":
+    "The app is still registered. Checking again will not restart the uninstaller.",
+  "Чтобы завершить удаление, перезапустите компьютер.":
+    "Restart the computer to finish removal.",
+  "Перед удалением каждой программы можно проверить её данные.":
+    "Review each app and its data before removal.",
+  "Программы обновятся по очереди. Сохраните работу перед продолжением.":
+    "Apps will update one at a time. Save your work first.",
+  "Проверим версию и установим обновление в фоновом режиме. Сохраните работу.":
+    "We will check the version and install the update in the background. Save your work first.",
+  "Миниатюры появятся снова при просмотре папок. Занятые файлы пропустим.":
+    "Thumbnails are rebuilt when you browse folders. Files in use will be skipped.",
+  "Кэш миниатюр": "Thumbnail cache",
+  "Файл занят или защищён": "In use or protected",
+  "Все объекты в корзинах выбранных дисков будут удалены навсегда.":
+    "All items in the Recycle Bin on the selected drives will be permanently deleted.",
+  "Удалим только выбранные объекты. Если они изменились, пропустим их.":
+    "Only the selected items will be permanently deleted. Changed items will be skipped.",
+  "Проверить кэш, журналы и временные файлы":
+    "Review caches, logs and temporary files",
+  "Запустим оптимизацию дисков по текущим правилам Windows. Задача продолжит работу в фоне.":
+    "Drive optimization will run in the background using your current Windows settings.",
+  "Windows удалит устаревшие версии системных компонентов. Это может занять до часа.":
+    "Windows will remove older versions of system components. This may take up to an hour.",
+  "Поиск заново проверит файлы. На время проверки может вырасти нагрузка на диск и процессор.":
+    "Search will reindex your files. Disk and CPU usage may increase during the scan.",
+  "Запрос принят. Задача выполняется в фоне.":
+    "Request accepted. The task runs in the background.",
+  "Поиск уже обновляет индекс. Повторите позже.":
+    "Search is already updating the index. Try again later.",
+  "Недостаточно прав для запуска задачи.":
+    "You don’t have permission to start this task.",
+  "Задача сейчас недоступна. Обновите список.":
+    "This task is unavailable. Refresh the list.",
+  "Перестроить индекс": "Reindex files",
+  "Запускаем…": "Starting…",
+  "Профиль изменился или сеть подключена. Обновите список.":
+    "The profile changed or the network is connected. Refresh the list.",
+  "Не удалось подтвердить удаление профиля Wi-Fi":
+    "Could not confirm removal of the Wi-Fi profile",
+  "Не удалось удалить профиль Wi-Fi. Проверьте права доступа.":
+    "Couldn't remove the Wi-Fi profile. Check your permissions.",
+  "Разрешение изменилось. Обновите список.":
+    "The permission changed. Refresh the list.",
+  "Не удалось изменить разрешение для этого приложения.":
+    "Couldn’t change this app’s permission.",
+  "Забыть сеть": "Forget network",
+  "Вернуть доступ": "Restore access",
+  "Отозвать доступ": "Revoke access",
+  "Профиль Wi-Fi удалён": "Wi-Fi profile removed",
+  "Доступ отозван": "Access revoked",
+  "Доступ восстановлен": "Access restored",
+  "Можно забыть отключённые сети. Пароли не запрашиваем.":
+    "You can forget disconnected networks. Passwords are never read.",
+  "Показаны разрешения этого пользователя. Общие правила и доступ классических программ по отдельности изменить нельзя.":
+    "These are your local permissions. Global policies and individual desktop app permissions can’t be changed here.",
+  "При повторном подключении может понадобиться пароль.":
+    "You may need the password to reconnect.",
+  "Изменим разрешение для этой учётной записи. Вернуть доступ здесь можно до выхода из CleanMyWindows.":
+    "This changes the permission for your account. You can undo it here until you quit CleanMyWindows.",
+  "Вернём приложению прежнее разрешение для этой учётной записи.":
+    "This restores the app’s previous permission for your account.",
+  "Чтобы изменение вступило в силу, может понадобиться перезапуск программы.":
+    "You may need to restart the affected app for the change to take effect.",
+  "Не удалось подтвердить установку обновления Windows.":
+    "Could not confirm Windows update installation.",
+  "Условия обновления изменились. Проверьте их ещё раз.":
+    "The update terms changed. Review them again.",
+  "Установка отменена.": "Installation canceled.",
+  "Другая установка ещё не завершена или требуется перезагрузка.":
+    "Another installation is in progress or a restart is pending.",
+  "Обновление требует отдельного окна. Установка не начата.":
+    "This update requires an interactive installer. Installation did not start.",
+  "Не удалось загрузить обновление Windows.":
+    "Could not download the Windows update.",
+  "Свободное место на дисках и очистка": "Free disk space and cleanup",
+  "Доступ к устройствам и личным данным":
+    "Device and personal data permissions",
+  "Закрепите нужные инструменты. При возврате сохранятся поиск и позиция в списке.":
+    "Pin the tools you use. Your search and scroll position are preserved when you return.",
+  "Проверить обновления": "Check for updates",
+  "Требуется установка в отдельном окне": "Requires an interactive installer",
+  "Условия лицензии недоступны": "License terms unavailable",
+  "Не удалось проверить обновления Windows. Повторите позже.":
+    "Couldn’t check for Windows updates. Try again later.",
+  "Обновление установлено. Для завершения перезагрузите компьютер, когда будет удобно.":
+    "The update is installed. Restart your PC when you’re ready.",
+  "Обновление установлено": "Update installed",
+  "Версию подтвердить не удалось. Повторите проверку.":
+    "Couldn’t verify the new version. Check again.",
+  "По данным с этого компьютера": "Using the local catalog",
+  "Исправления и обновления системы": "Operating system updates and fixes",
+  "Обновления приложений магазина через WinGet":
+    "Store app updates through WinGet",
+  "Нет обновлений с подтверждённой версией":
+    "No updates with a verified version",
+  "Доступных обновлений нет": "No updates available",
+  "Windows запросит права администратора. Компьютер не перезагрузится автоматически.":
+    "Windows will request administrator approval. Your PC won’t restart automatically.",
+  "Сохраните работу и закройте обновляемое приложение.":
+    "Save your work and close the app you’re updating.",
+  "Принимаю условия лицензии": "I accept the license terms",
+  "Оставьте CleanMyWindows открытым до завершения установки.":
+    "Keep CleanMyWindows open until the installation finishes.",
+  "Папка изменилась. Откройте её ещё раз.":
+    "The folder changed. Open it again.",
+  "Показать в папке": "Show in folder",
+  "Папка для отчёта": "Report folder",
+  "Конфигурация Google": "Google configuration",
+  "Использовать файл": "Use file",
+  "Выбрать эту папку": "Select this folder",
+  "Папки и диски": "Folders and drives",
+  "Показаны первые 20 000 объектов.": "Showing the first 20,000 items.",
+  "Выберите папку на этом компьютере или виртуальном диске. Список и карта будут доступны до выхода из приложения.":
+    "Select a folder on this PC or a virtual drive. The list and map will remain available until you quit.",
+  "Оставьте приложение открытым до завершения.":
+    "Keep the app open until the plan finishes.",
+  "Неточные совпадения": "Unconfirmed matches",
+  "Здесь можно отозвать личное разрешение приложения. Для классических программ действует общая настройка.":
+    "You can revoke an app’s individual permission here. Desktop apps share a single setting.",
+  "Фоновая установка недоступна": "Background installation isn’t available",
+  "Устанавливаем обновление. Приложение перезапустится.":
+    "Installing the update. The app will restart.",
+  "Параметры совместимости": "Compatibility settings",
+  "Параметры графики": "Graphics preferences",
+  "Дампы программы": "Application crash dumps",
+  "Сохранения игр": "Game saves",
+  "Закройте браузер и повторите удаление. Ничего не изменено.":
+    "Close your browser and try again. Nothing changed.",
+  "Удалить также личные файлы и сохранения":
+    "Also delete personal files and game saves",
+  "Осталось проверить": "Still need review",
+  "Пакет недоступен": "Package unavailable",
+  "Данные пакета": "Package data",
+  "Пакет и его локальные данные удалятся вместе. Другие учётные записи сохранятся.":
+    "This package and its local data will be removed together. Other user accounts are unaffected.",
+  "По дате": "By date",
+  "К инструментам": "Back to tools",
+  "Копировать путь": "Copy path",
+  Размер: "Size",
+  "Служебные данные": "App data only",
+  "Для каждого устройства отмечена последняя полная копия. Резервные копии защищены от очистки.":
+    "Each device’s last complete backup is marked. Backups are protected from cleanup.",
+  "Здесь показаны версии settings.json из истории Timeline. Текущий файл не изменится.":
+    "These settings.json revisions come from Timeline. The current file won’t change.",
 };

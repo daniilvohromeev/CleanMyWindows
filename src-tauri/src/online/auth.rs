@@ -46,42 +46,22 @@ impl ClientId {
             secret: None,
         })
     }
-    pub fn load(provider: Provider, id: &str, import: bool) -> Result<Self> {
-        if !import {
+    pub fn load(provider: Provider, id: &str, import: Option<std::fs::File>) -> Result<Self> {
+        let Some(file) = import else {
             return Self::checked(provider, id);
-        }
+        };
         if !matches!(provider, Provider::Google | Provider::Gmail) {
             return Err(Error::Setup);
         }
-        #[cfg(windows)]
-        {
-            let path = rfd::FileDialog::new()
-                .add_filter("Google OAuth Desktop", &["json"])
-                .pick_file()
-                .ok_or(Error::Cancelled)?;
-            if !crate::protection::local_path(&path)
-                || !crate::valid(&path)
-                || !path
-                    .extension()
-                    .is_some_and(|s| s.eq_ignore_ascii_case("json"))
-            {
-                return Err(Error::Setup);
-            }
-            let mut data = Zeroizing::new(Vec::new());
-            std::fs::File::open(path)
-                .map_err(|_| Error::Setup)?
-                .take(65537)
-                .read_to_end(&mut data)
-                .map_err(|_| Error::Setup)?;
-            if data.len() > 65536 {
-                return Err(Error::Setup);
-            }
-            Self::installed(provider, &data)
+        let mut data = Zeroizing::new(Vec::new());
+        file.take(65537)
+            .read_to_end(&mut data)
+            .map_err(|_| Error::Setup)?;
+        if data.len() > 65536 {
+            return Err(Error::Setup);
         }
-        #[cfg(not(windows))]
-        Err(Error::Unavailable)
+        Self::installed(provider, &data)
     }
-    #[cfg(any(windows, test))]
     fn installed(provider: Provider, bytes: &[u8]) -> Result<Self> {
         #[derive(serde::Deserialize)]
         struct GoogleApp {

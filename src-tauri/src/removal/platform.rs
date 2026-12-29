@@ -1,24 +1,12 @@
 use super::*;
 use sha2::{Digest, Sha256};
-use std::{io, os::windows::process::CommandExt, process::Command};
+use std::io;
 use windows_sys::Win32::{Foundation::LocalFree, UI::Shell::CommandLineToArgvW};
 use winreg::{RegKey, HKCU, HKLM};
 
 const SOFTWARE: &str = r"Software\Microsoft\Windows\CurrentVersion\Uninstall";
 const X86: &str = r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall";
 
-fn product_code(s: &str) -> bool {
-    s.len() == 38
-        && s.starts_with('{')
-        && s.ends_with('}')
-        && s.as_bytes()[1..37].iter().enumerate().all(|(i, b)| {
-            if [8, 13, 18, 23].contains(&i) {
-                *b == b'-'
-            } else {
-                b.is_ascii_hexdigit()
-            }
-        })
-}
 fn string(key: &RegKey, name: &str) -> String {
     key.get_value::<String, _>(name)
         .unwrap_or_default()
@@ -50,7 +38,7 @@ pub fn inventory() -> Result<Vec<Product>, String> {
                     .iter()
                     .map(|b| format!("{b:02x}"))
                     .collect::<String>();
-                let msi = (product_code(&keyname)
+                let msi = (super::quiet::product_code(&keyname)
                     && key.get_value::<u32, _>("WindowsInstaller").ok() == Some(1))
                 .then_some(keyname);
                 let command = if key.get_value::<u32, _>("NoRemove").ok() == Some(1) {
@@ -85,6 +73,9 @@ pub fn inventory() -> Result<Vec<Product>, String> {
                     version: string(&key, "DisplayVersion"),
                     size: key.get_value::<u32, _>("EstimatedSize").unwrap_or(0) as u64 * 1024,
                     command,
+                    quiet: string(&key, "QuietUninstallString"),
+                    package: None,
+                    bundle: string(&key, "BundleCachePath").trim_matches('"').into(),
                     msi,
                     location,
                     user,
@@ -100,11 +91,20 @@ pub fn removed(app: &Product) -> Result<bool, String> {
     let hive = if app.user { &HKCU } else { &HKLM };
     match hive.open_subkey(&app.location) {
         Ok(_) => Ok(false),
-        Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(true),
+        Err(e) if e.kind() == io::ErrorKind::NotFound => {
+            if let Some(code) = &app.msi {
+                use windows_sys::Win32::System::ApplicationInstallationAndServicing::{
+                    MsiQueryProductStateW, INSTALLSTATE_UNKNOWN,
+                };
+                let id: Vec<_> = code.encode_utf16().chain([0]).collect();
+                return Ok(unsafe { MsiQueryProductStateW(id.as_ptr()) } == INSTALLSTATE_UNKNOWN);
+            }
+            Ok(true)
+        }
         Err(_) => Err("Не удалось проверить удаление. Связанные данные сохранены.".into()),
     }
 }
-fn split(command: &str) -> Option<Vec<String>> {
+pub(super) fn split(command: &str) -> Option<Vec<String>> {
     if command.is_empty() || command.contains('\0') {
         return None;
     }
@@ -128,70 +128,6 @@ fn split(command: &str) -> Option<Vec<String>> {
         Some(args)
     }
 }
-fn uninstaller(app: &Product, win: &Path) -> Option<Command> {
-    if app.command.is_empty() || eq(&app.name, "CleanMyWindows") {
-        return None;
-    }
-    if let Some(code) = &app.msi {
-        let mut c = Command::new(win.join("System32/msiexec.exe"));
-        c.args(["/x", code, "/norestart"]);
-        return Some(c);
-    }
-    let args = split(&app.command)?;
-    let exe = PathBuf::from(args.first()?);
-    let name = exe.file_name()?.to_str()?.to_ascii_lowercase();
-    if !name.ends_with(".exe")
-        || !(name.starts_with("unins")
-            || name.starts_with("uninst")
-            || (name == "update.exe" && args.iter().any(|a| a.eq_ignore_ascii_case("--uninstall"))))
-    {
-        return None;
-    }
-    let local = dirs::data_local_dir();
-    let bases = [
-        std::env::var_os("ProgramFiles").map(PathBuf::from),
-        std::env::var_os("ProgramFiles(x86)").map(PathBuf::from),
-        local,
-    ];
-    if !bases
-        .into_iter()
-        .flatten()
-        .any(|root| exe.starts_with(&root) && exe.parent() != Some(&root))
-        || !valid(&exe)
-        || !exe.is_file()
-        || exe.to_string_lossy().starts_with(r"\\")
-    {
-        return None;
-    }
-    let mut c = Command::new(&exe);
-    c.current_dir(exe.parent()?).args(&args[1..]);
-    Some(c)
-}
-pub fn launch(app: &Product) -> Result<bool, String> {
-    let win = PathBuf::from(std::env::var_os("SystemRoot").ok_or("Недоступен Windows")?);
-    let settings = || {
-        Command::new(win.join("explorer.exe"))
-            .arg("ms-settings:appsfeatures")
-            .spawn()
-            .map_err(|_| "Не удалось открыть список программ Windows".to_string())?;
-        Ok(false)
-    };
-    let Some(mut cmd) = uninstaller(app, &win) else {
-        return settings();
-    };
-    let status = match cmd.creation_flags(0x08000000).status() {
-        Ok(status) => status,
-        Err(_) => return settings(),
-    };
-    if !status.success() {
-        return Err(format!(
-            "Деинсталлятор не завершил удаление (код {}). Данные сохранены.",
-            status.code().unwrap_or(-1)
-        ));
-    }
-    Ok(true)
-}
-
 #[derive(Debug, Clone, PartialEq)]
 pub(super) enum Binding {
     Key {
@@ -475,6 +411,26 @@ pub fn registry(
                     }
                 }
             }
+            for (relative, kind) in [
+                (
+                    r"Microsoft\Windows NT\CurrentVersion\AppCompatFlags\Layers",
+                    "Параметры совместимости",
+                ),
+                (r"Microsoft\DirectX\UserGpuPreferences", "Параметры графики"),
+            ] {
+                let key = format!(r"{base}\{relative}");
+                if let Ok(branch) = h.open_subkey(&key) {
+                    for (name, _) in branch.enum_values().flatten() {
+                        if let Some(exe) = owned(&name, &roots) {
+                            // Only a value with the complete absolute image
+                            // path as its name. Never remove the parent key.
+                            if eq(&name, &exe.to_string_lossy()) {
+                                add_value(machine, &key, &name, kind, &name, out);
+                            }
+                        }
+                    }
+                }
+            }
             let classes = format!("{base}\\Classes");
             let applications = format!("{classes}\\Applications");
             if let Ok(branch) = h.open_subkey(&applications) {
@@ -616,6 +572,32 @@ pub fn state(binding: &Binding) -> Option<&'static str> {
         _ => Some("unverified"),
     }
 }
+
+/// The uninstaller can remove Run and leave the separate enable/disable
+/// flag behind. The flag must be in the original plan, unchanged, and have
+/// no replacement owner. Access errors never establish absence.
+pub fn orphaned_approval(binding: &Binding) -> bool {
+    let Binding::Value {
+        machine, key, name, ..
+    } = binding
+    else {
+        return false;
+    };
+    let login = match key.as_str() {
+        r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" => {
+            r"Software\Microsoft\Windows\CurrentVersion\Run"
+        }
+        r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run32" => {
+            r"Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Run"
+        }
+        _ => return false,
+    };
+    state(binding).is_none()
+        && hive(*machine)
+            .open_subkey(login)
+            .and_then(|k| k.get_raw_value(name))
+            .is_err_and(|e| e.kind() == io::ErrorKind::NotFound)
+}
 pub fn unlink(binding: &Binding) -> bool {
     match binding {
         Binding::Key { machine, key, hash } => {
@@ -655,6 +637,7 @@ mod tests {
     use super::*;
     #[test]
     fn msi_requires_a_complete_product_code() {
+        use super::super::quiet::product_code;
         assert!(product_code("{FF600179-5570-4050-A057-0644D089CB68}"));
         assert!(!product_code("{FF600179-5570-4050-A057-0644D089CB68} /q"))
     }
@@ -671,7 +654,7 @@ mod tests {
             command: "cmd.exe /c anything".into(),
             ..Default::default()
         };
-        assert!(uninstaller(&app, Path::new(r"C:\Windows")).is_none())
+        assert!(super::super::quiet::resolve(&app).is_none())
     }
 }
 
@@ -679,6 +662,132 @@ mod tests {
 mod fixture {
     use super::*;
 
+    #[test]
+    #[ignore = "Requires the NSIS fixture in a disposable Windows profile"]
+    fn registry_and_quiet_removal() {
+        let Some(sample) = std::env::var_os("CMW_TEST_NSIS") else {
+            return;
+        };
+        let name = "CmwSilentRemovalFixture8461";
+        let root = dirs::data_local_dir().unwrap().join(name);
+        let exe = root.join("uninstall.exe");
+        let key = format!(r"{SOFTWARE}\{name}");
+        let pref = format!(r"Software\CmwFixtureVendor\{name}");
+        let log = root.join("cache.log");
+        let installed = root.join("installed.dat");
+        let cancel = root.join("cancel-test");
+        let later = root.join("after-review.txt");
+        let binary = root.join(format!("{name}.exe"));
+        let approval = r"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run";
+        let existed = HKCU.open_subkey(approval).is_ok();
+        let gpu = r"Software\Microsoft\DirectX\UserGpuPreferences";
+        let gpu_existed = HKCU.open_subkey(gpu).is_ok();
+        let unrelated = root
+            .with_file_name(format!("{name}Other"))
+            .join("other.exe");
+        assert!(!root.try_exists().unwrap());
+        for k in [&key, &pref] {
+            assert_eq!(
+                HKCU.open_subkey(k).unwrap_err().kind(),
+                io::ErrorKind::NotFound
+            );
+        }
+        fs::create_dir(&root).unwrap();
+        fs::copy(sample, &exe).unwrap();
+        fs::write(&binary, "fixture").unwrap();
+        let (flag, _) = HKCU.create_subkey(approval).unwrap();
+        assert!(flag.get_raw_value(name).is_err());
+        flag.set_value(name, &1u32).unwrap();
+        let (preferences, _) = HKCU.create_subkey(gpu).unwrap();
+        for path in [&binary, &unrelated] {
+            assert!(preferences.get_raw_value(path.as_os_str()).is_err());
+            preferences
+                .set_value(path.as_os_str(), &"GpuPreference=1;")
+                .unwrap();
+        }
+        fs::write(&installed, "app").unwrap();
+        fs::write(&log, "disposable").unwrap();
+        fs::write(&cancel, "cancel").unwrap();
+        let (entry, _) = HKCU.create_subkey(&key).unwrap();
+        entry.set_value("DisplayName", &name).unwrap();
+        entry
+            .set_value("DisplayIcon", &binary.to_str().unwrap())
+            .unwrap();
+        entry.set_value("Publisher", &"CmwFixtureVendor").unwrap();
+        entry
+            .set_value("InstallLocation", &root.to_str().unwrap())
+            .unwrap();
+        entry
+            .set_value("UninstallString", &format!("\"{}\"", exe.display()))
+            .unwrap();
+        drop(entry);
+        let (settings, _) = HKCU.create_subkey(&pref).unwrap();
+        settings.set_value("Color", &"Blue").unwrap();
+        drop(settings);
+        let id = inventory()
+            .unwrap()
+            .into_iter()
+            .find(|p| p.name == name)
+            .unwrap()
+            .id;
+        let mut plan = prepare(&id).unwrap();
+        let review = plan.preview();
+        assert_eq!(review.method, Some("NSIS"));
+        assert!(review.groups.iter().any(|r| r.kind == "Параметры графики"));
+        let all: HashSet<_> = review.groups.iter().map(|g| g.id.clone()).collect();
+        // Model the flag from a previous review without registering a
+        // real autostart command, even in this disposable profile.
+        let mut flags = Vec::new();
+        add_value(
+            false,
+            approval,
+            name,
+            "Состояние автозагрузки",
+            "test",
+            &mut flags,
+        );
+        let orphan = flags.last().unwrap().registry.as_ref().unwrap();
+        assert!(orphaned_approval(orphan));
+        flag.set_value(name, &2u32).unwrap();
+        assert!(!orphaned_approval(orphan));
+        assert!(!unlink(orphan));
+        flag.set_value(name, &1u32).unwrap();
+        let cancelled = plan.execute(all.clone(), false);
+        assert!(matches!(cancelled,Err(e) if e.contains("отменено")));
+        assert!(plan.execute(HashSet::new(), true).is_err());
+        assert!(installed.exists() && log.exists() && HKCU.open_subkey(&pref).is_ok());
+        fs::remove_file(cancel).unwrap();
+        let mut plan = prepare(&id).unwrap();
+        plan.traces.extend(flags);
+        let done = plan
+            .execute(
+                plan.preview().groups.into_iter().map(|g| g.id).collect(),
+                false,
+            )
+            .unwrap();
+        assert!(!done.pending && !done.restart);
+        assert!(flag.get_raw_value(name).is_err());
+        drop(flag);
+        if !existed {
+            HKCU.delete_subkey(approval).unwrap();
+        }
+        assert!(preferences.get_raw_value(binary.as_os_str()).is_err());
+        assert!(preferences.get_raw_value(unrelated.as_os_str()).is_ok());
+        preferences.delete_value(unrelated.as_os_str()).unwrap();
+        drop(preferences);
+        if !gpu_existed {
+            HKCU.delete_subkey(gpu).unwrap();
+        }
+        assert!(!installed.exists() && !log.exists() && !exe.exists());
+        assert!(HKCU.open_subkey(&pref).is_err() && HKCU.open_subkey(&key).is_err());
+        assert!(done
+            .lines
+            .iter()
+            .any(|r| r.status == "new" && r.path == later));
+        assert_eq!(fs::read(&later).unwrap(), b"New file");
+        fs::remove_file(later).unwrap();
+        fs::remove_dir(root).unwrap();
+    }
     // Opt-in integration test for an isolated Windows profile. It only creates
     // uniquely named fixtures, never runs a third party's uninstaller.
     #[test]
@@ -784,6 +893,8 @@ mod link_tests {
             token: "uninstall".into(),
             traces: vec![groups.last().unwrap().clone()],
             approved: HashSet::from(["0".into()]),
+            method: None,
+            restart: false,
             started: true,
             skipped: 0,
         };

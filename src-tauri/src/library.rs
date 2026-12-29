@@ -70,6 +70,7 @@ fn tag(v: &plist::Dictionary, key: &str) -> String {
         .unwrap_or_default()
 }
 pub mod settings;
+mod thumbnails;
 use settings::valid_schema;
 
 impl Inventory {
@@ -351,9 +352,7 @@ impl Inventory {
             let p = e.path();
             let name = label(p);
             let lower = name.to_lowercase();
-            if kind == "thumbnails"
-                && (!lower.starts_with("thumbcache_") || !lower.ends_with(".db"))
-            {
+            if kind == "thumbnails" && !thumbnails::recognized(&lower) {
                 continue;
             }
             let ext = p
@@ -393,7 +392,7 @@ impl Inventory {
                 self.skipped += 1;
                 continue;
             };
-            self.push(Asset {
+            let mut asset = Asset {
                 name,
                 path: p.into(),
                 owner: owner.into(),
@@ -406,7 +405,11 @@ impl Inventory {
                 modified,
                 locked: true,
                 ..Default::default()
-            })
+            };
+            if kind == "thumbnails" {
+                asset.locked = !thumbnails::available(&asset);
+            }
+            self.push(asset)
         }
         Ok(())
     }

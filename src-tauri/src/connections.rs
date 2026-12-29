@@ -33,9 +33,17 @@ pub async fn online_connect(
     job: String,
     provider: Provider,
     client_id: String,
-    import: bool,
+    import: Option<super::browse::FileSelection>,
 ) -> Result<Profile> {
-    off_thread(app, move |r| r.connect(&job, provider, &client_id, import)).await
+    let source = app.clone();
+    off_thread(app, move |r| {
+        let file = import
+            .map(|pick| super::browse::client_file(&source.state::<Store>(), pick))
+            .transpose()
+            .map_err(|_| Error::Setup)?;
+        r.connect(&job, provider, &client_id, file)
+    })
+    .await
 }
 #[tauri::command]
 pub async fn online_drive(

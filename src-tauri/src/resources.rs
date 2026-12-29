@@ -247,15 +247,18 @@ pub fn empty(previous: &Bin, rules: &crate::protection::Rules) -> Result<Bin, St
     #[cfg(windows)]
     {
         use std::os::windows::ffi::OsStrExt;
-        use windows_sys::Win32::UI::Shell::SHEmptyRecycleBinW;
+        use windows_sys::Win32::UI::Shell::{
+            SHEmptyRecycleBinW, SHERB_NOCONFIRMATION, SHERB_NOPROGRESSUI, SHERB_NOSOUND,
+        };
         let root: Vec<_> = source
             .drive
             .as_os_str()
             .encode_wide()
             .chain(Some(0))
             .collect();
-        // Keep the native Windows confirmation. Never pass a null/empty drive.
-        if unsafe { SHEmptyRecycleBinW(std::ptr::null_mut(), root.as_ptr(), 0) } < 0 {
+        // The user has confirmed this reviewed drive in the app.
+        let flags = SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND;
+        if unsafe { SHEmptyRecycleBinW(std::ptr::null_mut(), root.as_ptr(), flags) } < 0 {
             return Err("Корзина не очищена".into());
         }
         bin(&source).ok_or_else(|| "Обновите список".into())

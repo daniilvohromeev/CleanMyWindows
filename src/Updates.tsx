@@ -352,7 +352,7 @@ export function useUpdates(notify: (message: string) => void) {
           ) : prompt === "done" ? (
             tr("В деморежиме файлы не загружаются.")
           ) : (
-            tr("Дождитесь запуска установщика.")
+            tr("Устанавливаем обновление. Приложение перезапустится.")
           )}
         </p>
         {prompt === "review" && version && (

@@ -390,6 +390,19 @@ pub fn window_event(window: &Window, event: &WindowEvent) {
         return;
     }
     if let WindowEvent::CloseRequested { api, .. } = event {
+        // An Alt+F4 during a confirmed operation must not stop the native
+        // worker between package removal and the final data check.
+        let work = window.state::<Store>();
+        if matches!(
+            work.products.try_lock(),
+            Err(std::sync::TryLockError::WouldBlock)
+        ) || matches!(
+            work.servicing.try_lock(),
+            Err(std::sync::TryLockError::WouldBlock)
+        ) {
+            api.prevent_close();
+            return;
+        }
         let p = state.options();
         if p.enabled
             && p.minimize

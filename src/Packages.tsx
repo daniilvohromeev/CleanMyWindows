@@ -1,3 +1,4 @@
+import { showLocation } from "./Locations";
 import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight,
@@ -329,7 +330,7 @@ export function PackageScreen({
         <footer className="packageActions">
           {!!list.manual?.length && (
             <button className="link" onClick={() => showManual(true)}>
-              {tr("Проверить вручную")}{" "}
+              {tr("Неточные совпадения")}{" "}
               <span className="quantity">{list.manual.length}</span>
             </button>
           )}
@@ -383,7 +384,7 @@ export function PackageScreen({
       )}
       {manual && (
         <Sheet
-          title={tr("Проверить вручную")}
+          title={tr("Неточные совпадения")}
           wide
           close={() => showManual(false)}
         >
@@ -443,7 +444,7 @@ export function PackageScreen({
           <p role="status">
             {result ||
               tr(
-                "Сохраните работу. После проверки ID и версии откроется установщик. Windows может запросить разрешение или перезапуск.",
+                "Проверим версию и установим обновление в фоновом режиме. Сохраните работу.",
               )}
           </p>
         </Sheet>
@@ -556,10 +557,10 @@ function PackageCard({
           <button
             className="soft"
             onClick={() =>
-              call("app_open", {
-                id: app.product,
+              showLocation({
+                kind: "app",
+                id: app.product!,
                 version: app.version,
-                launch: false,
               }).catch((e) => warn(String(e)))
             }
           >
@@ -660,7 +661,7 @@ function UpgradeQueue({
       {!attempted && (
         <p>
           {tr(
-            "Сохраните работу. Проверим каждую версию перед запуском. Установщики будут открываться по одному.",
+            "Программы обновятся по очереди. Сохраните работу перед продолжением.",
           )}
         </p>
       )}

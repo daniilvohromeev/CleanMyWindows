@@ -10,7 +10,7 @@ import { createPortal } from "react-dom";
 import {
   Check,
   Copy,
-  ExternalLink,
+  FolderOpen,
   Eye,
   File,
   Info,
@@ -202,7 +202,7 @@ export function fileActions(
     },
     { title: tr("Быстрый просмотр"), icon: <Eye />, run: look },
     { title: tr("Сведения"), icon: <Info />, run: properties },
-    { title: tr("В Проводнике"), icon: <ExternalLink />, run: reveal },
+    { title: tr("Показать в папке"), icon: <FolderOpen />, run: reveal },
     {
       title: tr("Скопировать путь"),
       icon: <Copy />,

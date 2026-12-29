@@ -244,6 +244,8 @@ export type Trace = {
   details: string[];
 };
 export type AppReview = {
+  method: string | null;
+  machine?: boolean;
   token: string;
   groups: Trace[];
   skipped: number;
@@ -257,6 +259,7 @@ export type RemovalLine = {
   selected: boolean;
 };
 export type RemovalResult = {
+  restart?: boolean;
   lines?: RemovalLine[];
   pending: boolean;
   removed: number;

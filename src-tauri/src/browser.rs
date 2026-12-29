@@ -345,23 +345,17 @@ impl Bridge {
                 }
                 registration(&manifest, false)?;
             }
-            "folder" => {
-                let dir = root.join("extension");
-                if !valid(&dir) {
-                    return Err(ERROR.into());
-                }
-                #[cfg(windows)]
-                std::process::Command::new(
-                    PathBuf::from(std::env::var_os("SystemRoot").ok_or(ERROR)?)
-                        .join("explorer.exe"),
-                )
-                .arg(dir)
-                .spawn()
-                .map_err(|_| ERROR)?;
-            }
             _ => return Err(INVALID.into()),
         }
         self.status()
+    }
+}
+pub fn extension_dir() -> Result<PathBuf, String> {
+    let dir = base()?.join("extension");
+    if valid(&dir) && dir.is_dir() {
+        Ok(dir)
+    } else {
+        Err(ERROR.into())
     }
 }
 #[cfg(windows)]

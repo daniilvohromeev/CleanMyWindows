@@ -1,7 +1,7 @@
-use super::{busy, win, Store};
+use super::{busy, Store};
 use cleanmywindows::native::FAILED;
 pub use cleanmywindows::native::{query, query_input};
-use cleanmywindows::{background, disk, remnants, removal, startup};
+use cleanmywindows::{background, disk, remnants, removal};
 use serde_json::Value;
 use tauri::{AppHandle, Manager};
 
@@ -84,38 +84,6 @@ pub async fn background_change(
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
-pub async fn launch_folder(
-    app: AppHandle,
-    startup_id: Option<String>,
-    background_index: Option<usize>,
-) -> Result<(), String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let folder = match (startup_id, background_index) {
-            (Some(id), None) => startup::list()?
-                .iter()
-                .find(|r| r.id == id)
-                .and_then(|r| r.folder())
-                .ok_or(FAILED)?
-                .to_path_buf(),
-            (None, Some(i)) => app
-                .state::<Store>()
-                .background
-                .try_lock()
-                .map_err(|_| busy())?
-                .folder(i)?
-                .to_path_buf(),
-            _ => return Err(FAILED.into()),
-        };
-        win("explorer.exe")
-            .arg(folder)
-            .spawn()
-            .map_err(|_| FAILED)?;
-        Ok(())
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-#[tauri::command]
 pub async fn disk_growth(
     app: AppHandle,
     token: String,
@@ -154,39 +122,30 @@ pub async fn clear_observed(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub async fn save_report(json: String) -> Result<bool, String> {
+pub async fn save_report(app: AppHandle, token: String, json: String) -> Result<bool, String> {
     if json.len() > 32 * 1024 * 1024
         || !serde_json::from_str::<Value>(&json).is_ok_and(|v| v.is_object())
     {
         return Err("Проверьте содержимое отчёта".into());
     }
-    #[cfg(windows)]
-    {
-        tauri::async_runtime::spawn_blocking(move || {
-            use std::{fs, io::Write};
-            let Some(path) = rfd::FileDialog::new()
-                .set_file_name("CleanMyWindows.json")
-                .add_filter("JSON", &["json"])
-                .save_file()
-            else {
-                return Ok(false);
-            };
-            if !path
-                .extension()
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("json"))
-            {
-                return Err("Укажите расширение .json".into());
-            }
-            let mut out =
-                fs::File::create_new(&path).map_err(|_| "Выберите новое имя для отчёта")?;
-            out.write_all(json.as_bytes())
-                .and_then(|_| out.sync_all())
-                .map_err(|_| "Не удалось сохранить отчёт")?;
-            Ok(true)
-        })
-        .await
-        .map_err(|e| e.to_string())?
-    }
-    #[cfg(not(windows))]
-    Err("Требуется Windows".into())
+    tauri::async_runtime::spawn_blocking(move || {
+        use std::{fs, io::Write};
+        let dir = super::browse::selected(
+            &app.state::<Store>(),
+            &token,
+            cleanmywindows::locations::Mode::Save,
+        )?;
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_millis();
+        let path = dir.join(format!("CleanMyWindows-{stamp}.json"));
+        let mut out = fs::File::create_new(&path).map_err(|_| "Выберите новое имя для отчёта")?;
+        out.write_all(json.as_bytes())
+            .and_then(|_| out.sync_all())
+            .map_err(|_| "Не удалось сохранить отчёт")?;
+        Ok(true)
+    })
+    .await
+    .map_err(|e| e.to_string())?
 }

@@ -1,3 +1,4 @@
+import { pickFolder } from "./Locations";
 import { HelpLink } from "./Help";
 import { FolderGlyph, DriveGlyph } from "./StorageArt";
 import { useEffect, useState } from "react";
@@ -77,7 +78,7 @@ export function SourcePicker({
     lock(true);
     warn("");
     try {
-      const source = await call<Source | null>("pick_folder");
+      const source = await pickFolder();
       if (source) choose(source);
     } catch (e) {
       warn(String(e));
@@ -386,8 +387,7 @@ export function Libraries({
     setBusy(true);
     warn("");
     try {
-      const dir =
-        action === "add" ? await call<Source | null>("pick_folder") : null;
+      const dir = action === "add" ? await pickFolder() : null;
       if (action === "add" && !dir) return;
       const result = await call<Catalog>(
         action ? "library_change" : "app_catalog",
@@ -677,5 +677,86 @@ export function FreeChange({
     <small>
       {tr("Свободно до и после")} {size(before)} → {size(after)}
     </small>
+  );
+}
+
+export function StorageOverview({
+  close,
+  open,
+}: {
+  close: () => void;
+  open: (id: string, source?: Source) => void;
+}) {
+  const [disks, set] = useState<Source[]>();
+  const [error, warn] = useState("");
+  useEffect(() => {
+    call<Source[]>("storage_sources").then(
+      (s) => set(s.filter((v) => !v.folder)),
+      (e) => warn(String(e)),
+    );
+  }, []);
+  const options = [
+    ["clean", tr("Временные файлы, журналы и кэш")],
+    ["assets", tr("Миниатюры Windows")],
+    ["bins", tr("Корзина Windows")],
+  ];
+  return (
+    <Sheet title={tr("Память устройства")} close={close} wide>
+      <div className="storageOverview">
+        {error ? (
+          <p className="warn">{error}</p>
+        ) : !disks ? (
+          <p>{tr("Получаем сведения…")}</p>
+        ) : !disks.length ? (
+          <p>{tr("Нет данных")}</p>
+        ) : (
+          disks.map((s) => (
+            <button
+              key={s.id}
+              className="line drivePick"
+              onClick={() => open("space", s)}
+            >
+              <DriveGlyph size={35} removable={s.removable} />
+              <span className="text">
+                <b>
+                  {s.drive} {s.name || (s.system ? "Windows" : tr("Диск"))}
+                </b>
+                <small>
+                  {size(s.free) + tr(" свободно из ") + size(s.total)}
+                </small>
+                {s.total > 0 && (
+                  <span className="bar">
+                    <i
+                      style={{
+                        width:
+                          Math.max(
+                            0,
+                            Math.min(100, 100 - (100 * s.free) / s.total),
+                          ) + "%",
+                      }}
+                    />
+                  </span>
+                )}
+              </span>
+              <span>{tr("Анализ диска")}</span>
+              <ChevronRight size={16} />
+            </button>
+          ))
+        )}
+        <h3>{tr("Очистка")}</h3>
+        {options.map(([id, text]) => (
+          <button
+            key={id}
+            className="line storageShortcut"
+            onClick={() => open(id)}
+          >
+            <span className="text">
+              <b>{text}</b>
+            </span>
+            <ChevronRight size={16} />
+          </button>
+        ))}
+      </div>{" "}
+    </Sheet>
   );
 }

@@ -190,53 +190,6 @@ pub fn menu(enable: Option<bool>, english: bool) -> Result<Menu, String> {
     })
 }
 #[cfg(windows)]
-pub fn cleanup_tool() -> Option<PathBuf> {
-    use std::{ffi::OsString, os::windows::ffi::OsStringExt};
-    use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
-    let mut buffer = [0u16; 1024];
-    let count = unsafe { GetSystemDirectoryW(buffer.as_mut_ptr(), buffer.len() as u32) } as usize;
-    if count == 0 || count >= buffer.len() {
-        return None;
-    }
-    let path = PathBuf::from(OsString::from_wide(&buffer[..count])).join("cleanmgr.exe");
-    path.is_file().then_some(path)
-}
-#[cfg(not(windows))]
-pub fn cleanup_tool() -> Option<PathBuf> {
-    None
-}
-pub fn system_cleanup() -> Result<(), String> {
-    const MISSING: &str = "Системная очистка недоступна на этом компьютере";
-    #[cfg(windows)]
-    {
-        use std::os::windows::ffi::OsStrExt;
-        use windows_sys::Win32::{
-            Foundation::{GetLastError, ERROR_CANCELLED},
-            UI::{Shell::*, WindowsAndMessaging::SW_SHOWNORMAL},
-        };
-        let exe = cleanup_tool().ok_or(MISSING)?;
-        let wide: Vec<_> = exe.as_os_str().encode_wide().chain(Some(0)).collect();
-        let mut params = SHELLEXECUTEINFOW {
-            cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
-            lpVerb: windows_sys::core::w!("runas"),
-            lpFile: wide.as_ptr(),
-            nShow: SW_SHOWNORMAL,
-            ..Default::default()
-        };
-        if unsafe { ShellExecuteExW(&mut params) } == 0 {
-            return Err(if unsafe { GetLastError() } == ERROR_CANCELLED {
-                "Запрос прав отменён"
-            } else {
-                MISSING
-            }
-            .into());
-        }
-        Ok(())
-    }
-    #[cfg(not(windows))]
-    Err(MISSING.into())
-}
-#[cfg(windows)]
 pub fn notifications() -> Option<bool> {
     use windows::{
         core::HSTRING,

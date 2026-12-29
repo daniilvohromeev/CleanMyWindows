@@ -1,4 +1,4 @@
-// The webview can select an enumerated id or launch a native folder picker.
+// The webview selects an enumerated drive or a reviewed folder ID.
 // Bound roots are re-opened before use, not inferred from a drive letter.
 use crate::{protection::local_path, valid};
 use serde::Serialize;
@@ -65,15 +65,6 @@ pub fn list() -> Vec<Source> {
         .into_iter()
         .filter_map(|p| Source::capture(&p).ok())
         .collect()
-}
-pub fn select_dir() -> Result<Option<Source>, String> {
-    #[cfg(windows)]
-    {
-        let selected = rfd::FileDialog::new().pick_folder();
-        selected.map(|p| Source::capture(&p)).transpose()
-    }
-    #[cfg(not(windows))]
-    Err("Требуется Windows".into())
 }
 pub fn resolve(id: &str, chosen: &[Source]) -> Result<Source, String> {
     if let Some(s) = chosen.iter().find(|x| x.id == id) {

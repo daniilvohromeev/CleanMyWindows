@@ -1,0 +1,132 @@
+.locationView {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  height: min(440px, calc(100dvh - 226px));
+  gap: 12px;
+}
+.locationBar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  padding: 2px;
+}
+.locationPath {
+  flex: 1;
+  min-width: 0;
+  direction: rtl;
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 14px;
+}
+.locationBar .search {
+  width: 190px;
+  flex-shrink: 0;
+}
+.locationBar input {
+  width: 0;
+  flex: 1;
+}
+.locationView .scrollBox {
+  flex: 1;
+  min-height: 0;
+}
+.locationView .scroll .line.locationEntry {
+  width: 100%;
+  border-radius: 0;
+  text-align: left;
+  padding: 11px var(--inset);
+  gap: 12px;
+}
+.locationEntry[aria-pressed="true"] {
+  background: var(--floating-lit);
+}
+.locationEntry .text {
+  min-width: 0;
+}
+.locationEntry > small,
+.locationEntry > b {
+  flex-shrink: 0;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.locationState {
+  width: 18px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  color: var(--ice);
+}
+.locationEntry:focus-visible {
+  outline-offset: -3px;
+}
+.sheetContent .line.storageShortcut {
+  width: 100%;
+  text-align: left;
+  box-shadow: none;
+  padding: 9px 14px;
+  border-radius: 10px;
+}
+.sheetContent .line.storageShortcut:hover {
+  background: var(--floating-lit);
+}
+.sheetContent .storageOverview .line.drivePick {
+  padding-block: 8px;
+}
+.sheetContent .storageOverview h3 {
+  margin: 14px 14px 5px;
+}
+.line.privacyEntry {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(110px, auto) 165px;
+  align-items: center;
+}
+.line.privacyEntry > b {
+  grid-column: 2;
+  justify-self: end;
+}
+.line.privacyEntry > button {
+  grid-column: 3;
+  justify-self: end;
+}
+.line.privacyEntry .text {
+  min-width: 0;
+}
+.componentUpdate:not(dialog *) > b {
+  min-width: 84px;
+  text-align: right;
+}
+.componentUpdate:not(dialog *) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 112px;
+}
+.componentUpdate:not(dialog *) > button {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.locationView .scroll .line.locationEntry {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) max-content minmax(72px, auto) 18px;
+}
+.locationEntry > svg {
+  justify-self: center;
+}
+.locationEntry > small {
+  grid-column: 3;
+  justify-self: end;
+}
+.locationEntry > b {
+  grid-column: 4;
+  justify-self: end;
+}
+.locationState {
+  grid-column: 5;
+}
+.sheetContent .storageOverview .line.storageShortcut {
+  box-shadow: none;
+  min-height: 44px;
+}

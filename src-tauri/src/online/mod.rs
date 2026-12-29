@@ -2,6 +2,11 @@
 // an operation and previously issued opaque IDs. No bearer material or remote
 // endpoint is accepted from, or returned to, the webview.
 mod auth;
+pub fn project_link(path: &str) -> Result<()> {
+    auth::browser(&format!(
+        "https://github.com/daniilvohromeev/CleanMyWindows/{path}"
+    ))
+}
 pub mod drive;
 mod http;
 pub mod mail;
@@ -285,7 +290,7 @@ impl Registry {
         job: &str,
         provider: Provider,
         id: &str,
-        import: bool,
+        import: Option<std::fs::File>,
     ) -> Result<Profile> {
         let lease = self.begin(job, None)?;
         let client = ClientId::load(provider, id, import)?;

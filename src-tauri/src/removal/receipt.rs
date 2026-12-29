@@ -38,51 +38,164 @@ pub(super) fn identity(path: &Path) -> Option<(u64, u64)> {
     physical(&options.open(path).ok()?).ok()
 }
 
-impl Entry {
-    pub(super) fn part(&self, group: usize, index: usize, trace: &Trace) -> Part {
-        let path = self.path.strip_prefix(&trace.path).unwrap_or(&self.path);
-        let has = |names: &[&str]| {
-            path.iter()
-                .any(|c| names.iter().any(|n| c.eq_ignore_ascii_case(n)))
-        };
-        let purpose = if has(&[
-            "Saves",
+fn classify(path: &Path, kind: &str) -> &'static str {
+    let has = |names: &[&str]| {
+        path.iter()
+            .any(|c| names.iter().any(|n| c.eq_ignore_ascii_case(n)))
+    };
+    let name = path
+        .file_name()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_lowercase();
+    let extension = path
+        .extension()
+        .unwrap_or_default()
+        .to_string_lossy()
+        .to_lowercase();
+    // An app profile often mixes disposable caches, preferences and unique
+    // user content. Explicit user content outranks generic cache names.
+    if kind == "Сохранения игр"
+        || has(&[
+            "saves",
             "savegames",
             "Saved Games",
-            "Documents",
-            "User Data",
-            "Profiles",
-            "Local Storage",
-            "Preferences",
-            "User",
-            "Settings",
-        ]) || path.extension().is_some_and(|ext| {
-            [
-                "sav", "doc", "docx", "png", "jpg", "db", "sqlite", "key", "json",
-            ]
-            .iter()
-            .any(|x| ext.eq_ignore_ascii_case(x))
-        }) {
-            "personal"
-        } else if has(&[
+            "savedata",
+            "documents",
+            "projects",
+            "backups",
+            "recovery",
+            "wallets",
+            "keystore",
+            "keys",
+            "screenshots",
+        ])
+        || matches!(
+            extension.as_str(),
+            "sav"
+                | "save"
+                | "key"
+                | "kdbx"
+                | "pfx"
+                | "pem"
+                | "p12"
+                | "wallet"
+                | "doc"
+                | "docx"
+                | "xlsx"
+                | "pptx"
+                | "odt"
+        )
+    {
+        return "personal";
+    }
+    if kind == "Дампы программы"
+        || has(&["logs", "CrashDumps", "Crashpad", "crashes"])
+        || matches!(extension.as_str(), "log" | "dmp" | "mdmp")
+    {
+        return "logs";
+    }
+    if kind == "Кэш"
+        || has(&[
             "Cache",
+            "Caches",
             "GPUCache",
             "DawnCache",
             "Code Cache",
             "ShaderCache",
-        ]) {
-            "cache"
-        } else if has(&["logs", "CrashDumps"])
-            || path
-                .extension()
-                .is_some_and(|ext| ext.eq_ignore_ascii_case("log"))
-        {
-            "logs"
-        } else if trace.kind == "Установка" {
-            "install"
-        } else {
-            "profile"
-        };
+            "CacheStorage",
+            "DawnGraphiteCache",
+            "DawnWebGPUCache",
+            "GrShaderCache",
+            "Cache_Data",
+            "Media Cache",
+            "Temp",
+        ])
+    {
+        return "cache";
+    }
+    if kind == "Установка" {
+        return "install";
+    }
+    if matches!(
+        name.as_str(),
+        "bookmarks"
+            | "bookmarks.bak"
+            | "cookies"
+            | "history"
+            | "login data"
+            | "local state"
+            | "web data"
+            | "passwords"
+            | "credentials"
+            | "sessions"
+            | "accounts"
+            | "logins.json"
+            | "key4.db"
+            | "places.sqlite"
+            | "cookies.sqlite"
+    ) || has(&[
+        "User Data",
+        "Profiles",
+        "IndexedDB",
+        "Session Storage",
+        "Sessions",
+        "User",
+        "User Files",
+        "storage",
+    ]) {
+        return "personal";
+    }
+    if matches!(
+        name.as_str(),
+        "settings.json"
+            | "settings.db"
+            | "preferences"
+            | "preferences.json"
+            | "settings.ini"
+            | "preferences.ini"
+            | "settings.xml"
+            | "config.ini"
+    ) {
+        return "profile";
+    }
+    if has(&["Local Storage", "UserData", "ProfilesData"])
+        || matches!(
+            extension.as_str(),
+            "png"
+                | "jpg"
+                | "jpeg"
+                | "heic"
+                | "webp"
+                | "zip"
+                | "7z"
+                | "rar"
+                | "pdf"
+                | "psd"
+                | "txt"
+                | "md"
+                | "rtf"
+                | "mp3"
+                | "mp4"
+                | "mov"
+                | "wav"
+                | "db"
+                | "sqlite"
+                | "sqlite3"
+                | "json"
+                | "csv"
+                | "bak"
+        )
+    {
+        return "personal";
+    }
+    "profile"
+}
+
+impl Entry {
+    pub(super) fn part(&self, group: usize, index: usize, trace: &Trace) -> Part {
+        let path = self.path.strip_prefix(&trace.path).unwrap_or(&self.path);
+        let purpose = classify(path, &trace.kind);
         Part {
             id: format!("{group}:{index}"),
             size: self.size,
@@ -163,7 +276,7 @@ impl Plan {
                     "other"
                 } else if found.is_some_and(|v| v.registry.as_ref() != Some(binding)) {
                     "changed"
-                } else if found.is_none() {
+                } else if found.is_none() && !platform::orphaned_approval(binding) {
                     platform::state(binding).unwrap_or("unverified")
                 } else if !whole {
                     "kept"
@@ -186,17 +299,44 @@ impl Plan {
                 .map(|f| f.entries.iter().map(|e| &e.path).collect::<HashSet<_>>())
                 .unwrap_or_default();
             let only_folders = t.entries.iter().all(|e| e.dir);
+            // A mixed profile may keep user data while all reviewed files in
+            // a cache subdirectory are selected. Only prune that subdirectory.
+            let mut selected_parents = HashSet::new();
+            let mut kept_parents = HashSet::new();
+            if !whole {
+                for (j, e) in t.entries.iter().enumerate().filter(|(_, e)| !e.dir) {
+                    let parents = if self.approved.contains(&format!("{i}:{j}")) {
+                        &mut selected_parents
+                    } else {
+                        &mut kept_parents
+                    };
+                    for parent in e
+                        .path
+                        .ancestors()
+                        .skip(1)
+                        .take_while(|d| d.starts_with(&t.path))
+                    {
+                        if !parents.insert(parent) {
+                            break;
+                        }
+                    }
+                }
+            }
             for (j, e) in t.entries.iter().enumerate() {
                 original.insert(&e.path);
                 let id = format!("{i}:{j}");
-                let selected = whole || self.approved.contains(&id);
+                let selected = whole
+                    || self.approved.contains(&id)
+                    || (e.dir
+                        && selected_parents.contains(e.path.as_path())
+                        && !kept_parents.contains(e.path.as_path()));
                 let status = if e.path.starts_with(&t.path) {
                     e.outcome(selected, present.contains(&e.path), other)
                 } else {
                     "unverified"
                 };
-                // Parent folders are only removed for a fully approved tree,
-                // using non-recursive removal after the reviewed children.
+                // Empty folders are removed non-recursively, after their
+                // children, and do not inflate the reported file count.
                 if e.dir && !(only_folders && e.path == t.path) {
                     continue;
                 }
@@ -233,5 +373,35 @@ impl Plan {
             }
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn cache_and_explicit_settings_are_distinct_from_user_content() {
+        for (path, expected) in [
+            ("User Data/Default/Code Cache/js/index", "cache"),
+            ("Profiles/example/GPUCache/texture.png", "cache"),
+            ("Logs/session.log", "logs"),
+            ("Local Storage/settings.db", "profile"),
+            ("preferences", "profile"),
+            ("Settings/Settings.json", "profile"),
+            ("Profiles/work/places.sqlite", "personal"),
+            ("User Data/Default/Bookmarks", "personal"),
+            ("cache/key.pfx", "personal"),
+            ("Saves/Cache/archive.bin", "personal"),
+            ("Projects/Settings.json", "personal"),
+            ("Documents/untitled.bin", "personal"),
+        ] {
+            assert_eq!(
+                classify(Path::new(path), "Локальные данные"),
+                expected,
+                "{path}"
+            );
+        }
+        assert_eq!(classify(Path::new("x.bin"), "Сохранения игр"), "personal");
+        assert_eq!(classify(Path::new("app/icon.png"), "Установка"), "install");
     }
 }

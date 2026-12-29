@@ -1,7 +1,8 @@
+import { showLocation } from "./Locations";
 import { fileGlyph, typeOf } from "./fileGlyph";
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import {
-  ExternalLink,
+  FolderOpen,
   MoreHorizontal,
   ShieldPlus,
   Check,
@@ -675,12 +676,10 @@ export function Similar({
                   },
                 },
                 {
-                  title: tr("В Проводнике"),
-                  icon: <ExternalLink />,
+                  title: tr("Показать в папке"),
+                  icon: <FolderOpen />,
                   run: () =>
-                    call("launch", { target: "show", id: file.id }).catch(
-                      notify,
-                    ),
+                    showLocation({ kind: "file", id: file.id }).catch(notify),
                 },
                 {
                   title: tr("Добавить в исключения"),

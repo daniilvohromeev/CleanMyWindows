@@ -1,3 +1,4 @@
+import { showLocation } from "./Locations";
 import { Cloud, RefreshCw } from "./Glyphs";
 import { tr, locale } from "./i18n";
 import { useEffect, useRef, useState } from "react";
@@ -108,7 +109,7 @@ export function DiskAction({
   async function reveal(id: number) {
     if (busy) return;
     try {
-      await call("disk_show", { token, id });
+      await showLocation({ kind: "disk", token, id });
     } catch (e) {
       setError(String(e));
       setReview(undefined);
@@ -142,7 +143,7 @@ export function DiskAction({
                   className="reviewPath"
                   disabled={busy}
                   onClick={() => reveal(entry.item.id)}
-                  title={tr("В Проводнике")}
+                  title={tr("Показать в папке")}
                 >
                   <b>{entry.path}</b>
                 </button>

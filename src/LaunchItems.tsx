@@ -1,3 +1,4 @@
+import { showLocation } from "./Locations";
 import { HelpLink } from "./Help";
 import { useEffect, useRef, useState } from "react";
 import { call } from "./api";
@@ -127,9 +128,8 @@ function RowDetail({
     );
   async function open() {
     try {
-      await call(
-        "launch_folder",
-        r.kind ? { backgroundIndex: index } : { startupId: r.id },
+      await showLocation(
+        r.kind ? { kind: "background", index } : { kind: "startup", id: r.id },
       );
     } catch (e) {
       warn(String(e));
