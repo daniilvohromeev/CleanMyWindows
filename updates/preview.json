@@ -1,11 +1,11 @@
 {
-  "version": "1.1.1",
-  "pub_date": "2026-12-28T06:30:00.000Z",
-  "notes": "[ru] Исправили открытие монитора из трея. Левый клик показывает виджет, правый открывает меню. В настройках выровняли блок «О программе» и сократили описание.\n[en] Left-click the tray icon to show the monitor. Right-click for its menu. The widget now tolerates brief focus changes on startup. Fixed spacing and shortened the About text in Settings.",
+  "version": "1.2.0",
+  "pub_date": "2026-12-29T17:15:00.000Z",
+  "notes": "[ru] Удаление программ, проверка обновлений и обслуживание теперь проходят в CleanMyWindows. Перед удалением видны файлы, ключи реестра и ярлыки. Добавили просмотр папок, управление профилями Wi-Fi и очистку миниатюр.\n[en] Uninstall apps, review updates and run maintenance inside CleanMyWindows. Review files, registry entries and shortcuts before removal. Browse folders, forget Wi-Fi profiles and clear thumbnail caches.",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.1.1/CleanMyWindows-Setup-x64.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRenZOOGMxZjRLZjROQ2ZCT003THdEeXg3bkdVaW9ucWtUUTJBTGt2dmozMjZHRVVldDZ3a0g5cDRDWk9uMUM0UTVvSVBNKzVmU0Q3NW52ZWlqWXg5d0lKZXUyR1duRmc0PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NDM5NjY3CWZpbGU6Q2xlYW5NeVdpbmRvd3MtU2V0dXAteDY0LmV4ZQl2ZXJzaW9uOjEuMS4xCjhiUjdBeHdDTUEzQnMvRTk0ZjRjT3hra1I2YVhDUFB0d3Z4T05POEthVFdGVlZnaENpcEhiMmxsVnVxSDM0WVZGSlhwTGlib0lzOVlvc0ticVV4R0FnPT0K"
+      "url": "https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.2.0/CleanMyWindows-Setup-x64.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRenZOOGMxZjRLZi8rSUo0LzY4NmlNbUh1U1RyejhQeGNLYUdsOFNRc3MwMjc4TDNzTVVsQTVFWUNCSTRXQzQ5N3doL3dSN0JDY2I4OEZ1V2kzaUxkanRxcmFteXF1RXcwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTY1ODUzCWZpbGU6Q2xlYW5NeVdpbmRvd3MtU2V0dXAteDY0LmV4ZQl2ZXJzaW9uOjEuMi4wCjlSbWtWV2hFWHprUEZCaVgxUXdBc3hFWm80blMxRk5UdUxIUHdhb1JLMFBrYXFIQisrUU14VjYxbmFJODFLd2lBN0JUT1JvZ1EwV2FBUlE3ZEo0bEN3PT0K"
     }
   }
 }
