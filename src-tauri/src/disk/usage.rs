@@ -20,6 +20,15 @@ impl Tree {
     // Selection comes only from the direct children of the current level.
     // Paging never changes the eligible set, nor is a ticket issued here.
     pub fn level(&self, token: &str, id: usize, query: &str) -> Result<Level, String> {
+        self.level_for(token, id, query, &self.rules)
+    }
+    pub fn level_for(
+        &self,
+        token: &str,
+        id: usize,
+        query: &str,
+        rules: &crate::protection::Rules,
+    ) -> Result<Level, String> {
         self.directory(token, id)?;
         self.attached()?;
         let children = self.nodes[id].children.as_ref().ok_or("Это не папка")?;
@@ -30,7 +39,7 @@ impl Tree {
             if node.deleted || (!q.is_empty() && !node.name.to_lowercase().contains(&q)) {
                 continue;
             }
-            let row = self.row(child);
+            let row = self.row(child, rules);
             if row.blocked.is_some() {
                 result.skipped += 1;
                 continue;
@@ -76,6 +85,25 @@ impl Tree {
         candidates: Option<&[crate::Item]>,
         rules: &crate::protection::Rules,
     ) -> Result<Space, String> {
+        self.usage_for(
+            token,
+            ids,
+            candidates,
+            rules,
+            &self.rules,
+            &super::ReadJob::default(),
+        )
+    }
+    pub fn usage_for(
+        &self,
+        token: &str,
+        ids: &[usize],
+        candidates: Option<&[crate::Item]>,
+        rules: &crate::protection::Rules,
+        space_rules: &crate::protection::Rules,
+        job: &super::ReadJob,
+    ) -> Result<Space, String> {
+        job.check()?;
         self.directory(token, 0)?;
         self.attached()?;
         let roots = if ids.is_empty() {
@@ -98,13 +126,14 @@ impl Tree {
         }
         let mut visited = 0;
         while let Some(id) = pending.pop() {
+            job.check()?;
             visited += 1;
             if visited > 100_000 {
                 report.partial = true;
                 break;
             }
             let node = &self.nodes[id];
-            if node.skipped != 0 || self.rules.covers(&self.path_of(id)) {
+            if node.skipped != 0 || space_rules.covers(&self.path_of(id)) {
                 report.partial = true;
                 continue;
             }
@@ -125,6 +154,7 @@ impl Tree {
             }
         }
         for f in candidates.unwrap_or_default() {
+            job.check()?;
             if crate::personal(&f.kind)
                 || f.kind == "cloud"
                 || f.locked
@@ -144,6 +174,7 @@ impl Tree {
                 report.partial = true
             }
         }
+        job.check()?;
         Ok(report)
     }
 }

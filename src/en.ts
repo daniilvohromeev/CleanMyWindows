@@ -2646,4 +2646,25 @@ export const en: Record<string, string> = {
   "Проверяем папки": "Checking folders",
   "Светлая тема": "Light theme",
   "Тёмная тема": "Dark theme",
+  "Проверка отменена. Ничего не удалено.":
+    "Check cancelled. Nothing was deleted.",
+  "Папка всё ещё доступна или занята": "The folder is still present or in use",
+  "Карта диска обновляется. Повторите после обновления.":
+    "The disk map is updating. Try again when it's ready.",
+  "Удаление выбранных объектов": "Deleting selected items",
+  "Удаление папки": "Deleting folder",
+  "Удаление файла": "Deleting file",
+  "Удаление прервано": "Deletion interrupted",
+  "Не удалось завершить удаление": "Couldn’t finish deleting",
+  "Не удалось проверить содержимое": "Couldn’t check contents",
+  "Сверяем с картой диска…": "Checking for changes…",
+  "Обновляем карту диска…": "Updating disk map…",
+  Прошло: "Elapsed",
+  "Осталось около": "Estimated time left",
+  "Объект занят. Закройте программу, которая его использует, и повторите попытку.":
+    "This item is in use. Close the app using it and try again.",
+  "Папка не пуста. Проверьте её содержимое ещё раз.":
+    "The folder isn’t empty. Check its contents again.",
+  "Доступ запрещён. Проверьте права на удаление.":
+    "Access denied. Check your permission to delete this item.",
 };

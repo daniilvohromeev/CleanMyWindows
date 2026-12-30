@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.4.0"><b>Download 1.4.0 Preview</b></a> &nbsp;&nbsp;&nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.4.1"><b>Download 1.4.1 Preview</b></a> &nbsp;&nbsp;&nbsp;
   <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.0.0">Stable 1.0.0</a> &nbsp;&nbsp;&nbsp;
   <a href="docs/GUIDE.ru.md#gallery">Screenshots</a> &nbsp;&nbsp;&nbsp;
   <a href="CHANGELOG.md">Changelog</a> &nbsp;&nbsp;&nbsp;
@@ -21,7 +21,7 @@
   <br><sub>Recorded in demo mode &nbsp;&nbsp; <a href="docs/images/tour.webp">WebP 1800 × 1350</a> &nbsp;&nbsp; <a href="docs/images/tour.gif">GIF</a> &nbsp;&nbsp; <a href="docs/images/english-light.png">Light theme</a></sub>
 </p>
 
-**[Try the offline demo](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.0/CleanMyWindows-Preview.html)** &nbsp;&nbsp; [Watch the theme picker in 20 seconds](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.0/CleanMyWindows-Themes.mp4)
+**[Try the offline demo](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.1/CleanMyWindows-Preview.html)** &nbsp;&nbsp; [Watch the theme picker in 20 seconds](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.0/CleanMyWindows-Themes.mp4)
 
 Download the HTML file and open it in your browser. Scan, inspect results and run a cleanup plan on sample data. The demo works offline and leaves your files untouched.
 
@@ -29,13 +29,13 @@ Download the HTML file and open it in your browser. Scan, inspect results and ru
 
 CleanMyWindows is a Rust and Tauri 2 desktop utility for Windows 10 and 11 x64. The graphical interface needs [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). English and Russian are supported. Language and theme follow Windows until you change them.
 
-| Version 1.4.0 Preview | Contents |
+| Version 1.4.1 Preview | Contents |
 | --- | --- |
-| [Installer](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.0/CleanMyWindows-Setup-x64.exe) | Desktop app and console in the current user's profile |
-| [Portable app](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.0/CleanMyWindows-x64.exe) | Desktop interface without installation |
-| [Standalone CLI](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.0/CleanMyWindows-CLI-x64.exe) | [Terminal commands](docs/CLI.md) and JSON reports without WebView2 |
+| [Installer](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.1/CleanMyWindows-Setup-x64.exe) | Desktop app and console in the current user's profile |
+| [Portable app](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.1/CleanMyWindows-x64.exe) | Desktop interface without installation |
+| [Standalone CLI](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.1/CleanMyWindows-CLI-x64.exe) | [Terminal commands](docs/CLI.md) and JSON reports without WebView2 |
 
-**Confirmed local file removal bypasses the Recycle Bin.** Try the app with disposable data first. These executables have no Authenticode signature. [Verify your download](SECURITY.md) against the [release checksums](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.0/SHA256SUMS.txt). In-app updates verify the Tauri signature and the signed version.
+**Confirmed local file removal bypasses the Recycle Bin.** Try the app with disposable data first. These executables have no Authenticode signature. [Verify your download](SECURITY.md) against the [release checksums](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.1/SHA256SUMS.txt). In-app updates verify the Tauri signature and the signed version.
 
 This preview was tested using Chromium, PowerShell fixtures and CrossOver. [Native Windows and live account testing](docs/WINDOWS-QA.md) is still pending. The default update channel remains Stable. To try the preview from an installed 1.0.0 copy, open Settings, select the Preview channel under Updates, then choose **Check**.
 
@@ -52,6 +52,8 @@ In **Settings → Interface**, pick a preview in each row. Try Ocean for light m
 Pick a local volume or directory. Larger circles represent larger objects. Hover for names and sizes, open a folder to zoom in, or search the whole map. Right-click and **Shift + F10** open actions. Select several branches in the list to review them together.
 
 ![From the system volume to nested folders](docs/images/map.webp)
+
+Press **Esc** to cancel a check and browse another folder immediately. After confirmation, follow the deletion count and see the affected path if anything stops the operation. [Try the disk map offline](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.1/CleanMyWindows-Disk.html) &nbsp;&nbsp; [Watch the walkthrough](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.1/CleanMyWindows-Disk.mp4)
 
 File size, allocated disk space and the change in free space can differ. The app checks paths and volume identity before applying a selection. [Disk scan benchmark and source](docs/DISK-BENCHMARK.md).
 

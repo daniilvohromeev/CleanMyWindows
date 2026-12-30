@@ -66,6 +66,7 @@ for (const [cmd, value, expected] of [
   ["upgrade_package", "updated", "done"],
   ["clean_assets", { failed: 1 }, "ready"],
   ["disk_delete", { failed: 0 }, "done"],
+  ["disk_delete", { files: 1, folders: 0, error: "busy" }, "ready"],
   ["empty_bin", { count: 1 }, "ready"],
   ["mail_apply", [{ error: "busy" }], "ready"],
   ["mail_apply", [{ error: null }], "done"],

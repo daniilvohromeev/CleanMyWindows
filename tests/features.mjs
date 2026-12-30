@@ -354,6 +354,113 @@ async function pinPriority({ page, nav, click, choice, snap }) {
   );
   await snap("pinned-copy");
 }
+async function diskProgress({ page, nav, click, sheet, snap }) {
+  await page.goto(url + "/?slowDisk");
+  await page.evaluate(() => {
+    window.diskEvents = [];
+    window.addEventListener("cmw-timing", ({ detail }) => {
+      if (detail.action.startsWith("disk_")) window.diskEvents.push(detail);
+    });
+  });
+  await nav("Анализ диска");
+  const row = (name) => page.locator(".driveRow").filter({ hasText: name });
+  const projects = row("Projects");
+  const review = async () => {
+    await projects.click({ button: "right" });
+    await page.locator(".lensMenu .diskRemove").click();
+    await sheet.locator('[data-phase="review"] [aria-valuemax="33"]').waitFor();
+  };
+  const cancel = async () => {
+    await sheet.getByRole("button", { name: "Отмена" }).click();
+    await page.locator(".diskAction").waitFor({ state: "detached" });
+    await page
+      .getByText("Проверка отменена. Ничего не удалено.", { exact: true })
+      .first()
+      .waitFor();
+  };
+  await review();
+  assert.ok(await sheet.locator(".danger").isDisabled());
+  await snap("disk-check");
+  await cancel();
+  await row("Games").click();
+  await click("Назад по истории");
+  await review();
+  await page.keyboard.press("Escape");
+  await page.locator(".diskAction").waitFor({ state: "detached" });
+  await review();
+  await sheet.locator(".danger:enabled").waitFor();
+  assert.equal(await sheet.locator(".diskPath").innerText(), "C:\\Projects");
+  await snap("disk-confirm");
+  await sheet.locator(".danger").evaluate((button) => {
+    button.click();
+    button.click();
+  });
+  await sheet.locator('[data-phase="checking"]').waitFor();
+  await page.keyboard.press("Escape");
+  await sheet.locator('[data-phase="deleting"]').waitFor();
+  assert.equal(
+    await sheet.getByRole("button", { name: "Удалить навсегда" }).count(),
+    0,
+  );
+  await sheet.getByText(/Осталось около/).waitFor();
+  const bar = sheet.getByRole("progressbar");
+  const value = Number(await bar.getAttribute("aria-valuenow"));
+  assert.equal(await bar.getAttribute("aria-valuemax"), "33");
+  assert.ok(value > 0 && value < 33);
+  await snap("disk-deleting");
+  assert.ok(Number(await bar.getAttribute("aria-valuenow")) > value);
+  await sheet.locator('[data-phase="refreshing"]').waitFor();
+  await page.locator(".diskAction").waitFor({ state: "detached" });
+  await projects.waitFor({ state: "detached" });
+  await row("Windows").click();
+  await row("System32").waitFor();
+  const events = await page.evaluate(() => window.diskEvents);
+  assert.equal(events.filter((e) => e.action === "disk_delete").length, 1);
+  assert.equal(
+    events.filter((e) => e.action === "disk_prepare_delete" && !e.ok).length,
+    2,
+  );
+  assert.ok(!events.some((e) => e.action === "disk_page" && !e.ok));
+  assert.doesNotMatch(
+    await page.locator("body").innerText(),
+    /Дождитесь завершения/,
+  );
+}
+
+async function diskFailure({ page, nav, click, sheet, snap }) {
+  await page.goto(url + "/?busyDisk");
+  await nav("Анализ диска");
+  const row = (name) => page.locator(".driveRow").filter({ hasText: name });
+  await row("Projects").focus();
+  await page.keyboard.press("Delete");
+  await click("Удалить навсегда");
+  await sheet.getByRole("alert").waitFor();
+  assert.match(await sheet.innerText(), /Удалено 0 из 33/);
+  assert.equal(await sheet.locator(".danger").count(), 0);
+  await snap("disk-locked");
+  await sheet.getByRole("button", { name: "Закрыть" }).click();
+  await row("Projects").click();
+  for (const name of ["Видеомонтаж", "Архив", "Прототипы"]) {
+    await page.getByRole("checkbox", { name: "Выбрать ветку " + name }).check();
+  }
+  await click("Проверить выбор");
+  await sheet.locator(".link").first().click();
+  await sheet.locator(".danger:enabled").waitFor();
+  assert.equal(await sheet.locator(".batchReview .line").count(), 2);
+  await click("Удалить навсегда");
+  await sheet.getByRole("alert").waitFor();
+  assert.match(await sheet.innerText(), /Удалено 2 из 4/);
+  assert.equal(
+    await sheet.locator(".diskFailedPath").innerText(),
+    "C:\\Projects\\Прототипы",
+  );
+  await row("Архив").waitFor({ state: "detached" });
+  await snap("disk-partial");
+  await page.keyboard.press("Escape");
+  await row("Прототипы").click();
+  await row("Материалы.zip").waitFor();
+}
+
 async function diskLevel({ page, click, nav, snap, sheet }) {
   await page.goto(url + "/?deep");
   await nav("Анализ диска");
@@ -2802,6 +2909,8 @@ const scenarios = [
   cloudFromMap,
   pinPriority,
   diskLevel,
+  diskProgress,
+  diskFailure,
   fileFacts,
   frames,
   media,

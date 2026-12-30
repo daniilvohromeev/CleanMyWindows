@@ -1,4 +1,5 @@
 // Dev-server fixtures. This module is excluded from the desktop build.
+import type { DiskSample } from "./DiskProgress";
 import { category, groupFor, type Item } from "./api";
 let demoRemovalApproval: string[] = [];
 const mb = 1024 ** 2;
@@ -559,6 +560,33 @@ for (const n of [...nodes].reverse())
       n.skipped += c.skipped;
     }
   }
+let diskSerial = 0;
+let diskRequest: number | undefined;
+const slowDisk = new URLSearchParams(location.search).has("slowDisk");
+async function diskPhase(
+  data: Record<string, unknown>,
+  phase: DiskSample["phase"],
+  total: number,
+  done = total,
+) {
+  const channel = data.progress as { onmessage: (event: DiskSample) => void };
+  const ms = slowDisk
+    ? { review: 3000, checking: 900, deleting: 4600, refreshing: 550 }[phase]
+    : phase === "refreshing"
+      ? 0
+      : Math.min(total * 9, 400);
+  const steps = Math.max(1, Math.min(done, Math.ceil(ms / 75)));
+  if (phase !== "refreshing") channel.onmessage({ phase, done: 0, total });
+  for (let i = 1; i <= steps; i++) {
+    if (ms && phase !== "refreshing")
+      await new Promise((resolve) => setTimeout(resolve, ms / steps));
+    if (phase === "review" && diskRequest !== data.request)
+      throw "Проверка отменена. Ничего не удалено.";
+    channel.onmessage({ phase, done: Math.floor((done * i) / steps), total });
+  }
+  if (phase === "refreshing" && ms)
+    await new Promise((resolve) => setTimeout(resolve, ms));
+}
 let prepared:
   | {
       ticket: string;
@@ -2181,7 +2209,22 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       limited: false,
     };
   }
+  if (cmd === "disk_begin_read") {
+    prepared = undefined;
+    diskRequest = ++diskSerial;
+    return diskRequest;
+  }
+  if (cmd === "disk_cancel_read") {
+    if (diskRequest === data.request) {
+      diskRequest = undefined;
+      prepared = undefined;
+    }
+    return;
+  }
   if (cmd === "disk_usage") {
+    if (slowDisk) await new Promise((resolve) => setTimeout(resolve, 750));
+    if (diskRequest !== data.request)
+      throw "Проверка отменена. Ничего не удалено.";
     const logical = (data.ids as number[]).reduce(
       (s, i) => s + nodes[i].bytes,
       0,
@@ -2206,10 +2249,8 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       skipped: rows.filter((r) => r.blocked).length,
     };
   }
-  if (cmd === "disk_prepare_delete" || cmd === "review_disk_selection") {
-    const ids = new Set(
-      (data.ids as number[] | undefined) ?? [Number(data.id)],
-    );
+  if (cmd === "disk_prepare_delete") {
+    const ids = new Set(data.ids as number[]);
     const items = [...ids]
       .map((id) => nodes[id])
       .filter((n) => {
@@ -2234,16 +2275,20 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       item: demoRow(n),
       path: diskPage(n.id, "", 0).path,
     }));
-    const view = nodes[Number(data.view)] ?? nodes[first.parent];
-    const ticket = String(performance.now());
-    prepared = { ticket, items, entries, folders, view };
+    const view =
+      data.view == null ? nodes[first.parent] : nodes[Number(data.view)];
     const bytes = items.reduce((s, n) => s + n.bytes, 0),
       files = items.reduce((s, n) => s + n.files, 0);
+    await diskPhase(data, "review", files + folders);
+    if (diskRequest !== data.request)
+      throw "Проверка отменена. Ничего не удалено.";
+    const ticket = String(performance.now());
+    prepared = { ticket, items, entries, folders, view };
     return {
       ticket,
       folders,
       entries,
-      allocated: bytes,
+      allocated: files <= 256 ? bytes : null,
       item: {
         ...demoRow(first),
         bytes,
@@ -2256,11 +2301,20 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
   if (cmd === "disk_delete") {
     if (!prepared || data.ticket !== prepared.ticket)
       throw "Карта устарела. Повторите анализ диска.";
-    const { items, folders, view } = prepared;
+    const { items, folders, view, entries } = prepared;
     prepared = undefined;
+    const total = items.reduce((s, n) => s + n.files, folders);
+    await diskPhase(data, "checking", total);
+    const blocked = new URLSearchParams(location.search).has("busyDisk");
+    const removed = blocked ? items.slice(0, -1) : items;
+    const count = (d: DemoNode): number =>
+      d.folder ? 1 + d.children.reduce((sum, c) => sum + count(c), 0) : 0;
+    const actualFolders = removed.reduce((s, n) => s + count(n), 0);
+    const done = removed.reduce((s, n) => s + n.files, actualFolders);
+    await diskPhase(data, "deleting", total, done);
     let bytes = 0,
       files = 0;
-    for (const item of items) {
+    for (const item of removed) {
       bytes += item.bytes;
       files += item.files;
       const parent = nodes[item.parent];
@@ -2276,12 +2330,19 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       before = source.free;
     source.free += bytes;
     if (demoRoot === drive) sys.free = source.free;
+    await diskPhase(data, "refreshing", total, done);
     return {
       root: diskPage(demoRoot.id, "", 0),
-      parent: diskPage(items.includes(view) ? demoRoot.id : view.id, "", 0),
+      parent: diskPage(removed.includes(view) ? demoRoot.id : view.id, "", 0),
       files,
       bytes,
-      folders,
+      folders: actualFolders,
+      failed_path: blocked ? entries.at(-1)?.path : undefined,
+      error: blocked
+        ? items.at(-1)?.folder
+          ? "Папка всё ещё доступна или занята"
+          : "Файл всё ещё доступен или занят"
+        : undefined,
       before,
       after: source.free,
     };

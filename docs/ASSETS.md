@@ -74,6 +74,7 @@
 | Сведения при наведении | [Открыть](images/lens-preview-light.png) | [Открыть](images/lens-preview.png) |
 | Меню папки | [Открыть](images/disk-menu-light.png) | [Открыть](images/disk-menu.png) |
 | Сверка перед удалением | [Открыть](images/disk-confirm-light.png) | [Открыть](images/disk-confirm.png) |
+| Ход удаления с карты | [Открыть](images/disk-deleting-light.png) | [Открыть](images/disk-deleting.png) |
 | Изменения на диске | [Открыть](images/growth-light.png) | [Открыть](images/growth.png) |
 | Автозагрузка | [Открыть](images/startup-light.png) | [Открыть](images/startup.png) |
 | Диспетчер задач | [Открыть](images/tasks-light.png) | [Открыть](images/tasks.png) |

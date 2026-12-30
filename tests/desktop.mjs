@@ -88,7 +88,7 @@ async function main() {
   await label.getByText("Invalid update package.").waitFor();
   await page.evaluate(() => (window.check = "available"));
   await label.getByRole("button", { name: "Check", exact: true }).click();
-  await label.getByText("Available version 1.4.1").waitFor();
+  await label.getByText("Available version 1.4.2").waitFor();
   assert.deepEqual(
     await page.evaluate(() =>
       window.commands
@@ -379,7 +379,57 @@ async function pagination() {
   console.log("Release UI pagination 70, 140, 151 and rounded list edges PASS");
   await page.close();
 }
+async function diskDeletion() {
+  const page = await openWindow(false);
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.locator(".nav:has(.badge-space)").click();
+  const projects = page.locator(".driveRow").filter({ hasText: "Projects" });
+  const modal = page.locator("dialog.diskAction[open]");
+  const progress = modal.getByRole("progressbar");
+  await projects.press("Delete");
+  await modal.getByText("Checking contents…").waitFor();
+  await modal.locator('[aria-valuenow="10"]').waitFor();
+  await page.keyboard.press("Escape");
+  await modal.waitFor({ state: "detached" });
+  await projects.press("Delete");
+  await modal.locator(".danger:enabled").waitFor();
+  await page.evaluate(() => window.finishFirstRead());
+  await page.waitForFunction(() =>
+    window.commands.some(
+      (c) => c.name === "disk_cancel_read" && c.args.request === 1,
+    ),
+  );
+  assert.equal(await modal.locator(".diskPath").innerText(), "C:\\Projects");
+  await modal.getByRole("button", { name: "Delete permanently" }).click();
+  await modal.locator('[data-phase="deleting"]').waitFor();
+  assert.equal(await progress.getAttribute("aria-valuenow"), "407");
+  assert.equal(await progress.getAttribute("aria-valuemax"), "1024");
+  assert.equal(await progress.getAttribute("aria-label"), "Deleting…");
+  assert.equal(
+    await progress
+      .locator("i")
+      .evaluate((el) => getComputedStyle(el).transitionDuration),
+    "0s",
+  );
+  await page.keyboard.press("Escape");
+  assert.ok(await modal.isVisible());
+  await page.evaluate(() => window.finishWrite());
+  await projects.waitFor({ state: "detached" });
+  await modal.waitFor({ state: "detached" });
+  await page.locator(".driveRow").filter({ hasText: "keep.txt" }).waitFor();
+  assert.equal(
+    (await commandList(page)).filter((n) => n === "disk_delete").length,
+    1,
+  );
+  assert.deepEqual(await page.evaluate(() => window.commandErrors), []);
+  console.log(
+    "Release UI disk cancellation, late channel, fresh ticket and progress PASS",
+  );
+  await page.close();
+}
+
 try {
+  await diskDeletion();
   await nativeAppearance();
   await pagination();
   await inAppManagement();

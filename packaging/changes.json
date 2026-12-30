@@ -28,5 +28,10 @@
     "published": "2026-12-29T22:24:00Z",
     "ru": "В настройках интерфейса появились миниатюры тем. Для светлого и тёмного режима можно независимо выбрать Windows Blue, Aurora, Ocean, Nordic, Forest или Sunset. Виджет в трее использует те же цвета.",
     "en": "Preview themes in Interface settings. Pick Windows Blue, Aurora, Ocean, Nordic, Forest or Sunset independently for light and dark mode. The tray widget follows your choice."
+  },
+  "1.4.1": {
+    "published": "2026-12-30T07:02:00Z",
+    "ru": "Проверка папок в «Анализе диска» стала быстрее. После отмены можно сразу перейти в другую папку или повторить проверку. При удалении видны этап, число обработанных объектов и примерное оставшееся время. Если удалить удалось не всё, приложение покажет путь и причину.",
+    "en": "Disk Analysis checks folders faster. Cancel a check to browse or retry immediately. During deletion, follow the current step, item count and estimated time left. If deletion stops, see which item was affected and why."
   }
 }

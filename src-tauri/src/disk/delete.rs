@@ -1,8 +1,18 @@
 // The frontend can request an item from the current scan, never supply a path.
 // No recursive delete API: visit only the exact entries already reviewed.
 use super::{fs, now, Node, Page, Path, PathBuf, Row, Tree};
+use super::{Phase, Progress, ReadJob};
+use crate::protection::Rules;
 use crate::{delete_file, ordinary, stamp, valid};
 use serde::Serialize;
+use std::collections::HashMap;
+
+pub(super) struct Ticket {
+    key: String,
+    roots: Vec<usize>,
+    view: usize,
+    job: ReadJob,
+}
 
 const CHANGED: &str = "Состав или свойства объекта изменились. Повторите анализ диска.";
 const STALE: &str = "Карта устарела. Повторите анализ диска.";
@@ -32,6 +42,25 @@ pub struct Deleted {
     pub bytes: u64,
     pub folders: usize,
     pub error: Option<String>,
+    pub failed_path: Option<String>,
+}
+
+fn write_error(error: std::io::Error) -> String {
+    #[cfg(windows)]
+    if matches!(error.raw_os_error(), Some(32 | 33)) {
+        return "Объект занят. Закройте программу, которая его использует, и повторите попытку."
+            .into();
+    }
+    match error.kind() {
+        std::io::ErrorKind::DirectoryNotEmpty => {
+            "Папка не пуста. Проверьте её содержимое ещё раз.".into()
+        }
+        std::io::ErrorKind::PermissionDenied => {
+            "Доступ запрещён. Проверьте права на удаление.".into()
+        }
+        std::io::ErrorKind::NotFound => CHANGED.into(),
+        _ => error.to_string(),
+    }
 }
 
 fn folded(p: &Path) -> PathBuf {
@@ -186,7 +215,7 @@ impl Tree {
         }
         path
     }
-    pub(super) fn blocked(&self, id: usize) -> Option<&'static str> {
+    pub(super) fn blocked(&self, id: usize, rules: &Rules) -> Option<&'static str> {
         let n = self.nodes.get(id)?;
         if id == 0 {
             return Some("Нельзя удалить корень диска.");
@@ -198,7 +227,7 @@ impl Tree {
             return Some(reason);
         }
         let path = self.path_of(id);
-        if self.rules.intersects(&path) {
+        if rules.intersects(&path) {
             return Some(crate::protection::LOCKED);
         }
         if let Some(reason) = self.policy.check(self.policy_root(), &path) {
@@ -212,64 +241,151 @@ impl Tree {
         }
         None
     }
-    fn verify(&self, id: usize, contents: bool) -> Result<PathBuf, String> {
+    fn verify_metadata(
+        &self,
+        id: usize,
+        meta: &fs::Metadata,
+        contents: bool,
+    ) -> Result<(), String> {
         let n = &self.nodes[id];
-        let path = self.path_of(id);
-        if n.deleted || n.protected || n.skipped != 0 || !valid(&path) {
-            return Err(CHANGED.into());
-        }
-        let meta = fs::symlink_metadata(&path).map_err(|_| CHANGED)?;
-        if Node::protected_metadata(&meta)
+        if n.deleted
+            || n.protected
+            || n.skipped != 0
+            || Node::protected_metadata(meta)
+            || !(meta.is_dir() || meta.is_file())
             || n.children.is_some() != meta.is_dir()
             || n.created != meta.created().ok()
-            || (contents || meta.is_file()) && (n.modified.is_none() || stamp(&meta) != n.modified)
+            || (contents || meta.is_file()) && (n.modified.is_none() || stamp(meta) != n.modified)
             || (meta.is_file() && n.bytes != meta.len())
         {
             return Err(CHANGED.into());
         }
-        if contents {
-            if let Some(children) = &n.children {
-                let mut count = 0;
-                for entry in fs::read_dir(&path).map_err(|_| CHANGED)? {
-                    entry.map_err(|_| CHANGED)?;
-                    count += 1;
-                }
-                if count != children.len() {
-                    return Err(CHANGED.into());
-                }
-            }
+        Ok(())
+    }
+
+    fn verify(&self, id: usize, contents: bool) -> Result<PathBuf, String> {
+        let path = self.path_of(id);
+        if !path.parent().is_some_and(valid) {
+            return Err(CHANGED.into());
         }
+        let meta = fs::symlink_metadata(&path).map_err(|_| CHANGED)?;
+        self.verify_metadata(id, &meta, contents)?;
         Ok(path)
     }
-    fn checked_subtree(&self, id: usize) -> Result<Vec<usize>, String> {
-        if let Some(s) = &self.source {
-            s.writable()?;
-        }
-        if self.nodes.get(id).is_none() {
-            return Err(STALE.into());
-        }
-        if let Some(reason) = self.blocked(id) {
-            return Err(reason.into());
-        }
-        let mut ids = vec![id];
-        let mut i = 0;
-        while i < ids.len() {
-            let j = ids[i];
-            let path = self.verify(j, true)?;
-            if let Some(reason) = self.policy.check(self.policy_root(), &path) {
+
+    // Only the scanned IDs may enter a deletion plan. Flatten in memory so
+    // we know the exact count (including empty folders) before any disk I/O.
+    fn plan(&self, roots: &[usize], rules: &Rules, job: &ReadJob) -> Result<Vec<usize>, String> {
+        let mut ids = roots.to_vec();
+        for &id in roots {
+            job.check()?;
+            if let Some(reason) = self.blocked(id, rules) {
                 return Err(reason.into());
             }
-            if let Some(children) = &self.nodes[j].children {
-                ids.extend(children.iter().copied())
+        }
+        let mut i = 0;
+        while i < ids.len() {
+            job.check()?;
+            if let Some(children) = &self.nodes[ids[i]].children {
+                ids.extend_from_slice(children);
             }
             i += 1;
         }
         Ok(ids)
     }
+
+    // Read each folder once. Windows already returns child attributes with
+    // the directory listing. Match by exact name, never by order or count.
+    // Re-open every directory before descending and revalidate the complete
+    // ancestor chain immediately before each individual destructive write.
+    fn check_plan(
+        &self,
+        ids: &[usize],
+        roots: usize,
+        phase: Phase,
+        job: &ReadJob,
+        report: &mut impl FnMut(Progress),
+    ) -> Result<Option<u64>, String> {
+        let mut progress = Progress {
+            phase,
+            done: 0,
+            total: ids.len(),
+        };
+        report(progress);
+        job.check()?;
+        if let Some(s) = &self.source {
+            s.writable()?;
+        }
+        // Physical allocation needs an extra handle per file. Keep this
+        // optional estimate bounded. Full details remain available on demand.
+        let files: u64 = ids[..roots].iter().map(|&id| self.nodes[id].files).sum();
+        let mut allocated = (phase == Phase::Review && files <= 256).then_some(0_u64);
+        let mut finish = |file: Option<&Path>| -> Result<(), String> {
+            job.check()?;
+            if let (Some(sum), Some(path)) = (allocated, file) {
+                allocated = crate::volumes::allocated(path).and_then(|n| sum.checked_add(n));
+            }
+            progress.done += 1;
+            report(progress);
+            job.check()
+        };
+        let mut expected = HashMap::new();
+        for (index, &id) in ids.iter().enumerate() {
+            job.check()?;
+            let children = &self.nodes[id].children;
+            if children.is_none() && index >= roots {
+                continue; // Files below a root were verified in the parent listing.
+            }
+            let path = self.verify(id, true)?;
+            if let Some(reason) = self.policy.check(self.policy_root(), &path) {
+                return Err(reason.into());
+            }
+            let Some(children) = children else {
+                finish(Some(&path))?;
+                continue;
+            };
+            for &child in children.iter() {
+                job.check()?;
+                if expected
+                    .insert(self.nodes[child].name.as_ref(), child)
+                    .is_some()
+                {
+                    return Err(CHANGED.into());
+                }
+            }
+            job.check()?;
+            for entry in fs::read_dir(&path).map_err(|_| CHANGED)? {
+                job.check()?;
+                let entry = entry.map_err(|_| CHANGED)?;
+                let name = entry.file_name();
+                let child = expected
+                    .remove(name.to_str().ok_or(CHANGED)?)
+                    .ok_or(CHANGED)?;
+                if self.nodes[child].children.is_none() {
+                    let meta = entry.metadata().map_err(|_| CHANGED)?;
+                    self.verify_metadata(child, &meta, true)?;
+                    let file = entry.path();
+                    if let Some(reason) = self.policy.check(self.policy_root(), &file) {
+                        return Err(reason.into());
+                    }
+                    finish(Some(&file))?;
+                }
+            }
+            if !expected.is_empty() {
+                return Err(CHANGED.into());
+            }
+            finish(None)?;
+        }
+        job.check()?;
+        debug_assert_eq!(progress.done, progress.total);
+        Ok(allocated)
+    }
+
     pub fn prepare_delete(&mut self, token: &str, id: usize) -> Result<Confirmation, String> {
         let parent = self.nodes.get(id).ok_or(STALE)?.parent;
         self.prepare_many(token, &[id], parent)
     }
+
     pub(super) fn targets(&self, requested: &[usize]) -> Result<Vec<usize>, String> {
         if requested.is_empty() || requested.len() > 10000 {
             return Err("Выберите от 1 до 10 000 объектов".into());
@@ -299,36 +415,64 @@ impl Tree {
         requested: &[usize],
         view: usize,
     ) -> Result<Confirmation, String> {
-        self.confirmation = None;
+        self.review(
+            token,
+            requested,
+            Some(view),
+            &self.rules,
+            ReadJob::default(),
+            |_| {},
+        )
+    }
+
+    pub fn review(
+        &self,
+        token: &str,
+        requested: &[usize],
+        view: Option<usize>,
+        rules: &Rules,
+        job: ReadJob,
+        mut report: impl FnMut(Progress),
+    ) -> Result<Confirmation, String> {
+        {
+            let mut slot = self.confirmation.lock().map_err(|_| STALE)?;
+            job.check()?;
+            *slot = None;
+        }
+        let roots = self.targets(requested)?;
+        let view = view.unwrap_or(self.nodes[roots[0]].parent);
         self.directory(token, view)?;
         if self.nodes[view].children.is_none() {
             return Err(STALE.into());
         }
-        let roots = self.targets(requested)?;
-        let mut nodes = Vec::new();
+        let ids = self.plan(&roots, rules, &job)?;
+        let allocated = self.check_plan(&ids, roots.len(), Phase::Review, &job, &mut report)?;
         let mut entries = Vec::with_capacity(roots.len());
-        let mut item = self.row(roots[0]);
         for &id in &roots {
-            nodes.extend(self.checked_subtree(id)?);
+            job.check()?;
             entries.push(Target {
-                item: self.row(id),
+                item: self.row(id, rules),
                 path: self.path_of(id).display().to_string(),
             });
         }
+        let mut item = entries[0].item.clone();
         if roots.len() > 1 {
             item.files = entries.iter().map(|t| t.item.files).sum();
             item.bytes = entries.iter().map(|t| t.item.bytes).sum();
             item.folder = true;
         }
-        let folders = nodes.len() - item.files as usize;
-        let allocated = nodes
-            .iter()
-            .filter(|&&id| self.nodes[id].children.is_none())
-            .try_fold(0_u64, |sum, &id| {
-                sum.checked_add(crate::volumes::allocated(&self.path_of(id))?)
-            });
+        let folders = ids.len() - item.files as usize;
         let ticket = now().to_string();
-        self.confirmation = Some((ticket.clone(), roots, view));
+        {
+            let mut slot = self.confirmation.lock().map_err(|_| STALE)?;
+            job.check()?;
+            *slot = Some(Ticket {
+                key: ticket.clone(),
+                roots,
+                view,
+                job,
+            });
+        }
         Ok(Confirmation {
             allocated,
             ticket,
@@ -338,6 +482,7 @@ impl Tree {
             entries,
         })
     }
+
     fn refresh_branch(&mut self, id: usize) {
         let Some(mut children) = self.nodes[id].children.take() else {
             return;
@@ -354,43 +499,74 @@ impl Tree {
         }
     }
     pub fn delete(&mut self, token: &str, ticket: &str) -> Result<Deleted, String> {
-        let (expected, roots, mut parent) = self.confirmation.take().ok_or(STALE)?;
-        if self.token != token || ticket != expected {
+        self.delete_with_progress(token, ticket, |_| {})
+    }
+
+    pub fn delete_with_progress(
+        &mut self,
+        token: &str,
+        ticket: &str,
+        mut report: impl FnMut(Progress),
+    ) -> Result<Deleted, String> {
+        let Ticket {
+            key,
+            roots,
+            view: mut parent,
+            job,
+        } = self
+            .confirmation
+            .get_mut()
+            .map_err(|_| STALE)?
+            .take()
+            .ok_or(STALE)?;
+        if self.token != token || ticket != key {
             return Err(STALE.into());
         }
-        // Preflight every branch before mutating any of them.
-        let mut ids = Vec::new();
+        // Consume once, reapply current exclusions and recheck every branch
+        // before any writes, even when the preview completed a moment ago.
+        job.check()?;
+        let ids = self.plan(&roots, &self.rules, &job)?;
+        self.check_plan(&ids, roots.len(), Phase::Checking, &job, &mut report)?;
         let mut dirty = std::collections::BTreeSet::new();
         for &id in &roots {
-            ids.extend(self.checked_subtree(id)?);
             dirty.extend(self.ancestors(self.nodes[id].parent));
         }
         let before = crate::volumes::space(&self.root).map(|s| s.0);
-        let (mut files, mut bytes, mut folders, mut error) = (0, 0, 0, None);
+        job.check()?;
+        let mut progress = Progress {
+            phase: Phase::Deleting,
+            done: 0,
+            total: ids.len(),
+        };
+        report(progress);
+        let (mut files, mut bytes, mut folders, mut failure) = (0, 0, 0, None);
         for &j in ids.iter().rev() {
             let path = match self.verify(j, false) {
                 Ok(p) => p,
                 Err(e) => {
-                    error = Some(e);
+                    failure = Some((j, e));
                     break;
                 }
             };
             if let Some(s) = &self.source {
                 if !s.system || s.removable {
                     if let Err(e) = s.writable() {
-                        error = Some(e);
+                        failure = Some((j, e));
                         break;
                     }
                 }
             }
             let folder = self.nodes[j].children.is_some();
             let result = if folder {
-                fs::remove_dir(&path)
+                fs::remove_dir(&path).and_then(|_| match fs::symlink_metadata(&path) {
+                    Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
+                    _ => Err(std::io::Error::other("Папка всё ещё доступна или занята")),
+                })
             } else {
                 delete_file(&path)
             };
             if let Err(e) = result {
-                error = Some(format!("Не удалось удалить {}. {e}", path.display()));
+                failure = Some((j, write_error(e)));
                 break;
             }
             self.nodes[j].deleted = true;
@@ -400,14 +576,25 @@ impl Tree {
                 files += 1;
                 bytes += self.nodes[j].bytes
             }
+            progress.done += 1;
+            report(progress);
         }
-        for &j in ids.iter().rev() {
-            if !self.nodes[j].deleted {
+        report(Progress {
+            phase: Phase::Refreshing,
+            done: progress.done,
+            total: progress.total,
+        });
+        if progress.done > 0 {
+            if failure.is_some() {
+                for &j in ids.iter().rev() {
+                    if !self.nodes[j].deleted && self.nodes[j].children.is_some() {
+                        self.refresh_branch(j)
+                    }
+                }
+            }
+            for j in dirty.into_iter().rev() {
                 self.refresh_branch(j)
             }
-        }
-        for j in dirty.into_iter().rev() {
-            self.refresh_branch(j)
         }
         while parent != 0 && self.nodes[parent].deleted {
             parent = self.nodes[parent].parent
@@ -416,7 +603,11 @@ impl Tree {
         if let (Some(source), Some(free)) = (&mut self.source, after) {
             source.free = free;
         }
+        let (failed_path, error) = failure
+            .map(|(id, reason)| (self.path_of(id).display().to_string(), reason))
+            .unzip();
         Ok(Deleted {
+            failed_path,
             before,
             after,
             root: self.home(),
@@ -474,6 +665,189 @@ mod tests {
             .unwrap()
             .id;
         (t, root, tree, id)
+    }
+    #[test]
+    fn cancelled_reader_cannot_hold_navigation_or_replace_the_next_review() {
+        use crate::disk::Reads;
+        use std::sync::{mpsc::sync_channel, RwLock};
+        let (_t, p, tree, id) = tree();
+        let token = tree.token.clone();
+        let reads = Reads::default();
+        let map = RwLock::new(tree);
+        let first = reads.begin();
+        let job = reads.claim(first).unwrap();
+        let (ready, waiting) = sync_channel(0);
+        let (resume, next) = sync_channel(0);
+        let ticket = std::thread::scope(|scope| {
+            let key = token.as_str();
+            let map = &map;
+            let old = scope.spawn(move || {
+                map.read()
+                    .unwrap()
+                    .review(key, &[id], None, &Rules::default(), job, |p| {
+                        if p.done == 1 {
+                            ready.send(()).unwrap();
+                            next.recv().unwrap();
+                        }
+                    })
+            });
+            waiting.recv().unwrap();
+            reads.cancel(first);
+            // Even while a previous OS read is outstanding, another read
+            // can navigate the tree and complete a fresh review.
+            let tree = map.try_read().unwrap();
+            assert_eq!(tree.page(key, id, "", 0).unwrap().matches, 2);
+            let retry = reads.begin();
+            let selection = tree
+                .review(
+                    key,
+                    &[id],
+                    None,
+                    &Rules::default(),
+                    reads.claim(retry).unwrap(),
+                    |_| {},
+                )
+                .unwrap();
+            reads.cancel(first);
+            resume.send(()).unwrap();
+            assert!(old.join().unwrap().is_err());
+            assert!(p.join("Projects/nested/a.txt").exists());
+            selection.ticket
+        });
+        let result = map.write().unwrap().delete(&token, &ticket).unwrap();
+        assert_eq!((result.files, result.folders, result.error), (2, 2, None));
+        assert!(!p.join("Projects").try_exists().unwrap());
+        assert_eq!(fs::read(p.join("keep.txt")).unwrap(), b"keep");
+    }
+
+    #[test]
+    fn closing_a_completed_preview_invalidates_its_ticket() {
+        let (_t, root, mut tree, id) = tree();
+        let key = tree.token.clone();
+        let reads = crate::disk::Reads::default();
+        let request = reads.begin();
+        let preview = tree
+            .review(
+                &key,
+                &[id],
+                None,
+                &Rules::default(),
+                reads.claim(request).unwrap(),
+                |_| {},
+            )
+            .unwrap();
+        reads.cancel(request);
+        assert!(tree.delete(&key, &preview.ticket).is_err());
+        assert_eq!(fs::read(root.join("Projects/b.txt")).unwrap(), b"xy");
+    }
+
+    #[test]
+    fn reports_verified_counts_and_only_confirms_absent_objects() {
+        let (_t, p, mut tree, id) = tree();
+        let key = tree.token.clone();
+        let mut events = Vec::new();
+        let plan = tree
+            .review(
+                &key,
+                &[id],
+                None,
+                &Rules::default(),
+                ReadJob::default(),
+                |e| events.push(e),
+            )
+            .unwrap();
+        let result = tree
+            .delete_with_progress(&key, &plan.ticket, |e| {
+                if e.phase == Phase::Deleting && e.done == e.total {
+                    assert!(!p.join("Projects").try_exists().unwrap());
+                }
+                events.push(e);
+            })
+            .unwrap();
+        assert_eq!(result.error, None);
+        for phase in [Phase::Review, Phase::Checking, Phase::Deleting] {
+            let progress: Vec<_> = events
+                .iter()
+                .filter(|e| e.phase == phase)
+                .map(|p| (p.done, p.total))
+                .collect();
+            assert_eq!(progress, [(0, 4), (1, 4), (2, 4), (3, 4), (4, 4)]);
+        }
+        assert_eq!(events.last().unwrap().phase, Phase::Refreshing);
+    }
+
+    #[test]
+    fn late_child_stays_safe_and_partial_progress_does_not_reach_total() {
+        let (_t, p, mut tree, id) = tree();
+        let key = tree.token.clone();
+        let plan = tree.prepare_delete(&key, id).unwrap();
+        let extra = p.join("Projects/new.txt");
+        let mut last = 0;
+        let result = tree
+            .delete_with_progress(&key, &plan.ticket, |e| {
+                if e.phase == Phase::Deleting {
+                    if e.done == 1 {
+                        fs::write(&extra, "new content").unwrap();
+                    }
+                    last = e.done;
+                    assert!(e.done < e.total);
+                }
+            })
+            .unwrap();
+        assert!(result.error.is_some());
+        assert_eq!((result.files, result.folders, last), (2, 1, 3));
+        assert_eq!(
+            result.failed_path,
+            Some(p.join("Projects").display().to_string())
+        );
+        assert_eq!(fs::read(&extra).unwrap(), b"new content");
+        assert!(result.root.rows.iter().any(|r| r.id == id));
+        assert!(tree.prepare_delete(&key, id).is_err());
+        assert_eq!(fs::read(p.join("keep.txt")).unwrap(), b"keep");
+    }
+
+    #[test]
+    fn equal_count_rename_fails_before_deletion_even_if_folder_time_is_restored() {
+        let (_t, root, mut tree, id) = tree();
+        let key = tree.token.clone();
+        let preview = tree.prepare_delete(&key, id).unwrap();
+        let dir = root.join("Projects");
+        let stamp = fs::metadata(&dir).unwrap().modified().unwrap();
+        fs::rename(dir.join("b.txt"), dir.join("c.txt")).unwrap();
+        #[cfg(unix)]
+        fs::File::open(&dir).unwrap().set_modified(stamp).unwrap();
+        #[cfg(not(unix))]
+        let _ = stamp;
+        assert!(tree
+            .delete_with_progress(&key, &preview.ticket, |e| assert_eq!(
+                e.phase,
+                Phase::Checking
+            ))
+            .is_err());
+        assert!(dir.join("nested/a.txt").is_file() && dir.join("c.txt").is_file());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn busy_file_never_yields_a_successful_folder_receipt() {
+        use std::os::windows::fs::OpenOptionsExt;
+        let (_t, root, mut tree, id) = tree();
+        let key = tree.token.clone();
+        let preview = tree.prepare_delete(&key, id).unwrap();
+        let path = root.join("Projects/nested/a.txt");
+        let lock = fs::OpenOptions::new()
+            .read(true)
+            .share_mode(0)
+            .open(&path)
+            .unwrap();
+        if let Ok(result) = tree.delete(&key, &preview.ticket) {
+            assert!(result.error.is_some());
+            assert!(result.root.rows.iter().any(|r| r.id == id));
+        }
+        drop(lock);
+        assert!(root.join("Projects").is_dir());
+        assert_eq!(fs::read(path).unwrap(), b"abc");
+        assert!(root.join("keep.txt").is_file());
     }
     #[test]
     fn removes_confirmed_branch_and_updates_totals() {

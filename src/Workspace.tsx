@@ -271,6 +271,7 @@ export function DiskView({
             notify,
           )
         }
+        onWriting={lock}
         onDeleted={(result) => {
           result.root.checkedAt = page.checkedAt;
           setPage(result.root);
@@ -292,9 +293,14 @@ export function DiskView({
               : "");
           if (result.files || result.folders) {
             onDiskChanged();
-            record(tr("Удаление с диска"), detail, result.bytes, result.files);
+            record(
+              result.error ? tr("Удаление прервано") : tr("Удаление с диска"),
+              detail,
+              result.bytes,
+              result.files,
+            );
           }
-          notify(result.error ? detail + " " + tr(result.error) : detail);
+          if (!result.error) notify(detail);
         }}
         footer={
           <div className="diskNotice">

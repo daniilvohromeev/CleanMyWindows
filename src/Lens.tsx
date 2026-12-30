@@ -59,6 +59,7 @@ type Props = {
   motion: boolean;
   footer: ReactNode;
   onDeleted?: (v: Deleted) => void;
+  onWriting?: (busy: boolean) => void;
   selection?: {
     selected: Set<string>;
     toggle: (item: Item) => void;
@@ -118,6 +119,7 @@ export function Lens({
   motion,
   footer,
   onDeleted,
+  onWriting,
 }: Props) {
   const [page, setPage] = useState(root);
   const crumbs = useActions();
@@ -130,7 +132,7 @@ export function Lens({
   const [action, setAction] = useState<{
     row: Row;
     remove: boolean;
-    batch?: boolean;
+    batch?: number[];
   }>();
   const preview = useContext(Look);
   const [marks, setMarks] = useState(
@@ -1130,7 +1132,7 @@ export function Lens({
               setAction({
                 row: [...marks.values()][0].row,
                 remove: true,
-                batch: true,
+                batch: [...marks.keys()],
               })
             }
           >
@@ -1255,15 +1257,21 @@ export function Lens({
         )}
       {action && onDeleted && (
         <DiskAction
-          key={action.batch ? [...marks.keys()].join(",") : "single"}
-          batch={action.batch ? [...marks.keys()] : undefined}
+          key={action.batch?.join(",") ?? "single"}
+          batch={action.batch}
+          onWriting={onWriting}
           view={current.id}
           unmark={(id) => {
             const next = new Map(marks);
             next.delete(id);
             setMarks(next);
             if (!next.size) setAction(undefined);
-            else setAction({ ...action, row: [...next.values()][0].row });
+            else
+              setAction({
+                ...action,
+                batch: [...next.keys()],
+                row: [...next.values()][0].row,
+              });
           }}
           item={action.row}
           retry={retry}
@@ -1275,6 +1283,7 @@ export function Lens({
             setAction(undefined);
             trigger.current?.focus({ preventScroll: true });
           }}
+          cancelled={() => notify(tr("Проверка отменена. Ничего не удалено."))}
           changed={(result) => {
             setMarks(new Map());
             clearTimeout(timer.current);

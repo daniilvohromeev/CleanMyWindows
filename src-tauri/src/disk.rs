@@ -3,6 +3,8 @@ pub mod history;
 #[cfg(test)]
 mod benchmark;
 mod delete;
+mod progress;
+pub use progress::{throttle, Phase, Progress, ReadJob, Reads};
 pub mod summary;
 mod usage;
 mod walk;
@@ -38,7 +40,7 @@ pub struct Tree {
     source: Option<Source>,
     policy: delete::Policy,
     rules: crate::protection::Rules,
-    confirmation: Option<(String, Vec<usize>, usize)>,
+    confirmation: std::sync::Mutex<Option<delete::Ticket>>,
     token: String,
     pub executables: HashSet<String>,
 }
@@ -133,6 +135,15 @@ impl Tree {
             .unwrap_or(&self.root)
     }
     pub fn find(&self, token: &str, query: &str, offset: usize) -> Result<ResultPage, String> {
+        self.find_for(token, query, offset, &self.rules)
+    }
+    pub fn find_for(
+        &self,
+        token: &str,
+        query: &str,
+        offset: usize,
+        rules: &crate::protection::Rules,
+    ) -> Result<ResultPage, String> {
         self.directory(token, 0)?;
         self.attached()?;
         let text = query.trim().to_lowercase();
@@ -145,7 +156,7 @@ impl Tree {
                 }
                 if total >= offset && rows.len() < 50 {
                     rows.push(Match {
-                        item: self.row(id),
+                        item: self.row(id, rules),
                         path: self.path_of(id),
                         parent: n.parent,
                     })
@@ -204,12 +215,12 @@ impl Tree {
             source: None,
             policy: delete::Policy::new(),
             rules: Default::default(),
-            confirmation: None,
+            confirmation: Default::default(),
             executables,
             token: now().to_string(),
         })
     }
-    fn row(&self, i: usize) -> Row {
+    fn row(&self, i: usize, rules: &crate::protection::Rules) -> Row {
         let n = &self.nodes[i];
         Row {
             modified: n.modified,
@@ -220,7 +231,7 @@ impl Tree {
             files: n.files,
             skipped: n.skipped,
             folder: n.children.is_some(),
-            blocked: self.blocked(i),
+            blocked: self.blocked(i, rules),
         }
     }
     fn ancestors(&self, mut i: usize) -> Vec<usize> {
@@ -245,6 +256,16 @@ impl Tree {
         Ok(path)
     }
     pub fn page(&self, token: &str, i: usize, query: &str, offset: usize) -> Result<Page, String> {
+        self.page_for(token, i, query, offset, &self.rules)
+    }
+    pub fn page_for(
+        &self,
+        token: &str,
+        i: usize,
+        query: &str,
+        offset: usize,
+        rules: &crate::protection::Rules,
+    ) -> Result<Page, String> {
         let path = self.directory(token, i)?;
         let children = self.nodes[i].children.as_ref().ok_or("Это не папка")?;
         let q = query.trim().to_lowercase();
@@ -254,14 +275,20 @@ impl Tree {
         if q.is_empty() {
             matches = children.len();
             matched_bytes = self.nodes[i].bytes;
-            rows.extend(children.iter().skip(offset).take(100).map(|&j| self.row(j)));
+            rows.extend(
+                children
+                    .iter()
+                    .skip(offset)
+                    .take(100)
+                    .map(|&j| self.row(j, rules)),
+            );
         } else {
             for &j in children.iter() {
                 if !q.is_empty() && !self.nodes[j].name.to_lowercase().contains(&q) {
                     continue;
                 }
                 if matches >= offset && rows.len() < 100 {
-                    rows.push(self.row(j))
+                    rows.push(self.row(j, rules))
                 }
                 matched_bytes += self.nodes[j].bytes;
                 matches += 1;
@@ -271,8 +298,12 @@ impl Tree {
             source: self.source.clone(),
             token: self.token.clone(),
             path: path.display().to_string(),
-            trail: self.ancestors(i).into_iter().map(|j| self.row(j)).collect(),
-            current: self.row(i),
+            trail: self
+                .ancestors(i)
+                .into_iter()
+                .map(|j| self.row(j, rules))
+                .collect(),
+            current: self.row(i, rules),
             matched_bytes,
             rows,
             matches,

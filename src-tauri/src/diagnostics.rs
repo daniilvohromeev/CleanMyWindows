@@ -91,7 +91,7 @@ pub async fn disk_growth(
 ) -> Result<disk::history::Growth, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
-        let mut disk = state.disk.try_lock().map_err(|_| busy())?;
+        let mut disk = state.disk.try_write().map_err(|_| busy())?;
         let tree = disk.as_mut().ok_or("Сначала выполните анализ")?;
         let rules = state.exclusions()?;
         tree.rules(rules.clone());
@@ -104,7 +104,7 @@ pub async fn disk_growth(
 pub async fn clear_growth(app: AppHandle) -> Result<(), String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
-        let _permit = state.disk.try_lock().map_err(|_| busy())?;
+        let _permit = state.disk.try_write().map_err(|_| busy())?;
         disk::history::clear()
     })
     .await

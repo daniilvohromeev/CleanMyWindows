@@ -72,7 +72,7 @@ pub async fn bin_remove(app: AppHandle, ids: HashSet<String>) -> Result<Outcome,
         let mut result = review.confirm(&selected, response.success);
         result.volumes = snapshot.finish();
         if !result.success.is_empty() {
-            if let Ok(mut disk) = state.disk.try_lock() {
+            if let Ok(mut disk) = state.disk.try_write() {
                 *disk = None
             }
         }
@@ -103,7 +103,7 @@ pub async fn studio_remove(app: AppHandle, id: String) -> Result<(), String> {
         let mut list = state.studio.try_lock().map_err(|_| busy())?;
         super::models::studio::remove(&list.approved(&id, &rules)?, &rules)?;
         list.models.retain(|m| m.id != id);
-        if let Ok(mut disk) = state.disk.try_lock() {
+        if let Ok(mut disk) = state.disk.try_write() {
             *disk = None;
         }
         Ok(())
@@ -213,7 +213,7 @@ pub async fn clean_assets(
             _ => return Err("Обновите список".into()),
         };
         if !out.success.is_empty() {
-            if let Ok(mut disk) = state.disk.try_lock() {
+            if let Ok(mut disk) = state.disk.try_write() {
                 *disk = None
             }
         }

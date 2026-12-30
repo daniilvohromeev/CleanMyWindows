@@ -1,11 +1,11 @@
 {
-  "version": "1.4.0",
-  "pub_date": "2026-12-29T22:24:00.000Z",
-  "notes": "[ru] В настройках интерфейса появились миниатюры тем. Для светлого и тёмного режима можно независимо выбрать Windows Blue, Aurora, Ocean, Nordic, Forest или Sunset. Виджет в трее использует те же цвета.\n[en] Preview themes in Interface settings. Pick Windows Blue, Aurora, Ocean, Nordic, Forest or Sunset independently for light and dark mode. The tray widget follows your choice.",
+  "version": "1.4.1",
+  "pub_date": "2026-12-30T07:02:00.000Z",
+  "notes": "[ru] Проверка папок в «Анализе диска» стала быстрее. После отмены можно сразу перейти в другую папку или повторить проверку. При удалении видны этап, число обработанных объектов и примерное оставшееся время. Если удалить удалось не всё, приложение покажет путь и причину.\n[en] Disk Analysis checks folders faster. Cancel a check to browse or retry immediately. During deletion, follow the current step, item count and estimated time left. If deletion stops, see which item was affected and why.",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.0/CleanMyWindows-Setup-x64.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRenZOOGMxZjRLZjhZZnJscjJ0eFNnMTNGK0NVVFI1djZzamN0d2w4enQvZW92WXdRTjlHbXc2ZFBqVXh2Q294L2RkZFg1RjJqb1FoeFByUkF3RjBkaFhDakw0REp6b1E4PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NTgzNzczCWZpbGU6Q2xlYW5NeVdpbmRvd3MtU2V0dXAteDY0LmV4ZQl2ZXJzaW9uOjEuNC4wCmJXY0ZpYnNrUTVueHNaOHVrN3pnTkVUSW9OeVZFc3V3MjZvVlBjTjFOa1cwaktVSzRQZmVCc1loK2QvQ0srdjk4T1hDbloxRTFpTE5sZ1N4N0V1QUR3PT0K"
+      "url": "https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.1/CleanMyWindows-Setup-x64.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRenZOOGMxZjRLZjhmRjFKVEI5bkRyempYNW9UbnhuckFNRUFoVHVzRE1US25pN3pmZGFnYWt1SG9rWnBSeDdhNXFHK3dFakY3Q1hzRjA5bjVlWmwvS3c0VG5kZTF6eFFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjE0MjgxCWZpbGU6Q2xlYW5NeVdpbmRvd3MtU2V0dXAteDY0LmV4ZQl2ZXJzaW9uOjEuNC4xCnZrSVl6Sk9KQUkvd0dJVTl6QXlqanNlZzlOSG5QUTlKK1Z3eHpMZzBrSlJKTFJrYmkrRmJlcE4rYzRuTVAyTzhyUUJlVlpJazZYL04xU21iWkNjekR3PT0K"
     }
   }
 }

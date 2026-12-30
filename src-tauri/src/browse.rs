@@ -39,7 +39,7 @@ fn reviewed(state: &Store, target: Target, rules: &Rules) -> Result<Session, Str
             item.path.parent().ok_or(CHANGED)?.to_owned()
         }
         Target::Disk { token, id } => {
-            let disk = state.disk.try_lock().map_err(|_| busy())?;
+            let disk = state.disk.try_read().map_err(|_| busy())?;
             let map = disk.as_ref().ok_or("Повторите анализ")?;
             let dir = map.reveal(&token, id)?;
             focus = map.revealed_file(&token, id);

@@ -706,3 +706,60 @@
     display: none;
   }
 }
+.diskAction[data-batch] {
+  width: min(590px, 90vw);
+}
+.diskFailedPath {
+  user-select: text;
+}
+.diskSelectionCount,
+.diskAction[data-batch] h2 + .diskOutcome {
+  margin-top: 16px;
+}
+.diskAction p.warn {
+  margin: 8px 0 0;
+  font-size: 14px;
+}
+.diskProgress {
+  margin-top: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.diskProgress > :is(div:first-child, small) {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+}
+.diskProgress b {
+  white-space: nowrap;
+}
+.diskProgress small {
+  color: var(--muted);
+  font-size: 13px;
+  min-height: 18px;
+}
+.diskProgress .bar {
+  height: 6px;
+  margin: 10px 0 8px;
+  box-shadow: var(--track-inner);
+}
+.diskProgress .bar i {
+  transition: width 100ms linear;
+}
+.diskProgress .bar:not([aria-valuenow]) i {
+  width: 32%;
+  margin-left: 34%;
+  animation: diskWait 1.3s ease-in-out infinite alternate;
+}
+@keyframes diskWait {
+  from {
+    transform: translateX(-105%);
+  }
+  to {
+    transform: translateX(105%);
+  }
+}
+.diskAction:has(.diskProgress) .buttons {
+  margin-top: 12px;
+}

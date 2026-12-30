@@ -86,7 +86,7 @@ pub async fn clear_profile(
         let _menu = state.integration.try_lock().map_err(|_| busy())?;
         let _hardware = state.hardware.try_lock().map_err(|_| busy())?;
         let _files = state.files.try_lock().map_err(|_| busy())?;
-        let _disk = state.disk.try_lock().map_err(|_| busy())?;
+        let _disk = state.disk.try_write().map_err(|_| busy())?;
         let mut rules = state.protections.try_lock().map_err(|_| busy())?;
         if all {
             if cleanmywindows::startup::login(None)?.registered {

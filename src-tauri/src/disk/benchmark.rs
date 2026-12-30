@@ -81,3 +81,56 @@ fn same_tree_across_worker_counts() {
     assert!(matches!(result,Err(message) if message=="Проверка остановлена"));
     println!("cancel_us={delay}");
 }
+// This benchmark deletes only files it creates under a new temporary root.
+#[test]
+fn review_and_remove_tree() {
+    let large = std::env::var("CMW_DELETE_BENCH").as_deref() == Ok("1");
+    let (folders, files, passes) = if large { (64, 128, 3) } else { (4, 8, 1) };
+    let temporary = tempfile::tempdir().unwrap();
+    let root = temporary.path().canonicalize().unwrap();
+    let project = root.join("Project");
+    let branch = project.join("src").join("local").join("cache");
+    for i in 0..folders {
+        let path = branch.join(i.to_string());
+        fs::create_dir_all(&path).unwrap();
+        for j in 0..files {
+            fs::write(path.join(format!("{j}.bin")), b"test").unwrap();
+        }
+    }
+    fs::write(root.join("keep.txt"), b"keep").unwrap();
+    let mut tree = Tree::scan(&root, &AtomicBool::new(false), |_, _| {}).unwrap();
+    let page = tree.home();
+    let id = page
+        .rows
+        .iter()
+        .find(|row| row.name == "Project")
+        .unwrap()
+        .id;
+    let mut ticket = String::new();
+    for pass in 0..passes {
+        let start = Instant::now();
+        let review = tree.prepare_delete(&page.token, id).unwrap();
+        println!(
+            "review={pass} files={} folders={} ms={}",
+            review.item.files,
+            review.folders,
+            start.elapsed().as_millis()
+        );
+        assert_eq!(review.item.files, (folders * files) as u64);
+        assert_eq!(review.folders, folders + 4);
+        ticket = review.ticket;
+    }
+    let start = Instant::now();
+    let result = tree.delete(&page.token, &ticket).unwrap();
+    println!(
+        "removed={} folders={} ms={}",
+        result.files,
+        result.folders,
+        start.elapsed().as_millis()
+    );
+    assert_eq!(result.error, None);
+    assert_eq!(result.files, (folders * files) as u64);
+    assert_eq!(result.folders, folders + 4);
+    assert!(!project.try_exists().unwrap());
+    assert_eq!(fs::read(root.join("keep.txt")).unwrap(), b"keep");
+}

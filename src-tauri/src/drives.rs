@@ -9,7 +9,7 @@ pub async fn monitor_volume(app: AppHandle, id: String) -> Result<Value, String>
         let d = volumes::resolve(&id, &[])?;
         let state = app.state::<Store>();
         let bins = resources::bin(&d);
-        let mut cached = state.disk.try_lock().ok();
+        let mut cached = state.disk.try_write().ok();
         let data = if let Some(tree) = cached.as_mut().and_then(|v| v.as_mut()) {
             tree.rules(state.exclusions()?.for_scope("space"));
             tree.breakdown(&d)
@@ -43,7 +43,7 @@ pub async fn removable_delete(
         let state = app.state::<Store>();
         let mut review = state.external.try_lock().map_err(|_| busy())?;
         let _files = state.files.try_lock().map_err(|_| busy())?;
-        let mut disk = state.disk.try_lock().map_err(|_| busy())?;
+        let mut disk = state.disk.try_write().map_err(|_| busy())?;
         let guard = state.exclusions()?;
         let result = review.apply(&source, ids, &guard.for_scope("resources"))?;
         if !result.success.is_empty() {
@@ -60,7 +60,7 @@ pub async fn removable_eject(app: AppHandle, id: String) -> Result<(), String> {
         let state = app.state::<Store>();
         let mut review = state.external.try_lock().map_err(|_| busy())?;
         let _files = state.files.try_lock().map_err(|_| busy())?;
-        let mut disk = state.disk.try_lock().map_err(|_| busy())?;
+        let mut disk = state.disk.try_write().map_err(|_| busy())?;
         let _scan = state.lost.try_lock().map_err(|_| busy())?;
         let device = removable::device(&id)?;
         let error = "Это устройство нельзя безопасно извлечь из приложения";

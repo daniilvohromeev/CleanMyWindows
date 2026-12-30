@@ -20,7 +20,7 @@ use std::{
     path::PathBuf,
     sync::{
         atomic::{AtomicBool, Ordering},
-        Mutex,
+        Mutex, RwLock,
     },
 };
 use tauri::{Emitter, Manager};
@@ -57,7 +57,8 @@ struct Store {
     stop: AtomicBool,
     scan: monitor::scan::Shared,
     review: Mutex<Option<removal::Plan>>,
-    disk: Mutex<Option<disk::Tree>>,
+    disk: RwLock<Option<disk::Tree>>,
+    disk_reads: disk::Reads,
     lost: Mutex<LeftoverScan>,
     processes: Mutex<tasks::Monitor>,
     protections: Mutex<protection::Rules>,
@@ -154,6 +155,9 @@ fn exclusion_remove(
     Ok(rules.list().to_vec())
 }
 
+fn disk_busy() -> String {
+    "Карта диска обновляется. Повторите после обновления.".into()
+}
 fn busy() -> String {
     "Дождитесь завершения операции".into()
 }
@@ -220,7 +224,7 @@ async fn model_remove(
     };
     let rules = state.exclusions()?.for_scope("resources");
     models::remove(&model, rules).await?;
-    *state.disk.try_lock().map_err(|_| busy())? = None;
+    *state.disk.try_write().map_err(|_| busy())? = None;
     Ok(())
 }
 #[tauri::command]
@@ -247,7 +251,7 @@ async fn empty_bin(app: tauri::AppHandle, source: String) -> Result<resources::B
             .ok_or("Обновите список")?;
         *item = resources::empty(item, &rules)?;
         let result = item.clone();
-        if let Ok(mut disk) = state.disk.try_lock() {
+        if let Ok(mut disk) = state.disk.try_write() {
             *disk = None;
         }
         Ok(result)
@@ -358,10 +362,10 @@ async fn disk_search(
 ) -> Result<disk::ResultPage, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
-        let mut disk = state.disk.try_lock().map_err(|_| busy())?;
-        let tree = disk.as_mut().ok_or("Сначала выполните анализ")?;
-        tree.rules(state.exclusions()?.for_scope("space"));
-        tree.find(&token, &query, offset)
+        let disk = state.disk.try_read().map_err(|_| disk_busy())?;
+        let tree = disk.as_ref().ok_or("Сначала выполните анализ")?;
+        let rules = state.exclusions()?.for_scope("space");
+        tree.find_for(&token, &query, offset, &rules)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -471,7 +475,7 @@ async fn cloud_receipts(app: tauri::AppHandle, ids: HashSet<String>) -> Result<O
         let mut receipts = state.receipts.try_lock().map_err(|_| busy())?;
         let result = receipts.check(&mut files, &ids, &rules);
         if !result.success.is_empty() {
-            if let Ok(mut disk) = state.disk.try_lock() {
+            if let Ok(mut disk) = state.disk.try_write() {
                 *disk = None
             }
         }
@@ -489,7 +493,7 @@ async fn apply(
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
         let mut current = state.files.try_lock().map_err(|_| busy())?;
-        let mut disk = state.disk.try_lock().map_err(|_| busy())?;
+        let mut disk = state.disk.try_write().map_err(|_| busy())?;
         let _lease = protection::Rules::edit_guard(&protection::Rules::config()?)?;
         let rules = state.exclusions()?;
         let source = state.scope.try_lock().map_err(|_| busy())?;
@@ -682,7 +686,7 @@ async fn uninstall(
         plan.check(&rules)?;
         let result = plan.execute(ids, verify)?;
         if !result.pending {
-            if let Ok(mut tree) = state.disk.try_lock() {
+            if let Ok(mut tree) = state.disk.try_write() {
                 *tree = None;
             }
             *slot = None
@@ -696,7 +700,7 @@ async fn uninstall(
 async fn analyze_disk(app: tauri::AppHandle, target: Option<String>) -> Result<disk::Page, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
-        let mut disk = state.disk.try_lock().map_err(|_| busy())?;
+        let mut disk = state.disk.try_write().map_err(|_| busy())?;
         state.stop.store(false, Ordering::Relaxed);
         let source = match target {
             Some(id) => state.target(&id)?,
@@ -724,28 +728,11 @@ async fn disk_page(
 ) -> Result<disk::Page, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
-        let mut disk = state.disk.try_lock().map_err(|_| busy())?;
-        let tree = disk.as_mut().ok_or("Сначала выполните анализ")?;
-        tree.rules(state.exclusions()?.for_scope("space"));
+        let disk = state.disk.try_read().map_err(|_| disk_busy())?;
+        let tree = disk.as_ref().ok_or("Сначала выполните анализ")?;
+        let rules = state.exclusions()?.for_scope("space");
         tree.attached()?;
-        tree.page(&token, id, &query, offset)
-    })
-    .await
-    .map_err(|e| e.to_string())?
-}
-#[tauri::command]
-async fn review_disk_selection(
-    app: tauri::AppHandle,
-    token: String,
-    ids: Vec<usize>,
-    view: usize,
-) -> Result<disk::Confirmation, String> {
-    tauri::async_runtime::spawn_blocking(move || {
-        let state = app.state::<Store>();
-        let mut disk = state.disk.try_lock().map_err(|_| busy())?;
-        let tree = disk.as_mut().ok_or("Сначала выполните анализ")?;
-        tree.rules(state.exclusions()?.for_scope("space"));
-        tree.prepare_many(&token, &ids, view)
+        tree.page_for(&token, id, &query, offset, &rules)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -815,7 +802,7 @@ async fn preview_file(
         let protection = state.exclusions()?;
         let rules = protection.for_scope(if token.is_some() { "space" } else { "files" });
         let (path, size, modified) = if let Some(token) = token {
-            let guard = state.disk.try_lock().map_err(|_| busy())?;
+            let guard = state.disk.try_read().map_err(|_| disk_busy())?;
             let tree = guard.as_ref().ok_or("Сначала выполните анализ")?;
             tree.file_snapshot(&token, id.parse().map_err(|_| "Предпросмотр недоступен")?)?
         } else {
@@ -871,36 +858,59 @@ async fn compare_photos(
 }
 
 #[tauri::command]
+fn disk_begin_read(state: tauri::State<Store>) -> u32 {
+    state.disk_reads.begin()
+}
+
+#[tauri::command]
+fn disk_cancel_read(state: tauri::State<Store>, request: u32) {
+    state.disk_reads.cancel(request);
+}
+
+fn disk_progress(channel: tauri::ipc::Channel<disk::Progress>) -> impl FnMut(disk::Progress) {
+    disk::throttle(move |event| {
+        let _ = channel.send(event);
+    })
+}
+
+#[tauri::command]
 async fn disk_prepare_delete(
     app: tauri::AppHandle,
     token: String,
-    id: usize,
+    ids: Vec<usize>,
+    view: Option<usize>,
+    request: u32,
+    progress: tauri::ipc::Channel<disk::Progress>,
 ) -> Result<disk::Confirmation, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
-        let mut guard = state.disk.try_lock().map_err(|_| busy())?;
-        let tree = guard.as_mut().ok_or("Сначала выполните анализ")?;
-        tree.rules(state.exclusions()?.for_scope("space"));
-        tree.prepare_delete(&token, id)
+        let job = state.disk_reads.claim(request)?;
+        let map = state.disk.try_read().map_err(|_| disk_busy())?;
+        let tree = map.as_ref().ok_or("Сначала выполните анализ")?;
+        let rules = state.exclusions()?.for_scope("space");
+        tree.review(&token, &ids, view, &rules, job, disk_progress(progress))
     })
     .await
     .map_err(|e| e.to_string())?
 }
+
 #[tauri::command]
 async fn disk_delete(
     app: tauri::AppHandle,
     token: String,
     ticket: String,
+    progress: tauri::ipc::Channel<disk::Progress>,
 ) -> Result<disk::Deleted, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
-        let mut files = state.files.try_lock().map_err(|_| busy())?;
-        let mut guard = state.disk.try_lock().map_err(|_| busy())?;
-        let protection = state.exclusions()?;
-        let rules = protection.for_scope("space");
+        // Allow a cancelled read to return from its last OS call before
+        // writing. Never wait here with the files or exclusions lock held.
+        let mut guard = state.disk.write().map_err(|_| disk_busy())?;
         let tree = guard.as_mut().ok_or("Сначала выполните анализ")?;
-        tree.rules(rules.clone());
-        let result = tree.delete(&token, &ticket)?;
+        let mut files = state.files.try_lock().map_err(|_| busy())?;
+        let protection = state.exclusions()?;
+        tree.rules(protection.for_scope("space"));
+        let result = tree.delete_with_progress(&token, &ticket, disk_progress(progress))?;
         if result.files > 0 || result.folders > 0 {
             state.scanned_cleanup.store(false, Ordering::Relaxed);
             files.clear()
@@ -910,28 +920,40 @@ async fn disk_delete(
     .await
     .map_err(|e| e.to_string())?
 }
+
 #[tauri::command]
 async fn disk_usage(
     app: tauri::AppHandle,
     token: String,
     ids: Vec<usize>,
+    request: u32,
+    cleanup: bool,
 ) -> Result<disk::Space, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
-        let files = state.files.try_lock().map_err(|_| busy())?;
-        let mut map = state.disk.try_lock().map_err(|_| busy())?;
-        let tree = map.as_mut().ok_or("Сначала выполните анализ")?;
+        let job = state.disk_reads.claim(request)?;
+        let map = state.disk.try_read().map_err(|_| disk_busy())?;
+        let tree = map.as_ref().ok_or("Сначала выполните анализ")?;
         let rules = state.exclusions()?.clone();
-        tree.rules(rules.for_scope("space"));
-        let cleanup = state
-            .scanned_cleanup
-            .load(Ordering::Relaxed)
-            .then_some(files.as_slice());
-        tree.usage(&token, &ids, cleanup, &rules)
+        let files = if cleanup && state.scanned_cleanup.load(Ordering::Relaxed) {
+            Some(state.files.try_lock().map_err(|_| busy())?)
+        } else {
+            None
+        };
+        let candidates = files.as_ref().map(|f| f.as_slice());
+        tree.usage_for(
+            &token,
+            &ids,
+            candidates,
+            &rules,
+            &rules.for_scope("space"),
+            &job,
+        )
     })
     .await
     .map_err(|e| e.to_string())?
 }
+
 #[tauri::command]
 async fn disk_level(
     app: tauri::AppHandle,
@@ -941,10 +963,10 @@ async fn disk_level(
 ) -> Result<disk::Level, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
-        let mut map = state.disk.try_lock().map_err(|_| busy())?;
-        let tree = map.as_mut().ok_or("Сначала выполните анализ")?;
-        tree.rules(state.exclusions()?.for_scope("space"));
-        tree.level(&token, id, &query)
+        let map = state.disk.try_read().map_err(|_| disk_busy())?;
+        let tree = map.as_ref().ok_or("Сначала выполните анализ")?;
+        let rules = state.exclusions()?.for_scope("space");
+        tree.level_for(&token, id, &query, &rules)
     })
     .await
     .map_err(|e| e.to_string())?
@@ -953,7 +975,7 @@ async fn disk_level(
 async fn find_remnants(app: tauri::AppHandle, days: u8) -> Result<remnants::Found, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
-        let _disk = state.disk.try_lock().map_err(|_| busy())?;
+        let _disk = state.disk.try_write().map_err(|_| busy())?;
         let mut lost = state.lost.try_lock().map_err(|_| busy())?;
         state.stop.store(false, Ordering::Relaxed);
         // A map can predate an install or uninstall. Refresh the lightweight
@@ -983,7 +1005,7 @@ async fn delete_remnants(
 ) -> Result<remnants::Deleted, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
-        let mut disk = state.disk.try_lock().map_err(|_| busy())?;
+        let mut disk = state.disk.try_write().map_err(|_| busy())?;
         let mut lost = state.lost.try_lock().map_err(|_| busy())?;
         if ids.is_empty() || lost.files.iter().filter(|i| ids.contains(&i.id)).count() != ids.len()
         {
@@ -1380,7 +1402,8 @@ fn main() {
             disk_usage,
             disk_level,
             disk_prepare_delete,
-            review_disk_selection,
+            disk_begin_read,
+            disk_cancel_read,
             preview_file,
             compare_photos,
             disk_delete,

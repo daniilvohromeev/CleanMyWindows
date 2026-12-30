@@ -127,11 +127,13 @@ export function commandResult(cmd: string, value: unknown): Terminal {
         pending?: boolean | unknown[];
         restart?: boolean;
         failed?: number;
+        error?: string;
         skipped?: number;
         count?: number;
         lines?: { status: string; selected: boolean }[];
       }
     | undefined;
+  if (cmd === "disk_delete" && result?.error) return "ready";
   if (cmd === "analyze_disk") return "ready";
   if (cmd === "find_remnants")
     return (value as { files?: unknown[] })?.files?.length ? "ready" : "done";

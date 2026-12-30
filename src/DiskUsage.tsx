@@ -4,6 +4,7 @@ import { ChevronRight } from "./Glyphs";
 import { tr } from "./i18n";
 import { call, size } from "./api";
 import type { DiskPage, Row } from "./lensModel";
+import { diskRead } from "./DiskProgress";
 import { Sheet } from "./Safety";
 type Space = {
   allocated: number;
@@ -57,24 +58,20 @@ export function DiskUsage({
   ].filter((_, i) => !folder || i === 0 || i === 2);
   useEffect(() => {
     if (!enabled) return;
-    let active = true;
     set(undefined);
     warn("");
     if (!expanded) return;
-    call<Space>("disk_usage", {
-      token: root.token,
-      ids: [...marks.keys()],
-    }).then(
-      (r) => {
-        if (active) set(r);
-      },
-      (e) => {
-        if (active) warn(String(e));
-      },
+    return diskRead(
+      (request) =>
+        call<Space>("disk_usage", {
+          token: root.token,
+          ids: [...marks.keys()],
+          request,
+          cleanup: true,
+        }),
+      set,
+      warn,
     );
-    return () => {
-      active = false;
-    };
   }, [expanded, marks, root.token, enabled]);
   const bar = (
     <span className="spaceBar" aria-hidden>

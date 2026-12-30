@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.4.1](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.4.1)
+
+- Cancel a disk check and immediately browse or retry. A late response cannot replace a newer review.
+- Folder checks use directory metadata. See progress for each stage, including file and folder counts and an estimated time remaining when enough samples are available.
+- Deletion rechecks the selection and only counts confirmed removals. When a file is busy or a folder remains, the dialog reports the path, reason and confirmed count.
+
 ## [1.4.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.4.0)
 
 - Choose light and dark themes independently in **Settings → Interface**. Preview Aurora, Ocean, Nordic, Forest and Sunset alongside the original Windows Blue.

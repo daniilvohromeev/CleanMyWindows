@@ -17,6 +17,27 @@ const installed=()=>window.longCatalog ?? (window.removedFixture?[]:[
  {id:"owned",name:"Sample Editor",version:"3.1",size:4096,publisher:"Fixture",block:""},
  {id:"legacy",name:"Classic Player",version:"2.0",size:8192,publisher:"Fixture",block:""}
 ]);
+let readNumber = 0;
+const cancelled = new Set();
+function diskMap(removed = false) {
+  const keep = { id: 2, name: "keep.txt", folder: false, bytes: 512, files: 1, skipped: 0 };
+  const branch = { id: 1, name: "Projects", folder: true, bytes: 1024000, files: 1000, skipped: 0 };
+  const rows = removed ? [keep] : [branch, keep];
+  const current = {
+    id: 0, name: "C:\\", folder: true, skipped: 0,
+    files: removed ? 1 : 1001, bytes: removed ? 512 : 1024512,
+  };
+  return {
+    token: "map", trail: [current], path: "C:\\", rows, current,
+    matches: rows.length, matched_bytes: current.bytes,
+  };
+}
+function diskChannel(channel) {
+  let index = 0;
+  return (message) => window.__TAURI_INTERNALS__.runCallback(
+    channel.id, message ? { index: index++, message } : { index, end: true },
+  );
+}
 mockIPC(
   async (name, args = {}) => {
     window.commands.push({ name, args });
@@ -64,7 +85,7 @@ mockIPC(
         if (window.check === "offline") throw "update-check";
         if (window.check === "invalid") throw "update-invalid";
         return {
-          version: "1.4.1",
+          version: "1.4.2",
           installed: window.check !== "portable",
           notes: "[ru] Улучшено сравнение.\n[en] Better comparisons.",
           published: Date.UTC(2026, 11, 28)
@@ -94,6 +115,46 @@ mockIPC(
           battery: null,
           uptime: 931,
         };
+      case "analyze_disk":
+        return diskMap();
+      case "disk_begin_read":
+        return ++readNumber;
+      case "disk_cancel_read":
+        cancelled.add(args.request);
+        return;
+      case "disk_prepare_delete": {
+        const { progress, request, token, ids, view } = args;
+        if (token !== "map" || ids.join() !== "1" || view !== null || request !== readNumber)
+          throw "Unexpected disk selection";
+        const send = diskChannel(progress);
+        send({ phase: "review", done: 10, total: 1024 });
+        if (request === 1) {
+          await new Promise((resolve) => (window.finishFirstRead = resolve));
+          if (!cancelled.has(request)) throw "Old read was never cancelled";
+        }
+        send({ phase: "review", done: 1024, total: 1024 });
+        send();
+        const item = diskMap().rows[0];
+        return {
+          item, folders: 24, ticket: "review-" + request,
+          path: request === 1 ? "Stale review" : "C:\\Projects",
+        };
+      }
+      case "disk_delete": {
+        if (args.token !== "map" || args.ticket !== "review-2" || cancelled.has(2))
+          throw "Cancelled or stale ticket";
+        const send = diskChannel(args.progress);
+        send({ phase: "checking", done: 0, total: 1024 });
+        send({ phase: "deleting", done: 407, total: 1024 });
+        await new Promise((resolve) => (window.finishWrite = resolve));
+        send({ phase: "deleting", done: 1024, total: 1024 });
+        send({ phase: "refreshing", done: 1024, total: 1024 });
+        send();
+        return {
+          files: 1000, folders: 24, bytes: 1024000,
+          root: diskMap(true), parent: diskMap(true), error: null,
+        };
+      }
       case "storage_sources":
         return [
           {
