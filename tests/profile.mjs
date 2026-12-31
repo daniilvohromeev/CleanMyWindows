@@ -47,9 +47,11 @@ for (const version of ["0.7.3", "0.11.0"]) {
     assert.equal(state.get("winget-full"), "true");
     assert.ok(JSON.parse(state.get("monitoring-v1")).minimize);
   }
+  storage.setItem("cmw.palette", "sunset");
   storage.setItem("cmw.palette.light", "nordic");
   storage.setItem("cmw.palette.dark", "aurora");
   clearSettings(storage, false);
+  assert.equal(state.get("cmw.palette"), "sunset");
   assert.equal(state.get("cmw.palette.light"), "nordic");
   assert.equal(state.get("cmw.palette.dark"), "aurora");
   assert.ok(!state.has("history"));

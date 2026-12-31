@@ -10,7 +10,7 @@
 
 Снимки удаления программ, папок, обновлений, сетей и разрешений для 1.3.0 получены в обеих темах. Размер окна 1200 × 900, разрешение снимков до 2400 × 1800. [Видео обеих тем](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.3.0/CleanMyWindows-Motion.mp4) длится 24 секунды и записано с частотой 60 кадров в секунду.
 
-[Короткое видео версии 1.3.1](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.3.1/CleanMyWindows-Lists-Map.mp4) показывает прокрутку длинного списка, подсказку у круга и меню строки.
+[Запись версии 1.5.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.5.0/CleanMyWindows-1.5.0.mp4) показывает выбор темы, прокрутку длинного списка и проверку изменившейся папки в профиле пользователя. [Демо списка программ](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.5.0/CleanMyWindows-Lists.html)
 
 <a id="themes"></a>
 ## Шесть тем в двух режимах
@@ -29,7 +29,7 @@
 | Проверка | [Сводка Ocean](images/theme-results-light.png) | [Сводка Aurora](images/theme-results-dark.png) |
 | Мои файлы | [Дубликаты Ocean](images/theme-list-light.png) | [Дубликаты Aurora](images/theme-list-dark.png) |
 
-Миниатюры используют [монитор главного экрана](../src/Scene.tsx) и [общие цвета](../src/palettes.css). [Запись переключения](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.0/CleanMyWindows-Themes.mp4) показывает настройки, главный экран и автоматический переход из тёмного режима в светлый.
+Миниатюры используют [монитор главного экрана](../src/Scene.tsx) и [общие цвета](../src/palettes.css). [Демо оформления](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.5.0/CleanMyWindows-Themes.html) открывается в настройках. В каждой миниатюре светлая и тёмная половины выбирают одну и ту же тему.
 
 ## Сравнение тем и размеров
 
@@ -74,6 +74,7 @@
 | Сведения при наведении | [Открыть](images/lens-preview-light.png) | [Открыть](images/lens-preview.png) |
 | Меню папки | [Открыть](images/disk-menu-light.png) | [Открыть](images/disk-menu.png) |
 | Сверка перед удалением | [Открыть](images/disk-confirm-light.png) | [Открыть](images/disk-confirm.png) |
+| Проверка изменившейся папки | [Открыть](images/disk-recheck-light.png) | [Открыть](images/disk-recheck.png) |
 | Ход удаления с карты | [Открыть](images/disk-deleting-light.png) | [Открыть](images/disk-deleting.png) |
 | Изменения на диске | [Открыть](images/growth-light.png) | [Открыть](images/growth.png) |
 | Автозагрузка | [Открыть](images/startup-light.png) | [Открыть](images/startup.png) |

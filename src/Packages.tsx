@@ -15,7 +15,7 @@ import {
 import { call, date } from "./api";
 import { tr } from "./i18n";
 import { Sheet, Protect, type Rule } from "./Safety";
-import { Select, ScrollBox, ShowMore } from "./Controls";
+import { Select, ScrollBox, ListEnd } from "./Controls";
 
 export type Upgrade = {
   name: string;
@@ -262,7 +262,7 @@ export function PackageScreen({
           )}
         </small>
       )}
-      <ScrollBox label={tr("Обновления WinGet")}>
+      <ScrollBox label={tr("Обновления WinGet")} key={query}>
         {!rows.length && (
           <div className="empty visualScan">
             <PackageCheck size={38} />
@@ -320,7 +320,9 @@ export function PackageScreen({
             </button>
           </div>
         ))}
-        {rows.length > limit && <ShowMore onClick={() => more(limit + 60)} />}
+        {rows.length > limit && (
+          <ListEnd cursor={limit} load={() => more(limit + 60)} />
+        )}
       </ScrollBox>
       {list && (
         <footer className="packageActions">

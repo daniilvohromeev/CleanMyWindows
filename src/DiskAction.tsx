@@ -12,6 +12,14 @@ import { call, size } from "./api";
 import type { Row, DiskPage } from "./lensModel";
 
 type Preview = {
+  changes?: {
+    added: number;
+    changed: number;
+    removed: number;
+    examples: string[];
+    root: DiskPage;
+    parent: DiskPage;
+  };
   entries?: { item: Row; path: string }[];
   allocated?: number | null;
   ticket: string;
@@ -29,11 +37,12 @@ export type Deleted = {
   bytes: number;
   error?: string | null;
   failed_path?: string | null;
+  remaining?: number[];
 };
 
 export function DiskAction({
   item,
-  retry,
+  refreshed,
   cloud,
   batch,
   view,
@@ -47,7 +56,11 @@ export function DiskAction({
   onWriting,
 }: {
   item: Row;
-  retry?: () => void;
+  refreshed: (
+    root: DiskPage,
+    parent: DiskPage,
+    entries: NonNullable<Preview["entries"]>,
+  ) => void;
   cloud?: (path: string) => void;
   batch?: number[];
   view: number;
@@ -66,6 +79,8 @@ export function DiskAction({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const submitted = useRef(false);
+  const [attempt, repeat] = useState(0);
+  const [remaining, keep] = useState<number[]>();
   const [incomplete, setIncomplete] = useState<Deleted>();
   const [sample, progress] = useState<DiskSample>({
     phase: "review",
@@ -80,19 +95,30 @@ export function DiskAction({
     d.querySelector<HTMLButtonElement>(".buttons button")?.focus({
       preventScroll: true,
     });
+    return () => d.close();
+  }, []);
+  useEffect(() => {
     const stop = remove
       ? diskRead(
           (request, active) =>
             call<Preview>("disk_prepare_delete", {
               token,
-              ids: batch ?? [item.id],
+              ids: remaining ?? batch ?? [item.id],
               view: batch ? view : null,
               request,
               progress: diskChannel((s) => {
                 if (active() && !submitted.current) progress(s);
               }),
             }),
-          setReview,
+          (data) => {
+            if (data.changes)
+              refreshed(
+                data.changes.root,
+                data.changes.parent,
+                data.entries ?? [],
+              );
+            setReview(data);
+          },
           setError,
         )
       : !item.cloud
@@ -108,11 +134,19 @@ export function DiskAction({
             setError,
           )
         : undefined;
-    return () => {
-      stop?.();
-      d.close();
-    };
-  }, []);
+    return stop;
+  }, [attempt]);
+  function retry() {
+    submitted.current = false;
+    setReview(undefined);
+    setIncomplete(undefined);
+    setError("");
+    progress({ phase: "review", done: 0, total: 0 });
+    repeat((last) => last + 1);
+    ref.current
+      ?.querySelector<HTMLButtonElement>(".buttons button")
+      ?.focus({ preventScroll: true });
+  }
   function dismiss() {
     if (busy) return;
     if (preparing) cancelled();
@@ -135,6 +169,7 @@ export function DiskAction({
         progress: diskChannel(progress),
       });
       if (result.error) {
+        if (result.remaining?.length) keep(result.remaining);
         if (result.files || result.folders) changed(result);
         setIncomplete(result);
         setError(tr(result.error));
@@ -245,7 +280,7 @@ export function DiskAction({
       )}
       {batch && !review ? (
         <b className="factLine diskSelectionCount">
-          {tr("Выбрано")} {batch.length.toLocaleString(locale())}
+          {tr("Выбрано")} {(remaining ?? batch).length.toLocaleString(locale())}
         </b>
       ) : (
         !incomplete && (
@@ -295,7 +330,39 @@ export function DiskAction({
           {error && <small className="warn">{error}</small>}
         </div>
       )}
-      {!busy && !error && review?.allocated != null && (
+      {!busy && !error && review?.changes && (
+        <div className="diskChanges" role="status">
+          <b>{tr("Содержимое обновлено")}</b>
+          <div className="factLine">
+            {!!review.changes.added && (
+              <span>
+                {tr("Добавлено")}{" "}
+                {review.changes.added.toLocaleString(locale())}
+              </span>
+            )}
+            {!!review.changes.changed && (
+              <span>
+                {tr("Изменено")}{" "}
+                {review.changes.changed.toLocaleString(locale())}
+              </span>
+            )}
+            {!!review.changes.removed && (
+              <span>
+                {tr("Отсутствует")}{" "}
+                {review.changes.removed.toLocaleString(locale())}
+              </span>
+            )}
+          </div>
+          {review.changes.examples.map((example) => (
+            <small key={example} title={example}>
+              {!batch && example.startsWith(review.path + "\\")
+                ? example.slice(review.path.length + 1)
+                : example}
+            </small>
+          ))}
+        </div>
+      )}
+      {!busy && !error && !review?.changes && review?.allocated != null && (
         <p>
           {tr("Оценка на диске без общих жёстких ссылок")}{" "}
           {size(review.allocated)}
@@ -351,16 +418,14 @@ export function DiskAction({
               {tr("Открыть облако")}
             </button>
           )}
-          {error && retry && (
-            <button
-              className="soft"
-              onClick={() => {
-                dismiss();
-                retry();
-              }}
-            >
+          {error && (
+            <button className="soft" onClick={retry}>
               <RefreshCw size={15} />
-              {tr("Проверить снова")}
+              {batch
+                ? tr("Проверить выбор")
+                : item.folder
+                  ? tr("Проверить папку")
+                  : tr("Проверить файл")}
             </button>
           )}
           {remove && !error && (

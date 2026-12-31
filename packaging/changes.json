@@ -33,5 +33,10 @@
     "published": "2026-12-30T07:02:00Z",
     "ru": "Проверка папок в «Анализе диска» стала быстрее. После отмены можно сразу перейти в другую папку или повторить проверку. При удалении видны этап, число обработанных объектов и примерное оставшееся время. Если удалить удалось не всё, приложение покажет путь и причину.",
     "en": "Disk Analysis checks folders faster. Cancel a check to browse or retry immediately. During deletion, follow the current step, item count and estimated time left. If deletion stops, see which item was affected and why."
+  },
+  "1.5.0": {
+    "published": "2026-12-31T11:35:00Z",
+    "ru": "Проверка изменившейся папки больше не запускает анализ всего диска. При ручном обновлении карты сохраняется путь. Списки подгружаются при прокрутке. В настройках каждая миниатюра показывает сразу светлую и тёмную версии темы.",
+    "en": "Recheck changed folders without scanning the entire drive. Manual rescans keep your place. Lists load as you scroll. A single preview shows both the light and dark versions of each theme."
   }
 }

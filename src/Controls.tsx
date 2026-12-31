@@ -1,5 +1,6 @@
 import {
   useEffect,
+  useEffectEvent,
   useId,
   useLayoutEffect,
   useRef,
@@ -7,7 +8,6 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { tr } from "./i18n";
 import { Check, ChevronDown } from "./Glyphs";
 
 export function Select({
@@ -204,16 +204,71 @@ export function Select({
   );
 }
 
-// Keep the full-width rows intact. Only the pagination control needs a
-// separate inset, including when a group ends at a rounded scroll edge.
-export function ShowMore({ onClick }: { onClick: () => void }) {
-  return (
-    <div className="listMore">
-      <button type="button" className="soft" onClick={onClick}>
-        {tr("Показать ещё")}
-      </button>
-    </div>
-  );
+// Find the pane that actually scrolls. A file tree, a review dialog and
+// a sheet can each have an independent scroll position inside one window.
+function scrollParent(target: HTMLElement) {
+  for (let el = target.parentElement; el; el = el.parentElement) {
+    if (["auto", "scroll"].includes(getComputedStyle(el).overflowY)) return el;
+  }
+  return null;
+}
+
+export function ListEnd({
+  cursor,
+  load,
+  distance = 240,
+  onScrollOnly = false,
+}: {
+  cursor: number;
+  load: () => void;
+  distance?: number;
+  onScrollOnly?: boolean;
+}) {
+  const edge = useRef<HTMLDivElement>(null);
+  const reach = useEffectEvent(load);
+  useLayoutEffect(() => {
+    const target = edge.current!;
+    const root = scrollParent(target);
+    let live = true;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const last = entries.at(-1);
+        if (
+          !live ||
+          !last?.isIntersecting ||
+          !last.boundingClientRect.width ||
+          document.hidden
+        )
+          return;
+        // A re-render, a wheel burst or an overlapping resize must never
+        // ask for the same page twice. Only a new cursor rearms the edge.
+        live = false;
+        observer.disconnect();
+        reach();
+      },
+      { root, rootMargin: "0px 0px " + distance + "px 0px" },
+    );
+    function watch() {
+      if (live && !document.hidden) observer.observe(target);
+      else observer.disconnect();
+    }
+    function arm() {
+      watch();
+      document.addEventListener("visibilitychange", watch);
+    }
+    // A filtered remote view can contain just one row. Do not fetch an
+    // entire account just because the user typed a search term.
+    if (onScrollOnly && root)
+      root.addEventListener("scroll", arm, { once: true });
+    else arm();
+    return () => {
+      live = false;
+      root?.removeEventListener("scroll", arm);
+      document.removeEventListener("visibilitychange", watch);
+      observer.disconnect();
+    };
+  }, [cursor, distance, onScrollOnly]);
+  return <div ref={edge} className="listEnd" aria-hidden="true" />;
 }
 
 // The scrollbar floats over the row padding. It never reduces the painted width.

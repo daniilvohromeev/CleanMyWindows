@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { call, date } from "./api";
 import { tr, locale } from "./i18n";
 import { RefreshCw, Search } from "./Glyphs";
-import { ScrollBox, Select, ShowMore } from "./Controls";
+import { ScrollBox, Select, ListEnd } from "./Controls";
 import { BrowserLink } from "./BrowserLink";
 import { Sheet } from "./Safety";
 
@@ -354,7 +354,7 @@ export function PrivacyPanel({
           )}
         </small>
       )}
-      <ScrollBox label={privacyTabs()[tab]}>
+      <ScrollBox label={privacyTabs()[tab]} key={tab + filter + query}>
         {working ? (
           <div className="empty" role="status">
             {tr("Получаем сведения…")}
@@ -455,7 +455,9 @@ export function PrivacyPanel({
           </>
         )}
         {(tab === "access" ? rows : tab === "networks" ? profiles : recent)
-          .length > limit && <ShowMore onClick={() => more(limit + 80)} />}
+          .length > limit && (
+          <ListEnd cursor={limit} load={() => more(limit + 80)} />
+        )}
       </ScrollBox>
       {choice && (
         <Sheet

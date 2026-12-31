@@ -5,7 +5,7 @@ import { tr, locale } from "./i18n";
 import { DriveGlyph, FolderGlyph } from "./StorageArt";
 import { CheckCircle2, RefreshCw, Search, Trash2, AlertCircle } from "./Glyphs";
 import { Sheet } from "./Safety";
-import { ScrollBox, ShowMore } from "./Controls";
+import { ScrollBox, ListEnd } from "./Controls";
 
 type Bin = { source: string; drive: string; bytes: number; count: number };
 type Deleted = {
@@ -229,7 +229,7 @@ export function Recycle({
           {items.skipped}
         </small>
       )}
-      <ScrollBox label={title}>
+      <ScrollBox label={title} key={query}>
         {mode === "items"
           ? filtered.slice(0, limit).map((f) => (
               <label
@@ -282,7 +282,7 @@ export function Recycle({
               </div>
             ))}
         {mode === "items" && filtered.length > limit && (
-          <ShowMore onClick={() => more(limit + 60)} />
+          <ListEnd cursor={limit} load={() => more(limit + 60)} />
         )}
         {!(mode === "items" ? filtered : drives).length && (
           <div className="empty">

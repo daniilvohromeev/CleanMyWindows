@@ -424,39 +424,24 @@
   );
 }
 
-/* Two native radio groups share the same six column labels. */
+/* One choice controls both appearances. The left half is always light. */
 .scroll .settingsGroup .line.palettePicker:not([hidden]) {
-  --sample-gap: clamp(10px, 1.1vw, 18px);
   display: grid;
-  gap: 12px;
-  padding-block: 5px 16px;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: clamp(12px, 1.25vw, 22px);
+  padding-block: 6px 12px;
   background: transparent;
 }
-.paletteNames,
-.paletteOptions {
+.palettePicker label {
+  position: relative;
   display: grid;
-  grid-template-columns: clamp(92px, 10vw, 145px) repeat(6, minmax(0, 1fr));
-  align-items: center;
-  gap: var(--sample-gap);
-}
-.paletteNames {
+  gap: 8px;
+  min-width: 0;
+  text-align: center;
   font-size: 13px;
   font-weight: 500;
-  text-align: center;
 }
-.paletteNames span:first-child {
-  grid-column: 2;
-}
-.paletteMode {
-  font-size: 14px;
-  font-weight: 500;
-}
-.paletteOptions label {
-  display: block;
-  position: relative;
-  border-radius: 11px;
-}
-.paletteOptions input[type="radio"] {
+.palettePicker input[type="radio"] {
   position: absolute;
   opacity: 0;
   inset: 0;
@@ -465,37 +450,46 @@
   margin: 0;
   cursor: pointer;
 }
+.themePair {
+  position: relative;
+  display: block;
+  border-radius: 10px;
+  height: clamp(48px, 4.5vw, 62px);
+  box-shadow: 0 1px 2px var(--panel-shade);
+}
+.themePair,
+.themeName {
+  pointer-events: none;
+}
 .themeSample {
   display: grid;
   place-items: center;
-  position: relative;
-  pointer-events: none;
+  position: absolute;
+  inset: 0;
   border-radius: inherit;
-  height: clamp(61px, 6.1vw, 88px);
   background: var(--welcome);
   box-shadow:
     inset 0 1px 0 #ffffff47,
-    inset 0 0 0 1px #19214d18,
-    0 1px 2px var(--panel-shade);
+    inset 0 0 0 1px #19214d18;
+}
+.themeSample[data-theme="dark"] {
+  clip-path: inset(0 0 0 50%);
 }
 .sampleComputer {
-  width: 76%;
-  height: 77%;
+  width: 80%;
+  height: 86%;
   position: absolute;
   overflow: visible;
+  transition: transform 0.19s var(--settle);
 }
 .themeSample[data-theme="light"] .sampleComputer ellipse[filter] {
   opacity: 0.25;
 }
-.paletteOptions input:checked + .themeSample {
-  outline: 2px solid var(--choice-ring);
+.palettePicker input:checked + .themePair {
+  outline: 2px solid var(--bevel-focus);
   outline-offset: 2px;
 }
-.palettePicker {
-  --choice-ring: var(--bevel-focus);
-  --choice-ink: var(--text);
-}
-.paletteOptions input:checked + .themeSample::after {
+.palettePicker input:checked + .themePair::after {
   content: "";
   position: absolute;
   right: 9px;
@@ -506,28 +500,25 @@
   border-width: 0 0 2px 2px;
   transform: rotate(-45deg);
 }
-.paletteOptions input:checked + .themeSample[data-theme="light"]::after {
-  border-color: #172137;
-}
-.paletteOptions input:focus-visible + .themeSample {
-  outline: 2px solid var(--choice-ring);
+.palettePicker input:focus-visible + .themePair {
+  outline: 2px solid var(--bevel-focus);
   outline-offset: 3px;
-  box-shadow: 0 0 0 2px var(--choice-ink);
+  box-shadow: 0 0 0 2px var(--text);
 }
-.paletteOptions label:hover .sampleComputer {
+.palettePicker label:hover .sampleComputer {
   transform: translateY(-2px);
 }
-.sampleComputer {
-  transition: transform 0.19s var(--settle);
+.palettePicker input:active + .themePair .sampleComputer {
+  transform: scale(0.96);
 }
 @media (forced-colors: active) {
-  .paletteOptions input:checked + .themeSample {
+  .palettePicker input:checked + .themePair {
     outline: 3px solid Highlight;
   }
-  .paletteOptions input:checked + .themeSample::after {
+  .palettePicker input:checked + .themePair::after {
     border-color: Highlight;
   }
-  .paletteOptions input:focus-visible + .themeSample {
+  .palettePicker input:focus-visible + .themePair {
     outline: 2px dashed CanvasText;
   }
 }

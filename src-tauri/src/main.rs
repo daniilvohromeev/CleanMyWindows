@@ -697,7 +697,11 @@ async fn uninstall(
     .map_err(|e| e.to_string())?
 }
 #[tauri::command]
-async fn analyze_disk(app: tauri::AppHandle, target: Option<String>) -> Result<disk::Page, String> {
+async fn analyze_disk(
+    app: tauri::AppHandle,
+    target: Option<String>,
+    resume: Option<(String, usize)>,
+) -> Result<disk::Page, String> {
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
         let mut disk = state.disk.try_write().map_err(|_| busy())?;
@@ -711,7 +715,10 @@ async fn analyze_disk(app: tauri::AppHandle, target: Option<String>) -> Result<d
         })?;
         tree.bind(source)?;
         tree.rules(state.exclusions()?.for_scope("space"));
-        let result = tree.home();
+        let mut result = tree.home();
+        if let (Some((token, view)), Some(old)) = (resume, disk.as_ref()) {
+            result.resume = tree.resume_from(old, &token, view);
+        }
         *disk = Some(tree);
         Ok(result)
     })
@@ -885,10 +892,16 @@ async fn disk_prepare_delete(
     tauri::async_runtime::spawn_blocking(move || {
         let state = app.state::<Store>();
         let job = state.disk_reads.claim(request)?;
-        let map = state.disk.try_read().map_err(|_| disk_busy())?;
-        let tree = map.as_ref().ok_or("Сначала выполните анализ")?;
         let rules = state.exclusions()?.for_scope("space");
-        tree.review(&token, &ids, view, &rules, job, disk_progress(progress))
+        disk::review_selection(
+            &state.disk,
+            &token,
+            &ids,
+            view,
+            &rules,
+            job,
+            disk_progress(progress),
+        )
     })
     .await
     .map_err(|e| e.to_string())?

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.0](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.5.0)
+
+- Recheck a changed folder without rescanning the drive. A folder timestamp alone no longer blocks deletion. Files added after confirmation require a fresh review.
+- Keep your place when rescanning the same drive, or return to the closest surviving parent folder.
+- Scroll to load more apps, nested items, disk search results, messages and cloud files. Interrupted network requests can be retried.
+- Pick a single theme from six split previews. The separate Theme setting controls light, dark or system mode. Existing profiles keep the active palette.
+
 ## [1.4.1](https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.4.1)
 
 - Cancel a disk check and immediately browse or retry. A late response cannot replace a newer review.

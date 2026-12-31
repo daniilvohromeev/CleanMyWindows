@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { call, date, size, preview } from "./api";
 import { tr, locale } from "./i18n";
 import { Sheet } from "./Safety";
-import { ScrollBox, Select } from "./Controls";
+import { ScrollBox, Select, ListEnd } from "./Controls";
 import { Gem } from "./Scene";
 import {
   Cloud,
@@ -474,7 +474,17 @@ function Drive({
     [result, report] = useState(""),
     [notice, tell] = useState("");
   const generation = useRef(0);
+  const reading = useRef(false);
+  const [pageFailed, setPageFailed] = useState(false);
   async function read(folder = "", more = false) {
+    if (
+      busy ||
+      reading.current ||
+      (more && (!page?.more || page.folder !== folder || details || review))
+    )
+      return;
+    reading.current = true;
+    setPageFailed(false);
     const request = ++generation.current;
     wait(true);
     warn("");
@@ -491,22 +501,31 @@ function Drive({
         const all = new Map(page.files.map((f) => [f.key, f]));
         next.files.forEach((f) => all.set(f.key, f));
         next.files = Array.from(all.values());
+        if (next.more && next.files.length === page.files.length) {
+          setPageFailed(true);
+          warn(tr("Сервис не вернул новых файлов."));
+        }
       }
       if (!more) search("");
       set(next);
     } catch (e) {
       if (generation.current === request) {
+        setPageFailed(more);
         if (["expired", "account", "forbidden"].includes(String(e)))
           set(undefined);
         warn(connectionError(e));
       }
     } finally {
-      if (generation.current === request) wait(false);
+      if (generation.current === request) {
+        reading.current = false;
+        wait(false);
+      }
     }
   }
   useEffect(() => {
     void read();
     return () => {
+      reading.current = false;
       generation.current++;
     };
   }, [p.id]);
@@ -694,7 +713,10 @@ function Drive({
         </small>
       )}
       {notice && <small role="status">{notice}</small>}
-      <ScrollBox label={tr("Файлы в интернете")}>
+      <ScrollBox
+        label={tr("Файлы в интернете")}
+        key={JSON.stringify([page?.folder, order, query])}
+      >
         {rows.length === 0 && (
           <div className="empty">
             {busy
@@ -753,6 +775,20 @@ function Drive({
             )}
           </div>
         ))}
+        {page?.more &&
+          !busy &&
+          !pageFailed &&
+          !review &&
+          !details &&
+          !job &&
+          !error && (
+            <ListEnd
+              cursor={page.files.length}
+              distance={160}
+              onScrollOnly={!!query.trim()}
+              load={() => void read(page.folder, true)}
+            />
+          )}
       </ScrollBox>
       {page && (
         <footer>
@@ -769,13 +805,16 @@ function Drive({
             {page.partial && <small>{tr("Неполный результат")}</small>}
             <small>{date(page.checked)}</small>
           </div>
-          {page.more && (
+          {busy && reading.current && rows.length > 0 && (
+            <small role="status">{tr("Получаем сведения…")}</small>
+          )}
+          {page.more && pageFailed && (
             <button
               className="soft"
               disabled={busy}
               onClick={() => read(page.folder, true)}
             >
-              {tr("Показать ещё")}
+              {tr("Повторить")}
             </button>
           )}
         </footer>

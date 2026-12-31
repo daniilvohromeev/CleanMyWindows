@@ -27,21 +27,20 @@ export const palettes = {
 export type Palette = keyof typeof palettes;
 const isPalette = (value: string | null): value is Palette =>
   value !== null && Object.hasOwn(palettes, value);
-const paletteKeys: Record<Scheme, string> = {
-  light: "cmw.palette.light",
-  dark: "cmw.palette.dark",
-};
-function loadPalettes(): Record<Scheme, Palette> {
-  const read = (scheme: Scheme): Palette => {
-    try {
-      const key = localStorage.getItem(paletteKeys[scheme]);
-      if (isPalette(key)) return key;
-    } catch {
-      /* Storage may be disabled. */
-    }
-    return "windows";
-  };
-  return { light: read("light"), dark: read("dark") };
+const paletteKey = "cmw.palette";
+function storedPalette(key: string) {
+  try {
+    const saved = localStorage.getItem(key);
+    if (isPalette(saved)) return saved;
+  } catch {
+    // The choice can still live in memory.
+  }
+}
+function legacyPalette(mode: Scheme) {
+  return (
+    storedPalette(paletteKey + "." + mode) ??
+    storedPalette(paletteKey + (mode === "dark" ? ".light" : ".dark"))
+  );
 }
 const media = window.matchMedia("(prefers-color-scheme: dark)");
 const browserTheme = (): Scheme => (media.matches ? "dark" : "light");
@@ -58,11 +57,22 @@ function loadPreference(): Preference {
 
 export function useTheme() {
   const [preference, setPreference] = useState(loadPreference);
-  const [system, setSystem] = useState(browserTheme);
-  const [colors, setColors] = useState(loadPalettes);
-  const current = preference === "system" ? system : preference;
+  const [system, setSystem] = useState<Scheme | null>(() =>
+    isTauri() ? null : browserTheme(),
+  );
+  const [saved, setSaved] = useState(() => storedPalette(paletteKey));
+  const current =
+    preference === "system" ? (system ?? browserTheme()) : preference;
+  const palette = saved ?? legacyPalette(current) ?? "windows";
 
-  const palette = colors[current];
+  // 1.4 stored two palettes. Wait for the native scheme before picking
+  // the active colour, then keep it when the system changes appearance.
+  useEffect(() => {
+    if (saved || (preference === "system" && !system)) return;
+    const previous = storedPalette(paletteKey) ?? legacyPalette(current);
+    if (previous) choosePalette(previous);
+  }, [saved, current, system, preference]);
+
   useLayoutEffect(() => {
     const root = document.documentElement;
     const flipped = root.dataset.theme && root.dataset.theme !== current;
@@ -87,8 +97,8 @@ export function useTheme() {
     function sync(event: StorageEvent) {
       if (event.key === null || event.key === "theme")
         setPreference(loadPreference());
-      if (event.key === null || Object.values(paletteKeys).includes(event.key))
-        setColors(loadPalettes());
+      if (event.key === null || event.key === paletteKey)
+        setSaved(storedPalette(paletteKey));
     }
     window.addEventListener("storage", sync);
     return () => window.removeEventListener("storage", sync);
@@ -102,7 +112,7 @@ export function useTheme() {
       if (!native) setSystem(browserTheme());
     }
     media.addEventListener("change", updateBrowser);
-    updateBrowser();
+    if (!isTauri()) updateBrowser();
     // WebView2 can expose a different color scheme than Windows. Prefer the
     // window's native signal when available, including while a theme is pinned.
     async function watchWindow() {
@@ -115,9 +125,9 @@ export function useTheme() {
       if (disposed) return stop();
       unlisten = stop;
       const initial = await win.theme();
-      if (!disposed && !native && initial) {
-        native = true;
-        setSystem(initial);
+      if (!disposed && !native) {
+        native = !!initial;
+        setSystem(initial ?? browserTheme());
       }
     }
     if (isTauri()) void watchWindow().catch(updateBrowser);
@@ -137,14 +147,14 @@ export function useTheme() {
       // The selected palette still applies for this session.
     }
   }
-  function choosePalette(scheme: Scheme, value: Palette) {
+  function choosePalette(value: Palette) {
     if (!isPalette(value)) return;
-    setColors((old) => ({ ...old, [scheme]: value }));
+    setSaved(value);
     try {
-      localStorage.setItem(paletteKeys[scheme], value);
+      localStorage.setItem(paletteKey, value);
     } catch {
       /* Use the selection for the current session. */
     }
   }
-  return { preference, current, choose, colors, choosePalette };
+  return { preference, current, choose, palette, choosePalette };
 }

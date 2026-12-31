@@ -56,18 +56,11 @@ async function audit(width, height, locale) {
   const tray = await context.newPage();
   track(tray);
   const nav = (key) => page.locator('.nav[data-module="' + key + '"]').click();
-  const group = (mode) =>
-    page.getByRole("radiogroup", {
-      name: ru
-        ? mode === "light"
-          ? "Светлая тема"
-          : "Тёмная тема"
-        : mode === "light"
-          ? "Light theme"
-          : "Dark theme",
-    });
-  const option = (mode, i) =>
-    group(mode).getByRole("radio", { name: names[i], exact: true });
+  const group = page.getByRole("radiogroup", {
+    name: ru ? "Цветовая тема" : "Color theme",
+  });
+  const option = (i) =>
+    group.getByRole("radio", { name: names[i], exact: true });
   const modeChoice = page.getByRole("combobox", {
     name: ru ? "Тема оформления" : "Theme",
     exact: true,
@@ -93,46 +86,64 @@ async function audit(width, height, locale) {
     await expectBoth("light", "windows");
     await nav("settings");
     const samples = new Map();
+    assert.equal(await page.locator(".palettePicker").count(), 1);
+    assert.equal(await group.getByRole("radio").count(), 6);
+    assert.ok(await option(0).isChecked());
     for (const mode of modes) {
-      assert.equal(await group(mode).getByRole("radio").count(), 6);
-      assert.ok(await option(mode, 0).isChecked());
       for (let i = 0; i < names.length; i++) {
-        const sample = group(mode).locator(".themeSample").nth(i);
+        const sample = group
+          .locator('.themeSample[data-theme="' + mode + '"]')
+          .nth(i);
         samples.set(mode + keys[i], await sample.evaluate(artwork));
       }
     }
-    const bounds = await page.evaluate(() => {
-      const rows = [...document.querySelectorAll(".paletteOptions")];
+    const bounds = await group.evaluate((group) => {
       const rect = (el) => el.getBoundingClientRect();
-      const names = [...document.querySelectorAll(".paletteNames span")];
       const issues = [];
       const ids = [...document.querySelectorAll("svg [id]")].map((el) => el.id);
       if (ids.length !== new Set(ids).size)
         issues.push("duplicate SVG paint definitions");
-      for (const row of rows) {
-        const items = [...row.querySelectorAll("label")].map(rect);
-        for (const [i, r] of items.entries()) {
-          const caption = rect(names[i]);
+      const labels = [...group.querySelectorAll("label")];
+      if (rect(group).height > 110) issues.push("picker taller than one row");
+      const first = rect(labels[0]);
+      for (const [i, label] of labels.entries()) {
+        const r = rect(label),
+          caption = label.querySelector(".themeName"),
+          title = rect(caption);
+        if (
+          Math.abs(r.x + r.right - title.x - title.right) > 1 ||
+          caption.scrollWidth > caption.clientWidth + 1
+        )
+          issues.push("caption " + i);
+        if (r.width < 80 || r.height < 44 || Math.abs(r.top - first.top) > 1)
+          issues.push("hit area " + i);
+        for (const x of [0.15, 0.85]) {
           const hit = document.elementFromPoint(
-            r.x + r.width / 2,
-            r.y + r.height / 2,
+            r.left + r.width * x,
+            r.top + 20,
           );
-          if (
-            Math.abs(r.x + r.right - caption.x - caption.right) > 1 ||
-            names[i].scrollWidth > names[i].clientWidth + 1
-          )
-            issues.push("label " + i);
-          if (
-            r.width < 60 ||
-            r.height < 44 ||
-            !hit.matches('input[type="radio"]')
-          )
-            issues.push("hit area " + i);
-          if (i && r.left - items[i - 1].right < 9)
-            issues.push("column gap " + i);
+          if (!hit.matches('input[type="radio"]'))
+            issues.push("half is not selectable " + i);
         }
+        const [light, dark] = [...label.querySelectorAll(".themeSample")];
+        if (
+          light.dataset.theme !== "light" ||
+          dark.dataset.theme !== "dark" ||
+          getComputedStyle(dark).clipPath === "none"
+        )
+          issues.push("pair " + i);
+        const a = rect(light.querySelector("svg")),
+          b = rect(dark.querySelector("svg"));
+        if (
+          Math.abs(a.x - b.x) > 0.1 ||
+          Math.abs(a.y - b.y) > 0.1 ||
+          a.width !== b.width ||
+          a.height !== b.height
+        )
+          issues.push("monitor halves " + i);
+        if (i && r.left - rect(labels[i - 1]).right < 9)
+          issues.push("gap " + i);
       }
-      if (rect(rows[1]).top - rect(rows[0]).bottom < 9) issues.push("row gap");
       return issues;
     });
     assert.deepEqual(bounds, []);
@@ -140,15 +151,15 @@ async function audit(width, height, locale) {
       ru ? "Поиск по настройкам" : "Search settings",
     );
     await query.fill("aUrOrA");
-    await option("dark", 1).waitFor();
+    await option(1).waitFor();
     await query.fill(ru ? "Язык" : "Language");
     await page.locator(".palettePicker").waitFor({ state: "hidden" });
     await query.fill("");
-    await option("dark", 0).focus();
+    await option(0).focus();
     await page.keyboard.press("ArrowRight");
-    assert.ok(await option("dark", 1).isChecked());
-    await expectBoth("light", "windows");
-    await option("light", 4).check();
+    assert.ok(await option(1).isChecked());
+    await expectBoth("light", "aurora");
+    await option(4).check();
     await expectBoth("light", "forest");
     // Sample before the first paint. Waiting for the transition to finish
     // would miss bright-on-bright text during a system colour change.
@@ -173,21 +184,18 @@ async function audit(width, height, locale) {
       await Promise.all(
         [page, tray].map((p) => p.emulateMedia({ colorScheme })),
       );
-      await expectBoth(
-        colorScheme,
-        colorScheme === "dark" ? "aurora" : "forest",
-      );
+      await expectBoth(colorScheme, "forest");
     }
     assert.deepEqual(await page.evaluate(() => window.themeChanges), [
       ["dark", true],
       ["light", true],
       ["dark", true],
     ]);
-    assert.ok(await option("light", 4).isChecked());
+    assert.ok(await option(4).isChecked());
     await page.reload();
-    await expectBoth("dark", "aurora");
+    await expectBoth("dark", "forest");
     await nav("settings");
-    assert.ok(await option("light", 4).isChecked());
+    assert.ok(await option(4).isChecked());
     for (const mode of modes) {
       const other = mode === "light" ? "dark" : "light";
       await modeChoice.click();
@@ -202,16 +210,11 @@ async function audit(width, height, locale) {
       await Promise.all(
         [page, tray].map((p) => p.emulateMedia({ colorScheme: other })),
       );
-      const inactive = await group(other).locator("input:checked").inputValue();
       const unique = new Set();
       for (const i of [1, 2, 3, 4, 5, 0]) {
-        await option(mode, i).check();
+        await option(i).check();
         await expectBoth(mode, keys[i]);
-        assert.equal(
-          await group(other).locator("input:checked").inputValue(),
-          inactive,
-        );
-        assert.equal(await group(mode).locator("input:checked").count(), 1);
+        assert.equal(await group.locator("input:checked").count(), 1);
         await nav("smart");
         const actual = await page.locator(".welcome").evaluate(artwork);
         assert.deepEqual(
@@ -226,10 +229,27 @@ async function audit(width, height, locale) {
       assert.equal(unique.size, keys.length);
     }
     await page.evaluate(() =>
-      localStorage.setItem("cmw.palette.dark", "constructor"),
+      localStorage.setItem("cmw.palette", "constructor"),
     );
     await page.reload();
     await expectBoth("dark", "windows");
+    await tray.close();
+    await page.evaluate(() => {
+      localStorage.setItem("cmw.palette.light", "ocean");
+      localStorage.setItem("cmw.palette.dark", "nordic");
+      localStorage.removeItem("cmw.palette");
+    });
+    await page.reload();
+    await appearance(page, "dark", "nordic");
+    await page.waitForFunction(
+      () => localStorage.getItem("cmw.palette") === "nordic",
+    );
+    await nav("settings");
+    await modeChoice.click();
+    await page
+      .getByRole("option", { name: ru ? "Светлая" : "Light", exact: true })
+      .click();
+    await appearance(page, "light", "nordic");
     console.log(
       "PASS",
       locale,

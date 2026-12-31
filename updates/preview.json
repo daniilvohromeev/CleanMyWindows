@@ -1,11 +1,11 @@
 {
-  "version": "1.4.1",
-  "pub_date": "2026-12-30T07:02:00.000Z",
-  "notes": "[ru] Проверка папок в «Анализе диска» стала быстрее. После отмены можно сразу перейти в другую папку или повторить проверку. При удалении видны этап, число обработанных объектов и примерное оставшееся время. Если удалить удалось не всё, приложение покажет путь и причину.\n[en] Disk Analysis checks folders faster. Cancel a check to browse or retry immediately. During deletion, follow the current step, item count and estimated time left. If deletion stops, see which item was affected and why.",
+  "version": "1.5.0",
+  "pub_date": "2026-12-31T11:35:00.000Z",
+  "notes": "[ru] Проверка изменившейся папки больше не запускает анализ всего диска. При ручном обновлении карты сохраняется путь. Списки подгружаются при прокрутке. В настройках каждая миниатюра показывает сразу светлую и тёмную версии темы.\n[en] Recheck changed folders without scanning the entire drive. Manual rescans keep your place. Lists load as you scroll. A single preview shows both the light and dark versions of each theme.",
   "platforms": {
     "windows-x86_64": {
-      "url": "https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.1/CleanMyWindows-Setup-x64.exe",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRenZOOGMxZjRLZjhmRjFKVEI5bkRyempYNW9UbnhuckFNRUFoVHVzRE1US25pN3pmZGFnYWt1SG9rWnBSeDdhNXFHK3dFakY3Q1hzRjA5bjVlWmwvS3c0VG5kZTF6eFFBPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NjE0MjgxCWZpbGU6Q2xlYW5NeVdpbmRvd3MtU2V0dXAteDY0LmV4ZQl2ZXJzaW9uOjEuNC4xCnZrSVl6Sk9KQUkvd0dJVTl6QXlqanNlZzlOSG5QUTlKK1Z3eHpMZzBrSlJKTFJrYmkrRmJlcE4rYzRuTVAyTzhyUUJlVlpJazZYL04xU21iWkNjekR3PT0K"
+      "url": "https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.5.0/CleanMyWindows-Setup-x64.exe",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVRenZOOGMxZjRLZjFERGxPZkxXdUlkSmlBMUpwY0Z4WUE0KytNbGZQdUNNeUVORWVLQWYvUGxJRUVLVU5ERTJsNlJ6MHVXNnJVRHpZdTdMVUE3akJHZjdMYjNMMXdia3dJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzE2OTk2CWZpbGU6Q2xlYW5NeVdpbmRvd3MtU2V0dXAteDY0LmV4ZQl2ZXJzaW9uOjEuNS4wCitPVXlMdDNKR01CVFo3LzhrYzR1OEs0Z1RxaGcvQUlhKzZwT1lldlBvc0QzaFdHRlovYzQzOVhWWG01TGkvU0toV0xTWkJQWWNJdnRKdEJJMkZVZkFnPT0K"
     }
   }
 }

@@ -65,6 +65,9 @@ export function tr(source: string): string {
   if (locale() === "ru") return source;
   const key = source.trim();
   if (Object.hasOwn(en, key)) return source.replace(key, () => en[key]);
+  const line = source.indexOf("\n");
+  if (line > 0 && Object.hasOwn(en, source.slice(0, line)))
+    return en[source.slice(0, line)] + source.slice(line);
   for (const prefix of [
     "Не удалось удалить ",
     "Не удалось открыть том: ",

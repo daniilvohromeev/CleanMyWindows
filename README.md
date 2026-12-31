@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.4.1"><b>Скачать 1.4.1 Preview</b></a> &nbsp;&nbsp;&nbsp;
+  <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.5.0"><b>Скачать 1.5.0 Preview</b></a> &nbsp;&nbsp;&nbsp;
   <a href="https://github.com/daniilvohromeev/CleanMyWindows/releases/tag/v1.0.0">Стабильная 1.0.0</a> &nbsp;&nbsp;&nbsp;
   <a href="docs/GUIDE.ru.md">Руководство</a> &nbsp;&nbsp;&nbsp;
   <a href="docs/GUIDE.ru.md#gallery">Галерея</a> &nbsp;&nbsp;&nbsp;
@@ -21,7 +21,7 @@
   <br><sub>Запись приложения на демонстрационных данных &nbsp;&nbsp; <a href="docs/images/tour.webp">WebP 1800 × 1350</a> &nbsp;&nbsp; <a href="docs/images/tour.gif">GIF</a> &nbsp;&nbsp; <a href="docs/images/home-light.png">Светлая тема</a></sub>
 </p>
 
-**[Попробовать без установки](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.1/CleanMyWindows-Preview.html)** &nbsp;&nbsp; [Выбор тем за 20 секунд](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.0/CleanMyWindows-Themes.mp4)
+**[Попробовать без установки](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.5.0/CleanMyWindows-Preview.html)** &nbsp;&nbsp; [Что изменилось за 25 секунд](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.5.0/CleanMyWindows-1.5.0.mp4)
 
 Скачайте HTML и откройте его в браузере. Демо показывает проверку на примере вымышленного компьютера. Можно открыть результаты и выполнить план. Сеть и доступ к вашим файлам не нужны.
 
@@ -29,23 +29,23 @@
 
 CleanMyWindows написан на Rust и Tauri 2 для Windows 10 и 11 x64. Для графического интерфейса нужен [Microsoft Edge WebView2 Runtime](https://developer.microsoft.com/microsoft-edge/webview2/). Язык и тема следуют настройкам Windows. Их можно изменить в приложении.
 
-| Версия 1.4.1 Preview | Что входит |
+| Версия 1.5.0 Preview | Что входит |
 | --- | --- |
-| [Установщик](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.1/CleanMyWindows-Setup-x64.exe) | Приложение и терминал в профиле пользователя |
-| [Переносимая версия](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.1/CleanMyWindows-x64.exe) | Графический интерфейс без установки |
-| [Командная строка](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.1/CleanMyWindows-CLI-x64.exe) | [Отдельный терминал](docs/CLI.md) без WebView2, обзор и отчёты JSON |
+| [Установщик](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.5.0/CleanMyWindows-Setup-x64.exe) | Приложение и терминал в профиле пользователя |
+| [Переносимая версия](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.5.0/CleanMyWindows-x64.exe) | Графический интерфейс без установки |
+| [Командная строка](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.5.0/CleanMyWindows-CLI-x64.exe) | [Отдельный терминал](docs/CLI.md) без WebView2, обзор и отчёты JSON |
 
-**Локальная очистка удаляет выбранные файлы без корзины.** Для первого запуска используйте тестовые данные. EXE пока без подписи Windows Authenticode. [Сверьте SHA-256](SECURITY.md) с [контрольными суммами выпуска](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.1/SHA256SUMS.txt). Автообновления проверяют подпись Tauri и номер версии.
+**Локальная очистка удаляет выбранные файлы без корзины.** Для первого запуска используйте тестовые данные. EXE пока без подписи Windows Authenticode. [Сверьте SHA-256](SECURITY.md) с [контрольными суммами выпуска](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.5.0/SHA256SUMS.txt). Автообновления проверяют подпись Tauri и номер версии.
 
 Это предварительный выпуск. Сборку проверяли в Chromium и CrossOver. Проверка на Windows с WebView2 и подключёнными аккаунтами остаётся открытой. [Результаты тестов](docs/AUDIT.md). Канал по умолчанию остаётся стабильным. Чтобы перейти с 1.0.0, откройте **Настройки → Обновления**, выберите **Preview** и нажмите **Проверить**.
 
 ## Светлая и тёмная темы
 
-В **Настройки → Интерфейс** выберите по миниатюре в каждой строке. Например, оставьте Ocean для светлого режима, а для тёмного выберите Aurora. В режиме **Как в Windows** приложение и монитор в трее меняют цвета вместе с системой. Изначально в обоих режимах выбрана Windows Blue.
+В **Настройках → Интерфейс** выберите одну из шести тем. На каждой миниатюре слева показан светлый вариант, справа тёмный. Режим выбирается отдельно в **Теме оформления**. Если оставить **Как в Windows**, приложение и монитор в трее переключатся вместе с системой.
 
 [![Windows Blue, Aurora, Ocean, Nordic, Forest и Sunset. В каждой паре слева светлая версия, справа тёмная](docs/images/themes.webp)](docs/ASSETS.md#themes)
 
-[Открыть выбор тем в демо](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.0/CleanMyWindows-Themes.html) &nbsp;&nbsp; [Сравнить миниатюры](docs/images/theme-choices-dark.png)
+[Открыть выбор тем в демо](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.5.0/CleanMyWindows-Themes.html) &nbsp;&nbsp; [Сравнить миниатюры](docs/images/theme-choices-dark.png)
 
 ## Анализ диска
 
@@ -53,7 +53,7 @@ CleanMyWindows написан на Rust и Tauri 2 для Windows 10 и 11 x64. 
 
 ![Переходы по карте диска, от системного тома до вложенных папок](docs/images/map.webp)
 
-Нажмите **Esc**, чтобы остановить проверку и сразу перейти в другую папку. После подтверждения окно показывает ход удаления. Если что-то помешало, вы увидите путь и причину. [Открыть демо карты](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.1/CleanMyWindows-Disk.html) &nbsp;&nbsp; [Посмотреть на видео](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.4.1/CleanMyWindows-Disk.mp4)
+Нажмите **Esc**, чтобы остановить проверку и продолжить просмотр. Если содержимое изменилось, приложение обновит выбранную папку. Изменения после подтверждения требуют повторной сверки. При новом анализе того же диска программа вернётся в открытую папку или в ближайшую сохранившуюся. [Открыть демо карты](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.5.0/CleanMyWindows-Disk.html)
 
 Размер по файлам и реальное изменение свободного места могут отличаться. Перед удалением программа повторно проверяет выбранные пути. [Как устроен обход диска](docs/DISK-BENCHMARK.md).
 
@@ -66,6 +66,8 @@ CleanMyWindows написан на Rust и Tauri 2 для Windows 10 и 11 x64. 
 В **Дубликатах** синим щитом закрепите копию, которую нужно оставить. В **Потеряшках** раскройте папку игры или программы и выберите нужные ветки. Совпадение имени или отсутствие EXE само по себе не доказывает, что файл лишний. У пропущенных объектов можно проверить причину. [Сообщить о неверной находке](https://github.com/daniilvohromeev/CleanMyWindows/issues/new?template=01-leftovers.yml).
 
 ## Удаление приложений
+
+Список продолжается при прокрутке. Отмеченные программы и положение на экране сохраняются. [Прокрутить 161 программу в демо](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.5.0/CleanMyWindows-Lists.html)
 
 Нажмите **Удалить** рядом с программой. Проверьте найденные папки, ярлыки и ключи реестра. После подтверждения CleanMyWindows запускает фоновое удаление, проверяет регистрацию программы и убирает отмеченные остатки. В отчёте видно, что осталось и почему.
 

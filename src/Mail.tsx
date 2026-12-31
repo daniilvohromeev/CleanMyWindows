@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { call, size } from "./api";
 import { tr, locale } from "./i18n";
-import { Select, ScrollBox, ShowMore } from "./Controls";
+import { Select, ScrollBox, ListEnd } from "./Controls";
 import { Sheet } from "./Safety";
 import {
   ChevronRight,
@@ -107,6 +107,24 @@ function mailUnit(n: number) {
       ? tr("письма")
       : tr("писем");
 }
+function SenderRows({
+  items,
+  render,
+}: {
+  items: Letter[];
+  render: (item: Letter, nested: boolean) => React.ReactNode;
+}) {
+  const [limit, more] = useState(80);
+  return (
+    <>
+      {items.slice(0, limit).map((m) => render(m, true))}
+      {items.length > limit && (
+        <ListEnd cursor={limit} load={() => more(limit + 80)} />
+      )}
+    </>
+  );
+}
+
 function Mailbox({ profile, back, log }: Props) {
   const [messages, store] = useState<Letter[]>([]),
     [progress, tell] = useState<Batch>(),
@@ -116,6 +134,8 @@ function Mailbox({ profile, back, log }: Props) {
   const [important, protect] = useState(new Set<string>()),
     [expanded, expand] = useState(new Set<string>()),
     [selected, select] = useState(new Set<string>());
+  const [paging, setPaging] = useState(false);
+  const [paused, pause] = useState(false);
   const [pending, setJob] = useState(""),
     [error, warn] = useState(""),
     [modal, dialog] = useState<SheetMode>(),
@@ -201,6 +221,8 @@ function Mailbox({ profile, back, log }: Props) {
   async function scan(next: boolean, all = false) {
     const job = begin();
     if (!job) return;
+    pause(false);
+    setPaging(next && !all);
     if (!next) {
       store([]);
       tell(undefined);
@@ -210,6 +232,7 @@ function Mailbox({ profile, back, log }: Props) {
     }
     try {
       let again = next;
+      let count = next ? (progress?.count ?? 0) : 0;
       do {
         const batch = await call<Batch>("mail_read", {
           account,
@@ -224,12 +247,25 @@ function Mailbox({ profile, back, log }: Props) {
             new Map([...prev, ...batch.items].map((m) => [m.key, m])).values(),
           ),
         );
-        if (!batch.more || batch.stopped || !all || halt.current) break;
+        if (
+          batch.stopped ||
+          halt.current ||
+          (batch.more && (!batch.items.length || batch.count <= count))
+        ) {
+          pause(true);
+          break;
+        }
+        if (!batch.more || !all) break;
+        count = batch.count;
         again = true;
       } while (alive.current);
     } catch (e) {
-      if (alive.current && String(e) !== "cancelled") fail(e);
+      if (alive.current) {
+        pause(true);
+        if (String(e) !== "cancelled") fail(e);
+      }
     } finally {
+      if (alive.current) setPaging(false);
       end(job);
     }
   }
@@ -507,7 +543,7 @@ function Mailbox({ profile, back, log }: Props) {
         ref={(el) => {
           if (el) el.indeterminate = n > 0 && n < choices.length;
         }}
-        disabled={!!pending || !choices.length}
+        disabled={(!paging && !!pending) || !choices.length}
         checked={n !== 0 && n === choices.length}
         onChange={(e) => chooseRows(choices, e.target.checked)}
       />
@@ -553,7 +589,7 @@ function Mailbox({ profile, back, log }: Props) {
           <input
             type="checkbox"
             aria-label={title(m)}
-            disabled={!!pending || protectedLetter(m)}
+            disabled={(!paging && !!pending) || protectedLetter(m)}
             checked={selected.has(m.key) && !protectedLetter(m)}
             onChange={(e) => chooseRows([m], e.target.checked)}
           />
@@ -631,10 +667,7 @@ function Mailbox({ profile, back, log }: Props) {
             ))}
           {protectControl(first)}
         </div>
-        {open && rows.slice(0, limit).map((m) => row(m, true))}
-        {open && rows.length > limit && (
-          <ShowMore onClick={() => more(limit + 80)} />
-        )}
+        {open && <SenderRows items={rows} render={row} />}
       </div>
     );
   }
@@ -814,8 +847,26 @@ function Mailbox({ profile, back, log }: Props) {
           </div>
         )}
         {list}
-        {(author ? groups.length : visible.length) > limit && (
-          <ShowMore onClick={() => more(limit + 80)} />
+        {(author ? groups.length : visible.length) > limit ? (
+          <ListEnd cursor={limit} load={() => more(limit + 80)} />
+        ) : (
+          progress?.more &&
+          !pending &&
+          !paused &&
+          !modal &&
+          !error && (
+            <ListEnd
+              cursor={progress.count}
+              distance={120}
+              onScrollOnly={
+                filters.tab !== "letters" ||
+                (messages.length > 0 && !visible.length) ||
+                moreFilters ||
+                !!filters.query.trim()
+              }
+              load={() => void scan(true)}
+            />
+          )
         )}
       </ScrollBox>
       <div className="tools mailProgress">
@@ -863,13 +914,15 @@ function Mailbox({ profile, back, log }: Props) {
           ? cancelButton
           : progress?.more && (
               <>
-                <button
-                  className="link"
-                  disabled={!!pending}
-                  onClick={() => scan(true)}
-                >
-                  {tr("Показать ещё")}
-                </button>
+                {paused && (
+                  <button
+                    className="link"
+                    disabled={!!pending}
+                    onClick={() => scan(true)}
+                  >
+                    {error ? tr("Повторить") : tr("Продолжить")}
+                  </button>
+                )}
                 <button
                   className="soft"
                   disabled={!!pending}

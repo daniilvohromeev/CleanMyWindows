@@ -51,7 +51,8 @@ type Location = { id: number; offset: number; omitted: number; query: string };
 type Props = {
   root: DiskPage;
   cloud?: (path: string) => void;
-  retry?: () => void;
+  located?: (id: number) => void;
+  refreshed?: (root: DiskPage) => void;
   read: ReadPage;
   sys?: Info;
   notify: (msg: unknown) => void;
@@ -110,7 +111,8 @@ function useMeasure() {
 export function Lens({
   root,
   cloud,
-  retry,
+  located,
+  refreshed,
   read,
   notify,
   reveal,
@@ -121,7 +123,10 @@ export function Lens({
   onDeleted,
   onWriting,
 }: Props) {
-  const [page, setPage] = useState(root);
+  const [page, setPage] = useState(root.resume ?? root);
+  useEffect(() => {
+    located?.(page.current.id);
+  }, [page.current.id, located]);
   const crumbs = useActions();
   const [selecting, waitForLevel] = useState(false);
   const guards = useContext(Protections);
@@ -140,10 +145,17 @@ export function Lens({
   );
   const trigger = useRef<HTMLElement | null>(null);
   const [menu, setMenu] = useState<{ row: Row; x: number; y: number }>();
-  const [history, setHistory] = useState<{ entries: Location[]; at: number }>({
-    entries: [{ id: root.current.id, offset: 0, omitted: 0, query: "" }],
-    at: 0,
-  });
+  const [history, setHistory] = useState<{ entries: Location[]; at: number }>(
+    () => {
+      const entries = page.trail.map(({ id }) => ({
+        id,
+        offset: 0,
+        omitted: 0,
+        query: "",
+      }));
+      return { entries, at: entries.length - 1 };
+    },
+  );
   const pos = history.entries[history.at];
   const seq = useRef(0);
   const target = useRef(history);
@@ -1274,7 +1286,29 @@ export function Lens({
               });
           }}
           item={action.row}
-          retry={retry}
+          refreshed={(home, parent, entries) => {
+            refreshed?.(home);
+            setMarks((previous) => {
+              const next = new Map(previous);
+              for (const { item, path } of entries)
+                if (next.has(item.id)) next.set(item.id, { row: item, path });
+              return next;
+            });
+            if (parent.current.id !== current.id) {
+              const trail = parent.trail.map(({ id }) => ({
+                id,
+                offset: 0,
+                omitted: 0,
+                query: "",
+              }));
+              target.current = { entries: trail, at: trail.length - 1 };
+              setHistory(target.current);
+              search("");
+              setPage(parent);
+            } else if (pos.query || pos.offset) {
+              void fetchLevel(history, pos.query);
+            } else setPage(parent);
+          }}
           cloud={cloud}
           path={path(action.row)}
           remove={action.remove}
@@ -1285,7 +1319,8 @@ export function Lens({
           }}
           cancelled={() => notify(tr("Проверка отменена. Ничего не удалено."))}
           changed={(result) => {
-            setMarks(new Map());
+            const remaining = new Set(result.remaining);
+            setMarks(new Map([...marks].filter(([id]) => remaining.has(id))));
             clearTimeout(timer.current);
             seq.current++;
             const entries = result.parent.trail.map(({ id }) => ({

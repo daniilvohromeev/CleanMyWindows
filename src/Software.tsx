@@ -23,7 +23,7 @@ import {
 } from "./Glyphs";
 import { call, date, size, type Product, type RemovalResult } from "./api";
 import { tr, locale } from "./i18n";
-import { ScrollBox, Select, ShowMore } from "./Controls";
+import { ScrollBox, Select, ListEnd } from "./Controls";
 import { Protections, Protect, Sheet } from "./Safety";
 import { Uninstall } from "./Uninstall";
 import {
@@ -438,7 +438,7 @@ export function Applications({
           {usage.missing.length ? " " + usage.missing.length : ""}
         </button>
       </div>
-      <ScrollBox label={tr("Приложения")} key={subset + source + sort}>
+      <ScrollBox label={tr("Приложения")} key={subset + source + sort + query}>
         {displayed.slice(0, limit).map((a, i) => {
           const state = blocked(a),
             obs = usage.data[a.id],
@@ -519,7 +519,7 @@ export function Applications({
           );
         })}
         {displayed.length > limit && (
-          <ShowMore onClick={() => more(limit + 70)} />
+          <ListEnd cursor={limit} load={() => more(limit + 70)} />
         )}
         {!displayed.length && (
           <div className="empty">

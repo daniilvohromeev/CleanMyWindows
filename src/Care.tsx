@@ -1,4 +1,4 @@
-import { ShowMore } from "./Controls";
+import { ListEnd } from "./Controls";
 import { CleanupGroups, cleanupFamily } from "./CleanupGroups";
 import { Gem } from "./Scene";
 import { useEffect, useState } from "react";
@@ -365,7 +365,9 @@ export function CarePlan({
     });
   }
   function next(n: number) {
-    return n > max ? <ShowMore onClick={() => more(max + 60)} /> : null;
+    return n > max ? (
+      <ListEnd cursor={max} load={() => more(max + 60)} />
+    ) : null;
   }
   const presentingWork =
     phase === "run" || (phase === "result" && !failures.length);

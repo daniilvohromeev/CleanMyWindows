@@ -18,7 +18,7 @@ import {
 } from "./Glyphs";
 import { call, size, type Product } from "./api";
 import { Sheet } from "./Safety";
-import { ScrollBox, Select, ShowMore } from "./Controls";
+import { ScrollBox, Select, ListEnd } from "./Controls";
 import { tr, locale } from "./i18n";
 import type { Row } from "./lensModel";
 import "./storage.css";
@@ -234,27 +234,34 @@ export function DiskSearch({
   useEffect(() => {
     if (!open || !query.trim()) return;
     let current = true;
-    const timer = setTimeout(() => {
-      call<{ total: number; rows: Hit[] }>("disk_search", {
-        token,
-        query,
-        offset,
-      })
-        .then((r) => {
-          if (current) setMatches(r);
+    const timer = setTimeout(
+      () => {
+        call<{ total: number; rows: Hit[] }>("disk_search", {
+          token,
+          query,
+          offset,
         })
-        .catch((e) => {
-          if (current) warn(String(e));
-        });
-    }, 200);
+          .then((r) => {
+            if (!current) return;
+            setMatches((previous) => ({
+              total: r.rows.length ? r.total : offset,
+              rows: offset && previous ? [...previous.rows, ...r.rows] : r.rows,
+            }));
+          })
+          .catch((e) => {
+            if (current) warn(String(e));
+          });
+      },
+      offset ? 0 : 200,
+    );
     return () => {
       current = false;
       clearTimeout(timer);
     };
   }, [open, query, offset, token]);
   const title = tr("Поиск по всей карте");
-  function page(n: number) {
-    setOffset(n);
+  function resetResults() {
+    setOffset(0);
     setMatches(undefined);
     warn("");
   }
@@ -266,7 +273,7 @@ export function DiskSearch({
         aria-label={title}
         onClick={() => {
           show(true);
-          page(0);
+          resetResults();
         }}
       >
         <Search size={17} />
@@ -277,21 +284,9 @@ export function DiskSearch({
           close={() => show(false)}
           wide
           actions={
-            <>
-              {offset > 0 && (
-                <button className="soft" onClick={() => page(offset - 50)}>
-                  {tr("Назад")}
-                </button>
-              )}
-              {matches && matches.total > offset + 50 && (
-                <button className="soft" onClick={() => page(offset + 50)}>
-                  {tr("Вперёд")}
-                </button>
-              )}
-              <button className="soft" onClick={() => show(false)}>
-                {tr("Закрыть")}
-              </button>
-            </>
+            <button className="soft" onClick={() => show(false)}>
+              {tr("Закрыть")}
+            </button>
           }
         >
           <input
@@ -302,15 +297,12 @@ export function DiskSearch({
             value={query}
             onChange={(e) => {
               search(e.target.value);
-              page(0);
+              resetResults();
             }}
           />
-          {error ? (
-            <p className="warn">{error}</p>
-          ) : (
-            query.trim() &&
+          {query.trim() &&
             (!matches ? (
-              <p>{tr("Поиск…")}</p>
+              !error && <p>{tr("Поиск…")}</p>
             ) : (
               <>
                 <p>
@@ -336,8 +328,22 @@ export function DiskSearch({
                     <ChevronRight size={16} />
                   </button>
                 ))}
+                {!error &&
+                  matches.rows.length < matches.total &&
+                  (matches.rows.length === offset ? (
+                    <small role="status">{tr("Поиск…")}</small>
+                  ) : (
+                    <ListEnd
+                      cursor={matches.rows.length}
+                      load={() => setOffset(matches.rows.length)}
+                    />
+                  ))}
               </>
-            ))
+            ))}
+          {error && (
+            <p className="warn" role="alert">
+              {error}
+            </p>
           )}
         </Sheet>
       )}
@@ -531,7 +537,7 @@ export function Libraries({
           ))
         )}
         {!busy && filtered.length > limit && (
-          <ShowMore onClick={() => more(limit + 80)} />
+          <ListEnd cursor={limit} load={() => more(limit + 80)} />
         )}
       </ScrollBox>
       <small>

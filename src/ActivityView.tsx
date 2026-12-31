@@ -13,7 +13,7 @@ import {
   type Operation,
   type DiagnosticEvent,
 } from "./activity";
-import { Select, ShowMore } from "./Controls";
+import { Select, ListEnd } from "./Controls";
 import catalog from "./rules.json";
 import { version } from "../package.json";
 
@@ -276,7 +276,7 @@ export function ActivityReport({
             </div>
           ))}
           {shown.length > limit && (
-            <ShowMore onClick={() => more(limit + 60)} />
+            <ListEnd cursor={limit} load={() => more(limit + 60)} />
           )}
         </>
       )}

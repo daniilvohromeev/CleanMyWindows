@@ -26,7 +26,7 @@ import {
   ScanSearch,
 } from "./Glyphs";
 import { call, size, sum, type Outcome, type Info } from "./api";
-import { Select, ScrollBox, ShowMore } from "./Controls";
+import { Select, ScrollBox, ListEnd } from "./Controls";
 import { Gem } from "./Scene";
 import "./workspace.css";
 
@@ -171,6 +171,7 @@ export function DiskView({
 }) {
   const history = useContext(HistoryPrefs);
   const [page, setPage] = useState(snapshot);
+  const location = useRef(0);
   const [scanning, setScanning] = useState(false);
   const [error, setError] = useState("");
   const mounted = useRef(false);
@@ -182,6 +183,8 @@ export function DiskView({
     try {
       const data = await call<DiskPage>("analyze_disk", {
         target: next?.id ?? page?.source?.id ?? null,
+        resume:
+          page && location.current ? [page.token, location.current] : null,
       });
       data.checkedAt = Date.now();
       setPage(data);
@@ -257,7 +260,14 @@ export function DiskView({
       {title}
       <Lens
         cloud={cloud}
-        retry={() => scan()}
+        located={(id) => {
+          location.current = id;
+        }}
+        refreshed={(home) => {
+          home.checkedAt = page.checkedAt;
+          setPage(home);
+          save(home);
+        }}
         key={page.token}
         root={page}
         sys={volume}
@@ -730,7 +740,7 @@ export function Remnants({
             />
           )}
           {showingExcluded && count > limit && (
-            <ShowMore onClick={() => setLimit(limit + 80)} />
+            <ListEnd cursor={limit} load={() => setLimit(limit + 80)} />
           )}
         </ScrollBox>
       )}

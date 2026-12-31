@@ -71,7 +71,7 @@ Green denotes cleanup, rose privacy, orange performance, blue applications and t
 Dark mode combines a navy background, pale blue paths and pearl navigation icons. Light mode uses an ice-blue background, navy text and translucent white surfaces. These default colours are defined in src/style.css. Additional themes live in src/palettes.css. Keep each wallpaper distinct and temper its colour behind lists and results. The screen glass, primary action, rail, focus outline, menus, selection and widget inherit the palette. Keep red for permanent removal and preserve the meaning of module colours.
 
 ### Theme selection
-Use the real MonitorArt at miniature size in two native radio groups. Keep each name centred over its light and dark previews. Mark selected options with a check and a focusable outline. The existing mode preference in src/theme.ts and the two palette preferences are independent. Changing a palette for the inactive mode must never change the current mode. Use the same keys in the main window and tray.
+Use one native radio group of six paired previews. Each preview has a single label, check mark and focus outline. Two copies of MonitorArt share the same bounds, with the dark scene clipped to the right half. Use the same theme in both modes and in the tray. The separate Theme dropdown controls system, light and dark appearance. Keep the picker on one row at the minimum window width.
 
 | Palette | Visual direction |
 | --- | --- |
@@ -119,7 +119,7 @@ The circular control keeps the same silhouette for scanning, stopping and review
 
 ## Lists and menus
 
-Paint the full row to both edges of the clipped list. Keep the 20px horizontal inset on the row, reduced to 16px in compact windows. The scrollbar overlays the inset. Use ShowMore for pagination inside lists, nested branches and sheets. Centre the existing secondary button in its own row with 14px of vertical clearance on both sides. Keep the hit target and focus ring clear of the clipped corners. A single themed combobox handles settings and sorting. The popup lives outside scrolling containers and opens upward when the lower edge is too close.
+Paint the full row to both edges of the clipped list. Keep the 20px horizontal inset on the row, reduced to 16px in compact windows. The scrollbar overlays the inset. Use ListEnd inside the scrolling pane to append the next batch before the user reaches the bottom. Preserve the current selection, keyboard focus and the position of existing rows. Keep explicit actions for starting new scans, reviewing a whole mailbox and retrying an interrupted request. A single themed combobox handles settings and sorting. The popup lives outside scrolling containers and opens upward when the lower edge is too close.
 
 ## Folder map
 

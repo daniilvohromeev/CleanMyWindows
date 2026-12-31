@@ -88,7 +88,7 @@ async function main() {
   await label.getByText("Invalid update package.").waitFor();
   await page.evaluate(() => (window.check = "available"));
   await label.getByRole("button", { name: "Check", exact: true }).click();
-  await label.getByText("Available version 1.4.2").waitFor();
+  await label.getByText("Available version 1.5.1").waitFor();
   assert.deepEqual(
     await page.evaluate(() =>
       window.commands
@@ -287,14 +287,10 @@ async function nativeAppearance() {
       )
       .waitFor();
   await expect("dark", "windows");
-  await page
-    .getByRole("radiogroup", { name: "Light theme" })
-    .getByRole("radio", { name: "Ocean" })
-    .check();
-  await page
-    .getByRole("radiogroup", { name: "Dark theme" })
-    .getByRole("radio", { name: "Aurora" })
-    .check();
+  const group = page.getByRole("radiogroup", { name: "Color theme" });
+  await group.getByRole("radio", { name: "Ocean" }).check();
+  await expect("dark", "ocean");
+  await group.getByRole("radio", { name: "Aurora" }).check();
   await expect("dark", "aurora");
   const notify = (scheme) =>
     page.evaluate(
@@ -302,11 +298,11 @@ async function nativeAppearance() {
       scheme,
     );
   await notify("light");
-  await expect("light", "ocean");
+  await expect("light", "aurora");
   await mode.click();
   await page.getByRole("option", { name: "Light", exact: true }).click();
   await notify("dark");
-  await expect("light", "ocean");
+  await expect("light", "aurora");
   await mode.click();
   await page
     .getByRole("option", { name: "System default", exact: true })
@@ -333,50 +329,64 @@ async function pagination() {
     }));
   });
   await page.locator('.nav[data-module="apps"]').click();
-  const more = page.getByRole("button", { name: "Show more", exact: true });
   const rows = page.locator(".appRow");
-  for (const [count, width, height] of [
-    [70, 960, 880],
-    [140, 1200, 900],
-  ]) {
-    await page.setViewportSize({ width, height });
-    await more.waitFor();
-    assert.equal(await rows.count(), count);
-    const list = page.locator(".scroll:has(.appRow)");
-    await list.evaluate((el) => (el.scrollTop = el.scrollHeight));
-    const bounds = await more.evaluate((button) => {
-      const pane = button.closest(".scroll");
-      const b = button.getBoundingClientRect(),
-        r = pane.getBoundingClientRect();
-      const last = [...pane.querySelectorAll(".appRow")]
-        .at(-1)
-        .getBoundingClientRect();
-      return {
-        above: b.top - last.bottom,
-        below: r.bottom - b.bottom,
-        left: b.left - r.left,
-        right: r.right - b.right,
-        hit:
-          document.elementFromPoint(b.left + b.width / 2, b.bottom - 4) ===
-          button,
-        height: b.height,
-      };
-    });
-    assert.ok(
-      bounds.hit &&
-        bounds.height >= 32 &&
-        bounds.below >= 13 &&
-        Math.abs(bounds.above - bounds.below) < 1.1 &&
-        Math.abs(bounds.left - bounds.right) < 1,
-      JSON.stringify(bounds),
-    );
-    if (count === 70) await more.click();
-    else await more.press("Enter");
-  }
-  await more.waitFor({ state: "detached" });
+  const list = page.locator(".scroll:has(.appRow)");
+  await rows.nth(69).waitFor({ state: "attached" });
+  assert.equal(await rows.count(), 70);
+  assert.equal(
+    await page.getByRole("button", { name: "Show more", exact: true }).count(),
+    0,
+  );
+  await rows.first().locator("input").check();
+  await list.focus();
+  await page.keyboard.press("End");
+  await rows.nth(139).waitFor({ state: "attached" });
+  assert.equal(await rows.count(), 140);
+  assert.ok(await rows.first().locator("input").isChecked());
+  assert.ok(
+    await list.evaluate(
+      (el) =>
+        el === document.activeElement &&
+        el.scrollTop > 2000 &&
+        el.scrollHeight - el.scrollTop - el.clientHeight > 2000,
+    ),
+  );
+  await page.setViewportSize({ width: 1200, height: 900 });
+  const anchor = await list.evaluate((el) => {
+    el.scrollTop = el.scrollHeight - el.clientHeight - 120;
+    for (let n = 0; n < 6; n++) el.dispatchEvent(new Event("scroll"));
+    return el.scrollTop;
+  });
+  await rows.nth(150).waitFor({ state: "attached" });
   assert.equal(await rows.count(), 151);
+  assert.ok(Math.abs((await list.evaluate((el) => el.scrollTop)) - anchor) < 2);
+  assert.equal(await list.locator(".listEnd").count(), 0);
+  await list.press("End");
+  await page.waitForFunction(() => {
+    const el = document.querySelector(".scroll:has(.appRow)");
+    return Math.abs(el.scrollHeight - el.scrollTop - el.clientHeight) < 2;
+  });
+  assert.ok(
+    await rows
+      .last()
+      .evaluate(
+        (el) =>
+          el.getBoundingClientRect().bottom <=
+          el.closest(".scroll").getBoundingClientRect().bottom + 1,
+      ),
+  );
+  assert.equal(
+    new Set(
+      await rows
+        .locator(".inspectApp")
+        .evaluateAll((buttons) => buttons.map((b) => b.title)),
+    ).size,
+    151,
+  );
   assert.deepEqual(await page.evaluate(() => window.commandErrors), []);
-  console.log("Release UI pagination 70, 140, 151 and rounded list edges PASS");
+  console.log(
+    "Release UI automatic paging, retained selection, position and focus PASS",
+  );
   await page.close();
 }
 async function diskDeletion() {

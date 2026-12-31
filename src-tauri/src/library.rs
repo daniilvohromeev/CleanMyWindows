@@ -38,7 +38,7 @@ pub struct Inventory {
     pub source: Option<crate::volumes::Source>,
 }
 const STOP: &str = "Проверка остановлена";
-const STALE: &str = "Состав или свойства объекта изменились. Повторите анализ диска.";
+const STALE: &str = "Объект изменился. Обновите список и проверьте его заново.";
 fn label(path: &Path) -> String {
     path.file_name()
         .unwrap_or_default()

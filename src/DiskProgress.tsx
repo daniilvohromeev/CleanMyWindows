@@ -4,7 +4,7 @@ import { call, preview } from "./api";
 import { duration, locale, tr } from "./i18n";
 
 export type DiskSample = {
-  phase: "review" | "checking" | "deleting" | "refreshing";
+  phase: "review" | "updating" | "checking" | "deleting" | "refreshing";
   done: number;
   total: number;
 };
@@ -58,6 +58,7 @@ export function DiskProgress({ sample }: { sample: DiskSample }) {
   const measured = total > 0 && phase !== "refreshing";
   const label = {
     review: tr("Проверяем содержимое…"),
+    updating: tr("Обновляем выбранные объекты…"),
     checking: tr("Сверяем с картой диска…"),
     deleting: tr("Удаляем…"),
     refreshing: tr("Обновляем карту диска…"),
@@ -75,7 +76,9 @@ export function DiskProgress({ sample }: { sample: DiskSample }) {
     ? done.toLocaleString(locale()) +
       tr(" из ") +
       total.toLocaleString(locale())
-    : undefined;
+    : phase === "updating" && done
+      ? done.toLocaleString(locale())
+      : undefined;
   return (
     <div className="diskProgress" data-phase={phase}>
       <div>

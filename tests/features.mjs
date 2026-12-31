@@ -461,6 +461,89 @@ async function diskFailure({ page, nav, click, sheet, snap }) {
   await row("Материалы.zip").waitFor();
 }
 
+async function diskRefresh({ page, nav, click, sheet, snap }) {
+  await page.goto(url + "/?changedDisk&deep");
+  await page.evaluate(() => {
+    window.mapCalls = [];
+    window.addEventListener("cmw-timing", ({ detail }) =>
+      window.mapCalls.push(detail.action),
+    );
+  });
+  const calls = (action) =>
+    page.evaluate(
+      (name) => window.mapCalls.filter((n) => n === name).length,
+      action,
+    );
+  await nav("Анализ диска");
+  const row = (name) =>
+    page
+      .locator(".driveRow")
+      .filter({ has: page.getByText(name, { exact: true }) });
+  await row("Projects").click();
+  for (let n = 1; n <= 4; n++) await row("Depth " + n).click();
+  await row("Depth 5").press("Delete");
+  await sheet.locator(".danger:enabled").click();
+  await sheet.getByRole("alert").waitFor();
+  assert.doesNotMatch(await sheet.innerText(), /анализ диска/i);
+  await sheet.getByRole("button", { name: "Проверить папку" }).click();
+  await sheet.getByText("Recent export.zip", { exact: true }).waitFor();
+  assert.match(await sheet.innerText(), /Добавлено 1/);
+  assert.match(await sheet.innerText(), /Файлов 151/);
+  assert.equal(await calls("analyze_disk"), 1);
+  assert.equal(await calls("disk_delete"), 1);
+  await snap("disk-changes");
+  await sheet.getByRole("button", { name: "Отмена" }).click();
+  await row("Depth 5").click();
+  await row("Recent export.zip").waitFor();
+  await click("Проверить снова");
+  await page.locator(".analysisProgress").waitFor();
+  await row("Recent export.zip").waitFor();
+  assert.equal(await calls("analyze_disk"), 2);
+  await click("Назад по истории");
+  await row("Depth 5").press("Delete");
+  await sheet.locator(".danger:enabled").click();
+  await sheet.waitFor({ state: "detached" });
+  await row("Depth 5").waitFor({ state: "detached" });
+  await page
+    .locator(".lensTrail")
+    .getByText("Depth 4", { exact: true })
+    .waitFor();
+  assert.equal(await calls("analyze_disk"), 2);
+  assert.equal(await calls("disk_delete"), 2);
+}
+async function diskSearchRows({ page, nav, click, sheet }) {
+  await page.goto(url + "/?deep");
+  await nav("Анализ диска");
+  await click("Поиск по всей карте");
+  const search = sheet.locator(".pathInput"),
+    list = sheet.locator(".sheetContent"),
+    rows = sheet.locator(".drivePick");
+  await search.fill("Data ");
+  await rows.nth(49).waitFor({ state: "attached" });
+  assert.equal(await rows.count(), 50);
+  for (const n of [100, 150]) {
+    const before = await list.evaluate((el) => {
+      el.scrollTop = el.scrollHeight;
+      return el.scrollTop;
+    });
+    await rows.nth(n - 1).waitFor({ state: "attached" });
+    assert.equal(await rows.count(), n);
+    assert.ok(
+      Math.abs((await list.evaluate((el) => el.scrollTop)) - before) < 4,
+    );
+  }
+  assert.equal(
+    new Set(await rows.locator("b:first-child").allInnerTexts()).size,
+    150,
+  );
+  await search.fill("Data 148.");
+  await page.waitForFunction(
+    () => document.querySelectorAll("dialog .drivePick").length === 1,
+  );
+  await rows.first().click();
+  await page.locator(".driveRow").filter({ hasText: "Data 148.txt" }).waitFor();
+}
+
 async function diskLevel({ page, click, nav, snap, sheet }) {
   await page.goto(url + "/?deep");
   await nav("Анализ диска");
@@ -686,7 +769,9 @@ async function mailbox({ page, nav, click, snap, sheet, choice }) {
   const rows = page.locator(".mailRow");
   await rows.first().waitFor();
   await snap("mail-inbox");
-  await click("Проверить все");
+  await page
+    .locator(".scroll:has(.mailRow)")
+    .evaluate((el) => (el.scrollTop = el.scrollHeight));
   await page.getByText("Artists digest 5", { exact: true }).waitFor();
   assert.equal(await rows.count(), 15);
   const box = (name) => page.getByRole("checkbox", { name, exact: true });
@@ -808,6 +893,57 @@ async function mailEnglish({ page, nav, click, snap }) {
     await page.locator("body").innerText(),
   );
 }
+async function remotePages({ page, nav, click }) {
+  await page.goto(url + "/?drivePageError&mailPageStop");
+  await page.evaluate(() => {
+    window.reads = { online_drive: 0, mail_read: 0 };
+    window.addEventListener("cmw-timing", ({ detail }) => {
+      if (Object.hasOwn(window.reads, detail.action))
+        window.reads[detail.action]++;
+    });
+  });
+  const calls = () => page.evaluate(() => window.reads);
+  await nav("Облако");
+  await click("Через интернет");
+  await click("Подключить Dropbox");
+  await click("Открыть пример");
+  const remote = page.locator(".onlineRow");
+  await page.getByText(/Нет ответа сервиса/).waitFor();
+  assert.equal(await remote.count(), 5);
+  await page.waitForTimeout(360);
+  assert.equal((await calls()).online_drive, 2);
+  await click("Повторить");
+  await remote.filter({ hasText: "Remote only.txt" }).waitFor();
+  assert.equal((await calls()).online_drive, 3);
+  assert.equal(await remote.count(), 6);
+  await nav("Мои инструменты");
+  await click("Открыть Gmail");
+  await click("Подключить Gmail");
+  await click("Открыть пример");
+  await page.locator(".mailRow").first().waitFor();
+  const choice = page.getByRole("checkbox", {
+    name: "Winter collection",
+    exact: true,
+  });
+  await choice.check();
+  await page
+    .locator(".scroll:has(.mailRow)")
+    .evaluate((el) => (el.scrollTop = el.scrollHeight));
+  await page
+    .locator(".mailProgress")
+    .getByRole("button", { name: "Продолжить" })
+    .waitFor();
+  await page.waitForTimeout(360);
+  assert.deepEqual(await calls(), { online_drive: 3, mail_read: 2 });
+  await page
+    .locator(".mailProgress")
+    .getByRole("button", { name: "Продолжить" })
+    .click();
+  await page.getByText("Artists digest 5", { exact: true }).waitFor();
+  assert.ok(await choice.isChecked());
+  assert.equal((await calls()).mail_read, 3);
+  assert.equal(await page.locator(".mailRow").count(), 15);
+}
 async function onlineDrive({ page, nav, click, button, snap, sheet, choice }) {
   await nav("Облако");
   await click("Через интернет");
@@ -818,7 +954,10 @@ async function onlineDrive({ page, nav, click, button, snap, sheet, choice }) {
   await click("Подключить Dropbox");
   await click("Открыть пример");
   await page.locator(".onlineRow").first().waitFor();
-  await click("Показать ещё");
+  assert.equal(
+    await page.getByText("Показать ещё", { exact: true }).count(),
+    0,
+  );
   await page
     .locator(".onlineRow")
     .filter({ hasText: "Remote only.txt" })
@@ -865,7 +1004,11 @@ async function onlineDrive({ page, nav, click, button, snap, sheet, choice }) {
   assert.ok(await sheet.locator(".danger").isDisabled());
   await snap("cloud-remote-confirm");
   await click("Отмена");
-  assert.equal(await page.locator(".onlineRow").count(), 5);
+  await page
+    .locator(".onlineRow")
+    .filter({ hasText: "Remote only.txt" })
+    .waitFor();
+  assert.equal(await page.locator(".onlineRow").count(), 6);
   await click("Удалить везде Studio backup.zip");
   await sheet.getByRole("checkbox").check();
   await sheet.locator(".danger").click();
@@ -2877,6 +3020,7 @@ const scenarios = [
   mailbox,
   mailEnglish,
   onlineDrive,
+  remotePages,
   accountOverlap,
   residentCloud,
   cloudSources,
@@ -2909,6 +3053,8 @@ const scenarios = [
   cloudFromMap,
   pinPriority,
   diskLevel,
+  diskRefresh,
+  diskSearchRows,
   diskProgress,
   diskFailure,
   fileFacts,

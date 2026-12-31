@@ -717,6 +717,10 @@
   margin-top: 16px;
 }
 .diskAction p.warn {
+  white-space: pre-line;
+  max-height: 22vh;
+  overflow: auto;
+  user-select: text;
   margin: 8px 0 0;
   font-size: 14px;
 }
@@ -762,4 +766,21 @@
 }
 .diskAction:has(.diskProgress) .buttons {
   margin-top: 12px;
+}
+.diskChanges {
+  margin-top: 16px;
+  display: grid;
+  gap: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.diskChanges small {
+  color: var(--muted);
+  min-width: 0;
+  max-height: 7vh;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  text-align: left;
+  unicode-bidi: plaintext;
+  user-select: text;
 }

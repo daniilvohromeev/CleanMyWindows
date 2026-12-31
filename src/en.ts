@@ -122,7 +122,6 @@ export const en: Record<string, string> = {
   Останется: "Keeping",
   Копии: "Copies",
   "Открыть папку": "Open folder",
-  "Показать ещё": "Show more",
   Выбрано: "Selected",
   "Снять выбор": "Clear selection",
   "Обработка…": "Processing…",
@@ -393,8 +392,6 @@ export const en: Record<string, string> = {
   "Том недоступен": "Volume unavailable",
   "Карта изменилась. Повторите анализ.": "The map has changed. Scan again.",
   "Это не папка": "This is not a folder",
-  "Состав или свойства объекта изменились. Повторите анализ диска.":
-    "The item or its contents have changed. Analyze the disk again.",
   "Карта устарела. Повторите анализ диска.":
     "The map is out of date. Analyze the disk again.",
   "Системная или служебная папка. Удаление недоступно.":
@@ -2644,8 +2641,6 @@ export const en: Record<string, string> = {
   "Ищем обновления": "Checking for updates",
   "Сравниваем файлы": "Comparing files",
   "Проверяем папки": "Checking folders",
-  "Светлая тема": "Light theme",
-  "Тёмная тема": "Dark theme",
   "Проверка отменена. Ничего не удалено.":
     "Check cancelled. Nothing was deleted.",
   "Папка всё ещё доступна или занята": "The folder is still present or in use",
@@ -2667,4 +2662,25 @@ export const en: Record<string, string> = {
     "The folder isn’t empty. Check its contents again.",
   "Доступ запрещён. Проверьте права на удаление.":
     "Access denied. Check your permission to delete this item.",
+  "Цветовая тема": "Color theme",
+  "Содержимое изменилось. Проверьте выбор ещё раз.":
+    "The contents changed. Review the selection again.",
+  "Нет доступа к объекту.": "Access to this item was denied.",
+  "Не удалось прочитать свойства объекта.":
+    "Couldn’t read this item’s properties.",
+  "Не удалось прочитать дату изменения файла.":
+    "Couldn’t read the file’s modification time.",
+  "Не удалось проверить путь к объекту.": "Couldn’t verify this path.",
+  "Объект больше не найден.": "This item is no longer here.",
+  "По этому пути теперь другой тип объекта.":
+    "This path now points to a different kind of item.",
+  "Содержимое обновлено": "Contents updated",
+  Добавлено: "Added",
+  Отсутствует: "Missing",
+  "Проверить папку": "Recheck folder",
+  "Проверить файл": "Recheck file",
+  "Обновляем выбранные объекты…": "Updating selected items…",
+  "Сервис не вернул новых файлов.": "The service didn’t return any new files.",
+  "Содержимое продолжает меняться. Закройте программу, которая использует эти файлы, и повторите проверку.":
+    "The contents keep changing. Close the app using these files and check again.",
 };

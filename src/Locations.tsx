@@ -1,7 +1,7 @@
 import { useLayoutEffect, useRef, useState } from "react";
 import { call, date, size } from "./api";
 import { tr } from "./i18n";
-import { ScrollBox, ShowMore } from "./Controls";
+import { ScrollBox, ListEnd } from "./Controls";
 import { Sheet } from "./Safety";
 import { DriveGlyph, FolderGlyph } from "./StorageArt";
 import { fileGlyph } from "./fileGlyph";
@@ -342,7 +342,7 @@ function LocationReview({
             })
           )}
           {visible.length > limit && (
-            <ShowMore onClick={() => more(limit + 90)} />
+            <ListEnd cursor={limit} load={() => more(limit + 90)} />
           )}
         </ScrollBox>
         {page?.limited && (

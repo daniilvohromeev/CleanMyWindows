@@ -81,15 +81,15 @@
   display: flex;
   flex-direction: column;
 }
-.listMore {
+.listEnd {
+  display: block;
   flex: none;
-  display: flex;
-  justify-content: center;
-  padding: 14px var(--inset);
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 1px;
+  margin-top: -1px;
   overflow-anchor: none;
-}
-.listMore > button {
-  scroll-margin-block: 14px;
+  pointer-events: none;
 }
 .scrollContent > .empty {
   flex: 1;

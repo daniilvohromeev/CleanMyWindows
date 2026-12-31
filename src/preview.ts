@@ -560,7 +560,15 @@ for (const n of [...nodes].reverse())
       n.skipped += c.skipped;
     }
   }
+let failNextDrivePage = new URLSearchParams(location.search).has(
+  "drivePageError",
+);
+let pauseNextMailPage = new URLSearchParams(location.search).has(
+  "mailPageStop",
+);
 let diskSerial = 0;
+let changedDisk = new URLSearchParams(location.search).has("changedDisk");
+let diskAddition: DemoNode | undefined;
 let diskRequest: number | undefined;
 const slowDisk = new URLSearchParams(location.search).has("slowDisk");
 async function diskPhase(
@@ -571,7 +579,13 @@ async function diskPhase(
 ) {
   const channel = data.progress as { onmessage: (event: DiskSample) => void };
   const ms = slowDisk
-    ? { review: 3000, checking: 900, deleting: 4600, refreshing: 550 }[phase]
+    ? {
+        review: 3000,
+        updating: 450,
+        checking: 900,
+        deleting: 4600,
+        refreshing: 550,
+      }[phase]
     : phase === "refreshing"
       ? 0
       : Math.min(total * 9, 400);
@@ -1151,6 +1165,19 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     if (!messages) throw "account";
     const get = (k: string) => messages.find((m) => m.key === k);
     const keys = data.keys as string[];
+    if (cmd === "mail_read" && data.more && pauseNextMailPage) {
+      pauseNextMailPage = false;
+      return {
+        account,
+        total: messages.length,
+        count: 11,
+        skipped: 0,
+        more: true,
+        items: [],
+        stopped: true,
+        checked: Date.now(),
+      };
+    }
     if (cmd === "mail_read")
       return {
         account,
@@ -1229,6 +1256,10 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     if (cmd === "online_match")
       return String(data.key).endsWith("-3") ? "local" : null;
     if (cmd === "online_drive") {
+      if (data.more && failNextDrivePage) {
+        failNextDrivePage = false;
+        throw "network";
+      }
       if (data.folder)
         return {
           account,
@@ -2140,7 +2171,13 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     await scanDemo();
     demoRoot =
       demoDrives[sources.findIndex((s) => data.target === s.id)] ?? drive;
-    return diskPage(demoRoot.id, "", 0);
+    const resume = data.resume as [string, number] | null;
+    const home = diskPage(demoRoot.id, "", 0);
+    return resume?.[0] === home.token &&
+      nodes[resume[1]]?.folder &&
+      belongs(nodes[resume[1]])
+      ? { ...home, resume: diskPage(resume[1], "", 0) }
+      : home;
   }
   if (cmd === "installer_info")
     return {
@@ -2283,9 +2320,22 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     if (diskRequest !== data.request)
       throw "Проверка отменена. Ничего не удалено.";
     const ticket = String(performance.now());
+    let changes;
+    if (diskAddition && items.includes(nodes[diskAddition.parent])) {
+      changes = {
+        added: 1,
+        changed: 0,
+        removed: 0,
+        examples: [diskPage(diskAddition.id, "", 0).path],
+        root: diskPage(demoRoot.id, "", 0),
+        parent: diskPage(view.id, "", 0),
+      };
+      diskAddition = undefined;
+    }
     prepared = { ticket, items, entries, folders, view };
     return {
       ticket,
+      changes,
       folders,
       entries,
       allocated: files <= 256 ? bytes : null,
@@ -2305,6 +2355,17 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
     prepared = undefined;
     const total = items.reduce((s, n) => s + n.files, folders);
     await diskPhase(data, "checking", total);
+    if (changedDisk && items[0].folder) {
+      changedDisk = false;
+      diskAddition = add("Recent export.zip", items[0], 0.125);
+      for (let node = items[0]; ; node = nodes[node.parent]) {
+        node.files++;
+        node.bytes += diskAddition.bytes;
+        node.children.sort((a, b) => b.bytes - a.bytes);
+        if (node === demoRoot) break;
+      }
+      throw "Содержимое изменилось. Проверьте выбор ещё раз.";
+    }
     const blocked = new URLSearchParams(location.search).has("busyDisk");
     const removed = blocked ? items.slice(0, -1) : items;
     const count = (d: DemoNode): number =>
@@ -2337,6 +2398,9 @@ export async function mock(cmd: string, data: Record<string, unknown>) {
       files,
       bytes,
       folders: actualFolders,
+      remaining: items
+        .filter((item) => !removed.includes(item))
+        .map((item) => item.id),
       failed_path: blocked ? entries.at(-1)?.path : undefined,
       error: blocked
         ? items.at(-1)?.folder

@@ -19,7 +19,7 @@ import { call, size, sum, type Item, type Outcome } from "./api";
 import { fileCount, locale, tr } from "./i18n";
 import { useActions, menuKey } from "./Actions";
 import { Sheet, Protections } from "./Safety";
-import { Select, ScrollBox, ShowMore } from "./Controls";
+import { Select, ScrollBox, ListEnd } from "./Controls";
 import { type ClockKey, type Grouping, types, fileDate } from "./fileFacts";
 import "./media.css";
 
@@ -814,7 +814,7 @@ export function Similar({
           );
         })}
         {matched.length > limit && (
-          <ShowMore onClick={() => more(limit + 12)} />
+          <ListEnd cursor={limit} load={() => more(limit + 12)} />
         )}
       </ScrollBox>
       <footer>

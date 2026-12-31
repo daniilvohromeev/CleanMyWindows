@@ -12,6 +12,8 @@ Windows supplies [sync roots](https://learn.microsoft.com/en-us/uwp/api/windows.
 
 ## Set up a web session
 
+As the end of a cloud list approaches, the app requests the next page. Search filters loaded names. An interrupted page can be retried without discarding the rows already displayed.
+
 Use **Cloud → Online access**. Each connection is scoped to an individual account. The installed application opens the system browser and listens for a short time on the local loopback interface. Authorization uses the authorization code flow with PKCE and a per-request state. A read session lasts until the token expires, you disconnect, or the desktop process exits. Closing the window to the tray keeps the process alive. Tokens are held by the native process. The webview never receives them. No refresh token is saved.
 
 | Provider | Registration | Initial access | Additional access on explicit change |
@@ -47,7 +49,7 @@ Tests use simulated provider responses and isolated browser contexts. Windows bu
 
 Open **My Tools → Gmail** or **Settings → Manage accounts**. Choose a Google desktop client with the Gmail API enabled. The installed app opens Google sign-in. In demo mode all messages and provider responses are fixtures.
 
-The first page requests [message metadata](https://developers.google.com/workspace/gmail/api/reference/rest/v1/Format). Continue by page or stop between messages. The session retains up to 20,000 headers per mailbox. Remaining counts are estimates. Results are grouped by sender address. Unknown addresses stay separate. Protecting a sender lasts for the current mailbox view. Important, starred, sent, draft and trashed messages are excluded from bulk actions. Spam is isolated by its existing Gmail label. The Trash tab is read-only. Messages with both Spam and Trash labels stay in Trash. Emptying a local Windows Recycle Bin cannot affect Gmail.
+The first page requests [message metadata](https://developers.google.com/workspace/gmail/api/reference/rest/v1/Format). Scrolling near the bottom requests another page. Stop between messages and resume when ready, or use **Review all** to process all remaining pages. The session retains up to 20,000 headers per mailbox. Remaining counts are estimates. Results are grouped by sender address. Unknown addresses stay separate. Protecting a sender lasts for the current mailbox view. Important, starred, sent, draft and trashed messages are excluded from bulk actions. Spam is isolated by its existing Gmail label. The Trash tab is read-only. Messages with both Spam and Trash labels stay in Trash. Emptying a local Windows Recycle Bin cannot affect Gmail.
 
 An explicit size check requests MIME metadata for at most 100 messages at once. The message view lists up to 100 attachment names and sizes for each checked message. Search includes these names in the active mailbox. Parts are not downloaded to disk. Classic Outlook temporary files are reviewed separately in My Tools. A local cache folder cannot establish the mailbox, whether a copy is edited or whether an original is still available. These copies remain protected.
 

@@ -14,8 +14,8 @@ pub(super) struct Ticket {
     job: ReadJob,
 }
 
-const CHANGED: &str = "Состав или свойства объекта изменились. Повторите анализ диска.";
-const STALE: &str = "Карта устарела. Повторите анализ диска.";
+pub(super) const CHANGED: &str = "Содержимое изменилось. Проверьте выбор ещё раз.";
+pub(super) const STALE: &str = "Карта устарела. Повторите анализ диска.";
 const BLOCKED: &str = "Системная или служебная папка. Удаление недоступно.";
 
 #[derive(Serialize)]
@@ -26,6 +26,8 @@ pub struct Target {
 #[derive(Serialize)]
 pub struct Confirmation {
     pub entries: Vec<Target>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub changes: Option<super::Changes>,
     pub ticket: String,
     pub allocated: Option<u64>,
     pub path: String,
@@ -43,6 +45,7 @@ pub struct Deleted {
     pub folders: usize,
     pub error: Option<String>,
     pub failed_path: Option<String>,
+    pub remaining: Vec<usize>,
 }
 
 fn write_error(error: std::io::Error) -> String {
@@ -241,35 +244,33 @@ impl Tree {
         }
         None
     }
-    fn verify_metadata(
-        &self,
-        id: usize,
-        meta: &fs::Metadata,
-        contents: bool,
-    ) -> Result<(), String> {
+    pub(super) fn verify_metadata(&self, id: usize, meta: &fs::Metadata) -> Result<(), String> {
         let n = &self.nodes[id];
+        if Node::protected_metadata(meta) || super::skip(meta) {
+            return Err(super::refresh::protected(&self.path_of(id)));
+        }
+        // A directory's write time is not its identity. We check its
+        // creation, type, names and every child, including empty folders.
         if n.deleted
             || n.protected
             || n.skipped != 0
-            || Node::protected_metadata(meta)
-            || !(meta.is_dir() || meta.is_file())
             || n.children.is_some() != meta.is_dir()
             || n.created != meta.created().ok()
-            || (contents || meta.is_file()) && (n.modified.is_none() || stamp(meta) != n.modified)
-            || (meta.is_file() && n.bytes != meta.len())
+            || (meta.is_file()
+                && (n.modified.is_none() || stamp(meta) != n.modified || n.bytes != meta.len()))
         {
             return Err(CHANGED.into());
         }
         Ok(())
     }
 
-    fn verify(&self, id: usize, contents: bool) -> Result<PathBuf, String> {
+    fn verify(&self, id: usize) -> Result<PathBuf, String> {
         let path = self.path_of(id);
         if !path.parent().is_some_and(valid) {
             return Err(CHANGED.into());
         }
-        let meta = fs::symlink_metadata(&path).map_err(|_| CHANGED)?;
-        self.verify_metadata(id, &meta, contents)?;
+        let meta = fs::symlink_metadata(&path).map_err(|e| super::refresh::io_error(e, &path))?;
+        self.verify_metadata(id, &meta)?;
         Ok(path)
     }
 
@@ -336,7 +337,7 @@ impl Tree {
             if children.is_none() && index >= roots {
                 continue; // Files below a root were verified in the parent listing.
             }
-            let path = self.verify(id, true)?;
+            let path = self.verify(id)?;
             if let Some(reason) = self.policy.check(self.policy_root(), &path) {
                 return Err(reason.into());
             }
@@ -354,16 +355,18 @@ impl Tree {
                 }
             }
             job.check()?;
-            for entry in fs::read_dir(&path).map_err(|_| CHANGED)? {
+            for entry in fs::read_dir(&path).map_err(|e| super::refresh::io_error(e, &path))? {
                 job.check()?;
-                let entry = entry.map_err(|_| CHANGED)?;
+                let entry = entry.map_err(|e| super::refresh::io_error(e, &path))?;
                 let name = entry.file_name();
                 let child = expected
                     .remove(name.to_str().ok_or(CHANGED)?)
                     .ok_or(CHANGED)?;
                 if self.nodes[child].children.is_none() {
-                    let meta = entry.metadata().map_err(|_| CHANGED)?;
-                    self.verify_metadata(child, &meta, true)?;
+                    let meta = entry
+                        .metadata()
+                        .map_err(|e| super::refresh::io_error(e, &entry.path()))?;
+                    self.verify_metadata(child, &meta)?;
                     let file = entry.path();
                     if let Some(reason) = self.policy.check(self.policy_root(), &file) {
                         return Err(reason.into());
@@ -474,6 +477,7 @@ impl Tree {
             });
         }
         Ok(Confirmation {
+            changes: None,
             allocated,
             ticket,
             path: entries[0].path.clone(),
@@ -483,7 +487,7 @@ impl Tree {
         })
     }
 
-    fn refresh_branch(&mut self, id: usize) {
+    pub(super) fn recount(&mut self, id: usize) {
         let Some(mut children) = self.nodes[id].children.take() else {
             return;
         };
@@ -492,6 +496,9 @@ impl Tree {
         self.nodes[id].bytes = children.iter().map(|&i| self.nodes[i].bytes).sum();
         self.nodes[id].files = children.iter().map(|&i| self.nodes[i].files).sum();
         self.nodes[id].children = Some(children);
+    }
+    fn refresh_branch(&mut self, id: usize) {
+        self.recount(id);
         if id != 0 {
             self.nodes[id].modified = fs::symlink_metadata(self.path_of(id))
                 .ok()
@@ -541,7 +548,7 @@ impl Tree {
         report(progress);
         let (mut files, mut bytes, mut folders, mut failure) = (0, 0, 0, None);
         for &j in ids.iter().rev() {
-            let path = match self.verify(j, false) {
+            let path = match self.verify(j) {
                 Ok(p) => p,
                 Err(e) => {
                     failure = Some((j, e));
@@ -585,6 +592,7 @@ impl Tree {
             total: progress.total,
         });
         if progress.done > 0 {
+            self.revision += 1;
             if failure.is_some() {
                 for &j in ids.iter().rev() {
                     if !self.nodes[j].deleted && self.nodes[j].children.is_some() {
@@ -607,6 +615,10 @@ impl Tree {
             .map(|(id, reason)| (self.path_of(id).display().to_string(), reason))
             .unzip();
         Ok(Deleted {
+            remaining: roots
+                .into_iter()
+                .filter(|&id| !self.nodes[id].deleted)
+                .collect(),
             failed_path,
             before,
             after,

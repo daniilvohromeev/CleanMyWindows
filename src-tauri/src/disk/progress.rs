@@ -70,6 +70,7 @@ impl Reads {
 #[serde(rename_all = "lowercase")]
 pub enum Phase {
     Review,
+    Updating,
     Checking,
     Deleting,
     Refreshing,

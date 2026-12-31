@@ -4,7 +4,9 @@ pub mod history;
 mod benchmark;
 mod delete;
 mod progress;
+mod refresh;
 pub use progress::{throttle, Phase, Progress, ReadJob, Reads};
+pub use refresh::{review_selection, Changes};
 pub mod summary;
 mod usage;
 mod walk;
@@ -42,6 +44,7 @@ pub struct Tree {
     rules: crate::protection::Rules,
     confirmation: std::sync::Mutex<Option<delete::Ticket>>,
     token: String,
+    revision: u64,
     pub executables: HashSet<String>,
 }
 #[derive(Serialize, Clone)]
@@ -58,6 +61,8 @@ pub struct Row {
 }
 #[derive(Serialize)]
 pub struct Page {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resume: Option<Box<Page>>,
     pub source: Option<Source>,
     pub token: String,
     pub path: String,
@@ -218,6 +223,7 @@ impl Tree {
             confirmation: Default::default(),
             executables,
             token: now().to_string(),
+            revision: 0,
         })
     }
     fn row(&self, i: usize, rules: &crate::protection::Rules) -> Row {
@@ -295,6 +301,7 @@ impl Tree {
             }
         }
         Ok(Page {
+            resume: None,
             source: self.source.clone(),
             token: self.token.clone(),
             path: path.display().to_string(),
@@ -309,6 +316,32 @@ impl Tree {
             matches,
         })
     }
+    // Resolve a previous breadcrumb against the new index. An ID is only
+    // valid for one map. Never accept a path supplied by the frontend.
+    pub fn resume_from(&self, old: &Tree, token: &str, view: usize) -> Option<Box<Page>> {
+        if self.root != old.root
+            || self.source.as_ref().map(|s| &s.id) != old.source.as_ref().map(|s| &s.id)
+        {
+            return None;
+        }
+        old.directory(token, view).ok()?;
+        let mut current = 0;
+        for previous in old.ancestors(view).into_iter().skip(1) {
+            let name = &old.nodes[previous].name;
+            let Some(&next) = self.nodes[current].children.as_ref()?.iter().find(|&&id| {
+                let node = &self.nodes[id];
+                node.children.is_some() && !node.deleted && &node.name == name
+            }) else {
+                break;
+            };
+            current = next;
+        }
+        if current == 0 {
+            return None;
+        }
+        self.page(&self.token, current, "", 0).ok().map(Box::new)
+    }
+
     pub fn home(&self) -> Page {
         self.page(&self.token, 0, "", 0).unwrap()
     }

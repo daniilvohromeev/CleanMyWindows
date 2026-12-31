@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CleanMyWindows Browser Care",
-  "version": "1.4.1",
+  "version": "1.5.0",
   "minimum_chrome_version": "121",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAoWPa4rV2oRvKgsLEfUakO30hHMu5dM7GgdM8qJvbMp5yfZNW0vCghe6W4OoDBuiz4hir8e1GbgriGaj78V3rvzLZrBmn+PlezVqpgMf+Z5HL+C5m4aSN5JkAChKsF0JTAqkN/ORovfy5zDioIwDYhv7oIyEngYgh0z7wIegu9nBYooGCL891m3kK9JyCP9HrI0YlgzNaxoZuPzteaE3B9x21l5wPCzfUUpyJRaswSki04Gq63boHsg6iZ8be3afI0OizYLx9+I5hWqNHG64xoXo6P3CpEEbaa8KflEY/7fsPHxL35xh8Nhv4sJGZVfnWHP44inMi7yscS1B+C2NRnwIDAQAB",
   "description": "Review open tabs and manage browsing data for this profile on this device.",

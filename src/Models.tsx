@@ -3,7 +3,7 @@ import { HelpLink } from "./Help";
 import { useEffect, useState } from "react";
 import { call, size } from "./api";
 import { tr, locale } from "./i18n";
-import { ScrollBox, Select, ShowMore } from "./Controls";
+import { ScrollBox, Select, ListEnd } from "./Controls";
 import { Sheet } from "./Safety";
 import {
   BrainCircuit,
@@ -273,7 +273,7 @@ export function Models({ lock, done, notify }: ToolProps) {
           {data.skipped}
         </small>
       )}
-      <ScrollBox label={title}>
+      <ScrollBox label={title} key={provider + query}>
         {!rows.length && (
           <div className="empty visualScan" role={error ? "alert" : "status"}>
             <BrainCircuit size={44} />
@@ -348,7 +348,9 @@ export function Models({ lock, done, notify }: ToolProps) {
             </button>
           </div>
         ))}
-        {rows.length > limit && <ShowMore onClick={() => more(limit + 60)} />}
+        {rows.length > limit && (
+          <ListEnd cursor={limit} load={() => more(limit + 60)} />
+        )}
       </ScrollBox>
       {!!chosen.length && (
         <footer>

@@ -26,7 +26,7 @@ import {
   type Item,
 } from "./api";
 import { tr, locale } from "./i18n";
-import { Select, ShowMore } from "./Controls";
+import { Select, ListEnd } from "./Controls";
 import "./safety.css";
 
 type Target = {
@@ -659,7 +659,9 @@ export function OperationResult({
           </div>
         </div>
       ))}
-      {failed.length > limit && <ShowMore onClick={() => more(limit + 60)} />}
+      {failed.length > limit && (
+        <ListEnd cursor={limit} load={() => more(limit + 60)} />
+      )}
     </Sheet>
   );
 }

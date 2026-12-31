@@ -194,7 +194,7 @@ import {
 import { MonitorArt, Gem, paint } from "./Scene";
 import { useTheme, themes } from "./theme";
 import { PalettePicker } from "./PalettePicker";
-import { Select, ScrollBox, ShowMore } from "./Controls";
+import { Select, ScrollBox, ListEnd } from "./Controls";
 import {
   Applications,
   Components,
@@ -2742,7 +2742,10 @@ function App() {
                     visible.slice(0, limit).map(fileRow)
                   )}
                   {page !== "clean" && visible.length > limit && (
-                    <ShowMore onClick={() => setLimit(limit + 100)} />
+                    <ListEnd
+                      cursor={limit}
+                      load={() => setLimit(limit + 100)}
+                    />
                   )}
                 </>
               )}
@@ -3848,7 +3851,7 @@ function App() {
                   />,
                 )}
                 <PalettePicker
-                  value={theme.colors}
+                  value={theme.palette}
                   choose={theme.choosePalette}
                 />
                 {line(

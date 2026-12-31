@@ -4,7 +4,7 @@ Unicode True
 !include "x64.nsh"
 !include "FileFunc.nsh"
 !include "WordFunc.nsh"
-!define APP_VERSION "1.4.1"
+!define APP_VERSION "1.5.0"
 !define WV2_KEY "Software\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
 !define REG_PATH "Software\Microsoft\Windows\CurrentVersion\Uninstall\CleanMyWindows"
 VIProductVersion "${APP_VERSION}.0"

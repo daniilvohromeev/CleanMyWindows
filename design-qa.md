@@ -1,5 +1,13 @@
 # Проверка интерфейса CleanMyWindows
 
+## 1.5.0 Preview
+
+- В [компактном выборе темы](docs/images/theme-choices-dark.png) осталось шесть переключателей в одной строке. Светлая и тёмная половины используют общие координаты монитора. При ширине окна 960 пикселей высота блока уменьшилась со 183 до 90 пикселей, при ширине 1200 со 207 до 96 пикселей.
+- В [списке программ](docs/images/apps-more-light.png) следующая порция появляется до конца экрана. В одном и том же положении прокрутки координаты 70-й строки совпали в обеих версиях. У кнопки удаления в последней строке списка под нижним краем осталось 23 пикселя при ширине окна 1200.
+- В [проверке изменившейся папки](docs/images/disk-recheck-light.png) общий путь показан один раз. У новых файлов видны имена и пути относительно выбранной папки. При наведении доступен полный путь.
+
+Сравнения выполнены в Chromium по методикам [Anti-Slop Design](https://github.com/redactdeveloper/anti-slop-design), [OpenAI Product Design Audit](https://github.com/openai/plugins/tree/main/plugins/product-design/skills/audit) и [OpenAI Design QA](https://github.com/openai/plugins/tree/main/plugins/product-design/skills/design-qa). [Видео проверки](https://github.com/daniilvohromeev/CleanMyWindows/releases/download/v1.5.0/CleanMyWindows-1.5.0.mp4) показывает демонстрационные данные.
+
 ## 1.4.1 Preview
 
 В [окне проверки](docs/images/disk-check-light.png) и [окне удаления](docs/images/disk-deleting.png) полоса выровнена по полю пути. Файлы и папки входят в общий счётчик. Когда достаточно замеров, под полосой видны прошедшее время и оценка до конца текущего этапа.
